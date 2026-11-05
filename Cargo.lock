@@ -44,13 +44,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "agit"
+name = "sqln"
 version = "0.2.74"
 dependencies = [
  "aes-gcm",
- "agit-controller",
- "agit-peer",
- "agit-tunnel",
+ "sqln-controller",
+ "sqln-peer",
+ "sqln-tunnel",
  "aho-corasick",
  "anyhow",
  "base64",
@@ -110,11 +110,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "agit-controller"
+name = "sqln-controller"
 version = "0.1.0"
 dependencies = [
- "agit-peer",
- "agit-tunnel",
+ "sqln-peer",
+ "sqln-tunnel",
  "anyhow",
  "futures-util",
  "serde",
@@ -125,10 +125,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "agit-peer"
+name = "sqln-peer"
 version = "0.1.0"
 dependencies = [
- "agit-tunnel",
+ "sqln-tunnel",
  "anyhow",
  "futures-util",
  "hex",
@@ -144,7 +144,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "agit-tunnel"
+name = "sqln-tunnel"
 version = "0.1.0"
 dependencies = [
  "anyhow",
