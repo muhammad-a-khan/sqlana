@@ -4,18 +4,18 @@
 # npm pack output. Releases go through CI; a tarball built locally is only for ad-hoc
 # verification.
 *.tgz
-/npm/platforms/*/bin/agit
-/npm/platforms/*/bin/agit.exe
+/npm/platforms/*/bin/sqln
+/npm/platforms/*/bin/sqln.exe
 
 # macOS metadata
 .DS_Store
 
-# A binding file legacy agit wrote into the code repo. **The current implementation does not
+# A binding file legacy sqln wrote into the code repo. **The current implementation does not
 # read it** (see the opening of `src/hub/mod.rs`: bindings are looked up through the hub, and
 # nothing is written into a user's repo), so it is only a leftover still sitting in the
 # workspace. Ignore it so the next `git add -A` does not commit a dead machine/repo binding
 # asset into the source tree again — which has already happened once.
-.agit.toml
+.sqln.toml
 
 __pycache__/
 *.pyc

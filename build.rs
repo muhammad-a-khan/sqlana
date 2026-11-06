@@ -47,17 +47,17 @@ fn build_identity() {
     }
     for path in [
         "src",
-        "crates/agit-controller/src",
-        "crates/agit-peer/src",
-        "crates/agit-tunnel/src",
+        "crates/sqln-controller/src",
+        "crates/sqln-peer/src",
+        "crates/sqln-tunnel/src",
     ] {
         println!("cargo:rerun-if-changed={path}");
         hash_tree(&mut hash, Path::new(path));
     }
     for path in [
-        "crates/agit-controller/Cargo.toml",
-        "crates/agit-peer/Cargo.toml",
-        "crates/agit-tunnel/Cargo.toml",
+        "crates/sqln-controller/Cargo.toml",
+        "crates/sqln-peer/Cargo.toml",
+        "crates/sqln-tunnel/Cargo.toml",
     ] {
         println!("cargo:rerun-if-changed={path}");
         hash_file(&mut hash, Path::new(path));
@@ -71,9 +71,9 @@ fn build_identity() {
         "OPT_LEVEL",
         "DEBUG",
         "CARGO_ENCODED_RUSTFLAGS",
-        "AGIT_BUILD_VERSION",
-        "AGIT_RELEASE_CHANNEL",
-        "AGIT_DEFAULT_HUB_URL",
+        "SQLN_BUILD_VERSION",
+        "SQLN_RELEASE_CHANNEL",
+        "SQLN_DEFAULT_HUB_URL",
     ] {
         println!("cargo:rerun-if-env-changed={key}");
         configuration.push((key.into(), env::var(key).unwrap_or_default()));
@@ -94,17 +94,17 @@ fn build_identity() {
     if env::var_os("CARGO_FEATURE_BUNDLED_GIT").is_some() {
         hash_file(
             &mut hash,
-            Path::new(&env::var_os("AGIT_GIT_RUNTIME_ARCHIVE").unwrap()),
+            Path::new(&env::var_os("SQLN_GIT_RUNTIME_ARCHIVE").unwrap()),
         );
     }
-    println!("cargo:rustc-env=AGIT_BUILD_ID={:x}", hash.finalize());
+    println!("cargo:rustc-env=SQLN_BUILD_ID={:x}", hash.finalize());
 }
 
 fn main() {
-    println!("cargo:rerun-if-env-changed=AGIT_GIT_RUNTIME_ARCHIVE");
+    println!("cargo:rerun-if-env-changed=SQLN_GIT_RUNTIME_ARCHIVE");
     if std::env::var_os("CARGO_FEATURE_BUNDLED_GIT").is_some() {
-        let archive = std::env::var_os("AGIT_GIT_RUNTIME_ARCHIVE").expect(
-            "bundled-git requires AGIT_GIT_RUNTIME_ARCHIVE; run scripts/prepare-git-runtime.py",
+        let archive = std::env::var_os("SQLN_GIT_RUNTIME_ARCHIVE").expect(
+            "bundled-git requires SQLN_GIT_RUNTIME_ARCHIVE; run scripts/prepare-git-runtime.py",
         );
         let archive = std::fs::canonicalize(archive).expect("Git runtime archive is unavailable");
         let mut metadata = archive.as_os_str().to_owned();
@@ -122,7 +122,7 @@ fn main() {
         );
         println!("cargo:rerun-if-changed={}", archive.display());
         println!(
-            "cargo:rustc-env=AGIT_GIT_RUNTIME_ARCHIVE={}",
+            "cargo:rustc-env=SQLN_GIT_RUNTIME_ARCHIVE={}",
             archive.display()
         );
     }
