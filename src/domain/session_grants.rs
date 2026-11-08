@@ -337,7 +337,7 @@ mod tests {
     fn scope_and_policy_are_explicit_and_independent_of_encryption() {
         let target = GrantTarget::session(
             "00000000-0000-0000-0000-000000000001",
-            &format!("agit-{}", "a".repeat(40)),
+            &format!("sqln-{}", "a".repeat(40)),
         )
         .unwrap();
         let policy = SessionGrantPolicy {
@@ -366,7 +366,7 @@ mod tests {
         let repeated = GrantPolicyMutation::disable(&result.policy).unwrap();
         result.verify(&repeated).unwrap();
         assert!(result.policy.verify_target(&target).is_err());
-        result.policy.session_id = format!("agit-{}", "c".repeat(40));
+        result.policy.session_id = format!("sqln-{}", "c".repeat(40));
         assert!(result.verify(&request).is_err());
     }
 

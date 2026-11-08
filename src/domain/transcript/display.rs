@@ -21,7 +21,7 @@ pub(crate) struct SourceKey {
 }
 
 pub(crate) fn source_key(envelope: &Envelope) -> SourceKey {
-    // A logical AgentGit session can contain copies of distinct native database sessions.
+    // A logical Sqlana session can contain copies of distinct native database sessions.
     // Reused native message identifiers cannot correlate across those source identities.
     let native_session = adapter::get(&envelope.source)
         .ok()
@@ -67,7 +67,7 @@ fn parse_selected<E: Borrow<Envelope>>(
         let envelope = envelope.borrow();
         let content = &envelope.content;
         if content["type"] == "user"
-            && content["agit"] == "merge_summary"
+            && content["sqln"] == "merge_summary"
             && content["message"]["role"] == "user"
             && let Some(text) = content["message"]["content"].as_str()
         {
@@ -77,7 +77,7 @@ fn parse_selected<E: Borrow<Envelope>>(
                     envelope.source
                 )
             })?;
-            // AgentGit summaries retain their own message schema even when their envelope names
+            // Sqlana summaries retain their own message schema even when their envelope names
             // a native runtime; native parser dispatch must not discard that selected content.
             events.push((
                 Event::text(EventKind::UserPrompt, text, None).at_line(position),
@@ -166,7 +166,7 @@ pub fn render_native(
     let mut records = Vec::new();
     for line in envelopes.split_inclusive('\n') {
         let envelope = storage::parse_envelope_line(line)?;
-        synthetic |= envelope.content["agit"] == "merge_summary";
+        synthetic |= envelope.content["sqln"] == "merge_summary";
         follows_evidence = super::recovery::generated(&envelope.content, follows_evidence);
         recovery |= follows_evidence;
         claude_sources &= adapter::get(&envelope.source)?.format() == "claude-code";
@@ -200,7 +200,7 @@ mod tests {
         transcript::wrap_lines(
             &content.to_string(),
             source,
-            &format!("agit-{}", claim.to_string().repeat(40)),
+            &format!("sqln-{}", claim.to_string().repeat(40)),
         )
     }
 
@@ -222,13 +222,13 @@ mod tests {
                 let source = transcript::wrap_lines(
                     &raw,
                     "claude-code",
-                    &format!("agit-{}", "b".repeat(40)),
+                    &format!("sqln-{}", "b".repeat(40)),
                 );
                 let native = render_native(&source, runtime, id, cwd).unwrap().0;
                 saved.push_str(&transcript::wrap_lines(
                     &native,
                     runtime,
-                    &format!("agit-{}", "a".repeat(40)),
+                    &format!("sqln-{}", "a".repeat(40)),
                 ));
             }
             let (session, details) = parse_with_details(&saved).unwrap();

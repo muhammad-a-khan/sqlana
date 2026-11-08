@@ -108,7 +108,7 @@ impl Ledger {
         );
         let scope = digest_json(&json!({"version":1, "destination":identity}))?;
         let directory = common
-            .join("agit/privacy-accepted")
+            .join("sqln/privacy-accepted")
             .join(scope.trim_start_matches("sha256:"));
         let branches =
             if let Some(bytes) = super::state::load(&directory, &scope).context(Inconsistent)? {

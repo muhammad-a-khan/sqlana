@@ -497,7 +497,7 @@ fn launch_env(spec: &LaunchSpec, agent: &str) -> crate::Result<Vec<(String, Stri
         Err(_) => anyhow::bail!("OPENCODE_CONFIG_CONTENT is not Unicode"),
     };
     let config = agent_config(config, agent)?;
-    let mut env = super::lineage_env(spec.agit_session.as_ref());
+    let mut env = super::lineage_env(spec.sqln_session.as_ref());
     env.push(("OPENCODE_CONFIG_CONTENT".into(), config.to_string()));
     env.push((
         "OPENCODE_SERVER_PASSWORD".into(),
@@ -522,7 +522,7 @@ fn agent_config(mut config: Value, agent: &str) -> crate::Result<Value> {
     agents.insert(
         agent.into(),
         json!({
-            "description":"AgentGit remote workspace", "mode":"primary",
+            "description":"Sqlana remote workspace", "mode":"primary",
             // Work that continues after the turn is denied outright: it asks nobody, and an
             // agent's own rules are merged after any global or project rule, so none re-allows it.
             "permission":{
@@ -544,7 +544,7 @@ impl OpenCodeEngine {
                 "This ACP runtime supports only the default permission mode"
             )));
         }
-        let agent = format!("agit-rc-{}", uuid::Uuid::new_v4().simple());
+        let agent = format!("sqln-rc-{}", uuid::Uuid::new_v4().simple());
         let (proc, agy_profile) = if agy {
             if !super::agy::capability().available {
                 return Err(LaunchError::not_spawned(anyhow::anyhow!(
@@ -573,7 +573,7 @@ impl OpenCodeEngine {
                     "agy",
                     &args,
                     &spec.cwd,
-                    &super::lineage_env(spec.agit_session.as_ref()),
+                    &super::lineage_env(spec.sqln_session.as_ref()),
                 )?,
                 Some(profile),
             )
@@ -635,7 +635,7 @@ impl OpenCodeEngine {
                 "initialize",
                 json!({
                     "protocolVersion":1,"clientCapabilities":{},
-                    "clientInfo":{"name":"AgentGit","version":env!("CARGO_PKG_VERSION")}
+                    "clientInfo":{"name":"Sqlana","version":env!("CARGO_PKG_VERSION")}
                 }),
             )
             .await

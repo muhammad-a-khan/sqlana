@@ -1,4 +1,4 @@
-//! `agit hooks` — the entry point for runtime hooks (a hidden subcommand).
+//! `sqln hooks` — the entry point for runtime hooks (a hidden subcommand).
 //!
 //! Runtime hooks use separate actions for session discovery, settlement and inbox delivery:
 //!
@@ -11,11 +11,11 @@
 //!
 //! Ordinary hook failures stay quiet. Archive settlement errors return failure so lost evidence
 //! cannot be acknowledged as saved. `ingest` may return one valid SessionStart JSON response;
-//! sessions that are none of agit's business produce no output.
+//! sessions that are none of sqln's business produce no output.
 //!
-//! # Why SessionStart is authoritative and `AGIT_SESSION` is not
+//! # Why SessionStart is authoritative and `SQLN_SESSION` is not
 //!
-//! `agit new` / `resume` injects `AGIT_SESSION=<owner>/<name>@<branch>` when it starts the runtime.
+//! `sqln new` / `resume` injects `SQLN_SESSION=<owner>/<name>@<branch>` when it starts the runtime.
 //! That variable is **process-level**: after the user runs `/resume` or `/clear` inside the claude
 //! / codex TUI, the process is the same and so is the variable, while **the actual session has
 //! changed**. Settling by it writes session B's content into session A's history — that is data
@@ -39,19 +39,19 @@
 //! claude-code injects `CLAUDE_ENV_FILE` when it runs a SessionStart hook, pointing at
 //! `~/.claude/session-env/<session_id>/sessionstart-hook-<n>.sh`; the shell fragment written there
 //! is read as the **session environment**, and every tool call after it carries that environment —
-//! once a session has been switched, the `AGIT_SESSION` read inside the session is the value
+//! once a session has been switched, the `SQLN_SESSION` read inside the session is the value
 //! written here. Each hook writes its own file and all of them are concatenated, so writing our own
 //! does not fight another hook's.
 //!
-//! So an agent typing `agit commit` by hand inside the session resolves correctly too — leave this
+//! So an agent typing `sqln commit` by hand inside the session resolves correctly too — leave this
 //! half unfixed and the stale value from step 2 keeps lying to the user's face.
 //!
 //! # Why the action is a subcommand and not an empty argument list
 //!
-//! `setup --hooks` writes `agit hooks ingest` into settings.json, so the action has to parse as a
+//! `setup --hooks` writes `sqln hooks ingest` into settings.json, so the action has to parse as a
 //! subcommand: a struct taking no arguments turns every SessionStart into
 //! `error: unexpected argument 'ingest'` + exit code 2, silently swallowed by the harness.
-//! `ingest` is the default action, so a bare `agit hooks` stays equivalent and an existing
+//! `ingest` is the default action, so a bare `sqln hooks` stays equivalent and an existing
 //! settings.json needs no rewrite.
 
 use super::CmdResult;
@@ -83,7 +83,7 @@ pub enum Action {
         #[arg(long, hide = true)]
         await_reply: bool,
     },
-    /// Recover the pending ordinary Stops in a queue named by `agit status`.
+    /// Recover the pending ordinary Stops in a queue named by `sqln status`.
     Recover { queue: String },
     /// Process ordinary Stop requests without holding the native hook open.
     #[command(hide = true)]
@@ -177,7 +177,7 @@ pub fn run(args: Args) -> CmdResult {
         } => {
             let registration = match crate::rc::native_claude::register(&session, &generation) {
                 // Another process still writes the conversation: a definite answer, so the
-                // terminal keeps holding its input instead of taking agit for unreachable. The
+                // terminal keeps holding its input instead of taking sqln for unreachable. The
                 // plugin asks again every few seconds while it waits, so each refusal also tells
                 // the daemons this terminal loaded the conversation: the session start's
                 // announcement is made once, and a daemon that missed it would never release its
@@ -484,7 +484,7 @@ fn event_from(runtime: Option<&str>, buf: &str) -> Option<Event> {
                 crate::adapter::gemini_cli::is_session_file(&home, std::path::Path::new(path))
             }) {
                 eprintln!(
-                    "agit: the hook names no Gemini CLI session transcript; nothing captured"
+                    "sqln: the hook names no Gemini CLI session transcript; nothing captured"
                 );
                 return None;
             }
@@ -492,7 +492,7 @@ fn event_from(runtime: Option<&str>, buf: &str) -> Option<Event> {
         // Pi's extension names the session file; one that is not a Pi session file in Pi's
         // sessions folder is not read.
         Some("pi") if !names_pi_session(&event) => {
-            eprintln!("agit: the extension names no Pi session file; nothing captured");
+            eprintln!("sqln: the extension names no Pi session file; nothing captured");
             return None;
         }
         _ => {}
@@ -500,7 +500,7 @@ fn event_from(runtime: Option<&str>, buf: &str) -> Option<Event> {
     Some(event)
 }
 
-/// Whether `event` names a Pi session file agit may read.
+/// Whether `event` names a Pi session file sqln may read.
 fn names_pi_session(event: &Event) -> bool {
     event
         .transcript_path
@@ -527,8 +527,8 @@ fn runtime_of(explicit: Option<&str>, transcript_path: Option<&str>) -> &'static
     }
 }
 
-/// Whether the hook comes from a side conversation, which agit neither records, announces, nor
-/// captures. Codex alone decides when such a conversation closes or expires, and a record agit
+/// Whether the hook comes from a side conversation, which sqln neither records, announces, nor
+/// captures. Codex alone decides when such a conversation closes or expires, and a record sqln
 /// kept would outlive it.
 fn side_conversation(runtime: &str, ev: &Event) -> bool {
     runtime == "codex"
@@ -577,7 +577,7 @@ fn session_origin(ev: &Event) -> Option<String> {
 /// not claiming when it should / not clearing a stale environment when it should).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
-    /// Claim this session id with the branch `AGIT_SESSION` names.
+    /// Claim this session id with the branch `SQLN_SESSION` names.
     Claim,
     /// Record existence only (link-only); the binding is left for the user to give explicitly.
     Register,
@@ -585,7 +585,7 @@ pub enum Decision {
     Nothing,
 }
 
-/// * `env_session`: whether `AGIT_SESSION` is present (only a session we started has it).
+/// * `env_session`: whether `SQLN_SESSION` is present (only a session we started has it).
 /// * `known`: whether the store already holds a link for this session id.
 /// * `bound`: whether that existing link already has a binding (agent + branch).
 pub fn decide(source: Source, env_session: bool, known: bool, bound: bool) -> Decision {
@@ -594,9 +594,9 @@ pub fn decide(source: Source, env_session: bool, known: bool, bound: bool) -> De
         // the compact boundary is handled by the VIEW logic at settlement, which already knows it.
         Source::Compact => Decision::Nothing,
 
-        // The session we just started: `AGIT_SESSION` names exactly it, so claim it.
+        // The session we just started: `SQLN_SESSION` names exactly it, so claim it.
         //
-        // **Claim only on startup.** On resume, `AGIT_SESSION` names the session current at
+        // **Claim only on startup.** On resume, `SQLN_SESSION` names the session current at
         // launch, while the id in the payload is the **other** session the user just switched to —
         // claiming from it binds two sessions to the same branch.
         Source::Startup if env_session && !bound => Decision::Claim,
@@ -615,7 +615,7 @@ pub fn decide(source: Source, env_session: bool, known: bool, bound: bool) -> De
     }
 }
 
-/// Whether this session is any of agit's business.
+/// Whether this session is any of sqln's business.
 ///
 /// A bound directory or injected identity permits registration of a new session. Ingest also
 /// checks the exact link for an already adopted session, regardless of its current directory.
@@ -740,7 +740,7 @@ fn terminal_lease(
 }
 
 /// A terminal that loaded a conversation the daemon runs headless takes it over at the headless
-/// turn boundary; this hook announces it whether or not the AgentGit plugin runs there. Returns
+/// turn boundary; this hook announces it whether or not the Sqlana plugin runs there. Returns
 /// the line the terminal shows while its own input must wait.
 fn announce_terminal(rt: &str, ev: &Event) -> Option<String> {
     #[cfg(unix)]
@@ -761,17 +761,17 @@ fn announce_terminal(rt: &str, ev: &Event) -> Option<String> {
     }
 }
 
-/// Claude Code's own title for a session that an earlier agit renamed with a placeholder: a name
+/// Claude Code's own title for a session that an earlier sqln renamed with a placeholder: a name
 /// chosen before the placeholder, the title Claude Code generated, its summary, or else the label
 /// Claude Code lists an untitled session by. Hook input names the current title, so any other
-/// title is left alone, whether or not agit manages the session now.
+/// title is left alone, whether or not sqln manages the session now.
 fn restored_title(rt: &str, ev: &Event) -> Option<String> {
     if rt != "claude-code"
         || !matches!(ev.source, Source::Startup | Source::Resume | Source::Fork)
         || !ev
             .session_title
             .as_deref()
-            .is_some_and(crate::adapter::native_title::agit_placeholder)
+            .is_some_and(crate::adapter::native_title::sqln_placeholder)
     {
         return None;
     }
@@ -804,16 +804,16 @@ fn codex_continues(transcript: Option<&str>) -> Option<String> {
         .flatten()
 }
 
-/// The claim id an agit launch passes along, if any.
+/// The claim id an sqln launch passes along, if any.
 fn launch_env() -> Option<String> {
     std::env::var(link::launch::ENV)
         .ok()
         .filter(|value| !value.is_empty())
 }
 
-/// Whether a Codex session carries agit's launch variables without holding a branch of its own.
+/// Whether a Codex session carries sqln's launch variables without holding a branch of its own.
 /// Codex runs every session's hooks in one shared process, which keeps the variables of whichever
-/// agit launch started it, so they say nothing about this session.
+/// sqln launch started it, so they say nothing about this session.
 fn foreign_launch_env(rt: &str, store: Option<&Store>, session_id: &str) -> bool {
     rt == "codex"
         && !crate::rc::harness::settlement_is_delegated()
@@ -827,7 +827,7 @@ fn foreign_launch_env(rt: &str, store: Option<&Store>, session_id: &str) -> bool
         })
 }
 
-/// Takes the sections earlier versions of agit wrote out of the Claude Code memory index of the
+/// Takes the sections earlier versions of sqln wrote out of the Claude Code memory index of the
 /// conversation's folder ([`super::memory::take_out_sections`]), at a session start and after
 /// each turn. The conversation running the hook can still send a section its index held when it
 /// started; the cleaning keeps it from the next conversation started in the folder.
@@ -853,15 +853,15 @@ fn session_start(rt: &'static str, ev: &Event) -> Option<serde_json::Value> {
     let dir = ev.cwd.as_deref().map(std::path::Path::new);
     let origin = session_origin(ev);
     let origin = origin.as_deref().map(std::path::Path::new);
-    // A branch an unconfirmed Codex link names is held from the first time agit sees it, so the
+    // A branch an unconfirmed Codex link names is held from the first time sqln sees it, so the
     // hold outlives the link whatever becomes of it.
     if rt == "codex"
         && let Some(store) = Store::open().ok().flatten()
     {
         let _ = link::launch::record_holds(&store);
     }
-    // A fresh Codex session that an agit launch made a claim for takes it below. Any other one
-    // carrying the launch's variables isn't that launch's: agit records nothing for it here, and
+    // A fresh Codex session that an sqln launch made a claim for takes it below. Any other one
+    // carrying the launch's variables isn't that launch's: sqln records nothing for it here, and
     // says so to the person.
     // A launch's claim is for the session it starts, begun as the launch begins it: a fresh
     // `codex` can't take what a `codex resume` launch made, nor the other way round.
@@ -911,7 +911,7 @@ fn session_start(rt: &'static str, ev: &Event) -> Option<serde_json::Value> {
     let bound = origin
         .map(|d| workspace::read(d).is_some() || super::project::registration_scope(d))
         .unwrap_or(false);
-    // Codex running this conversation's hook is what `agit on` waits for before anything else
+    // Codex running this conversation's hook is what `sqln on` waits for before anything else
     // saves it.
     if rt == "codex" && bound {
         super::project::codex_hooks_seen(&ev.session_id);
@@ -971,7 +971,7 @@ fn session_start(rt: &'static str, ev: &Event) -> Option<serde_json::Value> {
                 && super::context::slug_of_link(link).as_deref() == Some(slug.as_str())
         })
     {
-        // That launch's claim still fits this very session: it is the one agit started.
+        // That launch's claim still fits this very session: it is the one sqln started.
         own_launch = match (origin, start) {
             (Some(origin), Some(start)) => link::launch::open(
                 &store,
@@ -1034,7 +1034,7 @@ fn session_start(rt: &'static str, ev: &Event) -> Option<serde_json::Value> {
             if lk.cwd.is_none() {
                 lk.cwd = ev.cwd.clone();
             }
-            // The agent name and the namespace are recorded apart: the slug in `AGIT_SESSION` is
+            // The agent name and the namespace are recorded apart: the slug in `SQLN_SESSION` is
             // complete, and splitting it keeps later Stop settlements and SessionStarts from
             // filling an organization's repo in as the signed-in account's.
             match super::parse_slug(&repo) {
@@ -1066,7 +1066,7 @@ fn session_start(rt: &'static str, ev: &Event) -> Option<serde_json::Value> {
         let _ = super::project::catch_up(dir);
     }
     // Only this session's complete claim may propagate. An incomplete claim clears any
-    // inherited AGIT_SESSION instead of making the next command inherit another identity.
+    // inherited SQLN_SESSION instead of making the next command inherit another identity.
     write_session_env(rt, &ev.session_id, env_value.as_deref());
     if ev.source != Source::Compact
         && let Some(origin) = origin
@@ -1074,7 +1074,7 @@ fn session_start(rt: &'static str, ev: &Event) -> Option<serde_json::Value> {
     {
         let _ = super::project::record_memory_start(rt, &ev.session_id, origin);
     }
-    // The team memory reaches a Codex session agit itself started for this branch, as context
+    // The team memory reaches a Codex session sqln itself started for this branch, as context
     // Codex gives the model as a developer message; any other session (a codex the person
     // started, one under another launch's variables) gets none.
     let memory = env_session
@@ -1160,7 +1160,7 @@ fn held_notice(held: &super::project::HeldEarlier, session: &str) -> String {
     let folder = crate::ui::tilde(&held.folder);
     let since = match &held.worktree {
         Some(worktree) => format!(
-            "started in {} before agit covered it as a git worktree of {folder}",
+            "started in {} before sqln covered it as a git worktree of {folder}",
             crate::ui::tilde(worktree)
         ),
         None => format!("is from before {folder} was on"),
@@ -1175,7 +1175,7 @@ fn held_notice(held: &super::project::HeldEarlier, session: &str) -> String {
         destination.push_str(&format!(" ({audience})"));
     }
     format!(
-        "agit: this conversation {since}, so it is not uploaded. To upload it to {destination}: ask your agent to run `agit save`, or run `agit save {}` in {folder}.",
+        "sqln: this conversation {since}, so it is not uploaded. To upload it to {destination}: ask your agent to run `sqln save`, or run `sqln save {}` in {folder}.",
         session.chars().take(8).collect::<String>()
     )
 }
@@ -1210,7 +1210,7 @@ fn superseded_line(runtime: &str, session: &str) -> Option<String> {
         .collect::<String>();
     let target = format!("{}/{}@{}", link.owner?, link.agent?, link.branch?);
     Some(format!(
-        "agit: this conversation continues as another session ({successor}), so its turns here stay on this computer and aren't uploaded. To continue {target}: `agit resume {target}`."
+        "sqln: this conversation continues as another session ({successor}), so its turns here stay on this computer and aren't uploaded. To continue {target}: `sqln resume {target}`."
     ))
 }
 
@@ -1234,15 +1234,15 @@ fn upload_line(
                 |folder| format!("the folder it ran in, {},", crate::ui::tilde(folder)),
             );
             format!(
-                "agit: the turns of this conversation are saved on this computer and not uploaded: {}.",
+                "sqln: the turns of this conversation are saved on this computer and not uploaded: {}.",
                 said.replacen("the folder it ran in", &folder, 1)
             )
         }
         Undone::Failed(_) | Undone::GaveUp(_) => {
-            format!("agit: the last automatic upload to {repository} failed: {said}.")
+            format!("sqln: the last automatic upload to {repository} failed: {said}.")
         }
         Undone::Retrying(..) | Undone::Ended | Undone::Unrecorded => {
-            format!("agit: the last automatic upload to {repository} didn't go through: {said}.")
+            format!("sqln: the last automatic upload to {repository} didn't go through: {said}.")
         }
     }
 }
@@ -1251,7 +1251,7 @@ fn upload_line(
 const UPLOAD_VISIBILITY_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// The person learns that a conversation is uploaded every time it starts: fresh, cleared, forked
-/// (a fork is a new conversation the project uploads on its own) or resumed, `agit resume`
+/// (a fork is a new conversation the project uploads on its own) or resumed, `sqln resume`
 /// included. Nothing else tells them, and the agent is told nothing. Both runtimes show a hook's
 /// `systemMessage` to the person rather than to the agent.
 fn announces_upload(runtime: &str, source: Source) -> bool {
@@ -1274,7 +1274,7 @@ fn upload_notice(upload: &super::project::AutomaticUpload) -> String {
     );
     let repository = &upload.repository;
     // Where turns upload by themselves, the line says who reads them, or how to find out. Where
-    // `agit push` publishes them, that push names the visibility before anything goes up, so the
+    // `sqln push` publishes them, that push names the visibility before anything goes up, so the
     // line says nothing when the Hub didn't.
     let audience = readers
         .clone()
@@ -1292,7 +1292,7 @@ fn upload_notice(upload: &super::project::AutomaticUpload) -> String {
     };
     // A folder held for anything but its automatic upload being off, which the lines below
     // name, uploads nothing, whatever the sign-in: the notice says what holds it and, where
-    // `agit on` can end it, that. A hold for sign-in when the saved sign-in still reads as current
+    // `sqln on` can end it, that. A hold for sign-in when the saved sign-in still reads as current
     // is said by its reason, as the line below would promise an upload. Under another account
     // the project saves nothing either, so that notice doesn't say the conversation is saved.
     if let Some(held) = upload.held.as_ref().filter(|held| {
@@ -1300,14 +1300,14 @@ fn upload_notice(upload: &super::project::AutomaticUpload) -> String {
     }) {
         return match held.code {
             "public_needs_consent" => format!(
-                "agit: this conversation is saved on this computer; {repository} is public, and automatic upload into it waits until you switch it on: `agit on`{because}."
+                "sqln: this conversation is saved on this computer; {repository} is public, and automatic upload into it waits until you switch it on: `sqln on`{because}."
             ),
             "other_account" => format!(
-                "agit: this conversation isn't saved or uploaded for {repository}, because {}{because}.",
+                "sqln: this conversation isn't saved or uploaded for {repository}, because {}{because}.",
                 held_reason(held.code, repository)
             ),
             _ => format!(
-                "agit: this conversation is saved on this computer, and it isn't uploaded because {}{because}.",
+                "sqln: this conversation is saved on this computer, and it isn't uploaded because {}{because}.",
                 held_reason(held.code, repository)
             ),
         };
@@ -1317,22 +1317,22 @@ fn upload_notice(upload: &super::project::AutomaticUpload) -> String {
     // up at a turn's end, so the notice names the push that publishes instead.
     match (upload.sign_in, upload.upload_off) {
         (SignIn::Current, false) => format!(
-            "agit: this conversation is uploaded to {repository} ({audience}) at the end of each turn{because}. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: this conversation is uploaded to {repository} ({audience}) at the end of each turn{because}. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         ),
         (SignIn::Current, true) => format!(
-            "agit: this conversation is saved on this computer for {repository} at the end of each turn{because}. Automatic upload is off for it here, so nothing goes up by itself: `agit push {repository}` publishes it{push_audience}. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: this conversation is saved on this computer for {repository} at the end of each turn{because}. Automatic upload is off for it here, so nothing goes up by itself: `sqln push {repository}` publishes it{push_audience}. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         ),
         (SignIn::Expired, false) => format!(
-            "agit: signed out. This conversation is still saved on this computer; after `agit login` its turns upload to {repository} ({audience}) as before{because}. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: signed out. This conversation is still saved on this computer; after `sqln login` its turns upload to {repository} ({audience}) as before{because}. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         ),
         (SignIn::Expired, true) => format!(
-            "agit: signed out. This conversation is still saved on this computer for {repository}{because}. Automatic upload is off for it here: after `agit login`, `agit push {repository}` publishes it{push_audience}. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: signed out. This conversation is still saved on this computer for {repository}{because}. Automatic upload is off for it here: after `sqln login`, `sqln push {repository}` publishes it{push_audience}. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         ),
         (SignIn::Absent, false) => format!(
-            "agit: not signed in, so this conversation is not saved for {repository} yet; after `agit login`, the next turn saves this whole conversation, earlier turns included, and uploads it to {repository} ({audience}){because}. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: not signed in, so this conversation is not saved for {repository} yet; after `sqln login`, the next turn saves this whole conversation, earlier turns included, and uploads it to {repository} ({audience}){because}. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         ),
         (SignIn::Absent, true) => format!(
-            "agit: not signed in, so this conversation is not saved for {repository} yet; after `agit login`, the next turn saves this whole conversation on this computer, earlier turns included{because}. Automatic upload is off for it here, so `agit push {repository}` then publishes it{push_audience}. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: not signed in, so this conversation is not saved for {repository} yet; after `sqln login`, the next turn saves this whole conversation on this computer, earlier turns included{because}. Automatic upload is off for it here, so `sqln push {repository}` then publishes it{push_audience}. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         ),
     }
 }
@@ -1344,20 +1344,20 @@ fn upload_notice(upload: &super::project::AutomaticUpload) -> String {
 fn held_reason(code: &str, repository: &str) -> String {
     match code {
         "other_account" => {
-            "agit is signed in as another account than the one this folder uploads as".to_owned()
+            "sqln is signed in as another account than the one this folder uploads as".to_owned()
         }
-        "signed_out" => "agit isn't signed in as the account this folder uploads as".to_owned(),
+        "signed_out" => "sqln isn't signed in as the account this folder uploads as".to_owned(),
         "no_write_access" => format!("{repository} doesn't let this folder's account upload to it"),
-        _ => "its uploads are held; `agit status` says why".to_owned(),
+        _ => "its uploads are held; `sqln status` says why".to_owned(),
     }
 }
 
 /// The line for a conversation that starts in a folder set up for a repository but not saving
 /// conversations by itself, said once per folder as [`super::project::unsaved_folder_line`] says
-/// its own: not when agit saves it another way (it records into a branch), not in a folder the
+/// its own: not when sqln saves it another way (it records into a branch), not in a folder the
 /// person declined turning on or that was already told, and nowhere once `notice.unsaved` is
 /// false. A folder that was turned off says nothing: the person said no there, and the overview
-/// still says it is off. Only saving to AgentGit is missing; the runtime keeps its own transcript.
+/// still says it is off. Only saving to Sqlana is missing; the runtime keeps its own transcript.
 fn not_saved_notice(runtime: &str, session: &str, origin: &std::path::Path) -> Option<String> {
     if super::config::get("notice.unsaved").as_deref() == Some("false") {
         return None;
@@ -1382,7 +1382,7 @@ fn not_saved_notice(runtime: &str, session: &str, origin: &std::path::Path) -> O
         return None;
     }
     Some(format!(
-        "agit: this conversation isn't being saved to {repository}: this folder is set up for it but doesn't save by itself. To save it, run `agit save` (or ask your agent to); `agit on` saves this folder's conversations from then on. Said once per folder; `agit config notice.unsaved false` stops it everywhere."
+        "sqln: this conversation isn't being saved to {repository}: this folder is set up for it but doesn't save by itself. To save it, run `sqln save` (or ask your agent to); `sqln on` saves this folder's conversations from then on. Said once per folder; `sqln config notice.unsaved false` stops it everywhere."
     ))
 }
 
@@ -1407,13 +1407,13 @@ fn write_session_env(runtime: &str, session_id: &str, value: Option<&str>) {
     // mechanism exists to prevent, only running the other way.
     //
     // A mismatch must not write another session's identity into this file. Ordinary commands
-    // reject a known stale AGIT_SESSION and require an explicit target to continue.
+    // reject a known stale SQLN_SESSION and require an explicit target to continue.
     if !env_file_belongs_to(&path, session_id) {
         return;
     }
     let mut line = match value {
-        Some(v) => format!("export AGIT_SESSION={}\n", sh_quote(v)),
-        None => "unset AGIT_SESSION\n".to_string(),
+        Some(v) => format!("export SQLN_SESSION={}\n", sh_quote(v)),
+        None => "unset SQLN_SESSION\n".to_string(),
     };
     // The conversation this file belongs to, for the front door's "this conversation": unlike the
     // runtime's own variable it is rewritten when the person clears or switches the session.
@@ -1489,10 +1489,10 @@ fn settle(runtime: Option<&str>, await_reply: bool) -> CmdResult {
 }
 
 /// Where the time of a runtime's last Stop hook is kept. A runtime that asks the person to trust
-/// hooks first (Codex) runs none until they do, and nothing else tells AgentGit so.
+/// hooks first (Codex) runs none until they do, and nothing else tells Sqlana so.
 pub(crate) fn stop_seen_path(runtime: &str) -> Option<std::path::PathBuf> {
     Some(
-        crate::infra::config::agit_home()
+        crate::infra::config::sqln_home()
             .ok()?
             .join("hooks-seen")
             .join(format!("{runtime}-stop")),
@@ -1548,7 +1548,7 @@ fn settle_inner(runtime: Option<&str>, await_reply: bool) -> crate::Result<()> {
         && matches!(std::path::Path::new(&recorded).try_exists(), Ok(false))
     {
         eprintln!(
-            "agit: agy still lists the original folder for this conversation. Enabling the new folder does not move its recording. To record a new conversation here, start it in the enabled folder."
+            "sqln: agy still lists the original folder for this conversation. Enabling the new folder does not move its recording. To record a new conversation here, start it in the enabled folder."
         );
     }
     // Claude Code shows a Stop hook's `systemMessage` to the person and does not continue the
@@ -1565,7 +1565,7 @@ fn settle_inner(runtime: Option<&str>, await_reply: bool) -> crate::Result<()> {
                 .flatten()
                 .and_then(|store| link::get(&store, rt, &ev.session_id))
                 .and_then(|lk| super::commit::signed_out(&lk))
-                .map(|line| format!("agit: {line}"))
+                .map(|line| format!("sqln: {line}"))
         })
         .flatten();
     let failure = match (failure, signed_out) {
@@ -1595,7 +1595,7 @@ fn settle_inner(runtime: Option<&str>, await_reply: bool) -> crate::Result<()> {
         .flatten();
     // A Codex turn settles here, as the turn ends: whatever keeps it from being saved is told to
     // the person now, in the turn it concerns, beside the one-time line about a branch an older
-    // agit linked it to.
+    // sqln linked it to.
     if failure.is_none() && rt == "codex" {
         let older = (!await_reply).then(|| older_line(&ev.session_id)).flatten();
         let settled = crate::ui::with_info_on_stderr(true, || {
@@ -1606,7 +1606,7 @@ fn settle_inner(runtime: Option<&str>, await_reply: bool) -> crate::Result<()> {
             .as_ref()
             .err()
             .filter(|error| !super::commit::archive::is_failure(error))
-            .map(|error| format!("agit: {error:#}"));
+            .map(|error| format!("sqln: {error:#}"));
         let lines: Vec<String> = [superseded, older, refused, unsaved]
             .into_iter()
             .flatten()
@@ -1624,7 +1624,7 @@ fn settle_inner(runtime: Option<&str>, await_reply: bool) -> crate::Result<()> {
         .flatten()
         .collect();
     let failure = (!lines.is_empty()).then(|| lines.join("\n"));
-    // A host that discards what agit prints keeps nobody informed: how its turn's settlement went
+    // A host that discards what sqln prints keeps nobody informed: how its turn's settlement went
     // is kept on this computer instead, and a failure is told by the one line its extension
     // shows, when it shows one.
     let unseen = (!await_reply && super::settle_failures::output_discarded(rt))
@@ -1678,7 +1678,7 @@ fn settle_inner(runtime: Option<&str>, await_reply: bool) -> crate::Result<()> {
 
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "automatic saving needs local storage preparation; this Stop was not queued; run `agit config --list` to prepare it, then `agit save` to save this turn"
+    "automatic saving needs local storage preparation; this Stop was not queued; run `sqln config --list` to prepare it, then `sqln save` to save this turn"
 )]
 struct StopPreparationRequired;
 
@@ -1776,10 +1776,10 @@ fn capture_recovery_line(
                 || error.is::<super::stop_requests::WorkerUnavailable>()
                 || error.is::<super::stop_requests::AdmissionFailed>()
         })
-        .map(|error| format!("agit: {error}"))
+        .map(|error| format!("sqln: {error}"))
 }
 
-/// The line a Codex conversation an older agit linked to a held branch is told, the first time
+/// The line a Codex conversation an older sqln linked to a held branch is told, the first time
 /// one of its turns ends after the hold.
 fn older_line(session_id: &str) -> Option<String> {
     let store = Store::open().ok().flatten()?;
@@ -1790,7 +1790,7 @@ fn older_line(session_id: &str) -> Option<String> {
     }
     let slug = super::context::slug_of_link(&lk)?;
     let hold = link::launch::held(&store, &slug, lk.branch.as_deref()?)?;
-    let told = crate::infra::config::agit_home()
+    let told = crate::infra::config::sqln_home()
         .ok()?
         .join("hooks-seen")
         .join(format!("codex-older-{session_id}"));
@@ -1897,7 +1897,7 @@ fn settle_event(
     if code? != crate::ExitCode::Ok && !archive {
         return Err(super::settle_failures::NotSaved(
             said.first()
-                .map_or("`agit status` shows why", String::as_str)
+                .map_or("`sqln status` shows why", String::as_str)
                 .to_owned(),
         )
         .into());
@@ -2016,7 +2016,7 @@ fn search_record(transcript: &std::path::Path, record: &[u8], from: u64) -> (boo
     }
 }
 
-/// Whether a Stop could settle or capture this session. A session that is none of agit's
+/// Whether a Stop could settle or capture this session. A session that is none of sqln's
 /// business starts no waiting process.
 fn concerns_settlement(store: &Store, runtime: &str, ev: &Event) -> bool {
     link::get(store, runtime, &ev.session_id).is_some()
@@ -2025,9 +2025,9 @@ fn concerns_settlement(store: &Store, runtime: &str, ev: &Event) -> bool {
             .is_some_and(|origin| super::project::registration_scope(&origin))
 }
 
-/// Hands the Stop to a detached `agit hooks settle --await-reply` that holds no pipe of the
+/// Hands the Stop to a detached `sqln hooks settle --await-reply` that holds no pipe of the
 /// runtime, so the turn ends at once and the settlement outlives a runtime that exits. For a
-/// runtime agit launched, the settlement of `conversation` (runtime and session) is marked first,
+/// runtime sqln launched, the settlement of `conversation` (runtime and session) is marked first,
 /// so the end of that runtime can tell the turn is still being saved.
 fn spawn_awaiting_settlement(
     runtime: Option<&str>,
@@ -2090,15 +2090,15 @@ mod tests {
         let line = |undone| super::upload_line("alice/app", "work", None, undone);
         assert_eq!(
             line(Undone::Failed(class)),
-            "agit: the last automatic upload to alice/app failed: this conversation also continued on another computer, so the Hub has turns this computer doesn't, and this computer has nothing new to upload; `agit push alice/app@work` shows how to go on."
+            "sqln: the last automatic upload to alice/app failed: this conversation also continued on another computer, so the Hub has turns this computer doesn't, and this computer has nothing new to upload; `sqln push alice/app@work` shows how to go on."
         );
         assert_eq!(
             line(Undone::Failed(UploadFailure::Other)),
-            "agit: the last automatic upload to alice/app failed: it could not be completed on this computer; `agit status` shows why, and `agit push alice/app@work --dry-run` checks it without sending anything."
+            "sqln: the last automatic upload to alice/app failed: it could not be completed on this computer; `sqln status` shows why, and `sqln push alice/app@work --dry-run` checks it without sending anything."
         );
     }
 
-    /// Once the runtime has exited, a bare `agit push` has no session to act on, so every turn-end
+    /// Once the runtime has exited, a bare `sqln push` has no session to act on, so every turn-end
     /// line that sends the person to a push names its target in full. A folder that doesn't upload
     /// the conversation by itself failed at nothing: its line leads with what happened and names
     /// the folder and the push that uploads it. Whatever the push said is never in these lines:
@@ -2110,7 +2110,7 @@ mod tests {
         use crate::commands::push::FOLDER_KEEPS_IT;
 
         let refused = format!(
-            "`alice/app@work` {FOLDER_KEEPS_IT}; `agit push alice/app@work` uploads it if you want it there"
+            "`alice/app@work` {FOLDER_KEEPS_IT}; `sqln push alice/app@work` uploads it if you want it there"
         );
         assert_eq!(
             UploadFailure::reported(Some(1), &refused),
@@ -2123,7 +2123,7 @@ mod tests {
                 Some(std::path::Path::new("/w/parley")),
                 Undone::Failed(UploadFailure::FolderOff)
             ),
-            "agit: the turns of this conversation are saved on this computer and not uploaded: the folder it ran in, /w/parley, doesn't upload it by itself; `agit push alice/app@work` uploads it if you want it there."
+            "sqln: the turns of this conversation are saved on this computer and not uploaded: the folder it ran in, /w/parley, doesn't upload it by itself; `sqln push alice/app@work` uploads it if you want it there."
         );
         let diverged = super::upload_line(
             "alice/app",
@@ -2132,7 +2132,7 @@ mod tests {
             Undone::Failed(UploadFailure::Diverged),
         );
         assert!(
-            diverged.contains("`agit push alice/app@work --keep-both` keeps both, and `agit push alice/app@work` shows how to merge them instead"),
+            diverged.contains("`sqln push alice/app@work --keep-both` keeps both, and `sqln push alice/app@work` shows how to merge them instead"),
             "{diverged}"
         );
         for class in [
@@ -2141,7 +2141,7 @@ mod tests {
             UploadFailure::Withheld,
         ] {
             let said = super::upload_line("alice/app", "work", None, Undone::Failed(class));
-            assert!(said.contains("`agit push alice/app@work`"), "{said}");
+            assert!(said.contains("`sqln push alice/app@work`"), "{said}");
         }
     }
 
@@ -2153,7 +2153,7 @@ mod tests {
     fn a_restored_title_always_names_its_hook_event() {
         for response in [
             None,
-            Some(serde_json::json!({"systemMessage": "agit: this conversation is from before"})),
+            Some(serde_json::json!({"systemMessage": "sqln: this conversation is from before"})),
             Some(serde_json::json!({"hookSpecificOutput": {"hookEventName": "SessionStart"}})),
         ] {
             let said = response.clone();
@@ -2205,14 +2205,14 @@ mod tests {
     #[test]
     fn every_installed_form_parses() {
         for argv in [
-            vec!["agit", "hooks", "ingest"],
-            vec!["agit", "hooks", "settle"],
-            vec!["agit", "hooks"],
-            vec!["agit", "hooks", "ingest", "--runtime", "codex"],
-            vec!["agit", "hooks", "settle", "--runtime", "codex"],
+            vec!["sqln", "hooks", "ingest"],
+            vec!["sqln", "hooks", "settle"],
+            vec!["sqln", "hooks"],
+            vec!["sqln", "hooks", "ingest", "--runtime", "codex"],
+            vec!["sqln", "hooks", "settle", "--runtime", "codex"],
             // An explicit session argument and the hook payload use the same relay entry point.
             vec![
-                "agit",
+                "sqln",
                 "hooks",
                 "relay",
                 "--session",
@@ -2223,7 +2223,7 @@ mod tests {
                 .unwrap_or_else(|e| panic!("`{}` must parse: {e}", argv.join(" ")));
         }
         // An unknown action is rejected outright, never silently taken as ingest.
-        assert!(crate::commands::Cli::try_parse_from(["agit", "hooks", "nope"]).is_err());
+        assert!(crate::commands::Cli::try_parse_from(["sqln", "hooks", "nope"]).is_err());
     }
 
     /// A session in an unbound directory that we did not start — not one byte is written.
@@ -2234,7 +2234,7 @@ mod tests {
     #[test]
     fn a_session_that_is_none_of_our_business_is_not_recorded() {
         assert!(!super::concerns_us(false, false));
-        // A bound directory: the user does agit work here.
+        // A bound directory: the user does sqln work here.
         assert!(super::concerns_us(true, false));
         // A session we started ourselves, even in a directory that was never bound.
         assert!(super::concerns_us(false, true));
@@ -2415,7 +2415,7 @@ mod tests {
 
     /// Claiming happens only on startup.
     ///
-    /// On `/resume`, `AGIT_SESSION` names the session current **at launch**, while the id in the
+    /// On `/resume`, `SQLN_SESSION` names the session current **at launch**, while the id in the
     /// payload is the other session the user just switched to. Claiming here binds two sessions to
     /// the same branch — the data corruption this pins against.
     #[test]
@@ -2429,14 +2429,14 @@ mod tests {
             assert_eq!(
                 decide(s, true, false, false),
                 Decision::Register,
-                "{s:?}: AGIT_SESSION names another session, so only register"
+                "{s:?}: SQLN_SESSION names another session, so only register"
             );
         }
     }
 
     /// A session that already has a binding is untouched, whatever the source.
     ///
-    /// Both the fast and the slow path of `agit resume` write agent/branch into the link **before**
+    /// Both the fast and the slow path of `sqln resume` write agent/branch into the link **before**
     /// launch, and SessionStart arrives right behind them with `source=resume`; overwriting here
     /// loses the materialization baseline the slow path has just recorded.
     #[test]
@@ -2466,7 +2466,7 @@ mod tests {
         );
     }
 
-    /// A foreign session (no `AGIT_SESSION`) is registered once and not written again.
+    /// A foreign session (no `SQLN_SESSION`) is registered once and not written again.
     #[test]
     fn a_foreign_session_is_registered_once() {
         assert_eq!(
@@ -2492,11 +2492,11 @@ mod tests {
         assert_eq!(super::runtime_of(None, None), "claude-code");
     }
 
-    /// A session an earlier agit renamed gets Claude Code's own title back, or the label Claude
+    /// A session an earlier sqln renamed gets Claude Code's own title back, or the label Claude
     /// Code lists it by when it never had one, and only that session: a title the user chose is
     /// never replaced, and Codex is never sent a title.
     #[test]
-    fn only_an_agit_placeholder_gives_way_to_claude_codes_own_title() {
+    fn only_an_sqln_placeholder_gives_way_to_claude_codes_own_title() {
         let dir = tempfile::tempdir().unwrap();
         let transcript = dir.path().join("SID.jsonl");
         let event = |runtime_title: &str, source: &str| {
@@ -2515,7 +2515,7 @@ mod tests {
             &transcript,
             [
                 serde_json::json!({"type":"ai-title","aiTitle":"Fix the login page"}),
-                serde_json::json!({"type":"custom-title","customTitle":"agit alice/app@work"}),
+                serde_json::json!({"type":"custom-title","customTitle":"sqln alice/app@work"}),
             ]
             .map(|record| format!("{record}\n"))
             .concat(),
@@ -2523,18 +2523,18 @@ mod tests {
         .unwrap();
         for source in ["startup", "resume", "fork"] {
             assert_eq!(
-                super::restored_title("claude-code", &event("agit alice/app@work", source))
+                super::restored_title("claude-code", &event("sqln alice/app@work", source))
                     .as_deref(),
                 Some("Fix the login page"),
                 "{source}"
             );
         }
         assert!(super::restored_title("claude-code", &event("Login page", "resume")).is_none());
-        assert!(super::restored_title("codex", &event("agit: unnamed", "resume")).is_none());
+        assert!(super::restored_title("codex", &event("sqln: unnamed", "resume")).is_none());
         std::fs::write(
             &transcript,
             [
-                serde_json::json!({"type":"custom-title","customTitle":"agit: unnamed"}),
+                serde_json::json!({"type":"custom-title","customTitle":"sqln: unnamed"}),
                 serde_json::json!({"type":"user","message":{"content":"Add a dark mode"}}),
             ]
             .map(|record| format!("{record}\n"))
@@ -2542,7 +2542,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            super::restored_title("claude-code", &event("agit: unnamed", "resume")).as_deref(),
+            super::restored_title("claude-code", &event("sqln: unnamed", "resume")).as_deref(),
             Some("Add a dark mode")
         );
     }
@@ -2553,7 +2553,7 @@ mod tests {
     /// message gets none. The line names who can see the repository without guessing, every
     /// member of the organization when its base permission reads, and a stop the person can take
     /// without having told the agent anything.
-    /// Signed out, it says that nothing is uploaded now and what `agit login` will then upload and
+    /// Signed out, it says that nothing is uploaded now and what `sqln login` will then upload and
     /// to whom; a notice that still promised an upload would hide the stop, and one that left out
     /// the login would let the held turns reach their audience by surprise. A folder whose uploads
     /// are held for another reason than its automatic upload being off (a public repository not
@@ -2583,11 +2583,11 @@ mod tests {
         };
         assert_eq!(
             signed(SignIn::Expired, Some("public")),
-            "agit: signed out. This conversation is still saved on this computer; after `agit login` its turns upload to acme/widget (public: anyone can read it) as before. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: signed out. This conversation is still saved on this computer; after `sqln login` its turns upload to acme/widget (public: anyone can read it) as before. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         );
         assert_eq!(
             signed(SignIn::Absent, Some("private")),
-            "agit: not signed in, so this conversation is not saved for acme/widget yet; after `agit login`, the next turn saves this whole conversation, earlier turns included, and uploads it to acme/widget (private to acme: its owners and the people granted access can read it). Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: not signed in, so this conversation is not saved for acme/widget yet; after `sqln login`, the next turn saves this whole conversation, earlier turns included, and uploads it to acme/widget (private to acme: its owners and the people granted access can read it). Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         );
         let notice_reading = |visibility: Option<&str>, org: Option<bool>, members_read| {
             super::upload_notice(&crate::commands::project::AutomaticUpload {
@@ -2609,7 +2609,7 @@ mod tests {
         );
         assert_eq!(
             notice_reading(Some("private"), Some(true), Some(false)),
-            "agit: this conversation is uploaded to acme/widget (private to acme: its owners and the people granted access can read it) at the end of each turn. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: this conversation is uploaded to acme/widget (private to acme: its owners and the people granted access can read it) at the end of each turn. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         );
         assert!(
             notice(Some("private"), Some(false))
@@ -2629,7 +2629,7 @@ mod tests {
         assert!(notice(Some("public"), Some(true)).contains("(public: anyone can read it)"));
         // Without the Hub's answer, a line about turns that upload by themselves says how to find
         // out who reads them.
-        assert!(notice(None, None).contains("(`agit repo info acme/widget` shows its visibility)"));
+        assert!(notice(None, None).contains("(`sqln repo info acme/widget` shows its visibility)"));
         // A conversation in a git worktree that an on folder covers is told which folder's
         // setting uploads it.
         let through = super::upload_notice(&crate::commands::project::AutomaticUpload {
@@ -2669,18 +2669,18 @@ mod tests {
         // Each hold's own text names the account and the Hub; the start line, which can be
         // published with the conversation, says the hold by its class alone.
         let denied = "acme/widget doesn't let ada upload to it on https://hub.example";
-        let elsewhere = "this folder uploads as ada on https://hub.example, and agit is signed in as another account";
+        let elsewhere = "this folder uploads as ada on https://hub.example, and sqln is signed in as another account";
         assert_eq!(
             held("public_needs_consent", denied, SignIn::Current, false),
-            "agit: this conversation is saved on this computer; acme/widget is public, and automatic upload into it waits until you switch it on: `agit on`."
+            "sqln: this conversation is saved on this computer; acme/widget is public, and automatic upload into it waits until you switch it on: `sqln on`."
         );
         assert_eq!(
             held("no_write_access", denied, SignIn::Current, false),
-            "agit: this conversation is saved on this computer, and it isn't uploaded because acme/widget doesn't let this folder's account upload to it."
+            "sqln: this conversation is saved on this computer, and it isn't uploaded because acme/widget doesn't let this folder's account upload to it."
         );
         assert_eq!(
             held("other_account", elsewhere, SignIn::Absent, false),
-            "agit: this conversation isn't saved or uploaded for acme/widget, because agit is signed in as another account than the one this folder uploads as."
+            "sqln: this conversation isn't saved or uploaded for acme/widget, because sqln is signed in as another account than the one this folder uploads as."
         );
         for (code, text, sign_in) in [
             ("no_write_access", denied, SignIn::Current),
@@ -2694,11 +2694,11 @@ mod tests {
             );
         }
         assert!(
-            held("signed_out", denied, SignIn::Absent, false).starts_with("agit: not signed in")
+            held("signed_out", denied, SignIn::Absent, false).starts_with("sqln: not signed in")
         );
         assert!(
             held("push_auto_off", denied, SignIn::Current, true)
-                .contains("`agit push acme/widget` publishes it")
+                .contains("`sqln push acme/widget` publishes it")
         );
         for notice in [
             held("public_needs_consent", denied, SignIn::Current, false),
@@ -2732,15 +2732,15 @@ mod tests {
         let off = |sign_in, worktree| off_reading(None, sign_in, worktree);
         assert_eq!(
             off(SignIn::Current, None),
-            "agit: this conversation is saved on this computer for acme/widget at the end of each turn. Automatic upload is off for it here, so nothing goes up by itself: `agit push acme/widget` publishes it. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: this conversation is saved on this computer for acme/widget at the end of each turn. Automatic upload is off for it here, so nothing goes up by itself: `sqln push acme/widget` publishes it. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         );
         assert_eq!(
             off_reading(Some("public"), SignIn::Expired, None),
-            "agit: signed out. This conversation is still saved on this computer for acme/widget. Automatic upload is off for it here: after `agit login`, `agit push acme/widget` publishes it (public: anyone can read it). Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: signed out. This conversation is still saved on this computer for acme/widget. Automatic upload is off for it here: after `sqln login`, `sqln push acme/widget` publishes it (public: anyone can read it). Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         );
         assert_eq!(
             off(SignIn::Absent, None),
-            "agit: not signed in, so this conversation is not saved for acme/widget yet; after `agit login`, the next turn saves this whole conversation on this computer, earlier turns included. Automatic upload is off for it here, so `agit push acme/widget` then publishes it. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead."
+            "sqln: not signed in, so this conversation is not saved for acme/widget yet; after `sqln login`, the next turn saves this whole conversation on this computer, earlier turns included. Automatic upload is off for it here, so `sqln push acme/widget` then publishes it. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead."
         );
         for sign_in in [SignIn::Current, SignIn::Expired, SignIn::Absent] {
             let line = off(sign_in, Some(("/w/widget-tree", "/w/widget")));
@@ -2778,11 +2778,11 @@ mod tests {
         };
         assert_eq!(
             held(None, Some("private")),
-            "agit: this conversation is from before /w/widget was on, so it is not uploaded. To upload it to acme/widget (private to acme: every member of acme, and the people granted access, can read it): ask your agent to run `agit save`, or run `agit save 3f2a9c1d` in /w/widget."
+            "sqln: this conversation is from before /w/widget was on, so it is not uploaded. To upload it to acme/widget (private to acme: every member of acme, and the people granted access, can read it): ask your agent to run `sqln save`, or run `sqln save 3f2a9c1d` in /w/widget."
         );
         assert_eq!(
             held(Some("/w/widget-tree"), None),
-            "agit: this conversation started in /w/widget-tree before agit covered it as a git worktree of /w/widget, so it is not uploaded. To upload it to acme/widget: ask your agent to run `agit save`, or run `agit save 3f2a9c1d` in /w/widget."
+            "sqln: this conversation started in /w/widget-tree before sqln covered it as a git worktree of /w/widget, so it is not uploaded. To upload it to acme/widget: ask your agent to run `sqln save`, or run `sqln save 3f2a9c1d` in /w/widget."
         );
     }
 
@@ -2819,7 +2819,7 @@ mod tests {
             slug: "alice/target".into(),
             branch: "work".into(),
             origin_head: "a".repeat(40),
-            logical_session: format!("agit-{}", "b".repeat(40)),
+            logical_session: format!("sqln-{}", "b".repeat(40)),
         });
         assert!(!link.is_active());
         assert_eq!(

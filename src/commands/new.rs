@@ -1,12 +1,12 @@
-//! `agit new` — start a brand new session (empty VIEW).
+//! `sqln new` — start a brand new session (empty VIEW).
 //!
 //! The split with fork (PRD): fork opens a new line carrying context; new **carries memory only**
 //! — it inherits the shared files (memory/ skills/ AGENTS.md) from `--from` (the main file line by
-//! default), materializes them where the harness expects them, and injects `AGIT_SESSION` at
+//! default), materializes them where the harness expects them, and injects `SQLN_SESSION` at
 //! launch.
 //!
 //! Enterprise memory injection needs no new mechanism: the organization repo's main keeps
-//! evolving, and every member's `agit new` picks up the latest.
+//! evolving, and every member's `sqln new` picks up the latest.
 
 use super::CmdResult;
 use crate::domain::meta;
@@ -28,7 +28,7 @@ pub const DEFAULT_FROM: &str = "main";
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// Target owner/repo@from-ref (or repo plus --from); omitted repos require AGIT_SESSION.
+    /// Target owner/repo@from-ref (or repo plus --from); omitted repos require SQLN_SESSION.
     /// Missing explicitly named repositories are cloned read-only without binding this directory.
     #[arg(value_name = "owner/repo@from-ref")]
     pub repo: Option<String>,
@@ -92,7 +92,7 @@ pub fn run(args: Args) -> CmdResult {
     // whole path below does not change by a byte — the TUI only **fills in arguments**, it does
     // not reimplement new.
     //
-    // `--from` is handed to it unchanged: `agit new --from v0.3` leaves the key arguments empty
+    // `--from` is handed to it unchanged: `sqln new --from v0.3` leaves the key arguments empty
     // just the same, so the interface still opens, but the whole screen must be computed against
     // `v0.3`. A screen that says "inherits from main" while inheriting from somewhere else is
     // far worse than never opening one.
@@ -196,7 +196,7 @@ pub fn run(args: Args) -> CmdResult {
                     return Ok(ExitCode::Precondition);
                 }
                 ui::error(&format!("{e:#}"));
-                ui::hint("be explicit: agit new <owner/repo> -b <branch>");
+                ui::hint("be explicit: sqln new <owner/repo> -b <branch>");
                 return Ok(ExitCode::Ref);
             }
         },
@@ -231,7 +231,7 @@ pub fn run(args: Args) -> CmdResult {
         },
         None => {
             ui::error(&format!("{slug} doesn’t exist locally."));
-            ui::hint(&format!("fetch it first: `agit clone {slug}` (read-only)"));
+            ui::hint(&format!("fetch it first: `sqln clone {slug}` (read-only)"));
             return Ok(ExitCode::Precondition);
         }
     };
@@ -242,7 +242,7 @@ pub fn run(args: Args) -> CmdResult {
     // so the local-ref entry point is required.
     //
     // A repository created on the Hub has no history at all; its main file line would otherwise
-    // come only from `agit init`, which cannot target an organization's repo. Inheriting from
+    // come only from `sqln init`, which cannot target an organization's repo. Inheriting from
     // the default then means inheriting from the scaffolding, so the line is laid down here.
     // Only an empty checkout qualifies: a repo with any history but no main has lost something,
     // and inventing a main there would hide that.
@@ -276,7 +276,7 @@ pub fn run(args: Args) -> CmdResult {
             use crate::ui::session::shell_arg as quote_arg;
             let suggestion = fork_suggestion(&repo, &from_ref);
             ui::hint(&format!(
-                "for context, fork it: `agit fork {} -b {} --resume`",
+                "for context, fork it: `sqln fork {} -b {} --resume`",
                 quote_arg(&format!("{slug}@{from_ref}")),
                 quote_arg(&suggestion)
             ));
@@ -289,7 +289,7 @@ pub fn run(args: Args) -> CmdResult {
                 meta::FILE
             ));
             ui::hint(
-                "a repo made by `agit init` always has one; re-fetch this checkout, or start over with `agit init`",
+                "a repo made by `sqln init` always has one; re-fetch this checkout, or start over with `sqln init`",
             );
             return Ok(ExitCode::Precondition);
         }
@@ -327,7 +327,7 @@ pub fn run(args: Args) -> CmdResult {
         snap.committer_account.clone(),
     )?);
     snap.turn = None; // no turn yet; the first turn commit is #1
-    // The birth commit holds no conversation; marking it as a turn makes `agit log` lay out a
+    // The birth commit holds no conversation; marking it as a turn makes `sqln log` lay out a
     // settlement for a turn that never happened.
     snap.kind = meta::Kind::File;
     snap.milestone = Some(format!("new session (from {from_ref})"));
@@ -344,14 +344,14 @@ pub fn run(args: Args) -> CmdResult {
         &repo,
         &tree,
         &[&from_head],
-        &format!("agit: new session {branch}"),
+        &format!("sqln: new session {branch}"),
     )?;
     super::plumbing::update_ref_cas(&repo, &format!("refs/heads/{branch}"), &commit, None)?;
 
     // ── materialize the shared files ──
     //
     // AGENTS.md lands at the project root (Codex / Cursor read it natively); memory goes through
-    // the mirror model into the runtime's own memory directory (see `commands::memory`). agit no
+    // the mirror model into the runtime's own memory directory (see `commands::memory`). sqln no
     // longer materializes skills — they travel with the code repo's `.claude/skills` /
     // `.agents/skills`.
     materialize_shared(&repo, &from_head, &work_dir);
@@ -360,8 +360,8 @@ pub fn run(args: Args) -> CmdResult {
 
     // The start line names the repository and commit the session's memory comes from, and how
     // many of its files the session has as placing came out, none included. Codex keeps no project
-    // memory of its own: the branch's memory reaches it only as the index agit's session-start
-    // hook gives a Codex that agit itself starts, so its line counts the branch's files. Other
+    // memory of its own: the branch's memory reaches it only as the index sqln's session-start
+    // hook gives a Codex that sqln itself starts, so its line counts the branch's files. Other
     // runtimes get none.
     let source = format!(
         "{slug}@{}, {from_ref} on this computer",
@@ -375,13 +375,13 @@ pub fn run(args: Args) -> CmdResult {
         Ok(None) if runtime_id == "codex" => match super::memory::count_files(&repo, &commit) {
             Ok(0) => format!("memory: 0 files; {source}, has none"),
             Ok(n) => format!(
-                "memory: {} from {source}; given to Codex as an index when agit starts it",
+                "memory: {} from {source}; given to Codex as an index when sqln starts it",
                 files(n)
             ),
             Err(_) => format!("memory from {source}; its files couldn't be counted"),
         },
         Ok(None) => format!(
-            "memory: none; {} doesn't get agit's memory",
+            "memory: none; {} doesn't get sqln's memory",
             ui::session::runtime_label(&runtime_id)
         ),
     };
@@ -397,7 +397,7 @@ pub fn run(args: Args) -> CmdResult {
             None
         }
     };
-    // The conversation is told of its team memory on its own command line: agit writes nothing
+    // The conversation is told of its team memory on its own command line: sqln writes nothing
     // into the folder's shared index, which every conversation started there reads.
     let launch = match &told {
         Some(context) => match runtime.start_command_with(&work_dir, context) {
@@ -436,7 +436,7 @@ pub fn run(args: Args) -> CmdResult {
         String::new()
     };
     let cmd = format!(
-        "({claim}export AGIT_SESSION={}; cd {} && {})",
+        "({claim}export SQLN_SESSION={}; cd {} && {})",
         shell_q(&super::context::encode_session_env(&slug, &branch)),
         shell_q(&work_dir.to_string_lossy()),
         launch
@@ -448,7 +448,7 @@ pub fn run(args: Args) -> CmdResult {
         println!(
             "{}",
             ui::dim(
-                "  note: a fresh session gets its id minted by the harness; once `agit setup --hooks` is installed, the first settle claims this branch"
+                "  note: a fresh session gets its id minted by the harness; once `sqln setup --hooks` is installed, the first settle claims this branch"
             )
         );
         if !claim.is_empty() {
@@ -569,7 +569,7 @@ mod tests {
             assert_eq!(suggestion, expected, "{from}");
             crate::domain::repo::valid_branch_name(&suggestion).unwrap();
             let parsed = crate::commands::Cli::try_parse_from([
-                "agit",
+                "sqln",
                 "fork",
                 "simco/lumen@first",
                 "-b",
@@ -609,7 +609,7 @@ mod tests {
             #[command(flatten)]
             args: Args,
         }
-        let parsed = <Only as clap::Parser>::parse_from(["agit-new"]);
+        let parsed = <Only as clap::Parser>::parse_from(["sqln-new"]);
         assert_eq!(parsed.args.from, DEFAULT_FROM);
     }
 
@@ -651,7 +651,7 @@ mod tests {
         );
         let attributes = repo.show_raw(&commit, meta::ATTRS_FILE).unwrap();
         assert!(attributes.contains("*.bin binary"));
-        assert!(attributes.contains("agit:storage-v1"));
+        assert!(attributes.contains("sqln:storage-v1"));
     }
 
     #[test]

@@ -308,14 +308,14 @@ fn import_once(
                 turns = turns.checked_add(1).context("turn count overflow")?;
                 let subject = crate::domain::turn::gist_of(&prompt);
                 let subject = if subject.is_empty() {
-                    format!("agit: turn #{turns}")
+                    format!("sqln: turn #{turns}")
                 } else {
                     subject
                 };
                 message =
                     service::protect_for_commit(Some(repo.root()), &subject, Mode::ProtectText)?;
             } else if message.is_empty() {
-                message = format!("agit: continue turn #{turns}");
+                message = format!("sqln: continue turn #{turns}");
             }
             let mut files = BTreeMap::new();
             let mut byte = end - (turn_bytes.len() - chunk.end_byte + region.len()) as u64;

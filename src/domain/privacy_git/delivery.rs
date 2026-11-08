@@ -97,7 +97,7 @@ impl Delivery {
         let scope = digest_json(&json!({"version":1,"delivery":identity}))?;
         let directory = source
             .common_dir()?
-            .join("agit/deliveries")
+            .join("sqln/deliveries")
             .join(scope.trim_start_matches("sha256:"));
         Ok((scope, directory))
     }
@@ -332,7 +332,7 @@ fn attributed_commit_body(
                 .map(|position| &line[position + 1..])
                 .context("projected commit signature is malformed")?;
             rewritten.extend_from_slice(prefix);
-            rewritten.extend_from_slice(b"AgentGit <");
+            rewritten.extend_from_slice(b"Sqlana <");
             // A committer account proves no identity for a different Git author.
             let same_author = prefix != b"author "
                 || committer == Some(&line[prefix.len()..line.len() - suffix.len()]);
@@ -372,7 +372,7 @@ mod tests {
             .git(&["config", "user.email", "writer@example.invalid"])
             .unwrap();
         let destination = Repo::init(&temp.path().join("destination")).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let metadata = Meta::new(session.clone(), "codex".into(), "/work".into());
         let log = transcript::wrap_lines(
             &format!(

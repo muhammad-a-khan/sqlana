@@ -1,14 +1,14 @@
 ---
-name: agit-export
-description: Export an AgentGit session or ref as JSONL, IR, Markdown, or a runtime-compatible format.
+name: sqln-export
+description: Export an Sqlana session or ref as JSONL, IR, Markdown, or a runtime-compatible format.
 ---
 
-# agit export
+# sqln export
 
 ## Synopsis
 
 ```bash
-agit export <target> [options]
+sqln export <target> [options]
 ```
 
 ## Options
@@ -26,10 +26,10 @@ agit export <target> [options]
 ## Examples
 
 ```bash
-agit export @ --format markdown -o /tmp/session.md
-agit export szh/p1@handoff --format codex --view-only
-agit export 132bf69f-22a --format jsonl --redact -o /tmp/redacted.jsonl
-agit export szh/p1@handoff --privacy --format markdown -o /tmp/public-session.md
+sqln export @ --format markdown -o /tmp/session.md
+sqln export szh/p1@handoff --format codex --view-only
+sqln export 132bf69f-22a --format jsonl --redact -o /tmp/redacted.jsonl
+sqln export szh/p1@handoff --privacy --format markdown -o /tmp/public-session.md
 ```
 
 `--privacy` uses the shared session publication processor. It checks the complete LOG/VIEW pair

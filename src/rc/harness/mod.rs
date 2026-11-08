@@ -1,4 +1,4 @@
-//! Harness drivers: how `agitd` speaks to a live coding agent.
+//! Harness drivers: how `sqlnd` speaks to a live coding agent.
 //!
 //! # Two shapes, deliberately not flattened
 //!
@@ -26,7 +26,7 @@
 //! Only the live control plane: start the process, push messages in, pull
 //! structured events out, answer approvals, interrupt. It does **not** produce
 //! the permanent record — that comes from tailing the harness's own transcript
-//! file (see [`super::tail`]), because that file is exactly what `agit commit`
+//! file (see [`super::tail`]), because that file is exactly what `sqln commit`
 //! snapshots. Keeping those two jobs apart is what guarantees the live view and
 //! the committed history can never disagree.
 
@@ -102,7 +102,7 @@ use std::path::PathBuf;
 
 /// Marks a runtime-owned Stop hook whose settlement is delegated to the
 /// daemon's dynamically cancellable supervisor path.
-pub const SUPERVISED_HOOK_ENV: &str = "AGIT_RC_SUPERVISED_HOOK";
+pub const SUPERVISED_HOOK_ENV: &str = "SQLN_RC_SUPERVISED_HOOK";
 
 /// Human-facing explanation shared by the two repository write entry points.
 /// The harness environment is a launch-time snapshot; only the supervisor has
@@ -247,16 +247,16 @@ pub(crate) fn is_request_id_exhaustion(error: &anyhow::Error) -> bool {
     error.downcast_ref::<codex::RequestIdExhausted>().is_some()
 }
 
-fn lineage_env(lineage: Option<&crate::rc::lineage::AgitSession>) -> Vec<(String, String)> {
+fn lineage_env(lineage: Option<&crate::rc::lineage::SqlnSession>) -> Vec<(String, String)> {
     let mut env = vec![(SUPERVISED_HOOK_ENV.into(), "1".into())];
     if let Some(lineage) = lineage {
-        env.push(("AGIT_SESSION".into(), lineage.to_string()));
+        env.push(("SQLN_SESSION".into(), lineage.to_string()));
         if let Some(kind) = &lineage.capture {
             env.push((
                 crate::rc::capture::CAPTURE_ENV.into(),
                 serde_json::to_string(kind).expect("capture kind serializes"),
             ));
-            env.push(("AGIT_LOCAL_AGENT_ID".into(), lineage.agent_id().into()));
+            env.push(("SQLN_LOCAL_AGENT_ID".into(), lineage.agent_id().into()));
             return env;
         }
         env.push((
@@ -274,15 +274,15 @@ pub struct LaunchSpec {
     pub cwd: PathBuf,
     /// Resume this harness-native session id, or `None` to start fresh.
     pub resume_from: Option<String>,
-    /// `AGIT_SESSION` + `AGIT_EXPECTED_AGENT_ID`, injected together so every
+    /// `SQLN_SESSION` + `SQLN_EXPECTED_AGENT_ID`, injected together so every
     /// settlement consumer has both the route and immutable repository identity.
     ///
     /// **The parsed form.** It is injected into the child environment right
     /// here, and the child's Stop hook uses it to build
-    /// `~/.agit/repos/<owner>/<name>` — another process, before landing, so no
+    /// `~/.sqln/repos/<owner>/<name>` — another process, before landing, so no
     /// "validate at landing" arrangement on this side can catch it. The test
     /// belongs where the value is born, see [`crate::rc::lineage`].
-    pub agit_session: Option<crate::rc::lineage::AgitSession>,
+    pub sqln_session: Option<crate::rc::lineage::SqlnSession>,
     pub effort: Option<String>,
     /// Model override, if the caller asked for one.
     pub model: Option<String>,
@@ -323,7 +323,7 @@ impl LaunchSpec {
 pub enum HarnessEvent {
     /// The harness told us its native session/thread id. Arrives once, early.
     /// The supervisor keeps this in its private map and never puts it on the
-    /// wire — viewers address sessions by the logical agit id only.
+    /// wire — viewers address sessions by the logical sqln id only.
     Ready {
         runtime_thread_id: String,
         transcript_path: Option<PathBuf>,
@@ -512,7 +512,7 @@ pub enum SteerDispatch {
     Awaiting,
 }
 
-/// What Claude Code is told when a tool call is denied from AgentGit: that a person denied it,
+/// What Claude Code is told when a tool call is denied from Sqlana: that a person denied it,
 /// and their reason, if they gave one, as theirs. A reason handed over bare reads as the denied
 /// call's output, and an agent rightly distrusts output it didn't expect, so the person's guidance
 /// goes unfollowed. It names no one: the text lands in the transcript, which publishes to the
@@ -521,7 +521,7 @@ pub enum SteerDispatch {
 /// The Hub's conversation page reads this wording back from the denied call's result to show the
 /// reason alone, so a change to it shows the whole sentence there as the reason.
 pub(crate) fn denial_for_agent(reason: Option<&str>) -> String {
-    const DENIED: &str = "The person reviewing this in AgentGit denied this tool call.";
+    const DENIED: &str = "The person reviewing this in Sqlana denied this tool call.";
     match reason.map(str::trim).filter(|reason| !reason.is_empty()) {
         Some(reason) => format!("{DENIED} Their reason: {reason}"),
         None => DENIED.into(),
@@ -762,7 +762,7 @@ impl AnyDriver {
             // An unrecognized runtime never even built a command line, so
             // **provably** no process started.
             other => Err(proc::LaunchError::not_spawned(anyhow::anyhow!(
-                "{other} has no live control plane — agit can import its transcripts but not drive it remotely.\n  \u{2192} start this session with claude-code, codex, or opencode"
+                "{other} has no live control plane — sqln can import its transcripts but not drive it remotely.\n  \u{2192} start this session with claude-code, codex, or opencode"
             ))),
         }
     }
@@ -1380,9 +1380,9 @@ mod tests {
             Some("1"),
             "every RC Stop hook delegates, even without repository lineage"
         );
-        assert!(!unbound.contains_key("AGIT_SESSION"));
+        assert!(!unbound.contains_key("SQLN_SESSION"));
         assert!(!unbound.contains_key(crate::hub::identity::EXPECTED_AGENT_ID_ENV));
-        let lineage = crate::rc::lineage::AgitSession::new(
+        let lineage = crate::rc::lineage::SqlnSession::new(
             "alice/payments",
             "00000000-0000-0000-0000-000000000001",
             "s/1",
@@ -1391,7 +1391,7 @@ mod tests {
         let env: std::collections::BTreeMap<_, _> =
             lineage_env(Some(&lineage)).into_iter().collect();
         assert_eq!(
-            env.get("AGIT_SESSION").map(String::as_str),
+            env.get("SQLN_SESSION").map(String::as_str),
             Some("alice/payments@s/1")
         );
         assert_eq!(

@@ -65,7 +65,7 @@ fn start(context: Context) -> Option<Arc<Counters>> {
     let counters = Arc::new(Counters::new());
     let worker = counters.clone();
     std::thread::Builder::new()
-        .name("agit-rc-telemetry".into())
+        .name("sqln-rc-telemetry".into())
         .spawn(move || {
             loop {
                 std::thread::sleep(FLUSH_INTERVAL);
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn delayed_counts_merge_and_cannot_survive_disable_or_a_new_consent_generation() {
-        const CHILD: &str = "AGIT_TEST_RC_TELEMETRY_CHILD";
+        const CHILD: &str = "SQLN_TEST_RC_TELEMETRY_CHILD";
         const COMPLETE: &str = "delayed RC telemetry verified";
         if std::env::var_os(CHILD).is_none() {
             // Concurrent test forks can inherit the gate and make a later nonblocking enqueue fail.
@@ -158,9 +158,9 @@ mod tests {
                     "--nocapture",
                 ])
                 .env(CHILD, "1")
-                .env("AGIT_HOME", home.path())
-                .env_remove("AGIT_TELEMETRY_DISABLED")
-                .env_remove("AGIT_TELEMETRY_DEFER")
+                .env("SQLN_HOME", home.path())
+                .env_remove("SQLN_TELEMETRY_DISABLED")
+                .env_remove("SQLN_TELEMETRY_DEFER")
                 .env_remove("DO_NOT_TRACK")
                 .output()
                 .unwrap();

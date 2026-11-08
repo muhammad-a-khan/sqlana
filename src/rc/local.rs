@@ -50,7 +50,7 @@ pub struct Args {
 
 #[derive(Subcommand)]
 enum Action {
-    /// Read Hub catalog data using this device's existing Agit credentials.
+    /// Read Hub catalog data using this device's existing Sqln credentials.
     Catalog,
     /// Start the independent local owner daemon.
     Start {
@@ -199,9 +199,9 @@ fn rpc_path() -> crate::Result<PathBuf> {
 
 /// Runs the local daemon in this process. The daemon outlives the command that starts it, and every
 /// RC runtime it starts runs the agent's tools in its environment, for other people's turns too, so
-/// it keeps none of one command's flags (`AGIT_YES`, `AGIT_QUIET`, `AGIT_TUI`): [`spawn_daemon`]
+/// it keeps none of one command's flags (`SQLN_YES`, `SQLN_QUIET`, `SQLN_TUI`): [`spawn_daemon`]
 /// starts it without them, and a command that would become the daemon while holding them
-/// (`agit -y rc start`, `agit -y rc local start`) leaves them behind here first.
+/// (`sqln -y rc start`, `sqln -y rc local start`) leaves them behind here first.
 pub fn start_foreground() -> crate::Result<()> {
     let invocation = crate::commands::resume::INVOCATION_ONLY;
     if invocation
@@ -228,12 +228,12 @@ pub fn start_foreground() -> crate::Result<()> {
             unsafe { std::env::remove_var(name) };
         }
     }
-    // In a debug build whose `AGIT_TEST_DAEMON_EXIT_AT_START` is set, the daemon says so in its
+    // In a debug build whose `SQLN_TEST_DAEMON_EXIT_AT_START` is set, the daemon says so in its
     // startup output and exits before it reports online, so a test can show a start ends at once
     // on such an exit and carries that line. A release build ignores it.
     #[cfg(all(unix, debug_assertions))]
-    if std::env::var_os("AGIT_TEST_DAEMON_EXIT_AT_START").is_some() {
-        eprintln!("agitd: exiting at start as AGIT_TEST_DAEMON_EXIT_AT_START asks");
+    if std::env::var_os("SQLN_TEST_DAEMON_EXIT_AT_START").is_some() {
+        eprintln!("sqlnd: exiting at start as SQLN_TEST_DAEMON_EXIT_AT_START asks");
         std::process::exit(3);
     }
     let _guard = super::daemon_guard::install();
@@ -304,7 +304,7 @@ pub(super) fn spawn_daemon() -> crate::Result<Started> {
         .tempfile_in(super::rc_dir()?)?;
     let (log, path) = log.keep()?;
     let at = log.metadata()?.modified()?;
-    eprintln!("agitd: startup diagnostics: {}", path.display());
+    eprintln!("sqlnd: startup diagnostics: {}", path.display());
     let exit = ExitWatch::default();
     #[cfg(windows)]
     let pid = windows::spawn_daemon(log, exit.clone())?;

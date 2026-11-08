@@ -1,6 +1,6 @@
 //! Adapt the Hub wire protocol to the independent tunnel worker contract.
 
-use agit_tunnel::{Config, Connection, Packet, protocol::Close};
+use sqln_tunnel::{Config, Connection, Packet, protocol::Close};
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use std::{
     path::{Path, PathBuf},

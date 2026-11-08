@@ -79,7 +79,7 @@ pub(crate) fn private_command() -> Command {
         let mut command = super::background::command("/bin/sh");
         // Arguments remain data, including the bundled executable path and repository names.
         command
-            .args(["-c", "umask 077; exec \"$@\"", "agit-git"])
+            .args(["-c", "umask 077; exec \"$@\"", "sqln-git"])
             .arg(git.get_program());
         for (key, value) in git.get_envs() {
             match value {

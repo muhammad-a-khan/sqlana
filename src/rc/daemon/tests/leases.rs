@@ -3,20 +3,20 @@ use crate::rc::lease::State;
 
 const THREAD: &str = "11111111-2222-4333-8444-555555555555";
 
-/// A daemon running `THREAD` headless as `agit-h`, in `status`; the receiver sees its commands.
+/// A daemon running `THREAD` headless as `sqln-h`, in `status`; the receiver sees its commands.
 fn headless_daemon(status: SessionStatus) -> (Arc<Mutex<Daemon>>, mpsc::Receiver<Command>) {
     let (tx, commands) = mpsc::channel(COMMAND_QUEUE_CAPACITY);
-    let mut live = rpc_test_live("agit-h", 1, tx, crate::protocol::PermissionMode::Default);
+    let mut live = rpc_test_live("sqln-h", 1, tx, crate::protocol::PermissionMode::Default);
     live.info.runtime = "claude-code".into();
     live.info.status = status;
     live.runtime_thread_id = Some(THREAD.into());
-    let daemon = rpc_test_daemon(HashMap::from([("agit-h".into(), live)]), Roster::default());
+    let daemon = rpc_test_daemon(HashMap::from([("sqln-h".into(), live)]), Roster::default());
     (daemon, commands)
 }
 
 fn event(method: &str) -> Frame {
-    let mut frame = Frame::notification(method, serde_json::json!({"session_id": "agit-h"}));
-    frame.stream = Some("agit-h".into());
+    let mut frame = Frame::notification(method, serde_json::json!({"session_id": "sqln-h"}));
+    frame.stream = Some("sqln-h".into());
     frame
 }
 
@@ -34,9 +34,9 @@ fn stopped(commands: &mut mpsc::Receiver<Command>) -> bool {
 fn ended_status(state: &mut Daemon) {
     let mut status = Frame::notification(
         method::SESSION_STATUS,
-        serde_json::json!({"session_id": "agit-h", "status": "ended"}),
+        serde_json::json!({"session_id": "sqln-h", "status": "ended"}),
     );
-    status.stream = Some("agit-h".into());
+    status.stream = Some("sqln-h".into());
     state.project_session_frame(status);
 }
 
@@ -47,7 +47,7 @@ fn note(state: &mut Daemon, note: SessionNote) -> crate::rc::lease::View {
 
 fn released(in_turn: bool) -> SessionNote {
     SessionNote::WriterReleased {
-        session_id: "agit-h".into(),
+        session_id: "sqln-h".into(),
         generation: 1,
         thread: Some(THREAD.into()),
         in_turn,
@@ -56,7 +56,7 @@ fn released(in_turn: bool) -> SessionNote {
 
 fn not_released() -> SessionNote {
     SessionNote::WriterNotReleased {
-        session_id: "agit-h".into(),
+        session_id: "sqln-h".into(),
         generation: 1,
         thread: Some(THREAD.into()),
         process: None,
@@ -65,7 +65,7 @@ fn not_released() -> SessionNote {
 
 /// Whether the writer is inside a turn, as its supervisor records when it stops.
 fn in_turn(state: &Daemon) -> bool {
-    state.sessions.get("agit-h").is_some_and(|live| {
+    state.sessions.get("sqln-h").is_some_and(|live| {
         matches!(
             live.info.status,
             SessionStatus::Running | SessionStatus::AwaitingApproval
@@ -75,7 +75,7 @@ fn in_turn(state: &Daemon) -> bool {
 
 fn supervisor_ended() -> SessionNote {
     SessionNote::Ended {
-        session_id: "agit-h".into(),
+        session_id: "sqln-h".into(),
         generation: 1,
     }
 }
@@ -90,7 +90,7 @@ fn ended(state: &mut Daemon) -> crate::rc::lease::View {
 
 fn run(test: impl FnOnce(&mut Daemon, &mut mpsc::Receiver<Command>), status: SessionStatus) {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -120,7 +120,7 @@ fn an_idle_headless_writer_hands_over_at_once() {
             assert_eq!(lease, Some(State::Releasing));
             assert_eq!(notice, None, "an idle writer runs no turn to wait for");
             assert!(stopped(commands), "idle: the headless writer stops at once");
-            let releasing = state.lease_view("agit-h").unwrap();
+            let releasing = state.lease_view("sqln-h").unwrap();
             assert_eq!(
                 (
                     releasing.holder.as_str(),
@@ -162,7 +162,7 @@ fn an_idle_headless_writer_hands_over_at_once() {
 
 /// A writer in the middle of a turn finishes it first; the terminal loaded the conversation
 /// before that turn's end, so it must resume again before continuing, and its typing waits. Its
-/// line names the latest minute it takes over, when agit stops that turn, and once the turn has
+/// line names the latest minute it takes over, when sqln stops that turn, and once the turn has
 /// ended it starts with the command that resumes: Claude Code cuts the status line to the
 /// terminal's width, so a line leading with the explanation hid the one step that helps. A terminal the daemon
 /// hears of only through its refused registration announces itself again at every retry, which
@@ -178,7 +178,7 @@ fn a_running_headless_turn_finishes_before_the_terminal_takes_over() {
             };
             let notice = notice.expect("the terminal is told why its input waits");
             assert!(
-                notice.contains("at the latest, when agit stops that turn"),
+                notice.contains("at the latest, when sqln stops that turn"),
                 "{notice}"
             );
             let deadline = state.leases.get(THREAD).unwrap().deadline_ms;
@@ -372,7 +372,7 @@ fn a_terminal_opening_while_the_released_writer_settles_waits_on_nothing() {
             assert!(stopped(commands));
             ended_status(state);
             assert_eq!(note(state, released(false)).state, State::Held);
-            assert!(state.sessions.contains_key("agit-h"), "still settling");
+            assert!(state.sessions.contains_key("sqln-h"), "still settling");
             std::thread::sleep(std::time::Duration::from_millis(50));
 
             let (mut child, other) = other_process();
@@ -400,13 +400,13 @@ fn a_handover_whose_writer_vanished_resolves_stale_at_the_deadline_sweep() {
     run(
         |state, commands| {
             let (mut writer, recorded) = other_process();
-            state.sessions.get_mut("agit-h").unwrap().writer_process = Some(recorded);
+            state.sessions.get_mut("sqln-h").unwrap().writer_process = Some(recorded);
             open(state);
             assert!(stopped(commands));
             assert_eq!(state.leases.get(THREAD).unwrap().writer, Some(recorded));
             ended_status(state);
             note(state, supervisor_ended());
-            assert!(!state.sessions.contains_key("agit-h"), "the row is retired");
+            assert!(!state.sessions.contains_key("sqln-h"), "the row is retired");
             state.leases.lease_mut(THREAD).unwrap().deadline_ms = Some(0);
 
             state.enforce_lease_deadlines();
@@ -441,7 +441,7 @@ fn web_input_is_refused_with_the_lease_until_a_terminal_holds_the_conversation()
         |state, _| {
             open(state);
             let data = state
-                .lease_refusal("agit-h")
+                .lease_refusal("sqln-h")
                 .expect("a releasing writer refuses input")
                 .data
                 .unwrap();
@@ -454,12 +454,12 @@ fn web_input_is_refused_with_the_lease_until_a_terminal_holds_the_conversation()
             // The web now reaches the conversation through the terminal's shared session.
             let (tx, _commands) = mpsc::channel(COMMAND_QUEUE_CAPACITY);
             let mut shared =
-                rpc_test_live("agit-t", 1, tx, crate::protocol::PermissionMode::Default);
+                rpc_test_live("sqln-t", 1, tx, crate::protocol::PermissionMode::Default);
             shared.info.runtime = "claude-code".into();
             shared.shared_executor = true;
             shared.runtime_thread_id = Some(THREAD.into());
-            state.sessions.insert("agit-t".into(), shared);
-            let data = state.lease_refusal("agit-t").unwrap().data.unwrap();
+            state.sessions.insert("sqln-t".into(), shared);
+            let data = state.lease_refusal("sqln-t").unwrap().data.unwrap();
             assert_eq!(data["reason"], "lease_stale");
             assert_eq!(data["lease"]["state"], "stale");
         },
@@ -487,7 +487,7 @@ fn the_terminal_stays_held_until_the_writer_is_reaped() {
                     ("headless", State::Releasing, false),
                     "an ended status before the reap does not open the conversation"
                 );
-                assert!(state.lease_refusal("agit-h").is_some());
+                assert!(state.lease_refusal("sqln-h").is_some());
                 let lease = note(state, released(false));
                 assert_eq!(lease.holder, "tui");
                 let epoch = lease.epoch;
@@ -509,7 +509,7 @@ fn a_release_read_after_the_row_is_retired_still_hands_over() {
             ended_status(state);
             note(state, supervisor_ended());
             assert!(
-                !state.sessions.contains_key("agit-h"),
+                !state.sessions.contains_key("sqln-h"),
                 "the row is retired first"
             );
             let lease = note(state, released(false));
@@ -549,7 +549,7 @@ fn a_writer_never_reaped_keeps_the_conversation_and_says_so() {
             };
             assert_eq!(answered, Some(State::ReleaseFailed));
             let notice = notice.expect("the waiting terminal is told why it cannot take over");
-            assert!(notice.contains("agit rc stop"), "{notice}");
+            assert!(notice.contains("sqln rc stop"), "{notice}");
             assert!(
                 notice.contains(&format!("claude --resume {THREAD}")),
                 "{notice}"
@@ -580,7 +580,7 @@ fn a_failed_release_binds_a_terminal_that_opens_the_conversation_later() {
                 panic!("a terminal announcement is answered with its lease");
             };
             assert_eq!(answered, Some(State::ReleaseFailed));
-            assert!(notice.is_some_and(|notice| notice.contains("agit rc stop")));
+            assert!(notice.is_some_and(|notice| notice.contains("sqln rc stop")));
             let lease = state.leases.get(THREAD).unwrap().view(None);
             assert_eq!((lease.holder.as_str(), lease.takeable), ("headless", false));
             let refusal = state.release_failed_refusal(THREAD).unwrap();
@@ -628,7 +628,7 @@ fn a_reap_outcome_without_a_thread_finds_the_lease_by_its_holder() {
             let lease = note(
                 state,
                 SessionNote::WriterNotReleased {
-                    session_id: "agit-h".into(),
+                    session_id: "sqln-h".into(),
                     generation: 1,
                     thread: None,
                     process: Some((std::process::id(), 0)),
@@ -655,7 +655,7 @@ fn a_reap_outcome_without_a_thread_finds_the_lease_by_its_holder() {
             let lease = note(
                 state,
                 SessionNote::WriterReleased {
-                    session_id: "agit-h".into(),
+                    session_id: "sqln-h".into(),
                     generation: 1,
                     thread: None,
                     in_turn: false,

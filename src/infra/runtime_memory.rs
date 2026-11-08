@@ -1,6 +1,6 @@
 //! Where each runtime keeps "this project's memory".
 //!
-//! agit does not hold memory for the runtime; it touches that directory at two moments: before
+//! sqln does not hold memory for the runtime; it touches that directory at two moments: before
 //! launch it merges the branch's memory in, and at settlement it collects the directory's changes
 //! into the branch (see [`crate::commands::memory`]). So this module answers one question — given
 //! a runtime and a working directory, where its project memory directory is.
@@ -131,8 +131,8 @@ mod tests {
     #[test]
     fn a_project_path_becomes_a_dash_separated_name() {
         assert_eq!(
-            encode_project(Path::new("/Users/me/Code/agent-git")),
-            "-Users-me-Code-agent-git"
+            encode_project(Path::new("/Users/me/Code/sqlana")),
+            "-Users-me-Code-sqlana"
         );
         assert_eq!(
             encode_project(Path::new("/tmp/x/-Users-me")),

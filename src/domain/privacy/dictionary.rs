@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 use zeroize::{Zeroize, Zeroizing};
 
-const TOKEN_PREFIX: &str = "{{AGIT_SECRET_V2:";
+const TOKEN_PREFIX: &str = "{{SQLN_SECRET_V2:";
 const FRAGMENT_BYTES: usize = 32 * 1024;
 const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 const MAX_PARTS: usize = MAX_RECORD_BYTES / FRAGMENT_BYTES + 1;
@@ -122,7 +122,7 @@ pub fn token_id(token: &str) -> Option<&str> {
     }
     let body = token
         .strip_prefix(TOKEN_PREFIX)
-        .or_else(|| token.strip_prefix("{{AGIT_SECRET_V1:"))?
+        .or_else(|| token.strip_prefix("{{SQLN_SECRET_V1:"))?
         .strip_suffix("}}")?;
     let (dictionary, record) = body.split_once(':')?;
     uuid::Uuid::parse_str(dictionary).ok()?;

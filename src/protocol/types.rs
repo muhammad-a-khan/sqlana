@@ -6,7 +6,7 @@
 //! than a version negotiation dance for a protocol this young).
 //!
 //! The IR types carried on the wire are re-exported from `crate::adapter` — not
-//! redefined — so the web renders exactly what `agit show` renders.
+//! redefined — so the web renders exactly what `sqln show` renders.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -231,10 +231,10 @@ pub struct SlashCommand {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// rc.* — agitd ↔ hub
+// rc.* — sqlnd ↔ hub
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// A workspace as `agitd` knows it locally. Reported at register so the hub can
+/// A workspace as `sqlnd` knows it locally. Reported at register so the hub can
 /// reconcile both ways (hub-has/machine-lacks → stale; machine-has/hub-lacks →
 /// offer import). Neither side ever deletes the other's record.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -256,7 +256,7 @@ pub struct LocalProject {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// workspace.* / project.* / fs.* — viewer → agitd (relayed by hub)
+// workspace.* / project.* / fs.* — viewer → sqlnd (relayed by hub)
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -268,14 +268,14 @@ pub struct WorkspaceListResult {
 }
 
 /// Bind a local directory into a workspace. The hub creates the row *after*
-/// `agitd` confirms the path exists and is a directory — the machine is the
+/// `sqlnd` confirms the path exists and is a directory — the machine is the
 /// authority on its own filesystem.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProjectBind {
     pub workspace_id: String,
     pub project_id: String,
     pub local_path: String,
-    /// The folder is the Hub-named `~/AgentGit/<org>/<repo>`, made here if it's missing.
+    /// The folder is the Hub-named `~/Sqlana/<org>/<repo>`, made here if it's missing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub create: bool,
 }
@@ -302,7 +302,7 @@ pub struct BoundFolder {
     /// The folder's own destination, or the person's terminal choice for it; `None` when the
     /// account chose none.
     pub destination: Option<PublicationTarget>,
-    /// The person turned this folder's uploads off here (`agit off`), so nothing it holds uploads
+    /// The person turned this folder's uploads off here (`sqln off`), so nothing it holds uploads
     /// until they turn them on again.
     pub uploads_off: bool,
     /// Where the folder's terminal conversations upload for the same account: the person's own
@@ -382,7 +382,7 @@ pub struct DirEntry {
 
 /// Read a file for the preview pane in the top right.
 ///
-/// It goes through agitd rather than letting the browser reach the machine
+/// It goes through sqlnd rather than letting the browser reach the machine
 /// directly: the allowlist lives on the machine, and reading a file passes the
 /// same gate.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -525,11 +525,11 @@ pub struct TerminalExited {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// session.* — viewer → agitd
+// session.* — viewer → sqlnd
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Start a new session. Maps to `agit new`: mints a branch on the agent repo,
-/// launches the harness headless under `agitd`'s supervision.
+/// Start a new session. Maps to `sqln new`: mints a branch on the agent repo,
+/// launches the harness headless under `sqlnd`'s supervision.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SessionStart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -546,7 +546,7 @@ pub struct SessionStart {
     /// `claude-code` | `codex`
     pub runtime: String,
     /// `owner/name` of the agent repo to record into. Optional: without it the
-    /// session runs but is not under version control until `agit import`.
+    /// session runs but is not under version control until `sqln import`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
     /// Immutable identity of `agent`. Meaningful only after both peers have
@@ -579,7 +579,7 @@ pub struct SessionStartResult {
     pub session: SessionInfo,
 }
 
-/// Resume an existing branch. Maps to `agit resume` including its fast path
+/// Resume an existing branch. Maps to `sqln resume` including its fast path
 /// (native resume, zero-copy) and slow path (materialize + mint a new runtime
 /// id). Which path was taken is invisible on the wire — that is the point.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -665,7 +665,7 @@ pub struct SessionList {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SessionListResult {
-    /// The **live** sessions in this workspace (agitd is supervising them).
+    /// The **live** sessions in this workspace (sqlnd is supervising them).
     pub sessions: Vec<SessionInfo>,
     /// Local sessions on the machine that can be taken over.
     #[serde(default)]
@@ -700,7 +700,7 @@ pub struct LocalSession {
     /// repository could not be resolved. Absent when every label passed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub labels_withheld: Option<String>,
-    /// Already adopted by agit (the store holds a link). Taking it over
+    /// Already adopted by sqln (the store holds a link). Taking it over
     /// continues that lineage.
     #[serde(default)]
     pub adopted: bool,
@@ -738,7 +738,7 @@ pub enum SessionStatus {
     Running,
     AwaitingApproval,
     /// The connection is offline; the session may still be running on the
-    /// machine, but nobody can observe or steer it until `agitd` reconnects.
+    /// machine, but nobody can observe or steer it until `sqlnd` reconnects.
     Detached,
     /// The harness process exited.
     Ended,
@@ -761,7 +761,7 @@ impl NativeSourceRef {
     pub fn session_ref(&self, native: &str) -> String {
         use sha2::{Digest, Sha256};
         let mut digest = Sha256::new();
-        digest.update(b"agit-native-session-v1\0");
+        digest.update(b"sqln-native-session-v1\0");
         digest.update(self.source_id.as_bytes());
         digest.update([0]);
         digest.update(native.as_bytes());
@@ -810,7 +810,7 @@ pub struct LeaseView {
     pub since: String,
 }
 
-/// A conversation whose last turn was cut because agit stopped on this computer. It continues
+/// A conversation whose last turn was cut because sqln stopped on this computer. It continues
 /// with the next message, like any conversation that is not running.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Interruption {
@@ -819,7 +819,7 @@ pub struct Interruption {
     pub cause: InterruptionCause,
 }
 
-/// A conversation agit ended between turns so it could update. Nothing was cut; it continues
+/// A conversation sqln ended between turns so it could update. Nothing was cut; it continues
 /// with the next message.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pause {
@@ -830,9 +830,9 @@ pub struct Pause {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InterruptionCause {
-    /// agit stopped on purpose: `agit rc local stop`, a service manager, a restart.
+    /// sqln stopped on purpose: `sqln rc local stop`, a service manager, a restart.
     Stopped,
-    /// agit ended without stopping the turn; the next start closed it.
+    /// sqln ended without stopping the turn; the next start closed it.
     Crashed,
 }
 
@@ -841,10 +841,10 @@ pub struct SessionInfo {
     /// This attached controller accepts stops fenced to the original native turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interrupt_fenced: Option<bool>,
-    /// Set on a conversation that is not running when its last turn was cut by agit stopping.
+    /// Set on a conversation that is not running when its last turn was cut by sqln stopping.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interrupted: Option<Interruption>,
-    /// Set on a conversation that is not running because agit ended it between turns to update.
+    /// Set on a conversation that is not running because sqln ended it between turns to update.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused: Option<Pause>,
     /// Which process writes this Claude Code conversation, and why the web may not send now.
@@ -854,7 +854,7 @@ pub struct SessionInfo {
     pub publication: Option<SessionPublicationStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_source: Option<NativeSourceRef>,
-    /// Logical session id (`agit-…`) = branch. Never the harness's thread id.
+    /// Logical session id (`sqln-…`) = branch. Never the harness's thread id.
     pub session_id: String,
     /// Executor-owned native identity, absent until the harness reports it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -986,7 +986,7 @@ impl SessionPublicationStatus {
 
 /// Subscribe to a session's event stream. `after_seq` is the last seq the
 /// client has; the server replays everything above it (from the hub's Redis
-/// window, or on a miss, from `agitd`'s ring buffer).
+/// window, or on a miss, from `sqlnd`'s ring buffer).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SessionSubscribe {
     pub session_id: String,
@@ -1013,7 +1013,7 @@ pub struct SessionSubscribeResult {
 /// Follow a session that is live in someone's terminal, read-only.
 ///
 /// Watching acquires no native input ownership. Completed turns enter ordinary
-/// Agit archives while the runtime remains the sole writer of its native transcript.
+/// Sqln archives while the runtime remains the sole writer of its native transcript.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SessionWatch {
     pub workspace_id: String,
@@ -1053,7 +1053,7 @@ pub struct SessionWatchResult {
     /// line numbers are **relative to the truncation point**.
     ///
     /// **This has to be said, not silently swapped.** Line numbers elsewhere in
-    /// the protocol (`agit show`, `item.completed`'s `line`) are physical ones;
+    /// the protocol (`sqln show`, `item.completed`'s `line`) are physical ones;
     /// a number quietly turned relative points the two sides at different
     /// records, with no symptom at all. When false, a caller may treat these
     /// numbers only as "ordinals inside this stream" and must not align them
@@ -1153,7 +1153,7 @@ pub struct SessionPermissionMode {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// turn.* — viewer → agitd
+// turn.* — viewer → sqlnd
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1238,7 +1238,7 @@ pub struct TurnInterrupt {
 pub struct TurnInterruptResult {}
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Events — agitd → viewers (notifications with seq + stream)
+// Events — sqlnd → viewers (notifications with seq + stream)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Coarse item kinds for streaming. The precise kind lands with
@@ -1274,14 +1274,14 @@ pub struct ItemDelta {
 /// A completed item. This is the unit the hub persists and the frontend
 /// renders permanently. Two representations of the same thing:
 ///
-/// * `event` — the IR (`adapter::Event`), identical to what `agit show` shows.
+/// * `event` — the IR (`adapter::Event`), identical to what `sqln show` shows.
 /// * `raw` + `object_hash` — the harness's own transcript line and its
 ///   canonical hash (`domain::transcript::object_hash`). This is *the same
 ///   hash* the committed `transcript.jsonl` envelope carries, so the hub can
 ///   reconcile its live projection against the pushed history line by line.
 ///
-/// `agitd` produces these by tailing the harness's transcript file, not by
-/// re-deriving them from stdout: the file is what `agit commit` will snapshot,
+/// `sqlnd` produces these by tailing the harness's transcript file, not by
+/// re-deriving them from stdout: the file is what `sqln commit` will snapshot,
 /// so the live stream and the settled history cannot disagree.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ItemCompleted {
@@ -1433,7 +1433,7 @@ pub struct CommitSettled {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// approval.* — agitd → viewer (request), viewer → agitd (response)
+// approval.* — sqlnd → viewer (request), viewer → sqlnd (response)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Three classes because they route differently (PRD §5.2): `Exec` and
@@ -1515,7 +1515,7 @@ pub struct ApprovalRequest {
     /// The exact neutral mode a session-scoped approval would apply, when the
     /// harness expresses that action as a mode change.
     ///
-    /// This is authorization evidence, not just UI metadata: agitd must durably
+    /// This is authorization evidence, not just UI metadata: sqlnd must durably
     /// record a transition to [`PermissionMode::Bypass`] before the supervisor
     /// echoes the native suggestion. `None` is valid for runtimes such as codex
     /// whose session-scoped approval is a native per-request rule rather than a
@@ -1587,7 +1587,7 @@ pub enum ApprovalScope {
 
 /// How an approval is answered.
 ///
-/// These are the params of `approval.decide` (viewer → hub → agitd). They are
+/// These are the params of `approval.decide` (viewer → hub → sqlnd). They are
 /// **not** a JSON-RPC response: `approval.request` is a notification with no
 /// `id`, so nothing can respond to it. The two halves are paired by
 /// `approval_id`, and the machine — not the hub — is what makes the decision
@@ -1636,7 +1636,7 @@ mod tests {
             serde_json::json!({"workspace_id":"ws","project_id":"p","local_path":"/work/app"})
         );
         let create: ProjectBind = serde_json::from_value(serde_json::json!({
-            "workspace_id": "ws", "project_id": "p", "local_path": "~/AgentGit/acme/app", "create": true
+            "workspace_id": "ws", "project_id": "p", "local_path": "~/Sqlana/acme/app", "create": true
         }))
         .unwrap();
         assert!(create.create);

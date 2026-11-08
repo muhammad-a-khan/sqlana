@@ -669,7 +669,7 @@ impl Daemon {
                 ErrorCode::UnknownMethod,
                 format!("unknown method {other}"),
             )
-            .with_hint("inspect this executor with `agit rc local status`; after user work finishes, use `agit rc local restart --if-idle` to load its installed CLI")),
+            .with_hint("inspect this executor with `sqln rc local status`; after user work finishes, use `sqln rc local restart --if-idle` to load its installed CLI")),
         }
     }
 
@@ -685,9 +685,9 @@ impl Daemon {
         let Err(error) = self.roster.save_fail_closed() else {
             return Ok(());
         };
-        eprintln!("agitd: session.close could not save the roster: {error:#}");
+        eprintln!("sqlnd: session.close could not save the roster: {error:#}");
         self.roster.observed.insert(session_id.to_owned());
-        let hint = "the error is in this computer's agit log; retry the close once it is fixed";
+        let hint = "the error is in this computer's sqln log; retry the close once it is fixed";
         match self.roster.save_fail_closed() {
             Ok(()) => Err(RpcError::new(
                 ErrorCode::Internal,
@@ -695,12 +695,12 @@ impl Daemon {
             )
             .with_hint(hint)),
             Err(error) => {
-                eprintln!("agitd: session.close could not restore the roster: {error:#}");
+                eprintln!("sqlnd: session.close could not restore the roster: {error:#}");
                 Err(RpcError::new(
                     ErrorCode::Internal,
-                    "the session was not closed or stopped; whether this computer keeps collecting it after agit restarts is uncertain",
+                    "the session was not closed or stopped; whether this computer keeps collecting it after sqln restarts is uncertain",
                 )
-                .with_hint("the error is in this computer's agit log; retry the close, which settles it once it succeeds"))
+                .with_hint("the error is in this computer's sqln log; retry the close, which settles it once it succeeds"))
             }
         }
     }
@@ -1071,7 +1071,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         unsafe {
             std::env::set_var("HOME", root.path());
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         let project = root.path().join("project");
         std::fs::create_dir(&project).unwrap();

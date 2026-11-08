@@ -20,10 +20,10 @@ pub(super) enum TurnEnding {
     /// It stopped without anyone choosing to: a failed turn, or one still running when the session
     /// exits. An open tail ends where it stopped.
     Stopped,
-    /// agit interrupted it to stop while nobody chose to: a service manager's stop, a restart. The
-    /// interrupt the transcript ends with is agit's, so the turn ends there like [`Self::Stopped`],
+    /// sqln interrupted it to stop while nobody chose to: a service manager's stop, a restart. The
+    /// interrupt the transcript ends with is sqln's, so the turn ends there like [`Self::Stopped`],
     /// unless a person stopped it first.
-    StoppedByAgit,
+    StoppedBySqln,
 }
 
 impl Session {
@@ -36,7 +36,7 @@ impl Session {
         turn_id: &str,
         ending: TurnEnding,
     ) -> crate::Result<()> {
-        let Some(lineage) = &self.agit_session else {
+        let Some(lineage) = &self.sqln_session else {
             return Ok(());
         };
         let native = self
@@ -52,12 +52,12 @@ impl Session {
         let boundary = match &self.driver {
             AnyDriver::ClaudeNative(_) | AnyDriver::ClaudeCode(_) => {
                 let generation = self.generation.to_string();
-                let stopped = (matches!(ending, TurnEnding::Stopped | TurnEnding::StoppedByAgit)
+                let stopped = (matches!(ending, TurnEnding::Stopped | TurnEnding::StoppedBySqln)
                     && matches!(self.driver, AnyDriver::ClaudeCode(_)))
                 .then_some((generation.as_str(), turn_id));
                 use crate::rc::native_claude::completion::{TurnEnd, turn_end};
-                let agit_interrupt = ending == TurnEnding::StoppedByAgit;
-                match turn_end(&native, tailer.path(), boundary, stopped, agit_interrupt)? {
+                let sqln_interrupt = ending == TurnEnding::StoppedBySqln;
+                match turn_end(&native, tailer.path(), boundary, stopped, sqln_interrupt)? {
                     TurnEnd::Closed(at) => at,
                     TurnEnd::Open(_) if ending == TurnEnding::Interrupted => return Ok(()),
                     TurnEnd::Open(at) => at,
@@ -139,7 +139,7 @@ pub(crate) enum Interrupted {
 /// same refusal, so the job waits for that state rather than backing off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum Waiting {
-    /// The session's settlement waits for the privacy check (`agit status` names its reason).
+    /// The session's settlement waits for the privacy check (`sqln status` names its reason).
     #[error("archive settlement waits for the privacy check")]
     Privacy,
     /// The turn is committed locally; automatic publication is turned off for its repository or
@@ -306,7 +306,7 @@ pub(crate) async fn prepare(
         None,
     )
     .map_err(anyhow::Error::msg)?;
-    // The save ran: turns a session that is gone left waiting are saved now, so `agit status`
+    // The save ran: turns a session that is gone left waiting are saved now, so `sqln status`
     // stops listing them.
     crate::rc::settle_blocked::clear(&settlement_io::settle_target(
         &lineage.slug(),
@@ -326,7 +326,7 @@ pub(crate) async fn prepare(
     }
     let destination = publication_target(&repo, &lineage, &job.runtime, &job.native)?;
     // A destination this computer isn't signed in to is an upload that didn't go through, so it is
-    // recorded as one: told at the turn's end and listed by `agit status`, not only retried.
+    // recorded as one: told at the turn's end and listed by `sqln status`, not only retried.
     if let Err(error) = destination.require_sign_in() {
         use crate::commands::upload_outcome::{Place, Refusal, recorded_async};
         let refusal = Refusal::child(Some(crate::ExitCode::Auth.as_i32()), error.to_string());
@@ -375,7 +375,7 @@ pub(crate) async fn prepare(
 /// the destination still refuses, and each resumed attempt lands and commits again.
 pub(crate) fn publication_target(
     repo: &crate::domain::repo::Repo,
-    lineage: &crate::rc::lineage::AgitSession,
+    lineage: &crate::rc::lineage::SqlnSession,
     runtime: &str,
     native: &str,
 ) -> crate::Result<crate::rc::capture::PublicationDestination> {
@@ -394,7 +394,7 @@ pub(crate) fn publication_target(
 /// [`publication_target`], with a device-local capture repository verified against `authority`.
 fn publication_target_by(
     repo: &crate::domain::repo::Repo,
-    lineage: &crate::rc::lineage::AgitSession,
+    lineage: &crate::rc::lineage::SqlnSession,
     runtime: &str,
     native: &str,
     authority: Authority,
@@ -547,7 +547,7 @@ fn require_success(output: &std::process::Output, stage: &'static str) -> crate:
 fn command(
     exe: &std::path::Path,
     job: &Job,
-    lineage: &crate::rc::lineage::AgitSession,
+    lineage: &crate::rc::lineage::SqlnSession,
     args: &[String],
 ) -> tokio::process::Command {
     let mut command = tokio::process::Command::new(exe);
@@ -558,8 +558,8 @@ fn command(
             crate::infra::own_image::BUILD,
         )
         .current_dir(&job.cwd)
-        .env("AGIT_SESSION", &job.lineage)
-        .env("AGIT_LOCAL_AGENT_ID", lineage.agent_id())
+        .env("SQLN_SESSION", &job.lineage)
+        .env("SQLN_LOCAL_AGENT_ID", lineage.agent_id())
         .env_remove(crate::hub::identity::EXPECTED_AGENT_ID_ENV)
         .env_remove(crate::rc::harness::SUPERVISED_HOOK_ENV)
         .env_remove(crate::commands::commit::archive::NATIVE_ENV)
@@ -578,7 +578,7 @@ fn command(
 /// capture-stream coordinates.
 async fn verify_native(
     job: &Job,
-    lineage: &crate::rc::lineage::AgitSession,
+    lineage: &crate::rc::lineage::SqlnSession,
     prefix: bool,
 ) -> crate::Result<u64> {
     let job = job.clone();
@@ -615,7 +615,7 @@ mod tests {
     use crate::{
         commands::auto_push::Off,
         domain::repo::Repo,
-        rc::{lineage::AgitSession, local_repository::publication::Selection},
+        rc::{lineage::SqlnSession, local_repository::publication::Selection},
     };
 
     /// Recovery drops a queued turn whose folder keeps its conversation back, without landing or
@@ -630,13 +630,13 @@ mod tests {
         }
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         crate::rc::select_local_authority();
         let folder = home.path().join("folder");
         std::fs::create_dir(&folder).unwrap();
         let folder = folder.canonicalize().unwrap();
-        let lineage = AgitSession::new(
+        let lineage = SqlnSession::new(
             "alice/photo",
             "6f35cd22-85ae-4ed5-a106-2d9069d6b346",
             "s/dropped",
@@ -692,7 +692,7 @@ mod tests {
     /// A device-local capture publishes on the person's behalf, so automatic publication turned
     /// off in its destination's checkout makes recovery wait even while the capture repository's
     /// own preference allows it. A gate that read only that preference would let recovery record
-    /// a publication intent and push, which the push then refuses on every retry. `agit status`
+    /// a publication intent and push, which the push then refuses on every retry. `sqln status`
     /// names the same wait for the queued turn, with a command for the destination's checkout: a
     /// listing that read the capture repository's preference would show nothing, and a command
     /// aimed at that repository would leave the turn waiting. Where only the user preference keeps
@@ -713,23 +713,23 @@ mod tests {
         let hub = "http://127.0.0.1:9";
         // Process isolation keeps this home and Hub away from every other test.
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
-            std::env::set_var("AGIT_HUB_URL", hub);
+            std::env::set_var("SQLN_HOME", home.path());
+            std::env::set_var("SQLN_HUB_URL", hub);
         }
         crate::rc::select_local_authority();
         let machine = crate::rc::identity::identity().unwrap();
-        let lineage = AgitSession::new(
+        let lineage = SqlnSession::new(
             "desktop-local/project",
             "00000000-0000-0000-0000-000000000001",
             "s/work",
         )
         .unwrap();
         let repo = Repo::open_or_init(&lineage.repo_dir().unwrap()).unwrap();
-        repo.git(&["config", "agit.desktopIdentity", lineage.agent_id()])
+        repo.git(&["config", "sqln.desktopIdentity", lineage.agent_id()])
             .unwrap();
         repo.git(&[
             "config",
-            "agit.desktopAuthority",
+            "sqln.desktopAuthority",
             &format!("local:{}", machine.machine_fingerprint),
         ])
         .unwrap();
@@ -776,7 +776,7 @@ mod tests {
         .unwrap()
         .record()
         .unwrap();
-        // From here on, a plain `agit status`: its own namespace, with no identity saved there.
+        // From here on, a plain `sqln status`: its own namespace, with no identity saved there.
         crate::rc::select_plain_authority();
         let plain = home.path().join("rc");
         assert!(!plain.exists());
@@ -793,7 +793,7 @@ mod tests {
         };
         let destination_wait = wait(
             Off::Destination,
-            Some("agit config --repo owner/project push.auto true"),
+            Some("sqln config --repo owner/project push.auto true"),
         );
         assert_eq!(publication_waits().unwrap(), destination_wait);
         assert!(!plain.exists());

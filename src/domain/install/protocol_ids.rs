@@ -142,7 +142,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const TOKEN: &str = "{{AGIT_SECRET_V2:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222}}";
+    const TOKEN: &str = "{{SQLN_SECRET_V2:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222}}";
 
     fn lines(records: &[Value]) -> String {
         records.iter().map(|record| format!("{record}\n")).collect()
@@ -179,7 +179,7 @@ mod tests {
             let saved = crate::domain::transcript::wrap_lines(
                 &raw,
                 "codex",
-                &format!("agit-{}", "a".repeat(40)),
+                &format!("sqln-{}", "a".repeat(40)),
             );
             let prepared = repair_saved(&saved).unwrap();
             let prepared_native = crate::domain::transcript::unwrap_strict(&prepared).unwrap();

@@ -272,7 +272,7 @@ fn attach(
     socket: Stream,
     client: u64,
     input: mpsc::Sender<Incoming>,
-    controller: &agit_controller::Controller,
+    controller: &sqln_controller::Controller,
 ) -> Client {
     let (reader, mut writer) = tokio::io::split(socket);
     let (stop, mut stopped) = tokio::sync::watch::channel(());
@@ -400,7 +400,7 @@ fn bounded_description(mut description: serde_json::Value) -> serde_json::Value 
     description
 }
 
-/// What this daemon tells a controller about itself on `machine.describe`. `agit_version` is the
+/// What this daemon tells a controller about itself on `machine.describe`. `sqln_version` is the
 /// release number the daemon was built from, the one a person quotes, so someone who has only the
 /// browser can say which release their machine runs; `build_id` identifies the exact build for
 /// negotiation and is not meant to be read.
@@ -414,7 +414,7 @@ fn machine_description(
 ) -> serde_json::Value {
     let mut description = serde_json::json!({"protocol_version":1,"authority":"local-owner","machine":machine,"instance_id":instance,"epoch":1,"workspace_id":WORKSPACE,"capabilities":capabilities,"max_frame_bytes":MAX_FRAME,"history":{"version":2,"runtimes":["codex","claude-code","opencode","antigravity-cli"],"snapshot":true}});
     description["build_id"] = serde_json::json!(build_id);
-    description["agit_version"] = serde_json::json!(env!("CARGO_PKG_VERSION"));
+    description["sqln_version"] = serde_json::json!(env!("CARGO_PKG_VERSION"));
     description["rpc_features"] = serde_json::json!(rpc_features);
     description["diagnostic_log"] = serde_json::json!(diagnostic_log);
     description
@@ -424,7 +424,7 @@ pub async fn serve(
     listener: Listener,
     outbound: super::outbound::OutboundRx,
     events: mpsc::Sender<super::link::LinkEvent>,
-    controller: std::sync::Arc<agit_controller::Controller>,
+    controller: std::sync::Arc<sqln_controller::Controller>,
     daemon: super::build_identity::DaemonIdentity,
     admission: Admission,
 ) -> crate::Result<()> {
@@ -440,7 +440,7 @@ pub async fn serve(
             Some(log)
         }
         Err(error) => {
-            eprintln!("agitd: structured diagnostics unavailable: {error}");
+            eprintln!("sqlnd: structured diagnostics unavailable: {error}");
             None
         }
     };
@@ -470,7 +470,7 @@ pub async fn serve(
         Some(cloud),
         admission,
         Some(receipts::Store::at(
-            crate::infra::config::agit_home()?.join("desktop-rc/message-receipts"),
+            crate::infra::config::sqln_home()?.join("desktop-rc/message-receipts"),
         )),
     )
     .await
@@ -505,7 +505,7 @@ async fn serve_described(
     mut outbound: super::outbound::OutboundRx,
     events: mpsc::Sender<super::link::LinkEvent>,
     description: serde_json::Value,
-    controller: std::sync::Arc<agit_controller::Controller>,
+    controller: std::sync::Arc<sqln_controller::Controller>,
     diagnostics: Option<super::diagnostics::Log>,
     mut cloud: Option<cloud::Ingress>,
     admission: Admission,
@@ -542,7 +542,7 @@ async fn serve_described(
                                         response
                                     }
                                     Err(error) => {
-                                        eprintln!("agitd: message claim is unavailable: {error}");
+                                        eprintln!("sqlnd: message claim is unavailable: {error}");
                                         let mut error = RpcError::new(ErrorCode::RuntimeUnavailable,
                                             "Message acceptance could not be verified. Check the conversation before sending more input.");
                                         error.data = Some(serde_json::json!({"outcome":"unknown","retryable":false}));
@@ -603,7 +603,7 @@ async fn serve_described(
             state = peer_states.recv() => {
                 if let Some(log) = &diagnostics {
                     match state {
-                        Ok(agit_controller::Event::State { status }) => log.peer(&status),
+                        Ok(sqln_controller::Event::State { status }) => log.peer(&status),
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(missed)) => log.record("peer.log_gap", serde_json::json!({"missed":missed})),
                         _ => {},
                     }
@@ -874,7 +874,7 @@ async fn serve_described(
                         if let Some(store) = receipt_store.clone() {
                             receipt_tasks.spawn(async move {
                                 if let Err(error) = store.finish(key.clone(), (!not_sent).then(|| frame.clone())).await {
-                                    eprintln!("agitd: message result could not be persisted; its durable claim remains uncertain: {error}");
+                                    eprintln!("sqlnd: message result could not be persisted; its durable claim remains uncertain: {error}");
                                 }
                                 ReceiptEvent::Finished { frame, key, not_sent, replay }
                             });

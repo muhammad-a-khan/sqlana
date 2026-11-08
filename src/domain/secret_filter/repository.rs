@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
-const DICTIONARY_RELATIVE_PATH: &str = "agit/secret-dictionary/vault.json";
+const DICTIONARY_RELATIVE_PATH: &str = "sqln/secret-dictionary/vault.json";
 use crate::domain::secrets::placeholder::{CANONICAL_TOKEN_LEN, TOKEN_PREFIX, TOKEN_SUFFIX};
 const MAX_OVERLAPPING_MATCHES: usize = 64 * 1024;
 const OVERLAPPING_MATCH_BATCH: usize = 4 * 1024;
@@ -151,7 +151,7 @@ impl RepositoryDictionary<RepositoryKeyStore> {
         let git_dir = crate::domain::repo::common_git_dir(repo_root);
         let mut dictionary = Self::new(
             git_dir.join(Path::new(DICTIONARY_RELATIVE_PATH)),
-            RepositoryKeyStore::new(git_dir.join("agit/secret-dictionary/keys")),
+            RepositoryKeyStore::new(git_dir.join("sqln/secret-dictionary/keys")),
         );
         dictionary.repo_root = Some(repo_root.to_owned());
         Ok(dictionary)
@@ -535,7 +535,7 @@ impl<K: KeyStore> RepositoryDictionary<K> {
                         return token.clone();
                     }
                     let token = format!(
-                        "{{{{AGIT_SECRET_V1:{}:sec_{}}}}}",
+                        "{{{{SQLN_SECRET_V1:{}:sec_{}}}}}",
                         uuid::Uuid::new_v4(),
                         uuid::Uuid::new_v4().simple()
                     );
@@ -1604,7 +1604,7 @@ impl<'a, K: KeyStore> ProtectionState<'a, K> {
         // Two kinds of region are opaque to projection.
         //
         // A syntactically valid placeholder, because a user may register a
-        // short value such as "AGIT" and it must not corrupt a key an earlier
+        // short value such as "SQLN" and it must not corrupt a key an earlier
         // settlement already wrote. And a heuristic finding too long to store
         // reversibly, because replacing an oversized PEM's short BEGIN header
         // alone would hide the larger finding from the push gate without
@@ -1618,8 +1618,8 @@ impl<'a, K: KeyStore> ProtectionState<'a, K> {
         // empty matcher. A settlement whose only finding is over-capacity has
         // nothing to match against at all: no records yet, no global rules, and
         // the candidate itself was refused for its size. Leaving those bytes
-        // alone is right; reporting nothing is not. `agit push` will reject
-        // them, and the line `agit commit` prints is where the user gets to
+        // alone is right; reporting nothing is not. `sqln push` will reject
+        // them, and the line `sqln commit` prints is where the user gets to
         // hear that first.
         let oversized = self.oversized_spans(text, image, credential_field);
         self.intact_hits = self.intact_hits.saturating_add(oversized.len());
@@ -2211,7 +2211,7 @@ fn local_allowlist(
     global: &Matcher,
     unlocked: Option<&Unlocked>,
 ) -> crate::Result<LocalAllowlist> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     let mut allowed = crate::domain::secrets::load_allowlist(&home);
     allowed.extend(global.allowed_values().map(str::to_owned));
     allowed.extend(
@@ -2725,7 +2725,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let dictionary =
             RepositoryDictionary::new(dir.path().join("vault.json"), MemoryKeys::default());
-        let claim = format!("agit-{}", "a".repeat(40));
+        let claim = format!("sqln-{}", "a".repeat(40));
         let mut metadata = Meta::new(claim.clone(), "codex".into(), "/turn/project".into());
         metadata.turn = Some(1);
         metadata.milestone = Some("turn with \"quotes\"".into());
@@ -2929,7 +2929,7 @@ mod tests {
         let repeated = format!("{}{}", protected.text, protected.text);
         let partial = protected.text.trim_end_matches('\n');
         let unknown = format!(
-            "{{{{AGIT_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_{}}}}}",
+            "{{{{SQLN_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_{}}}}}",
             "a".repeat(32)
         );
         let unknown = serde_json::json!({"message": unknown}).to_string();
@@ -3270,7 +3270,7 @@ mod tests {
         let matcher = Matcher::for_test(&[("sec_global", secret)]);
         let raw = format!("{}\n", serde_json::json!({"message":secret}));
         let protected = dictionary.protect_jsonl(&raw, &matcher).unwrap();
-        let claim = format!("agit-{}", "a".repeat(40));
+        let claim = format!("sqln-{}", "a".repeat(40));
         let saved = transcript::wrap_lines(&protected.text, "hermes", &claim);
         let hydrated = dictionary.hydrate_envelopes(&saved).unwrap();
         let envelope = storage::parse_envelope_line(&hydrated.text).unwrap();
@@ -3338,7 +3338,7 @@ mod tests {
         assert_eq!(tokens.len(), 2);
         assert_eq!(tokens[0], tokens[1]);
 
-        let foreign = "{{AGIT_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
+        let foreign = "{{SQLN_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
         let hydrated = dictionary
             .hydrate_jsonl(&format!(
                 "{{\"known\":\"{}\",\"foreign\":\"{foreign}\"}}\n",

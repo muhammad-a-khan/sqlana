@@ -343,7 +343,7 @@ mod tests {
     #[test]
     fn mcp_image_redaction_gaps_require_valid_surrounding_base64() {
         let data = fixture_with_body_len(super::super::MAX_BARE_ENTROPY_BYTES / 2);
-        let token = "{{AGIT_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_00000000000000000000000000000001}}";
+        let token = "{{SQLN_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_00000000000000000000000000000001}}";
         let projected = format!("{}{token}{}", &data[..12], &data[36..]);
         assert!(valid_image(&projected));
         let object = |data: &str| {
@@ -356,7 +356,7 @@ mod tests {
             format!("{}{token}{}", &data[..12], &data[35..]),
             projected.replacen("/9j/", "QUJD", 1),
             projected.replace("/9k=", "QUJD"),
-            projected.replace("AGIT_SECRET_V1:", "AGIT_SECRET_V1:invalid"),
+            projected.replace("SQLN_SECRET_V1:", "SQLN_SECRET_V1:invalid"),
             format!("{}{token}!{}", &data[..12], &data[37..]),
             format!("{token}{data}"),
             format!("{data}{token}"),
@@ -380,7 +380,7 @@ mod tests {
         bytes.extend(b"WEBP");
         bytes.resize(108, 0);
         let data = STANDARD.encode(&bytes);
-        let token = "{{AGIT_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_00000000000000000000000000000001}}";
+        let token = "{{SQLN_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_00000000000000000000000000000001}}";
         assert!(valid_image(&data));
         assert!(valid_image(&format!(
             "{}{token}{}",

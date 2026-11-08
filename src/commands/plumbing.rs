@@ -20,12 +20,12 @@ const CHECKOUT_JOURNAL_VERSION: u32 = 4;
 const CHECKOUT_JOURNAL_INLINE_VERSION: u32 = 3;
 const CHECKOUT_JOURNAL_OID_VERSION: u32 = 2;
 const CHECKOUT_JOURNAL_LEGACY_VERSION: u32 = 1;
-const CHECKOUT_JOURNAL_NAME: &str = "agit-checkout-transaction.json";
-const CHECKOUT_ATTRIBUTES_SIDECAR_NAME: &str = "agit-checkout-attributes.snapshot";
-const CHECKOUT_LOCK_NAME: &str = "agit-checkout-transaction.lock";
+const CHECKOUT_JOURNAL_NAME: &str = "sqln-checkout-transaction.json";
+const CHECKOUT_ATTRIBUTES_SIDECAR_NAME: &str = "sqln-checkout-attributes.snapshot";
+const CHECKOUT_LOCK_NAME: &str = "sqln-checkout-transaction.lock";
 /// Who runs the transaction whose journal sits next to it ([`index_lock::Runner`]), bound to that
 /// journal's bytes. Its presence alone is no pending recovery.
-const CHECKOUT_RUNNER_SIDECAR_NAME: &str = "agit-checkout-runner.json";
+const CHECKOUT_RUNNER_SIDECAR_NAME: &str = "sqln-checkout-runner.json";
 const MAX_CHECKOUT_RUNNER_BYTES: u64 = 4 * 1024;
 /// The files whose presence in a checkout's private Git directory is pending checkout recovery.
 const CHECKOUT_RECOVERY_METADATA: [&str; 2] =
@@ -33,7 +33,7 @@ const CHECKOUT_RECOVERY_METADATA: [&str; 2] =
 const MAX_CHECKOUT_JOURNAL_BYTES: u64 = 16 * 1024;
 // `.gitattributes` was unrestricted user state in v0. Keep the checkout subsystem's existing
 // materialization boundary instead of imposing the journal's tiny metadata bound on user data.
-// Normalization can append AgentGit's fixed managed block, hence the small headroom.
+// Normalization can append Sqlana's fixed managed block, hence the small headroom.
 const MAX_CHECKOUT_ATTRIBUTES_LAYER_BYTES: usize = storage::MAX_MATERIALIZED_BYTES + 16 * 1024;
 const MAX_CHECKOUT_ATTRIBUTES_SIDECAR_BYTES: u64 = (MAX_CHECKOUT_ATTRIBUTES_LAYER_BYTES as u64) * 2;
 
@@ -138,7 +138,7 @@ pub fn tree_with(
 ) -> Result<String> {
     // Via `git rev-parse --git-path`: a linked worktree's `.git` is a file, so `root/.git/...`
     // builds no path there.
-    let idx = repo.git_path(&format!("agit-plumbing-{}.index", std::process::id()))?;
+    let idx = repo.git_path(&format!("sqln-plumbing-{}.index", std::process::id()))?;
     let _ = std::fs::remove_file(&idx);
     let result = (|| -> Result<String> {
         let run = |args: &[&str]| -> Result<String> {
@@ -186,7 +186,7 @@ pub fn tree_apply(
 ) -> Result<String> {
     // Via `git rev-parse --git-path`: a linked worktree's `.git` is a file, so `root/.git/...`
     // builds no path there.
-    let idx = repo.git_path(&format!("agit-plumbing-{}.index", std::process::id()))?;
+    let idx = repo.git_path(&format!("sqln-plumbing-{}.index", std::process::id()))?;
     let _ = std::fs::remove_file(&idx);
     let result = (|| -> Result<String> {
         let run = |args: &[&str]| -> Result<String> {
@@ -735,7 +735,7 @@ fn is_v1_root_namespace(path: &str) -> bool {
             .is_some_and(|suffix| suffix.starts_with('/'))
 }
 
-/// Align only AgentGit-owned storage paths in the real index/worktree to `commit`.
+/// Align only Sqlana-owned storage paths in the real index/worktree to `commit`.
 ///
 /// Shared files and their staging state are untouched. Missing paths are removed, present paths
 /// are checked out from the immutable commit, and a final status check proves the owned surface is
@@ -771,7 +771,7 @@ struct CheckoutJournal {
 }
 
 /// The runner sidecar's record: who runs the transaction, and the SHA-256 of the exact journal
-/// bytes it was written for. The journal stays as every agit reads it, and a record vouches only
+/// bytes it was written for. The journal stays as every sqln reads it, and a record vouches only
 /// for the journal it names.
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -825,7 +825,7 @@ struct AttributesLayers {
     worktree: Option<String>,
 }
 
-/// An exclusive per-checkout transaction. The file lock prevents a second AgentGit process from
+/// An exclusive per-checkout transaction. The file lock prevents a second Sqlana process from
 /// mistaking a live transaction for a crash, while the journal itself survives process death.
 pub(super) struct CheckoutTransaction {
     journal: CheckoutJournal,
@@ -943,7 +943,7 @@ fn same_file_identity(left: &std::fs::Metadata, right: &std::fs::Metadata) -> bo
 
 #[cfg(not(unix))]
 fn same_file_identity(_left: &std::fs::Metadata, _right: &std::fs::Metadata) -> bool {
-    // AgentGit does not currently ship Windows artifacts. The surrounding pre/post shape checks
+    // Sqlana does not currently ship Windows artifacts. The surrounding pre/post shape checks
     // retain the previous behavior on other targets; Unix release targets additionally bind the
     // opened descriptor to the exact inode observed at the path.
     true
@@ -1346,14 +1346,14 @@ pub(super) fn refresh_prepared_checkout(
     )
 }
 
-/// In a debug build whose `AGIT_TEST_CHECKOUT_REFRESH_HOLD` names a directory holding the file
+/// In a debug build whose `SQLN_TEST_CHECKOUT_REFRESH_HOLD` names a directory holding the file
 /// `armed`, the first refresh to start after its branch moved takes `armed` away and waits: it
 /// opens the FIFO `hold` there, which returns once a test opens it for writing, and reads it to
-/// its end, which comes when the test closes it. A test stops agit at that point to find what a
+/// its end, which comes when the test closes it. A test stops sqln at that point to find what a
 /// stop between the branch move and the finished checkout leaves. A release build ignores it.
 fn hold_checkout_refresh() {
     #[cfg(all(unix, debug_assertions))]
-    if let Some(directory) = std::env::var_os("AGIT_TEST_CHECKOUT_REFRESH_HOLD") {
+    if let Some(directory) = std::env::var_os("SQLN_TEST_CHECKOUT_REFRESH_HOLD") {
         let directory = std::path::PathBuf::from(directory);
         if std::fs::remove_file(directory.join("armed")).is_ok()
             && let Ok(mut hold) = std::fs::File::open(directory.join("hold"))
@@ -1524,10 +1524,10 @@ fn index_lock_refusal(
 }
 
 /// What the reader is told while something that may write the index whose lock is `lock` still
-/// runs: nothing to do, since agit tries again by itself.
+/// runs: nothing to do, since sqln tries again by itself.
 fn index_lock_in_use(lock: &std::path::Path) -> String {
     format!(
-        "{} is in use by a process still running in agit's store; agit tries this \
+        "{} is in use by a process still running in sqln's store; sqln tries this \
          conversation's archive again once it ends",
         lock.display()
     )
@@ -1535,7 +1535,7 @@ fn index_lock_in_use(lock: &std::path::Path) -> String {
 
 /// What the reader is told when only a person can clear `lock`, Git's index lock in the checkout
 /// at `worktree`: why the file is there, when deleting it is safe, the command that deletes it,
-/// and that agit finishes the archive afterwards. An agent reading it is told to ask the user
+/// and that sqln finishes the archive afterwards. An agent reading it is told to ask the user
 /// before deleting it rather than given the step: whether a Git still runs there is the person's
 /// to judge.
 fn stale_index_lock(lock: &std::path::Path, worktree: &std::path::Path) -> String {
@@ -1554,8 +1554,8 @@ fn stale_index_lock_for(lock: &std::path::Path, worktree: &std::path::Path, agen
         command
     };
     format!(
-        "{} was left when agit was stopped while it updated a conversation's checkout in its \
-         store. It is safe to delete once no git command is running in {}: {step}, and agit \
+        "{} was left when sqln was stopped while it updated a conversation's checkout in its \
+         store. It is safe to delete once no git command is running in {}: {step}, and sqln \
          finishes that conversation's archive by itself",
         lock.display(),
         worktree.display()
@@ -1578,7 +1578,7 @@ fn remove_file_command(path: &std::path::Path) -> String {
     }
 }
 
-/// What `agit doctor` reports about each index lock that keeps an interrupted checkout transaction
+/// What `sqln doctor` reports about each index lock that keeps an interrupted checkout transaction
 /// in `repo` or one of its linked worktrees from finishing, judged as recovery judges it
 /// ([`index_lock_refusal`]). A lock recovery removes by itself is not reported, and nothing is
 /// removed here.
@@ -2543,7 +2543,7 @@ fn write_checkout_runner(
 
 /// The runner recorded next to the journal at `journal_path`, when its record was written for
 /// exactly the journal bytes whose SHA-256 is `journal_sha256`. A record that is missing,
-/// unreadable, readable by others or written for other bytes names no runner: an older agit
+/// unreadable, readable by others or written for other bytes names no runner: an older sqln
 /// writes none, and one an earlier transaction left behind must not vouch for a later journal.
 fn checkout_runner(
     journal_path: &std::path::Path,
@@ -3905,7 +3905,7 @@ pub(super) fn fail_next_checkout_postflight() {
 
 #[cfg(test)]
 fn maybe_crash_checkout_at(point: &str) {
-    if std::env::var("AGIT_TEST_CHECKOUT_CRASH_AT").as_deref() == Ok(point) {
+    if std::env::var("SQLN_TEST_CHECKOUT_CRASH_AT").as_deref() == Ok(point) {
         std::process::exit(86);
     }
 }
@@ -4170,7 +4170,7 @@ pub fn tree_overlay_worktree(repo: &Repo, base_treeish: &str, paths: &[String]) 
     }
     // Via `git rev-parse --git-path`: a linked worktree's `.git` is a file, so `root/.git/...`
     // builds no path there.
-    let idx = repo.git_path(&format!("agit-overlay-{}.index", std::process::id()))?;
+    let idx = repo.git_path(&format!("sqln-overlay-{}.index", std::process::id()))?;
     let _ = std::fs::remove_file(&idx);
     let result = (|| -> Result<String> {
         let run = |args: &[&str]| -> Result<String> {
@@ -4323,11 +4323,11 @@ pub(super) fn fixed_commit(
         &args,
         None,
         &[
-            ("GIT_AUTHOR_NAME", "agit"),
-            ("GIT_AUTHOR_EMAIL", "agit@localhost"),
+            ("GIT_AUTHOR_NAME", "sqln"),
+            ("GIT_AUTHOR_EMAIL", "sqln@localhost"),
             ("GIT_AUTHOR_DATE", "@0 +0000"),
-            ("GIT_COMMITTER_NAME", "agit"),
-            ("GIT_COMMITTER_EMAIL", "agit@localhost"),
+            ("GIT_COMMITTER_NAME", "sqln"),
+            ("GIT_COMMITTER_EMAIL", "sqln@localhost"),
             ("GIT_COMMITTER_DATE", "@0 +0000"),
         ],
     )?
@@ -4888,7 +4888,7 @@ mod tests {
         let mut names: Vec<_> = std::fs::read_dir(repo.root().join(".git"))
             .unwrap()
             .map(|entry| entry.unwrap().file_name())
-            .filter(|name| name.to_string_lossy().starts_with("agit-tree-"))
+            .filter(|name| name.to_string_lossy().starts_with("sqln-tree-"))
             .collect();
         names.sort();
         names
@@ -5726,7 +5726,7 @@ mod tests {
         std::fs::write(&index_path, staged_index).unwrap();
 
         let mut snapshot = meta::Meta::new(
-            "agit-0123456789abcdef0123456789abcdef01234567".into(),
+            "sqln-0123456789abcdef0123456789abcdef01234567".into(),
             "codex".into(),
             ".".into(),
         );
@@ -5820,12 +5820,12 @@ mod tests {
                 "commands::plumbing::tests::checkout_transaction_crash_child",
                 "--nocapture",
             ])
-            .env("AGIT_TEST_CHECKOUT_REPO", repo.root())
-            .env("AGIT_TEST_CHECKOUT_OLD", old)
-            .env("AGIT_TEST_CHECKOUT_NEW", new)
-            .env("AGIT_TEST_CHECKOUT_CRASH_AT", point)
+            .env("SQLN_TEST_CHECKOUT_REPO", repo.root())
+            .env("SQLN_TEST_CHECKOUT_OLD", old)
+            .env("SQLN_TEST_CHECKOUT_NEW", new)
+            .env("SQLN_TEST_CHECKOUT_CRASH_AT", point)
             .env(
-                "AGIT_TEST_CHECKOUT_FULL_INDEX",
+                "SQLN_TEST_CHECKOUT_FULL_INDEX",
                 if refresh_full_index { "1" } else { "0" },
             );
         #[cfg(unix)]
@@ -5847,10 +5847,10 @@ mod tests {
                 "commands::plumbing::tests::checkout_transaction_crash_child",
                 "--nocapture",
             ])
-            .env("AGIT_TEST_CHECKOUT_REPO", repo.root())
-            .env("AGIT_TEST_CHECKOUT_NEW", new)
-            .env("AGIT_TEST_CHECKOUT_ROOT", "1")
-            .env("AGIT_TEST_CHECKOUT_CRASH_AT", point)
+            .env("SQLN_TEST_CHECKOUT_REPO", repo.root())
+            .env("SQLN_TEST_CHECKOUT_NEW", new)
+            .env("SQLN_TEST_CHECKOUT_ROOT", "1")
+            .env("SQLN_TEST_CHECKOUT_CRASH_AT", point)
             .output()
             .unwrap();
         assert_eq!(
@@ -5869,7 +5869,7 @@ mod tests {
                 "commands::plumbing::tests::checkout_transaction_restart_recovery_child",
                 "--nocapture",
             ])
-            .env("AGIT_TEST_CHECKOUT_RECOVERY_REPO", repo.root())
+            .env("SQLN_TEST_CHECKOUT_RECOVERY_REPO", repo.root())
             .output()
             .unwrap();
         assert!(
@@ -5884,18 +5884,18 @@ mod tests {
     /// failpoint so `process::exit` models SIGKILL semantics: no Rust destructor or rollback runs.
     #[test]
     fn checkout_transaction_crash_child() {
-        let Some(root) = std::env::var_os("AGIT_TEST_CHECKOUT_REPO") else {
+        let Some(root) = std::env::var_os("SQLN_TEST_CHECKOUT_REPO") else {
             return;
         };
-        let new = std::env::var("AGIT_TEST_CHECKOUT_NEW").unwrap();
-        let root_checkout = std::env::var("AGIT_TEST_CHECKOUT_ROOT").as_deref() == Ok("1");
+        let new = std::env::var("SQLN_TEST_CHECKOUT_NEW").unwrap();
+        let root_checkout = std::env::var("SQLN_TEST_CHECKOUT_ROOT").as_deref() == Ok("1");
         let refresh_full_index =
-            std::env::var("AGIT_TEST_CHECKOUT_FULL_INDEX").as_deref() == Ok("1");
+            std::env::var("SQLN_TEST_CHECKOUT_FULL_INDEX").as_deref() == Ok("1");
         let repo = Repo::open(std::path::PathBuf::from(root)).unwrap();
         let result = if root_checkout {
             update_absent_branch_cas_and_refresh(&repo, "main", &new)
         } else {
-            let old = std::env::var("AGIT_TEST_CHECKOUT_OLD").unwrap();
+            let old = std::env::var("SQLN_TEST_CHECKOUT_OLD").unwrap();
             update_branch_cas_and_refresh(&repo, "main", &new, &old, refresh_full_index)
         };
         panic!("checkout failpoint did not terminate the process: {result:?}");
@@ -5905,7 +5905,7 @@ mod tests {
     /// process, after the failed writer has dropped its transaction lock and all in-memory state.
     #[test]
     fn checkout_transaction_restart_recovery_child() {
-        let Some(root) = std::env::var_os("AGIT_TEST_CHECKOUT_RECOVERY_REPO") else {
+        let Some(root) = std::env::var_os("SQLN_TEST_CHECKOUT_RECOVERY_REPO") else {
             return;
         };
         let repo = Repo::open(std::path::PathBuf::from(root)).unwrap();
@@ -6068,9 +6068,9 @@ mod tests {
             .unwrap();
     }
 
-    /// A journal with no runner recorded for it, as an older agit leaves, shows nothing about who
+    /// A journal with no runner recorded for it, as an older sqln leaves, shows nothing about who
     /// may hold a leftover index lock, and neither does a runner record written for another
-    /// journal's bytes: recovery and `agit doctor` both name the file, when deleting it is safe
+    /// journal's bytes: recovery and `sqln doctor` both name the file, when deleting it is safe
     /// and the command that deletes it, and nothing removes it. The command works on a path
     /// holding a single quote, and once the file is gone the transaction finishes. A recovery that
     /// removed the lock without a runner to judge could take it from a Git still writing; one that
@@ -6113,7 +6113,7 @@ mod tests {
         let command = remove_file_command(&lock);
         assert!(
             stale_index_lock_for(&lock, repo.root(), false)
-                .contains(&format!(": {command}, and agit finishes")),
+                .contains(&format!(": {command}, and sqln finishes")),
             "a person is given the step"
         );
         assert!(
@@ -6145,8 +6145,8 @@ mod tests {
     /// A transaction stopped dead leaves its journal and an index lock. Once its runner and every
     /// process of its group are gone, nothing of this user works in the checkout, and the lock
     /// predates that check, recovery removes the lock, records that in the daemons' log by the
-    /// conversation's id, and finishes the refresh; `agit doctor` lists nothing beforehand, since
-    /// agit clears it by itself. A lock dated after the check is kept. Without this a person has
+    /// conversation's id, and finishes the refresh; `sqln doctor` lists nothing beforehand, since
+    /// sqln clears it by itself. A lock dated after the check is kept. Without this a person has
     /// to delete a file after an ordinary stop; a recovery that skipped the date would take a lock
     /// written after it looked.
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -6155,7 +6155,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let repo = Repo::init(directory.path()).unwrap();
         repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-        let session = format!("agit-{}{:08x}", uuid::Uuid::new_v4().simple(), 0);
+        let session = format!("sqln-{}{:08x}", uuid::Uuid::new_v4().simple(), 0);
         let mut claimed = meta::Meta::new(session.clone(), "codex".into(), ".".into());
         claimed.layout = meta::LayoutVersion::V0;
         std::fs::create_dir_all(repo.root().join("session")).unwrap();
@@ -6235,7 +6235,7 @@ mod tests {
     /// a Git started elsewhere with `--git-dir` naming it that holds the lock itself, a process
     /// with a file open in the Git directory, one whose argument names the Git directory, one
     /// whose `GIT_DIR` does, the transaction's runner itself, or a process left in the runner's
-    /// group after the runner ended. `agit doctor` says the same. Once none is left the lock goes.
+    /// group after the runner ended. `sqln doctor` says the same. Once none is left the lock goes.
     /// A recovery that judged by working directory alone would take the lock from that Git while
     /// it writes the index; one that skipped any other of these would take it from the process
     /// only that one names.
@@ -6469,12 +6469,12 @@ mod tests {
                 "commands::plumbing::tests::checkout_transaction_crash_child",
                 "--nocapture",
             ])
-            .env("AGIT_HOME", home.path())
-            .env("AGIT_TEST_CHECKOUT_REPO", repo.root())
-            .env("AGIT_TEST_CHECKOUT_OLD", &old)
-            .env("AGIT_TEST_CHECKOUT_NEW", &new)
-            .env("AGIT_TEST_CHECKOUT_CRASH_AT", "during_apply")
-            .env("AGIT_TEST_CHECKOUT_FULL_INDEX", "1")
+            .env("SQLN_HOME", home.path())
+            .env("SQLN_TEST_CHECKOUT_REPO", repo.root())
+            .env("SQLN_TEST_CHECKOUT_OLD", &old)
+            .env("SQLN_TEST_CHECKOUT_NEW", &new)
+            .env("SQLN_TEST_CHECKOUT_CRASH_AT", "during_apply")
+            .env("SQLN_TEST_CHECKOUT_FULL_INDEX", "1")
             .output()
             .unwrap();
         assert_eq!(
@@ -7131,7 +7131,7 @@ mod tests {
         // read-tree accepts a tree id.
         let idx = repo
             .root()
-            .join(format!(".git/agit-plumbing2-{}.index", std::process::id()));
+            .join(format!(".git/sqln-plumbing2-{}.index", std::process::id()));
         let _ = std::fs::remove_file(&idx);
         let out = (|| -> Result<String> {
             let run = |args: &[&str]| -> Result<String> {

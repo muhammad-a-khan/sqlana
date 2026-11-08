@@ -1,4 +1,4 @@
-//! Messages for a running native Claude Code turn: an owner's waits in agit's plugin for that
+//! Messages for a running native Claude Code turn: an owner's waits in sqln's plugin for that
 //! turn's next tool step, and whatever can't reach the running turn waits here for the next one.
 //!
 //! The plugin never submits a message itself. What a turn ends without comes back here by id, and
@@ -893,11 +893,11 @@ mod tests {
             .collect()
     }
 
-    /// Runs `test` on a current-thread runtime with its own AGIT_HOME: the waiting-message files
+    /// Runs `test` on a current-thread runtime with its own SQLN_HOME: the waiting-message files
     /// live there, and the home override is visible only to this thread.
     fn with_home<F: std::future::Future<Output = ()>>(test: impl FnOnce() -> F) {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             // The running daemon owns its namespace before the waiting-message store opens.
             crate::rc::rc_dir().unwrap();
             tokio::runtime::Builder::new_current_thread()
@@ -961,7 +961,7 @@ mod tests {
         session
     }
 
-    const FRAMED: &str = "The person reviewing this in AgentGit denied this tool call. Their reason: use the staging database";
+    const FRAMED: &str = "The person reviewing this in Sqlana denied this tool call. Their reason: use the staging database";
 
     /// A reason given with a denial reaches a runtime that takes none with the denial (Codex
     /// here; OpenCode, which can't be steered, goes the way of a Codex conversation with no turn
@@ -1500,7 +1500,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let conversation = "4e6c2b1a-0d0e-4c43-9a51-8f0e2f4a7b10";
         let framed = step_delivery::framed("held words");
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             step_delivery::record(conversation, "held", &framed).unwrap();
         });
         let driver = crate::rc::harness::codex::CodexDriver::test_responder(Some("thread"), &[]);
@@ -1530,7 +1530,7 @@ mod tests {
             [("waiting".to_owned(), "session_ended".to_owned())]
         );
         assert!(session.steer_queue.held.is_empty());
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let mut deliveries = step_delivery::Deliveries::load(conversation);
             assert_eq!(deliveries.take(&framed), Some("held words"));
         });

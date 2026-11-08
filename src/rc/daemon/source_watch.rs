@@ -90,7 +90,7 @@ mod tests {
     #[test]
     fn source_watch_rechecks_directory_and_registration_before_publication() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let project = root.path().join("project");
             let home = root.path().join("custom-profile");
             std::fs::create_dir(&project).unwrap();

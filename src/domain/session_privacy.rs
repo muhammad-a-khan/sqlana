@@ -651,7 +651,7 @@ mod tests {
         .unwrap();
         let mut config = SessionPrivacyConfig {
             repository_id: "00000000-0000-0000-0000-000000000001".into(),
-            session_id: format!("agit-{}", "a".repeat(40)),
+            session_id: format!("sqln-{}", "a".repeat(40)),
             privacy: privacy.clone(),
             revision: 1,
             created_at: "2026-01-01T00:00:00Z".into(),
@@ -694,7 +694,7 @@ mod tests {
     /// Legacy parsing cannot turn absent mode data into permission for plaintext publication.
     #[test]
     fn metadata_distinguishes_unregistered_history_from_explicit_plain() {
-        let mut value = serde_json::json!({"session": format!("agit-{}", "a".repeat(40)), "runtime": "codex", "cwd": "/workspace"});
+        let mut value = serde_json::json!({"session": format!("sqln-{}", "a".repeat(40)), "runtime": "codex", "cwd": "/workspace"});
         let legacy: super::super::meta::Meta = serde_json::from_value(value.clone()).unwrap();
         assert!(legacy.session_privacy.is_none());
         assert!(

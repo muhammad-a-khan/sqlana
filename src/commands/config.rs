@@ -11,7 +11,7 @@ use clap::Args as ClapArgs;
 pub const KEYS: [(&str, &str); 9] = [
     (
         "hub.url",
-        "default hub address (AGIT_HUB_URL takes priority)",
+        "default hub address (SQLN_HUB_URL takes priority)",
     ),
     (
         "runtime.default",
@@ -28,7 +28,7 @@ pub const KEYS: [(&str, &str); 9] = [
     ("commit.auto", "hooks auto-settlement switch: true | false"),
     (
         "notice.unsaved",
-        "say once per folder that agit isn't saving its conversations: true | false (default true)",
+        "say once per folder that sqln isn't saving its conversations: true | false (default true)",
     ),
     (
         "memory.track",
@@ -36,7 +36,7 @@ pub const KEYS: [(&str, &str); 9] = [
     ),
     (
         config::SecretKeystore::KEY,
-        "where the global registration key lives: os (system credential store) | file (private file under AGIT_HOME/keystore; AGIT_SECRETS_KEYSTORE takes priority)",
+        "where the global registration key lives: os (system credential store) | file (private file under SQLN_HOME/keystore; SQLN_SECRETS_KEYSTORE takes priority)",
     ),
     (
         config::PRIVACY_ENTROPY_KEY,
@@ -62,7 +62,7 @@ pub struct Args {
     /// Configure user preferences, inherited by repositories without an override.
     #[arg(long)]
     pub global: bool,
-    /// The person's consent, given in agit's menu bar, to upload automatically into this public
+    /// The person's consent, given in sqln's menu bar, to upload automatically into this public
     /// repository. It must name the `--repo` repository; from inside an agent session it is an
     /// unattended answer, like `--yes`.
     #[arg(long, value_name = "OWNER/REPO", requires = "repo", hide = true)]
@@ -97,7 +97,7 @@ impl Entry {
     }
 }
 
-/// The entry point other commands read config through; that `AGIT_HUB_URL` takes priority is a
+/// The entry point other commands read config through; that `SQLN_HUB_URL` takes priority is a
 /// rule of the `config` module.
 pub fn get(key: &str) -> Option<String> {
     config::get_global(key).ok().flatten()
@@ -155,7 +155,7 @@ pub fn run(args: Args) -> CmdResult {
 
     let Some(key) = args.key else {
         ui::error("missing key name.");
-        ui::hint("`agit config --list` shows every legal key");
+        ui::hint("`sqln config --list` shows every legal key");
         return Ok(ExitCode::Usage);
     };
 
@@ -189,7 +189,7 @@ pub fn run(args: Args) -> CmdResult {
                 Some(v) => println!("{v}"),
                 None => {
                     println!("(unset)");
-                    ui::hint(&format!("set it: `agit config {key} <value>`"));
+                    ui::hint(&format!("set it: `sqln config {key} <value>`"));
                 }
             }
         }
@@ -245,7 +245,7 @@ fn run_repo(args: &Args, slug: &str) -> CmdResult {
         super::push::enroll_public_destination(
             &repo,
             &format!("{owner}/{name}"),
-            &format!("agit config --repo {owner}/{name} push.auto true"),
+            &format!("sqln config --repo {owner}/{name} push.auto true"),
             args.public_consent.as_deref(),
         )?;
     }
@@ -297,11 +297,11 @@ fn run_repo(args: &Args, slug: &str) -> CmdResult {
         // uploads by itself until one push creates it.
         if crate::hub::identity::read(&repo)?.is_none() {
             ui::hint(&format!(
-                "{owner}/{name} isn't on the Hub from this computer yet; the first `agit push {owner}/{name}@<branch>` creates it, and automatic upload follows from then on"
+                "{owner}/{name} isn't on the Hub from this computer yet; the first `sqln push {owner}/{name}@<branch>` creates it, and automatic upload follows from then on"
             ));
         } else {
             ui::hint(&format!(
-                "run `agit push {owner}/{name}@<branch> --dry-run` to inspect the destination and registered session settings"
+                "run `sqln push {owner}/{name}@<branch> --dry-run` to inspect the destination and registered session settings"
             ));
         }
     }
@@ -321,7 +321,7 @@ fn run_repo_without_checkout(args: &Args, owner: &str, name: &str) -> CmdResult 
             "{slug} has no checkout on this computer yet, so automatic upload can't be turned on for it here"
         ));
         ui::hint(&format!(
-            "the first conversation saved for {slug}, or `agit clone {slug}`, creates it; then run `agit config --repo {slug} push.auto true`"
+            "the first conversation saved for {slug}, or `sqln clone {slug}`, creates it; then run `sqln config --repo {slug} push.auto true`"
         ));
         return Ok(ExitCode::Precondition);
     }
@@ -412,7 +412,7 @@ impl RepoAutoPush {
             super::push::enroll_public_destination(
                 repo,
                 slug,
-                &format!("agit config --repo {slug} push.auto true"),
+                &format!("sqln config --repo {slug} push.auto true"),
                 None,
             )?;
         }
@@ -429,7 +429,7 @@ impl RepoAutoPush {
                 Err(_) => "",
             };
             ui::progress(format_args!(
-                "{slug}: automatic push inherits the user preference{inherited}; set it for this repository with `agit config --repo {slug} push.auto <true|false>`"
+                "{slug}: automatic push inherits the user preference{inherited}; set it for this repository with `sqln config --repo {slug} push.auto <true|false>`"
             ));
         }
         Ok(())
@@ -605,7 +605,7 @@ pub(crate) fn validate(key: &str, v: &str) -> crate::Result<()> {
         _ => false,
     };
     if !ok {
-        anyhow::bail!("`{key}` doesn’t take `{v}` (see the value domains in `agit config --list`)");
+        anyhow::bail!("`{key}` doesn’t take `{v}` (see the value domains in `sqln config --list`)");
     }
     Ok(())
 }

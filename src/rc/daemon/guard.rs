@@ -38,7 +38,7 @@ impl Daemon {
                 ErrorCode::Internal,
                 format!("could not arm the turn's crash-safe restart guard: {error}"),
             )
-            .with_hint("nothing was queued or written to the harness; restore ~/.agit/rc writability and retry"));
+            .with_hint("nothing was queued or written to the harness; restore ~/.sqln/rc writability and retry"));
         }
         if let Some(live) = self.sessions.get_mut(session_id) {
             live.inflight_turn_guard = Some(token.clone());
@@ -80,7 +80,7 @@ impl Daemon {
                     format!("could not durably refresh this session's restart guard: {error:#}"),
                 )
                 .with_hint(
-                    "nothing was queued; restore ~/.agit/rc writability and retry the instruction",
+                    "nothing was queued; restore ~/.sqln/rc writability and retry the instruction",
                 )
             })
     }
@@ -400,17 +400,17 @@ impl Daemon {
         if let Err(e) = self.persist_session_state(session_id) {
             // Failing to flip it back only means "this session stays
             // owner-only", far safer than flipping it the wrong way.
-            eprintln!("agitd: could not clear a withdrawn guard change: {e:#}");
+            eprintln!("sqlnd: could not clear a withdrawn guard change: {e:#}");
         }
     }
 
     /// **Persist the danger bit first, then hand the loosening to the harness.**
     ///
     /// The consequence of reversing the order is not "slower": when
-    /// `~/.agit/rc/sessions.json` cannot be written (ENOSPC, or an earlier
-    /// `sudo agit rc start` left it owned by root), `set_permission_mode` has
+    /// `~/.sqln/rc/sessions.json` cannot be written (ENOSPC, or an earlier
+    /// `sudo sqln rc start` left it owned by root), `set_permission_mode` has
     /// already acknowledged, the CLI is already running unsupervised, and the
-    /// `save()` failure is swallowed by a `let _ =`. After agitd restarts, the
+    /// `save()` failure is swallowed by a `let _ =`. After sqlnd restarts, the
     /// roster reads back `ever_dangerous: false`, so **any** operator in the
     /// workspace can resume this conversation — claude `--resume` reloads into
     /// the context everything that unsupervised run read.
@@ -476,7 +476,7 @@ impl Daemon {
                 format!("could not record that this session is going unsupervised: {e}"),
             )
             .with_hint(
-                "the guard change was refused rather than left unrecorded — try again in a moment, or check that ~/.agit/rc is writable",
+                "the guard change was refused rather than left unrecorded — try again in a moment, or check that ~/.sqln/rc is writable",
             ));
         }
 

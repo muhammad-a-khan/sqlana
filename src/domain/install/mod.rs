@@ -222,7 +222,7 @@ fn ensure_codex_bootstrap(content: &str, format: &str, new_id: &str, cwd: &Path)
             "id": new_id,
             "timestamp": now,
             "cwd": cwd.to_string_lossy(),
-            "originator": "agit",
+            "originator": "sqln",
             "cli_version": env!("CARGO_PKG_VERSION"),
             "source": "cli",
             "model_provider": "openai",
@@ -365,13 +365,13 @@ pub(crate) fn localize_same_format(
 /// The resumed agent reads it, so it has to say exactly what is missing here: the call happened
 /// and its result was never recorded — not "the command produced no output".
 pub const OPEN_CALL_PLACEHOLDER_OUTPUT: &str =
-    "[agit] this tool call had not returned when the turn was settled; its output is not recorded.";
+    "[sqln] this tool call had not returned when the turn was settled; its output is not recorded.";
 
 /// Append one placeholder output for every tool call in the transcript that never got one.
 ///
 /// # Why the calls must be closed before installing
 ///
-/// A VIEW can be recorded with calls still open: the agent was interrupted, or it ran `agit
+/// A VIEW can be recorded with calls still open: the agent was interrupted, or it ran `sqln
 /// commit` itself inside a turn that a later user prompt closed. Resuming such a rollout, Codex
 /// reports "output is missing for call id" before every request and the session does not start at
 /// all. Installing into the runtime is the only place this invariant can be caught: before it lies
@@ -723,7 +723,7 @@ mod tests {
     #[test]
     fn a_meta_with_timestamp_but_no_provider_is_repaired_too() {
         let content = concat!(
-            r#"{"type":"session_meta","timestamp":"t","payload":{"id":"NEW","timestamp":"t","cwd":"/w","originator":"agit","source":"cli"}}"#,
+            r#"{"type":"session_meta","timestamp":"t","payload":{"id":"NEW","timestamp":"t","cwd":"/w","originator":"sqln","source":"cli"}}"#,
             "\n",
             r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}}"#,
             "\n",
@@ -747,7 +747,7 @@ mod tests {
     #[test]
     fn a_defective_legacy_session_meta_is_repaired_not_passed_through() {
         let content = concat!(
-            r#"{"type":"session_meta","timestamp":"2026-01-01T00:00:00Z","payload":{"id":"NEW","cwd":"/w","originator":"agit","cli_version":"0.8.0","model_provider":"azure"}}"#,
+            r#"{"type":"session_meta","timestamp":"2026-01-01T00:00:00Z","payload":{"id":"NEW","cwd":"/w","originator":"sqln","cli_version":"0.8.0","model_provider":"azure"}}"#,
             "\n",
             r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}}"#,
             "\n",
@@ -776,7 +776,7 @@ mod tests {
         let content = concat!(
             r#"{"type":"session_meta","timestamp":"t0","payload":{"id":"OLD","cwd":"/old"}}"#,
             "\n",
-            r#"{"type":"response_item","timestamp":"t1","payload":{"type":"custom_tool_call","call_id":"c1","name":"exec_command","input":"agit commit"}}"#,
+            r#"{"type":"response_item","timestamp":"t1","payload":{"type":"custom_tool_call","call_id":"c1","name":"exec_command","input":"sqln commit"}}"#,
             "\n",
         );
         let got = close_open_calls(content, "codex", "NEW", Path::new("/new")).unwrap();
@@ -839,7 +839,7 @@ mod tests {
         let content = concat!(
             r#"{"type":"user","sessionId":"OLD","cwd":"/old","uuid":"u1","message":{"role":"user","content":"hi"}}"#,
             "\n",
-            r#"{"type":"assistant","sessionId":"OLD","cwd":"/old","uuid":"u2","parentUuid":"u1","timestamp":"t2","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"agit commit"}}]}}"#,
+            r#"{"type":"assistant","sessionId":"OLD","cwd":"/old","uuid":"u2","parentUuid":"u1","timestamp":"t2","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"sqln commit"}}]}}"#,
             "\n",
         );
         let got = close_open_calls(content, "claude-code", "NEW", Path::new("/new")).unwrap();

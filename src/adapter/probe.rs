@@ -1,13 +1,13 @@
-//! Questions agit asks a runtime the person installed: `codex --help`, `codex features list`,
+//! Questions sqln asks a runtime the person installed: `codex --help`, `codex features list`,
 //! `codex app-server`.
 //!
 //! Such a runtime is often a script that starts the real program (an npm shim: on Windows
 //! `codex.cmd` starts cmd.exe, which starts node, which starts codex), and the program may start
-//! helpers of its own, such as a plugin's `git ls-remote`. Ending only the process agit started
-//! leaves the rest running, in whatever folder it was started from, after agit has returned; and a
+//! helpers of its own, such as a plugin's `git ls-remote`. Ending only the process sqln started
+//! leaves the rest running, in whatever folder it was started from, after sqln has returned; and a
 //! helper that inherited the output keeps a reader waiting until it exits. So each question runs
 //! as an [`Asked`] process, in a process group of its own (unix) or a kill-on-close job
-//! (Windows), and everything in that group or job is ended when agit is done with the answer, or
+//! (Windows), and everything in that group or job is ended when sqln is done with the answer, or
 //! when its time is up. A question whose answer doesn't depend on where Codex runs also runs from
 //! a folder of no consequence to the person. One that does, such as `features list`, which applies
 //! a trusted project's own configuration, runs in that project's folder.
@@ -22,7 +22,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-/// A runtime process agit started to ask it something, with everything it starts in turn that
+/// A runtime process sqln started to ask it something, with everything it starts in turn that
 /// doesn't detach. Dropping it ends them all.
 pub(crate) struct Asked {
     child: Child,
@@ -67,7 +67,7 @@ impl Asked {
         &mut self.child
     }
 
-    /// Ends every process in the group or job, the one agit started included.
+    /// Ends every process in the group or job, the one sqln started included.
     fn end(&mut self) {
         // The group's id is the started process's id, which stays the group's while any process
         // of it remains.
@@ -96,8 +96,8 @@ impl Drop for Asked {
 
 /// Writes `line` and a newline to a question's input. A runtime that has already exited (an old
 /// Codex refusing `app-server`, one that fails at start) has closed it, and writing to a closed
-/// pipe raises SIGPIPE. agit keeps that signal's default so that `agit log | head` ends quietly,
-/// and the default ends agit itself, silently, in the middle of doctor or setup. So the write runs
+/// pipe raises SIGPIPE. sqln keeps that signal's default so that `sqln log | head` ends quietly,
+/// and the default ends sqln itself, silently, in the middle of doctor or setup. So the write runs
 /// with SIGPIPE ignored, as git does while it feeds a hook, and a closed input is an error here.
 #[cfg(feature = "cli")]
 pub(crate) fn write_line(input: &mut impl std::io::Write, line: &str) -> std::io::Result<()> {
@@ -117,7 +117,7 @@ pub(crate) fn write_line(input: &mut impl std::io::Write, line: &str) -> std::io
 ///
 /// When the process exits, whatever it left running in its group or job is ended too, before the
 /// rest of the output is read: a helper that inherited the output would otherwise hold it open,
-/// and agit would wait out the whole limit for an answer that is already complete.
+/// and sqln would wait out the whole limit for an answer that is already complete.
 pub(crate) fn output(mut command: Command, limit: Duration, max: u64) -> Option<Vec<u8>> {
     let deadline = Instant::now() + limit;
     command
@@ -154,8 +154,8 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     const STAND_IN: &str = "adapter::probe::tests::stand_in_runtime";
-    const ROLE: &str = "AGIT_PROBE_STAND_IN";
-    const DIR: &str = "AGIT_PROBE_STAND_IN_DIR";
+    const ROLE: &str = "SQLN_PROBE_STAND_IN";
+    const DIR: &str = "SQLN_PROBE_STAND_IN_DIR";
     const ANSWER: &str = "stand-in answered";
 
     fn stand_in(role: &str, dir: &Path) -> Command {
@@ -170,7 +170,7 @@ mod tests {
     /// Not a test of its own: the runtime the tests below ask, started with [`ROLE`] set. As
     /// "answer" or "late" it starts a helper that keeps the output open and a server that detaches
     /// the way a shared background server does, then answers and exits, or never answers. As
-    /// "helper" or "server" it records its process id and stays. As "writer" it is agit instead,
+    /// "helper" or "server" it records its process id and stays. As "writer" it is sqln instead,
     /// writing a request to a runtime that has already exited.
     #[test]
     fn stand_in_runtime() {
@@ -181,7 +181,7 @@ mod tests {
         match role.as_str() {
             #[cfg(all(unix, feature = "cli"))]
             "writer" => {
-                // As agit's `main` sets it.
+                // As sqln's `main` sets it.
                 unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
                 let mut gone = Command::new("sh")
                     .args(["-c", "exit 0"])
@@ -288,7 +288,7 @@ mod tests {
         }
     }
 
-    /// Pins what a question leaves running once agit has its answer or gives up on it: nothing
+    /// Pins what a question leaves running once sqln has its answer or gives up on it: nothing
     /// it started, except what detached on purpose. The asked runtime starts a helper that holds
     /// its output open and a server that detaches. The answer arrives as soon as the runtime exits,
     /// and at the limit there is none; either way the helper is gone afterwards and the server is
@@ -332,13 +332,13 @@ mod tests {
         }
     }
 
-    /// Pins that a runtime which exits before agit's first request never takes agit down with it.
-    /// agit keeps SIGPIPE's default for its own output, so a plain write to the closed input ends
+    /// Pins that a runtime which exits before sqln's first request never takes sqln down with it.
+    /// sqln keeps SIGPIPE's default for its own output, so a plain write to the closed input ends
     /// the writing process by signal, with nothing said; through [`write_line`] it is an error the
     /// caller handles.
     #[cfg(all(unix, feature = "cli"))]
     #[test]
-    fn a_runtime_that_exits_before_the_first_request_does_not_end_agit() {
+    fn a_runtime_that_exits_before_the_first_request_does_not_end_sqln() {
         let dir = tempfile::tempdir().unwrap();
         let status = stand_in("writer", dir.path())
             .stdout(Stdio::null())

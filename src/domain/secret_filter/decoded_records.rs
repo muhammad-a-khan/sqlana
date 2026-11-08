@@ -29,7 +29,7 @@ fn read_in(
     cache: &Mutex<VecDeque<Entry>>,
 ) -> crate::Result<Vec<DecryptedRecord>> {
     let mut digest = blake3::Hasher::new();
-    digest.update(b"agit-authenticated-records-blake3-v1");
+    digest.update(b"sqln-authenticated-records-blake3-v1");
     let mut field = |bytes: &[u8]| {
         digest.update(&(bytes.len() as u64).to_le_bytes());
         digest.update(bytes);

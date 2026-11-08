@@ -755,7 +755,7 @@ mod tests {
         }
         fn commit(&self, raw: &str) -> String {
             let metadata = meta::Meta::new(
-                format!("agit-{}", "a".repeat(40)),
+                format!("sqln-{}", "a".repeat(40)),
                 "claude-code".into(),
                 "/explicit".into(),
             );
@@ -1104,7 +1104,7 @@ mod tests {
         let a = fixture.commit(&stored);
         let b = fixture.commit(&format!("{stored}{stored}"));
         let unknown = turn(
-            "{{AGIT_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}}",
+            "{{SQLN_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}}",
         );
         let unavailable = fixture.commit(&unknown);
         let protected: serde_json::Value =
@@ -1229,7 +1229,7 @@ mod tests {
         let fixture = Fixture::new();
         let raw = turn("legacy prefix");
         let mut metadata = meta::Meta::new(
-            format!("agit-{}", "b".repeat(40)),
+            format!("sqln-{}", "b".repeat(40)),
             "claude-code".into(),
             "/explicit".into(),
         );
@@ -1388,7 +1388,7 @@ mod tests {
         let raw = turn("retained source");
         let source = fixture.commit(&raw);
         let source_bytes =
-            transcript::wrap_lines(&raw, "claude-code", &format!("agit-{}", "a".repeat(40))).len();
+            transcript::wrap_lines(&raw, "claude-code", &format!("sqln-{}", "a".repeat(40))).len();
         let unrelated = fixture.commit(&turn(&"unrelated payload ".repeat(1024)));
         let ids = storage::parse_sequence(
             &std::fs::read_to_string(fixture.repo.root().join(meta::LOG_FILE)).unwrap(),
@@ -1468,7 +1468,7 @@ mod tests {
                 .candidates
                 .is_empty()
         );
-        let token = "{{AGIT_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_00000000000000000000000000000000}}";
+        let token = "{{SQLN_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_00000000000000000000000000000000}}";
         let native = turn(token);
         fixture.commit(&native);
         let report = fixture.scan(native.as_bytes(), Limits::default());

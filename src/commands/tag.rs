@@ -1,8 +1,8 @@
-//! `agit tag` — name a milestone / release version.
+//! `sqln tag` — name a milestone / release version.
 //!
 //! A tag is **a named pointer moved only by a person (or by an agent explicitly)**, cleanly
 //! divided from the branch that advances on its own (PRD). Exactly one rule is hard: a pushed
-//! tag can neither be deleted nor moved — it is how others enter with `agit run owner/repo@v2`,
+//! tag can neither be deleted nor moved — it is how others enter with `sqln run owner/repo@v2`,
 //! and moving it swaps the floor out from under them.
 
 use super::CmdResult;
@@ -65,7 +65,7 @@ pub fn run(args: Args) -> CmdResult {
     };
     let Some(repo) = Repo::open(crate::infra::config::repo_dir(&owner, &name)?) else {
         ui::error(&format!("{slug} doesn’t exist locally."));
-        ui::hint(&format!("fetch it first: `agit clone {slug}`"));
+        ui::hint(&format!("fetch it first: `sqln clone {slug}`"));
         return Ok(ExitCode::Precondition);
     };
 
@@ -102,7 +102,7 @@ fn list(repo: &Repo, slug: &str, source: super::echo::Source) -> CmdResult {
     ])?;
     super::echo::emit("tag", &[super::echo::Selection::new(slug, source)]);
     if out.trim().is_empty() {
-        println!("no tags yet. Mint one: `agit tag v1`.");
+        println!("no tags yet. Mint one: `sqln tag v1`.");
     } else {
         print!("{out}");
     }
@@ -139,7 +139,7 @@ fn create(
                 ui::error(&format!(
                     "`{tag}` is already pushed — it can’t move; it’s how others enter with run."
                 ));
-                ui::hint("mint a higher one instead: `agit tag v2`");
+                ui::hint("mint a higher one instead: `sqln tag v2`");
                 return Ok(ExitCode::Policy);
             }
             Some(false) if !force => {
@@ -182,7 +182,7 @@ fn create(
     if on_session_line && message.is_some() {
         ui::error("a tag on session history can't carry a message (`-m`).");
         ui::hint(&format!(
-            "leave out -m: `agit tag {tag} {}` is published on the turn's public commit",
+            "leave out -m: `sqln tag {tag} {}` is published on the turn's public commit",
             ref_.unwrap_or(ctx_branch)
         ));
         return Ok(ExitCode::Usage);
@@ -234,7 +234,7 @@ fn delete(
             ui::error(&format!(
                 "`{tag}` is already pushed — it can’t be deleted; remote history is immutable."
             ));
-            ui::hint("for a new-generation entry point, mint a new tag: `agit tag v2 <branch>`");
+            ui::hint("for a new-generation entry point, mint a new tag: `sqln tag v2 <branch>`");
             return Ok(ExitCode::Policy);
         }
         None if !force => {
@@ -251,8 +251,8 @@ fn delete(
     Ok(ExitCode::Ok)
 }
 
-/// Refuses a tag `agit commit --tag` would put on a session turn before anything lands: a name
-/// git or agit cannot take, or one already in use.
+/// Refuses a tag `sqln commit --tag` would put on a session turn before anything lands: a name
+/// git or sqln cannot take, or one already in use.
 pub(super) fn refuse_session_tag(repo: &Repo, tag: &str) -> crate::Result<Option<ExitCode>> {
     if !domain_valid_name(tag)
         || repo

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const CHILD_ROOT: &str = "AGIT_PUSH_PUBLICATION_TEST_ROOT";
+const CHILD_ROOT: &str = "SQLN_PUSH_PUBLICATION_TEST_ROOT";
 const COMPLETE: &str = "publication receiver fixture verified";
 
 /// A publication waits for settlement before touching Git config, while unchanged bindings
@@ -68,7 +68,7 @@ fn isolated(name: &str) -> Option<PathBuf> {
         return Some(root.into());
     }
     let root = tempfile::tempdir().unwrap();
-    for path in ["agit", "tmp", "templates"] {
+    for path in ["sqln", "tmp", "templates"] {
         std::fs::create_dir(root.path().join(path)).unwrap();
     }
     let mut child = Command::new(std::env::current_exe().unwrap());
@@ -87,7 +87,7 @@ fn isolated(name: &str) -> Option<PathBuf> {
         .env(CHILD_ROOT, root.path())
         .env("HOME", root.path())
         .env("USERPROFILE", root.path())
-        .env("AGIT_HOME", root.path().join("agit"))
+        .env("SQLN_HOME", root.path().join("sqln"))
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", root.path().join("empty-config"))
         .env("GIT_TEMPLATE_DIR", root.path().join("templates"))

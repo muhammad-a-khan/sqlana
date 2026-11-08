@@ -1,15 +1,15 @@
 //! What became of a session branch's newest automatic upload on this computer, and the lines that
-//! say so: at the end of a turn, when a session agit launched ends, and in `agit status`.
+//! say so: at the end of a turn, when a session sqln launched ends, and in `sqln status`.
 //!
-//! An automatic upload runs in the settlement of a turn, which for a session agit launched is a
+//! An automatic upload runs in the settlement of a turn, which for a session sqln launched is a
 //! detached process with no terminal: without a record, a failed upload of such a session is told
 //! to nobody. Every automatic upload runs through [`recorded`] or [`recorded_async`], which record
 //! the branch tip the upload is for, whether the upload is running, went through or failed, and
 //! why in a fixed class. Beside the class it keeps the first line the push reported, which only
-//! `agit status` shows: the turn-end and session-end lines go into the conversation's transcript,
+//! `sqln status` shows: the turn-end and session-end lines go into the conversation's transcript,
 //! which is published, so they say the class alone. An upload whose start can't be recorded
 //! doesn't run, and a note says so instead. The record is local and never sent, and each upload overwrites
-//! it rather than adding to a history. It lives under `projects/uploads/` in agit's home, beside
+//! it rather than adding to a history. It lives under `projects/uploads/` in sqln's home, beside
 //! the projects' capture state, in files named by digests, so no repository or branch name is in a
 //! path. Dropping a branch from uploads removes its record, and unbinding a project removes every
 //! record of its repository.
@@ -54,7 +54,7 @@ enum Outcome {
         tip: String,
     },
     /// `attempt` is the start this failure finished, so the turn-end line tells it once. `said` is
-    /// the first line the push reported, for `agit status` alone. `retry_after` is when the
+    /// the first line the push reported, for `sqln status` alone. `retry_after` is when the
     /// folder's worker tries again by itself, in Unix seconds; `None` when nothing will.
     Failed {
         tip: String,
@@ -110,12 +110,12 @@ fn is_zero(value: &u32) -> bool {
 /// failed and its line names the command that goes on.
 const RETRY_DELAYS: [i64; 4] = [60, 4 * 60, 15 * 60, 60 * 60];
 
-/// The time in Unix seconds. A debug build reads it from the file `AGIT_TEST_CLOCK_FILE` names
+/// The time in Unix seconds. A debug build reads it from the file `SQLN_TEST_CLOCK_FILE` names
 /// when that is set, so a test moves a worker's clock past a retry without waiting for it; a
 /// release build ignores the variable.
 pub(crate) fn now() -> i64 {
     #[cfg(debug_assertions)]
-    if let Some(path) = std::env::var_os("AGIT_TEST_CLOCK_FILE")
+    if let Some(path) = std::env::var_os("SQLN_TEST_CLOCK_FILE")
         && let Some(seconds) = std::fs::read_to_string(path)
             .ok()
             .and_then(|text| text.trim().parse().ok())
@@ -130,7 +130,7 @@ fn digest(value: &str) -> String {
 }
 
 fn uploads_dir() -> crate::Result<PathBuf> {
-    Ok(config::agit_home()?.join("projects").join("uploads"))
+    Ok(config::sqln_home()?.join("projects").join("uploads"))
 }
 
 fn repository_dir(repository: &str) -> crate::Result<PathBuf> {
@@ -144,7 +144,7 @@ fn skipped_dir(repository: &str) -> crate::Result<PathBuf> {
     let (owner, name) = super::parse_slug(repository)?;
     Ok(config::repo_dir(&owner, &name)?
         .join(".git")
-        .join("agit-upload-skipped"))
+        .join("sqln-upload-skipped"))
 }
 
 /// The files of one branch's record.
@@ -247,7 +247,7 @@ impl Place {
         }
     }
 
-    /// A place outside agit's home, for tests that must not write to it.
+    /// A place outside sqln's home, for tests that must not write to it.
     #[cfg(test)]
     pub(crate) fn at(records: &Path, skipped: &Path) -> Self {
         Self {
@@ -357,13 +357,13 @@ impl Refusal {
 
     /// The one place a recorded upload's failure is classed. A policy exit counts as a privacy
     /// wait only when a wait is recorded for the conversation or for `target`; otherwise the turn
-    /// would tell of a wait that `agit status` can't show.
+    /// would tell of a wait that `sqln status` can't show.
     pub(super) fn class(&self, target: &str) -> UploadFailure {
         UploadFailure::reported(self.exit_code, &self.message)
             .waiting_on(self.session.as_deref(), Some(target))
     }
 
-    /// The first line the push reported, as `agit status` shows it beside the class. It stays in
+    /// The first line the push reported, as `sqln status` shows it beside the class. It stays in
     /// the record on this computer: no request, statistic or publication reads it.
     fn said(&self) -> Option<String> {
         const LIMIT: usize = 200;
@@ -525,9 +525,9 @@ impl Place {
         let told = self.paths.told.clone();
         let retry_at = outcome.retry_at();
         Ok(match outcome {
-            // An agit that still attempted uploads with `push.auto` off saved its refusal in this
+            // An sqln that still attempted uploads with `push.auto` off saved its refusal in this
             // class. With it off nothing is attempted, so this failure says nothing now. Reading
-            // changes nothing: `agit status` and the menu bar's listing read here, and
+            // changes nothing: `sqln status` and the menu bar's listing read here, and
             // [`clear_failure_with_upload_off`] removes the record when a turn is saved.
             Outcome::Failed {
                 reason: UploadFailure::Other,
@@ -585,7 +585,7 @@ impl Place {
     /// The Hub acknowledged a push of the branch at `source`, whose commit `covers` a tip when it
     /// is that tip or a descendant of it. An upload of a covered tip that failed or ended without
     /// saying how it went no longer stands for the branch: its record says the branch is uploaded
-    /// at `source`, so the turn end and `agit status` say so, and nothing tries it again. The note
+    /// at `source`, so the turn end and `sqln status` say so, and nothing tries it again. The note
     /// of one that didn't run goes. One of a tip the commit doesn't hold stays, as a push frozen
     /// before that turn was saved never uploaded it; so does the record of an upload still
     /// running, whose own outcome is recorded over it. Each is read, judged and replaced under the
@@ -744,7 +744,7 @@ impl Undone {
         }
     }
 
-    /// The name `agit status --json` gives the state.
+    /// The name `sqln status --json` gives the state.
     pub(crate) fn state(self) -> &'static str {
         match self {
             Self::Failed(_) | Self::GaveUp(_) => "failed",
@@ -775,12 +775,12 @@ impl Undone {
         match self {
             Self::Failed(reason) => reason.describe_for(target, reader, said),
             Self::Retrying(reason, at) => format!(
-                "{}; agit tries again by itself (next try about {})",
+                "{}; sqln tries again by itself (next try about {})",
                 reason.what_happened(),
                 clock_time(at)
             ),
             Self::GaveUp(reason) => format!(
-                "{} each time agit tried; the turn stays saved here, and `agit push {}` uploads it",
+                "{} each time sqln tried; the turn stays saved here, and `sqln push {}` uploads it",
                 reason.what_happened(),
                 quote_arg(target)
             ),
@@ -798,7 +798,7 @@ fn clock_time(at: i64) -> String {
 }
 
 /// What the push said when the newest automatic upload of `repository@branch` failed: its first
-/// line, which only `agit status` shows.
+/// line, which only `sqln status` shows.
 pub(crate) fn said(repository: &str, branch: &str) -> Option<String> {
     match read(&Place::of(repository, branch).ok()?.paths.record)? {
         Outcome::Failed { said, .. } => said,
@@ -1160,7 +1160,7 @@ impl Due {
     }
 }
 
-/// Removes what an agit that still attempted uploads with `push.auto` off left for this branch: the
+/// Removes what an sqln that still attempted uploads with `push.auto` off left for this branch: the
 /// class its refusal was saved in. Called where a turn is saved and automatic upload is off.
 pub(crate) fn clear_failure_with_upload_off(repository: &str, branch: &str) {
     let Ok(place) = Place::of(repository, branch) else {
@@ -1255,7 +1255,7 @@ pub(crate) fn forget(repository: &str, branch: Option<&str>) -> crate::Result<()
 }
 
 /// Set on a detached settlement whose Stop hook wrote a marker for it.
-pub(crate) const SETTLING_ENV: &str = "AGIT_SETTLING";
+pub(crate) const SETTLING_ENV: &str = "SQLN_SETTLING";
 
 /// Who settles a turn that waits apart from the runtime for its reply.
 #[derive(Serialize, Deserialize)]
@@ -1270,9 +1270,9 @@ fn settling_path(runtime: &str, session: &str) -> crate::Result<PathBuf> {
 }
 
 /// Where the Stop hook of `runtime`'s conversation `session` marks a detached settlement, when the
-/// runtime is one agit launched: only such a runtime's end reports on its turns.
+/// runtime is one sqln launched: only such a runtime's end reports on its turns.
 pub(crate) fn settling_marker(runtime: &str, session: &str) -> Option<PathBuf> {
-    std::env::var_os("AGIT_SESSION")?;
+    std::env::var_os("SQLN_SESSION")?;
     let path = settling_path(runtime, session).ok()?;
     config::create_state_dir(path.parent()?).ok()?;
     Some(path)
@@ -1373,7 +1373,7 @@ pub(crate) fn alive(_: u32) -> bool {
     false
 }
 
-/// A runtime agit launched for `repository@branch`, with the branch tip at its start, so that
+/// A runtime sqln launched for `repository@branch`, with the branch tip at its start, so that
 /// its end can tell which turns it saved.
 pub(crate) struct Launch {
     repository: String,
@@ -1413,7 +1413,7 @@ impl Launch {
     /// One line, read from local state alone, on what became of the turns this launch saved. It
     /// names the repository, which the person chose and which the session's start already named,
     /// and the branch only inside the command that goes on from a class, since once the runtime
-    /// has exited a bare `agit push` has no session to act on; never a path or anything of the
+    /// has exited a bare `sqln push` has no session to act on; never a path or anything of the
     /// conversation. `None` when the launch saved no turn and none is being saved.
     pub(crate) fn ended(&self) -> Option<String> {
         let repo = Repo::open(&self.directory)?;
@@ -1429,10 +1429,10 @@ impl Launch {
         };
         if saved == 0 {
             if queued {
-                return Some("agit: a save for this conversation is pending; `agit status` shows its progress.".into());
+                return Some("sqln: a save for this conversation is pending; `sqln status` shows its progress.".into());
             }
             return saving
-                .then(|| "agit: the last turn of this conversation is still being saved.".into());
+                .then(|| "sqln: the last turn of this conversation is still being saved.".into());
         }
         let (turns, them) = if saved == 1 {
             ("1 turn".to_owned(), "it")
@@ -1443,22 +1443,22 @@ impl Launch {
         let line = match self.status(&repo, now.as_deref()?) {
             Status::Uploaded => {
                 format!(
-                    "agit: saved {turns} of this conversation and uploaded {them} to {repository}"
+                    "sqln: saved {turns} of this conversation and uploaded {them} to {repository}"
                 )
             }
             Status::Uploading => format!(
-                "agit: saved {turns} of this conversation; uploading {them} to {repository} in the background"
+                "sqln: saved {turns} of this conversation; uploading {them} to {repository} in the background"
             ),
             Status::Failed(reason) => format!(
-                "agit: saved {turns} of this conversation on this computer; the upload to {repository} failed: {reason}"
+                "sqln: saved {turns} of this conversation on this computer; the upload to {repository} failed: {reason}"
             ),
             Status::NotUploaded(reason) => format!(
-                "agit: saved {turns} of this conversation on this computer; not uploaded: {reason}"
+                "sqln: saved {turns} of this conversation on this computer; not uploaded: {reason}"
             ),
-            Status::Unknown => format!("agit: saved {turns} of this conversation"),
+            Status::Unknown => format!("sqln: saved {turns} of this conversation"),
         };
         Some(if queued {
-            format!("{line}; a save is still pending; `agit status` shows its progress.")
+            format!("{line}; a save is still pending; `sqln status` shows its progress.")
         } else if saving {
             format!("{line}; the last turn is still being saved.")
         } else {
@@ -1558,7 +1558,7 @@ mod tests {
         }
         let temp = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", temp.path().join("agit"));
+            std::env::set_var("SQLN_HOME", temp.path().join("sqln"));
         }
         let repository = "alice/app";
         let branch = "work";
@@ -1679,7 +1679,7 @@ mod tests {
         Paths::of(directory.join("record.json"))
     }
 
-    /// What the record keeps of a push's report is its first line, cut, so `agit status` shows
+    /// What the record keeps of a push's report is its first line, cut, so `sqln status` shows
     /// one line per upload however long the report; a report with nothing in it keeps nothing.
     #[test]
     fn a_refusal_keeps_the_first_line_it_reported() {
@@ -1693,12 +1693,12 @@ mod tests {
         assert_eq!(Refusal::unexplained().said(), None);
     }
 
-    /// A failure an agit that still attempted uploads with `push.auto` off recorded goes, along
-    /// with what it would tell, once that agit is replaced; any other failure stays, and so does
+    /// A failure an sqln that still attempted uploads with `push.auto` off recorded goes, along
+    /// with what it would tell, once that sqln is replaced; any other failure stays, and so does
     /// that one while automatic upload is on, when it is a failure that needs telling.
     #[test]
     fn a_failure_recorded_with_automatic_upload_off_is_dropped() {
-        const CHILD: &str = "AGIT_UPLOAD_OUTCOME_TEST_CHILD";
+        const CHILD: &str = "SQLN_UPLOAD_OUTCOME_TEST_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let home = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -1707,7 +1707,7 @@ mod tests {
                     "commands::upload_outcome::tests::a_failure_recorded_with_automatic_upload_off_is_dropped",
                 ])
                 .env(CHILD, "1")
-                .env("AGIT_HOME", home.path())
+                .env("SQLN_HOME", home.path())
                 .output()
                 .unwrap();
             assert!(output.status.success(), "{output:?}");
@@ -1800,7 +1800,7 @@ mod tests {
     }
 
     /// An automatic upload whose start can't be recorded doesn't run, and that is told rather
-    /// than kept quiet: the turn-end line says it once and `agit status` lists it, until an upload
+    /// than kept quiet: the turn-end line says it once and `sqln status` lists it, until an upload
     /// whose start is recorded runs as usual. A record file that is corrupt or unreadable is no
     /// such reason: the start replaces it. A runner that pushed unrecorded would let a failure go
     /// untold; one that stopped quietly would leave every later turn on this computer with nothing
@@ -1941,9 +1941,9 @@ mod tests {
     /// they are, so a later upload locks the same file the running one holds.
     #[test]
     fn a_forgotten_record_is_not_written_back_by_an_upload_still_running() {
-        const CHILD: &str = "AGIT_UPLOAD_OUTCOME_TEST_CHILD";
+        const CHILD: &str = "SQLN_UPLOAD_OUTCOME_TEST_CHILD";
         if std::env::var_os(CHILD).is_none() {
-            // The record lives under the agit home, which is read from the environment; a child
+            // The record lives under the sqln home, which is read from the environment; a child
             // with its own home keeps the other tests' homes out of it.
             let home = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -1953,7 +1953,7 @@ mod tests {
                     "--nocapture",
                 ])
                 .env(CHILD, "1")
-                .env("AGIT_HOME", home.path())
+                .env("SQLN_HOME", home.path())
                 .output()
                 .unwrap();
             assert!(

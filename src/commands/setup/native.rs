@@ -151,7 +151,7 @@ pub(super) fn workbuddy_mcp(exe: &str) -> SetupReport {
     super::upsert_json_mcp(
         &path,
         "mcpServers",
-        "agit",
+        "sqln",
         json!({"command":exe,"args":["mcp"]}),
     )
 }
@@ -164,7 +164,7 @@ pub(super) fn gemini_mcp(exe: &str) -> SetupReport {
     super::upsert_json_mcp(
         &root.join("settings.json"),
         "mcpServers",
-        "agit",
+        "sqln",
         json!({"command":exe,"args":["mcp"]}),
     )
 }
@@ -177,10 +177,10 @@ pub(super) fn openclaw(exe: &str) -> SetupReport {
     report("OpenClaw lifecycle plugin", result)
 }
 
-/// The first line of agit's OpenCode plugin; a file that does not start with it is not agit's.
+/// The first line of sqln's OpenCode plugin; a file that does not start with it is not sqln's.
 const OPENCODE_MARKER: &str = "// agentgit-opencode-plugin ";
 
-/// Where agit's OpenCode plugin goes: one file in OpenCode's global plugin folder, which OpenCode
+/// Where sqln's OpenCode plugin goes: one file in OpenCode's global plugin folder, which OpenCode
 /// loads in every folder. OpenCode reads its configuration from `$XDG_CONFIG_HOME/opencode` when
 /// that is an absolute path and from `~/.config/opencode` otherwise; a plugin written anywhere
 /// else is never loaded, and every turn end it should report goes unnoticed.
@@ -198,28 +198,28 @@ fn opencode_plugin_path_in(
     xdg_config
         .filter(|path| path.is_absolute())
         .or_else(|| home.map(|home| home.join(".config")))
-        .map(|config| config.join("opencode/plugin/agit.js"))
+        .map(|config| config.join("opencode/plugin/sqln.js"))
 }
 
-/// agit's OpenCode plugin for the agit at `exe`.
+/// sqln's OpenCode plugin for the sqln at `exe`.
 fn opencode_plugin(exe: &str) -> String {
     include_str!("opencode.mjs")
-        .replace("__AGIT_PLUGIN_VERSION__", env!("CARGO_PKG_VERSION"))
+        .replace("__SQLN_PLUGIN_VERSION__", env!("CARGO_PKG_VERSION"))
         .replace(
-            "__AGIT_EXE__",
+            "__SQLN_EXE__",
             &exe.replace('\\', "\\\\").replace('"', "\\\""),
         )
 }
 
-/// What is at `path`, where agit's OpenCode plugin goes.
+/// What is at `path`, where sqln's OpenCode plugin goes.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum OpencodePlugin {
     Absent,
-    /// agit's plugin, the one this agit writes.
+    /// sqln's plugin, the one this sqln writes.
     Current,
-    /// agit's plugin from another version or for an agit at another path.
+    /// sqln's plugin from another version or for an sqln at another path.
     Older,
-    /// A file there that agit did not write.
+    /// A file there that sqln did not write.
     Foreign,
 }
 
@@ -232,7 +232,7 @@ pub(crate) fn opencode_plugin_state(path: &Path, exe: &str) -> OpencodePlugin {
     }
 }
 
-/// Writes agit's OpenCode plugin, named in setup's output. A file there that agit did not write
+/// Writes sqln's OpenCode plugin, named in setup's output. A file there that sqln did not write
 /// stays as it is and setup says so; nothing else in OpenCode's plugin folder is touched.
 pub(super) fn opencode(exe: &str) -> SetupReport {
     let Some(path) = opencode_plugin_path() else {
@@ -245,7 +245,7 @@ pub(super) fn opencode(exe: &str) -> SetupReport {
 pub(super) fn opencode_at(path: &Path, exe: &str) -> SetupReport {
     if opencode_plugin_state(path, exe) == OpencodePlugin::Foreign {
         ui::warning(&format!(
-            "cannot install the OpenCode plugin: {} is a file agit did not write, so it was left as it is",
+            "cannot install the OpenCode plugin: {} is a file sqln did not write, so it was left as it is",
             path.display()
         ));
         return SetupReport::failure();
@@ -261,7 +261,7 @@ pub(super) fn opencode_at(path: &Path, exe: &str) -> SetupReport {
     result
 }
 
-/// Installs or refreshes agit's plugin only when OpenCode is available. Current plugins are
+/// Installs or refreshes sqln's plugin only when OpenCode is available. Current plugins are
 /// unchanged; foreign files are preserved and reported by setup instead of being overwritten.
 pub(crate) fn bring_opencode_plugin_up() {
     if !crate::adapter::get("opencode").is_ok_and(|adapter| adapter.available()) {
@@ -276,7 +276,7 @@ pub(crate) fn bring_opencode_plugin_up() {
     }
 }
 
-/// Removes agit's OpenCode plugin, and only it: a file there that agit did not write stays.
+/// Removes sqln's OpenCode plugin, and only it: a file there that sqln did not write stays.
 pub(crate) fn remove_opencode(path: &Path) -> std::io::Result<bool> {
     match std::fs::read_to_string(path) {
         Ok(text) if text.starts_with(OPENCODE_MARKER) => std::fs::remove_file(path).map(|()| true),
@@ -286,38 +286,38 @@ pub(crate) fn remove_opencode(path: &Path) -> std::io::Result<bool> {
     }
 }
 
-/// The first line of agit's Pi extension; a file that does not start with it is not agit's.
+/// The first line of sqln's Pi extension; a file that does not start with it is not sqln's.
 const PI_MARKER: &str = "// agentgit-pi-extension ";
 
-/// Where agit's Pi extension goes: a folder of its own among Pi's global extensions,
-/// `<agent dir>/extensions/agit/index.js`, which Pi loads in every folder without asking.
+/// Where sqln's Pi extension goes: a folder of its own among Pi's global extensions,
+/// `<agent dir>/extensions/sqln/index.js`, which Pi loads in every folder without asking.
 pub(crate) fn pi_extension_path() -> Option<std::path::PathBuf> {
     crate::adapter::pi::home()
         .ok()
-        .map(|home| home.join("extensions/agit/index.js"))
+        .map(|home| home.join("extensions/sqln/index.js"))
 }
 
-/// Whether Pi's agent folder holds this agit's extension, the one setup writes for the agit at
-/// `exe`, so Pi tells this agit when a run ends.
+/// Whether Pi's agent folder holds this sqln's extension, the one setup writes for the sqln at
+/// `exe`, so Pi tells this sqln when a run ends.
 pub(crate) fn pi_extension_current(exe: &str) -> bool {
     pi_extension_path()
         .and_then(|path| std::fs::read_to_string(path).ok())
         .is_some_and(|text| text == pi_extension(exe))
 }
 
-/// agit's Pi extension for the agit at `exe`.
+/// sqln's Pi extension for the sqln at `exe`.
 fn pi_extension(exe: &str) -> String {
     include_str!("pi.mjs")
-        .replace("__AGIT_PLUGIN_VERSION__", env!("CARGO_PKG_VERSION"))
+        .replace("__SQLN_PLUGIN_VERSION__", env!("CARGO_PKG_VERSION"))
         .replace(
-            "__AGIT_EXE__",
+            "__SQLN_EXE__",
             &exe.replace('\\', "\\\\").replace('"', "\\\""),
         )
 }
 
-/// Writes agit's Pi extension, named in setup's output. Its folder holds only that file: a folder
-/// there holding anything else, or a file agit did not write, stays as it is and setup says so,
-/// since Pi would load what is there in place of agit's. Nothing else among Pi's extensions is
+/// Writes sqln's Pi extension, named in setup's output. Its folder holds only that file: a folder
+/// there holding anything else, or a file sqln did not write, stays as it is and setup says so,
+/// since Pi would load what is there in place of sqln's. Nothing else among Pi's extensions is
 /// touched.
 pub(super) fn pi(exe: &str) -> SetupReport {
     let Some(path) = pi_extension_path() else {
@@ -342,7 +342,7 @@ fn pi_at(path: &Path, exe: &str) -> SetupReport {
         });
     if !ours || !alone {
         ui::warning(&format!(
-            "cannot install the Pi extension: {} holds files agit did not write, so it was left as it is",
+            "cannot install the Pi extension: {} holds files sqln did not write, so it was left as it is",
             path.parent().unwrap_or(path).display()
         ));
         return SetupReport::failure();
@@ -358,14 +358,14 @@ fn pi_at(path: &Path, exe: &str) -> SetupReport {
     result
 }
 
-/// Removes agit's Pi extension, and its folder once that is empty: a file there that agit did not
+/// Removes sqln's Pi extension, and its folder once that is empty: a file there that sqln did not
 /// write stays.
 pub(crate) fn remove_pi(path: &Path) -> std::io::Result<bool> {
     match std::fs::read_to_string(path) {
         Ok(text) if text.starts_with(PI_MARKER) => {
             std::fs::remove_file(path)?;
             if let Some(folder) = path.parent() {
-                // A folder that still holds something is not agit's to remove.
+                // A folder that still holds something is not sqln's to remove.
                 let _ = std::fs::remove_dir(folder);
             }
             Ok(true)
@@ -403,8 +403,8 @@ fn openclaw_at(root: &Path, exe: &str) -> crate::Result<()> {
             "OpenClaw plugin allowlist must be an array"
         );
         let allow = allow.as_array_mut().unwrap();
-        if !allow.is_empty() && !allow.iter().any(|id| id == "agit") {
-            allow.push(json!("agit"));
+        if !allow.is_empty() && !allow.iter().any(|id| id == "sqln") {
+            allow.push(json!("sqln"));
         }
     }
     let entries = plugins.entry("entries").or_insert_with(|| json!({}));
@@ -412,24 +412,24 @@ fn openclaw_at(root: &Path, exe: &str) -> crate::Result<()> {
         entries.is_object(),
         "OpenClaw plugin entries must be an object"
     );
-    entries["agit"] = json!({"enabled":true,"hooks":{"allowConversationAccess":true,"allowPromptInjection":true},"config":{"command":exe}});
-    let directory = root.join("extensions/agit");
+    entries["sqln"] = json!({"enabled":true,"hooks":{"allowConversationAccess":true,"allowPromptInjection":true},"config":{"command":exe}});
+    let directory = root.join("extensions/sqln");
     if directory.exists() {
         let package: Value =
             serde_json::from_str(&std::fs::read_to_string(directory.join("package.json"))?)?;
         ensure!(
             package["name"] == "@einsia/agentgit-openclaw",
-            "another plugin owns the OpenClaw agit directory"
+            "another plugin owns the OpenClaw sqln directory"
         );
     }
     let files = [
         ("package.json", json!({"name":"@einsia/agentgit-openclaw","version":env!("CARGO_PKG_VERSION"),"type":"module","openclaw":{"extensions":["./index.mjs"]}}).to_string()),
-        ("openclaw.plugin.json", json!({"id":"agit","name":"AgentGit","configSchema":{"type":"object","additionalProperties":false,"required":["command"],"properties":{"command":{"type":"string","minLength":1}}}}).to_string()),
+        ("openclaw.plugin.json", json!({"id":"sqln","name":"Sqlana","configSchema":{"type":"object","additionalProperties":false,"required":["command"],"properties":{"command":{"type":"string","minLength":1}}}}).to_string()),
         ("index.mjs", include_str!("openclaw.mjs").into()),
     ];
     for (name, body) in files {
         ensure!(
-            write_if_changed(&directory.join(name), &body, "OpenClaw AgentGit plugin").succeeded(),
+            write_if_changed(&directory.join(name), &body, "OpenClaw Sqlana plugin").succeeded(),
             "OpenClaw plugin file was not written"
         );
     }
@@ -457,10 +457,10 @@ mod tests {
             let root = tempfile::tempdir().unwrap();
             let path = root.path().join("openclaw.json");
             std::fs::write(&path, json!({"plugins":plugins}).to_string()).unwrap();
-            openclaw_at(root.path(), "/synthetic/agit").unwrap();
+            openclaw_at(root.path(), "/synthetic/sqln").unwrap();
             let config: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
             assert_eq!(config["plugins"].get("allow"), plugins.get("allow"));
-            assert_eq!(config["plugins"]["entries"]["agit"]["enabled"], true);
+            assert_eq!(config["plugins"]["entries"]["sqln"]["enabled"], true);
         }
     }
 
@@ -469,15 +469,15 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("openclaw.json");
         std::fs::write(&path,r#"{"models":{"opaque":"unchanged"},"plugins":{"allow":["existing"],"entries":{"existing":{"enabled":true}}}}"#).unwrap();
-        openclaw_at(root.path(), "/workspace with spaces/agit").unwrap();
+        openclaw_at(root.path(), "/workspace with spaces/sqln").unwrap();
         let before = std::fs::read(&path).unwrap();
-        openclaw_at(root.path(), "/workspace with spaces/agit").unwrap();
+        openclaw_at(root.path(), "/workspace with spaces/sqln").unwrap();
         assert_eq!(before, std::fs::read(&path).unwrap());
         let config: Value = serde_json::from_slice(&before).unwrap();
         assert_eq!(config["models"]["opaque"], "unchanged");
-        assert_eq!(config["plugins"]["allow"], json!(["existing", "agit"]));
+        assert_eq!(config["plugins"]["allow"], json!(["existing", "sqln"]));
         std::fs::write(
-            root.path().join("extensions/agit/package.json"),
+            root.path().join("extensions/sqln/package.json"),
             r#"{"name":"foreign"}"#,
         )
         .unwrap();
@@ -487,11 +487,11 @@ mod tests {
 
     /// Setup owns one file in OpenCode's plugin folder, recognized by its first line. It writes
     /// and replaces only that file, leaves a file of the same name that it did not write as it
-    /// is, and removal deletes only its own. The plugin it writes runs this agit, starts it
+    /// is, and removal deletes only its own. The plugin it writes runs this sqln, starts it
     /// detached at turn end, and hands it nothing but the conversation's id and
     /// folder. The folder is the one OpenCode loads plugins from: under an absolute
     /// `$XDG_CONFIG_HOME`, else `~/.config`. A setup that overwrote by name would destroy the
-    /// person's own plugin; one that passed more would hand agit the conversation through a path
+    /// person's own plugin; one that passed more would hand sqln the conversation through a path
     /// no privacy check reads; one that wrote under the home folder while OpenCode reads another
     /// would install a plugin that never runs.
     #[test]
@@ -502,41 +502,41 @@ mod tests {
         let config = paths.path().join("config");
         assert_eq!(
             opencode_plugin_path_in(Some(config.clone()), Some(home.clone())),
-            Some(config.join("opencode/plugin/agit.js"))
+            Some(config.join("opencode/plugin/sqln.js"))
         );
         assert_eq!(
             opencode_plugin_path_in(Some("relative/config".into()), Some(home.clone())),
-            Some(home.join(".config/opencode/plugin/agit.js"))
+            Some(home.join(".config/opencode/plugin/sqln.js"))
         );
         assert_eq!(
             opencode_plugin_path_in(None, Some(home.clone())),
-            Some(home.join(".config/opencode/plugin/agit.js"))
+            Some(home.join(".config/opencode/plugin/sqln.js"))
         );
         let root = tempfile::tempdir().unwrap();
-        let path = root.path().join("plugin").join("agit.js");
+        let path = root.path().join("plugin").join("sqln.js");
         assert_eq!(
-            opencode_plugin_state(&path, "/a/agit"),
+            opencode_plugin_state(&path, "/a/sqln"),
             OpencodePlugin::Absent
         );
-        assert!(opencode_at(&path, "/a/agit").succeeded());
+        assert!(opencode_at(&path, "/a/sqln").succeeded());
         assert_eq!(
-            opencode_plugin_state(&path, "/a/agit"),
+            opencode_plugin_state(&path, "/a/sqln"),
             OpencodePlugin::Current
         );
         assert_eq!(
-            opencode_plugin_state(&path, "/b/agit"),
+            opencode_plugin_state(&path, "/b/sqln"),
             OpencodePlugin::Older
         );
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.starts_with(OPENCODE_MARKER));
-        assert!(written.contains("const AGIT = \"/a/agit\";"));
+        assert!(written.contains("const SQLN = \"/a/sqln\";"));
         assert!(written.contains("event?.type !== \"session.idle\""));
         assert!(written.contains("detached: true"));
         assert!(written.contains("JSON.stringify({ session_id: session, cwd: directory })"));
-        assert!(!written.contains("__AGIT_"));
-        assert!(opencode_at(&path, "/b/agit").succeeded());
+        assert!(!written.contains("__SQLN_"));
+        assert!(opencode_at(&path, "/b/sqln").succeeded());
         assert_eq!(
-            opencode_plugin_state(&path, "/b/agit"),
+            opencode_plugin_state(&path, "/b/sqln"),
             OpencodePlugin::Current
         );
         assert!(remove_opencode(&path).unwrap());
@@ -547,63 +547,63 @@ mod tests {
         let neighbour = path.with_file_name("theirs.js");
         std::fs::write(&neighbour, theirs).unwrap();
         assert_eq!(
-            opencode_plugin_state(&path, "/a/agit"),
+            opencode_plugin_state(&path, "/a/sqln"),
             OpencodePlugin::Foreign
         );
-        assert!(!opencode_at(&path, "/a/agit").succeeded());
+        assert!(!opencode_at(&path, "/a/sqln").succeeded());
         assert!(!remove_opencode(&path).unwrap());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs);
         assert_eq!(std::fs::read_to_string(&neighbour).unwrap(), theirs);
     }
 
-    /// Setup writes agit's Pi extension as the only file of its own folder among Pi's
+    /// Setup writes sqln's Pi extension as the only file of its own folder among Pi's
     /// extensions, replaces only that file, and removal deletes it and the folder it leaves empty.
-    /// A file there that agit did not write, or any other file in that folder, stays as it is and
-    /// setup refuses: Pi would load the folder's own entry in place of agit's. Other extensions
-    /// beside the folder are never touched. The extension runs this agit, starts it detached on
+    /// A file there that sqln did not write, or any other file in that folder, stays as it is and
+    /// setup refuses: Pi would load the folder's own entry in place of sqln's. Other extensions
+    /// beside the folder are never touched. The extension runs this sqln, starts it detached on
     /// `agent_settled` and `session_shutdown`, and hands it only the session's id, file and folder
     /// and which of the two it was.
     /// A setup that overwrote by name would destroy the person's own extension, and one that
-    /// passed more would hand agit the conversation through a path no privacy check reads.
+    /// passed more would hand sqln the conversation through a path no privacy check reads.
     #[test]
     fn setup_owns_only_its_own_pi_extension_folder() {
         let root = tempfile::tempdir().unwrap();
         let extensions = root.path().join("extensions");
-        let path = extensions.join("agit/index.js");
+        let path = extensions.join("sqln/index.js");
         let theirs = "export default function (pi) {}\n";
         std::fs::create_dir_all(&extensions).unwrap();
         let neighbour = extensions.join("theirs.js");
         std::fs::write(&neighbour, theirs).unwrap();
 
-        assert!(pi_at(&path, "/a/agit").succeeded());
+        assert!(pi_at(&path, "/a/sqln").succeeded());
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.starts_with(PI_MARKER));
-        assert!(written.contains("const AGIT = \"/a/agit\";"));
+        assert!(written.contains("const SQLN = \"/a/sqln\";"));
         assert!(written.contains("pi.on(\"agent_settled\""));
         assert!(written.contains("pi.on(\"session_shutdown\""));
         assert!(written.contains("detached: true"));
         assert!(written.contains(
             "session_id: session,\n        transcript_path: file,\n        cwd: ctx.cwd,"
         ));
-        assert!(!written.contains("__AGIT_"));
-        assert!(pi_at(&path, "/b/agit").succeeded());
+        assert!(!written.contains("__SQLN_"));
+        assert!(pi_at(&path, "/b/sqln").succeeded());
         assert!(
             std::fs::read_to_string(&path)
                 .unwrap()
-                .contains("const AGIT = \"/b/agit\";")
+                .contains("const SQLN = \"/b/sqln\";")
         );
         assert!(remove_pi(&path).unwrap());
         assert!(!path.exists() && !path.parent().unwrap().exists());
 
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, theirs).unwrap();
-        assert!(!pi_at(&path, "/a/agit").succeeded());
+        assert!(!pi_at(&path, "/a/sqln").succeeded());
         assert!(!remove_pi(&path).unwrap());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs);
         std::fs::remove_file(&path).unwrap();
         let manifest = path.with_file_name("package.json");
         std::fs::write(&manifest, "{}").unwrap();
-        assert!(!pi_at(&path, "/a/agit").succeeded());
+        assert!(!pi_at(&path, "/a/sqln").succeeded());
         assert!(!path.exists());
         assert_eq!(std::fs::read_to_string(&neighbour).unwrap(), theirs);
     }

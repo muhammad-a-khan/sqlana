@@ -1,5 +1,5 @@
 use super::store;
-use agit_peer::{
+use sqln_peer::{
     access::{Access, Principal, Resource, Rule},
     client::Client,
     cloud::{Device, Enrollment, Secret},
@@ -217,7 +217,7 @@ async fn register(
         .as_ref()
         .map(|enrollment| enrollment.credential.device.machine_id.clone())
         .unwrap_or(machine.machine_fingerprint);
-    let identity = agit_peer::Identity::generate()?;
+    let identity = sqln_peer::Identity::generate()?;
     let request = Enrollment {
         machine_id,
         display_name,

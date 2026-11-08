@@ -1,4 +1,4 @@
-//! `agit merge` — a merge carried out by a merge agent; no text merging.
+//! `sqln merge` — a merge carried out by a merge agent; no text merging.
 //!
 //! Four steps, from the PRD's "merge" section, following the storage layout underneath:
 //!
@@ -11,8 +11,8 @@
 //!    transcript is quoted) — without it the agent comes up not knowing it is the merge agent
 //!    and only waits. `--manual` puts a human at the wheel on the same plumbing; this command
 //!    must not go down when no model is available.
-//! 3. **Work**: `agit view B --json` to scout, `agit show B#n.k` to drill in,
-//!    `agit merge pick/drop/summary` to select and write the summary, and direct edits to the
+//! 3. **Work**: `sqln view B --json` to scout, `sqln show B#n.k` to drill in,
+//!    `sqln merge pick/drop/summary` to select and write the summary, and direct edits to the
 //!    shared files.
 //! 4. **Land**: once `--continue` validates, a two-parent merge commit is created (expected-head
 //!    CAS): B's records fold into A's log, less a leading part proven to be A's own history
@@ -88,7 +88,7 @@ pub struct Args {
     #[arg(long)]
     pub abort: bool,
 
-    /// Pick: `agit merge pick <ref>...`
+    /// Pick: `sqln merge pick <ref>...`
     #[command(subcommand)]
     pub cmd: Option<PickCmd>,
 }
@@ -137,7 +137,7 @@ pub fn run(args: Args) -> CmdResult {
 
     let Some(source) = args.source.clone() else {
         ui::error("missing the source ref.");
-        ui::hint("use `agit merge <src-ref>`, or `agit merge --status|--continue|--abort`");
+        ui::hint("use `sqln merge <src-ref>`, or `sqln merge --status|--continue|--abort`");
         return Ok(ExitCode::Usage);
     };
     crate::input_argument(refs::parse(&source))?;
@@ -163,7 +163,7 @@ fn target_of(
         let (o, n) = crate::input_argument(super::parse_slug(&slug))?;
         let Some(repo) = Repo::open(crate::infra::config::repo_dir(&o, &n)?) else {
             ui::error(&format!("{slug} doesn’t exist locally."));
-            ui::hint(&format!("fetch it first: `agit clone {slug}`"));
+            ui::hint(&format!("fetch it first: `sqln clone {slug}`"));
             return Ok(None);
         };
         return Ok(Some((
@@ -179,7 +179,7 @@ fn target_of(
             if into.is_none() {
                 ui::error(&format!("not inside a session context: {e:#}"));
                 ui::hint(
-                    "reconciliation is asymmetric — the direction must be explicit: `agit merge <source> --into <branch>`",
+                    "reconciliation is asymmetric — the direction must be explicit: `sqln merge <source> --into <branch>`",
                 );
                 return Ok(None);
             }
@@ -222,7 +222,7 @@ fn start(cwd: &std::path::Path, src_ref: &str, args: &Args) -> CmdResult {
             "this repo already has a merge open on `{}` ({} → {}).",
             open.target, open.source, open.target
         ));
-        ui::hint("`agit merge --status` to inspect, `--abort` to drop");
+        ui::hint("`sqln merge --status` to inspect, `--abort` to drop");
         return Ok(ExitCode::Precondition);
     }
 
@@ -266,7 +266,7 @@ fn start(cwd: &std::path::Path, src_ref: &str, args: &Args) -> CmdResult {
         {
             ui::error("starting the merge agent requires an interactive terminal.");
             ui::hint(
-                "run `agit merge ... --manual` to drive the transaction without launching a runtime",
+                "run `sqln merge ... --manual` to drive the transaction without launching a runtime",
             );
             return Ok(ExitCode::Interactive);
         }
@@ -379,7 +379,7 @@ fn start(cwd: &std::path::Path, src_ref: &str, args: &Args) -> CmdResult {
 
     // The target branch's worktree comes first: the merge agent reconciles shared files there,
     // and `--continue` collects the edits from there. During the transaction its path comes from
-    // `agit repo path <repo>@<target>`.
+    // `sqln repo path <repo>@<target>`.
     let destination = super::worktree::checkout(&repo, &target)?;
 
     // Take the lock.
@@ -464,11 +464,11 @@ fn announce_merge_agent(
     ));
     let quote = super::worktree::quote_arg;
     ui::hint(&format!(
-        "to merge without an agent: `agit merge {} --into {} --manual`",
+        "to merge without an agent: `sqln merge {} --into {} --manual`",
         quote(src_ref),
         quote(&format!("{slug}@{target}"))
     ));
-    if std::env::var_os("AGIT_YES").is_some() || !ui::prompt::can_ask() {
+    if std::env::var_os("SQLN_YES").is_some() || !ui::prompt::can_ask() {
         return Ok(None);
     }
     let answer = ui::prompt::confirm("start the merge agent?", true)?;
@@ -572,13 +572,13 @@ fn manual_commands(slug: &str, target: &str, src_ref: &str) -> String {
     let target_ref = format!("{slug}@{target}");
     format!(
         "manual driving (same plumbing):\n\
-  agit view {src_ref} --json              what the source actually sees\n\
-  agit show {src_ref}#n.k                drill into events outside the VIEW\n\
-  agit merge --into {target_ref} pick {src_ref}#a..#b          select turns\n\
-  agit merge --into {target_ref} summary -m \"…\"       write the merge summary\n\
-  agit merge --into {target_ref} --continue            land it\n\
-  agit merge --into {target_ref} --status              inspect it\n\
-  agit merge --into {target_ref} --abort               drop it\n"
+  sqln view {src_ref} --json              what the source actually sees\n\
+  sqln show {src_ref}#n.k                drill into events outside the VIEW\n\
+  sqln merge --into {target_ref} pick {src_ref}#a..#b          select turns\n\
+  sqln merge --into {target_ref} summary -m \"…\"       write the merge summary\n\
+  sqln merge --into {target_ref} --continue            land it\n\
+  sqln merge --into {target_ref} --status              inspect it\n\
+  sqln merge --into {target_ref} --abort               drop it\n"
     )
 }
 
@@ -586,7 +586,7 @@ fn manual_commands(slug: &str, target: &str, src_ref: &str) -> String {
 ///
 /// Only the **directions** and B's branch ref — not one word of the transcript (a design red
 /// line). Quoting the transcript forces the whole of B's context into A's window, while the merge
-/// agent's first act is to scout with `agit view` itself: what it wants, and how far down it
+/// agent's first act is to scout with `sqln view` itself: what it wants, and how far down it
 /// drills, are its own call, on demand.
 ///
 /// The native launch receives the opening prompt as an argument. It is never appended to the
@@ -606,21 +606,21 @@ fn merge_instruction(
         Some(_) => (src, String::new()),
         None => (
             "<source>",
-            "`agit merge --status` names `<source>`.\n".to_owned(),
+            "`sqln merge --status` names `<source>`.\n".to_owned(),
         ),
     };
     let mut s = format!(
         "{}\n\
-         You were started by `agit merge` as the merge agent for `{slug}@{target}`.\n\
+         You were started by `sqln merge` as the merge agent for `{slug}@{target}`.\n\
          Reconcile `{src}` into the target branch `{target}`. Reconcile intent, don't stitch text.\n\
          {locate}\
          \n\
-         1. `agit view {src} --json` — what that session actually sees\n\
-         2. `agit show {src}#n.k` — drill into events outside its VIEW\n\
-         3. `agit merge pick {src}#a..#b` — select what belongs here (`drop` to unselect)\n\
-         4. edit memory/ · skills/ · AGENTS.md under `$(agit repo path {slug}@{target})` — reconciling shared files is your job\n\
-         5. `agit merge summary -m \"<what this reconciliation concluded>\"` — required to land\n\
-         6. `agit merge --continue` — land it (`--abort` drops it; the target ref never moved)\n",
+         1. `sqln view {src} --json` — what that session actually sees\n\
+         2. `sqln show {src}#n.k` — drill into events outside its VIEW\n\
+         3. `sqln merge pick {src}#a..#b` — select what belongs here (`drop` to unselect)\n\
+         4. edit memory/ · skills/ · AGENTS.md under `$(sqln repo path {slug}@{target})` — reconciling shared files is your job\n\
+         5. `sqln merge summary -m \"<what this reconciliation concluded>\"` — required to land\n\
+         6. `sqln merge --continue` — land it (`--abort` drops it; the target ref never moved)\n",
         source.sentence(),
     );
     if let Some(m) = extra.map(str::trim).filter(|m| !m.is_empty()) {
@@ -695,10 +695,10 @@ fn transaction_repo(
         && let Some(marker) = std::env::var_os(mergetx::ENV)
     {
         let marker =
-            crate::input_argument(marker.to_str().context("AGIT_MERGE_TX is not Unicode"))?;
+            crate::input_argument(marker.to_str().context("SQLN_MERGE_TX is not Unicode"))?;
         let (slug, branch) = crate::input_argument(
             super::context::decode_session_env(marker)
-                .context("AGIT_MERGE_TX must name an exact repository and target branch"),
+                .context("SQLN_MERGE_TX must name an exact repository and target branch"),
         )?;
         let (owner, name) = crate::input_argument(super::parse_slug(&slug))?;
         crate::input_argument(crate::domain::repo::valid_branch_name(&branch))?;
@@ -808,7 +808,7 @@ fn selected_tx_matches_context(tx: &Tx, slug: &str, selected_branch: Option<&str
             tx.target
         ));
         ui::hint(&format!(
-            "use `agit merge --into <owner/repo>@{} --status|--abort`",
+            "use `sqln merge --into <owner/repo>@{} --status|--abort`",
             tx.target
         ));
         return false;
@@ -984,7 +984,7 @@ fn abort(cwd: &std::path::Path, into: Option<&str>) -> CmdResult {
 fn pick_drop_summary(cwd: &std::path::Path, into: Option<&str>, cmd: PickCmd) -> CmdResult {
     let Some((repo, slug, expected, control)) = open_tx_locked(cwd, into)? else {
         ui::error(
-            "no merge transaction is open. Start one with `agit merge <source> --into <branch>`.",
+            "no merge transaction is open. Start one with `sqln merge <source> --into <branch>`.",
         );
         return Ok(ExitCode::Precondition);
     };
@@ -1012,7 +1012,7 @@ fn pick_drop_summary(cwd: &std::path::Path, into: Option<&str>, cmd: PickCmd) ->
         .ok_or_else(|| anyhow::anyhow!("the selected merge transaction is no longer open"))?;
     anyhow::ensure!(
         tx.same_instance(&expected),
-        "the merge transaction changed while reading command input; inspect `agit merge --status` before retrying"
+        "the merge transaction changed while reading command input; inspect `sqln merge --status` before retrying"
     );
     match cmd {
         PickCmd::Pick { refs: picks } => {
@@ -1088,7 +1088,7 @@ fn continue_tx(
         ui::error(
             "the merge summary is missing. A merge without “what this reconciliation concluded” is an undocumented merge.",
         );
-        ui::hint("agit merge summary -m \"…\"");
+        ui::hint("sqln merge summary -m \"…\"");
         return Ok(ExitCode::Precondition);
     }
 
@@ -1127,7 +1127,7 @@ fn continue_tx(
     // branch from the lock, not from cwd.
     let Some(base) = resolve_transaction_source(&tx, cwd)? else {
         ui::error("the source ref no longer resolves (branch deleted?)");
-        ui::hint("`agit merge --abort` drops this transaction");
+        ui::hint("`sqln merge --abort` drops this transaction");
         return Ok(ExitCode::Precondition);
     };
     let src_head = &base.resolved.sha;
@@ -1138,7 +1138,7 @@ fn continue_tx(
             &tx.source_head[..9.min(tx.source_head.len())],
             &src_head[..9.min(src_head.len())]
         ));
-        ui::hint("`agit merge --abort` and start over against the source as it is now");
+        ui::hint("`sqln merge --abort` and start over against the source as it is now");
         return Ok(ExitCode::Precondition);
     }
     if target_is_file_line {
@@ -1149,7 +1149,7 @@ fn continue_tx(
 
     // The reconciliation of shared files lives in **the target branch's worktree**: reconciling
     // memory/ · skills/ · AGENTS.md is the merge agent's job, and it edits them directly under
-    // `agit repo path <repo>@<target>`, with no add and no commit. Without collecting from there
+    // `sqln repo path <repo>@<target>`, with no add and no commit. Without collecting from there
     // at landing time, not one byte of those edits reaches the merge commit.
     //
     // Only the worktree that has the target branch checked out counts: in any other checkout the
@@ -1209,7 +1209,7 @@ fn continue_tx(
         None => return Ok(ExitCode::Precondition),
     };
     // What the person added at the start of a `main` this computer started on its own was
-    // confirmed when agit couldn't say who reads the repository, so this merge doesn't upload it
+    // confirmed when sqln couldn't say who reads the repository, so this merge doesn't upload it
     // by itself: the person's own push does.
     let carried = if target_is_file_line {
         file_reconciliation::started_here(&repo, &tx.target_head, src_head)?
@@ -1271,7 +1271,7 @@ fn continue_tx(
         println!(
             "{}",
             ui::dim(&format!(
-                "  `agit push {slug}@{}` publishes them.",
+                "  `sqln push {slug}@{}` publishes them.",
                 tx.target
             ))
         );
@@ -1334,7 +1334,7 @@ fn resolve_transaction_source(
     let dir = crate::infra::config::repo_dir(&owner, &name)?;
     let Some(repo) = Repo::open(&dir) else {
         ui::error(&format!("{slug} doesn’t exist locally."));
-        ui::hint(&format!("fetch it first: `agit fetch {slug}`"));
+        ui::hint(&format!("fetch it first: `sqln fetch {slug}`"));
         return Ok(None);
     };
     let resolved = match refs::resolve(&repo, &spec) {
@@ -1449,7 +1449,7 @@ fn merge_tree(
     );
     let tree = super::plumbing::tree_apply_owned(repo, &tree, edits.into_iter().collect())?;
     let msg = format!(
-        "agit: merge {} → {} (file reconciliation)\n\n{}",
+        "sqln: merge {} → {} (file reconciliation)\n\n{}",
         tx.source,
         tx.target,
         tx.summary_text()
@@ -1539,7 +1539,7 @@ fn prepare_session_merge(
                 meta::LOG_FILE,
                 &src_head[..9.min(src_head.len())]
             ));
-            ui::hint("`agit merge --abort` drops this transaction");
+            ui::hint("`sqln merge --abort` drops this transaction");
             return Ok(None);
         }
     };
@@ -1572,7 +1572,7 @@ fn prepare_session_merge(
         Err(e) => {
             ui::error(&format!("{e:#}"));
             ui::hint(
-                "`agit merge drop <ref>` to fix the selection, or `--abort` to drop the whole merge",
+                "`sqln merge drop <ref>` to fix the selection, or `--abort` to drop the whole merge",
             );
             return Ok(None);
         }
@@ -1616,7 +1616,7 @@ fn prepare_session_merge(
                     tx.source,
                     b_lines.len()
                 ));
-                ui::hint("`agit merge --abort` and start over against the source as it is now");
+                ui::hint("`sqln merge --abort` and start over against the source as it is now");
                 return Ok(None);
             }
         }
@@ -1658,7 +1658,7 @@ fn prepare_session_merge(
     s.layout = meta::LayoutVersion::CURRENT;
     if storage::unbalanced_view_markers(&new_view)? != 0 {
         ui::error("the merged VIEW has misplaced or mismatched merge/cherry-pick markers.");
-        ui::hint("adjust the selected events with `agit merge drop/pick`, then retry `--continue`");
+        ui::hint("adjust the selected events with `sqln merge drop/pick`, then retry `--continue`");
         return Ok(None);
     }
     let files = storage::snapshot_files(&new_log, &new_view)?;
@@ -1701,7 +1701,7 @@ fn land_session_merge(
     let tree =
         super::plumbing::tree_apply_owned(target_repo, base_tree, edits.into_iter().collect())?;
     let msg = format!(
-        "agit: merge {} → {}\n\n{}",
+        "sqln: merge {} → {}\n\n{}",
         tx.source,
         tx.target,
         tx.summary_text()
@@ -1714,7 +1714,7 @@ fn land_session_merge(
 pub fn marker_envelope(kind: &str, runtime: &str, claim: &str, source: &str) -> String {
     let content = serde_json::json!({
         "type": "system",
-        "subtype": format!("agit:{kind}"),
+        "subtype": format!("sqln:{kind}"),
         "source": source,
     });
     synthetic_envelope(content, runtime, claim)
@@ -1723,7 +1723,7 @@ pub fn marker_envelope(kind: &str, runtime: &str, claim: &str, source: &str) -> 
 pub fn summary_envelope(text: &str, runtime: &str, claim: &str) -> String {
     let content = serde_json::json!({
         "type": "user",
-        "agit": "merge_summary",
+        "sqln": "merge_summary",
         "message": {"role": "user", "content": text},
     });
     synthetic_envelope(content, runtime, claim)
@@ -1804,7 +1804,7 @@ fn expand_picked_with(
         // reporting "picked N items".
         if out.len() == before {
             anyhow::bail!(
-                "`{r}` selects no events — that turn added nothing to `{}`’s log. Check `agit view {} --json`",
+                "`{r}` selects no events — that turn added nothing to `{}`’s log. Check `sqln view {} --json`",
                 tx.source,
                 tx.source
             );
@@ -1936,14 +1936,14 @@ mod tests {
             None,
         );
         assert!(s.contains("merge agent for `me/repo@main`"), "{s}");
-        assert!(!s.contains("AGIT_MERGE_TX"), "{s}");
+        assert!(!s.contains("SQLN_MERGE_TX"), "{s}");
         assert!(s.contains("`try-ratelimit`") && s.contains("`main`"), "{s}");
         for verb in [
-            "agit view try-ratelimit --json",
-            "agit show try-ratelimit#n.k",
-            "agit merge pick",
-            "agit merge summary",
-            "agit merge --continue",
+            "sqln view try-ratelimit --json",
+            "sqln show try-ratelimit#n.k",
+            "sqln merge pick",
+            "sqln merge summary",
+            "sqln merge --continue",
         ] {
             assert!(s.contains(verb), "missing `{verb}`: {s}");
         }
@@ -2045,8 +2045,8 @@ mod tests {
         );
         assert_eq!(recognize(&s).unwrap().from, None);
         assert!(s.contains("Merged another conversation."), "{s}");
-        assert!(s.contains("`agit merge --status` names `<source>`"), "{s}");
-        for leak in ["bob/notes", "try-ratelimit", "Rate limits", "AGIT_MERGE_TX"] {
+        assert!(s.contains("`sqln merge --status` names `<source>`"), "{s}");
+        for leak in ["bob/notes", "try-ratelimit", "Rate limits", "SQLN_MERGE_TX"] {
             assert!(
                 !s.contains(leak),
                 "`{leak}` reached the published opening: {s}"
@@ -2058,11 +2058,11 @@ mod tests {
     fn manual_commands_keep_an_explicit_target_for_every_transaction_step() {
         let s = manual_commands("alice/payments", "main", "alice/payments@feature");
         for verb in [
-            "agit merge --into alice/payments@main pick",
-            "agit merge --into alice/payments@main summary",
-            "agit merge --into alice/payments@main --continue",
-            "agit merge --into alice/payments@main --status",
-            "agit merge --into alice/payments@main --abort",
+            "sqln merge --into alice/payments@main pick",
+            "sqln merge --into alice/payments@main summary",
+            "sqln merge --into alice/payments@main --continue",
+            "sqln merge --into alice/payments@main --status",
+            "sqln merge --into alice/payments@main --abort",
         ] {
             assert!(s.contains(verb), "missing `{verb}`: {s}");
         }
@@ -2125,12 +2125,12 @@ mod tests {
         );
     }
 
-    /// The human's text is theirs and is published as written; only the text agit generates
+    /// The human's text is theirs and is published as written; only the text sqln generates
     /// follows the source rule. A withheld source named in `-m` therefore appears once, in the
-    /// human's line, and agit neither repeats it in the marker, the sentence or the protocol
+    /// human's line, and sqln neither repeats it in the marker, the sentence or the protocol
     /// steps, nor drops the human's text.
     #[test]
-    fn a_withheld_source_named_in_the_human_text_is_not_repeated_by_agit() {
+    fn a_withheld_source_named_in_the_human_text_is_not_repeated_by_sqln() {
         let extra = "keep bob/notes@try-ratelimit's conclusion only";
         let s = merge_instruction(
             "me/repo",
@@ -2184,7 +2184,7 @@ mod tests {
         m.turn = Some(turn);
         meta::write(repo.root(), &m).unwrap();
         repo.add_all().unwrap();
-        repo.commit(&format!("agit: turn #{turn}")).unwrap();
+        repo.commit(&format!("sqln: turn #{turn}")).unwrap();
     }
 
     /// The birth commit: it declares the form, **takes no turn ordinal**, and does not grow the
@@ -2202,7 +2202,7 @@ mod tests {
         .unwrap();
         storage::write_snapshot(repo.root(), "", "").unwrap();
         repo.add_all().unwrap();
-        repo.commit("agit: claim session line").unwrap();
+        repo.commit("sqln: claim session line").unwrap();
     }
 
     struct Fixture {
@@ -2308,7 +2308,7 @@ mod tests {
     #[test]
     fn turn_coordinates_fail_closed_on_invalid_intermediate_meta() {
         let f = two_branches();
-        let invalid = b"{\"layout\":\"v1\",\"line\":\"session\",\"session\":\"not-an-agit-id\",\"runtime\":\"codex\",\"cwd\":\"/w\",\"kind\":\"turn\",\"turn\":3}\n";
+        let invalid = b"{\"layout\":\"v1\",\"line\":\"session\",\"session\":\"not-an-sqln-id\",\"runtime\":\"codex\",\"cwd\":\"/w\",\"kind\":\"turn\",\"turn\":3}\n";
         let tree = super::super::plumbing::tree_apply_owned(
             &f.repo,
             &f.src_head,
@@ -2412,7 +2412,7 @@ mod tests {
         assert!(idx("merge_summary") < idx("__merge_end__"));
 
         // Origin marking: the envelope carries the source session id **unchanged**, and
-        // `agit view` compares it against this branch's claim to print `merged-from:` — the
+        // `sqln view` compares it against this branch's claim to print `merged-from:` — the
         // rendering side needs no change.
         let picked_line = view.lines().find(|l| l.contains("B's conclusion")).unwrap();
         let env: serde_json::Value = serde_json::from_str(picked_line).unwrap();
@@ -2493,7 +2493,7 @@ mod tests {
         assert_eq!(m.turn, Some(2));
         meta::write(f.repo.root(), &m).unwrap();
         f.repo.add_all().unwrap();
-        f.repo.commit("agit: file commit").unwrap();
+        f.repo.commit("sqln: file commit").unwrap();
         let head = f
             .repo
             .git(&["rev-parse", "HEAD"])
@@ -2755,7 +2755,7 @@ mod tests {
         .unwrap();
         std::fs::create_dir_all(f.repo.root().join("memory")).unwrap();
         std::fs::write(f.repo.root().join("memory/team.md"), "uid, not user_id\n").unwrap();
-        // `.gitattributes` is shared outside AgentGit's marked blocks. The merge agent may
+        // `.gitattributes` is shared outside Sqlana's marked blocks. The merge agent may
         // reconcile user rules directly; final tree construction re-installs canonical blocks.
         std::fs::write(f.repo.root().join(meta::ATTRS_FILE), "*.bin binary\n").unwrap();
 

@@ -207,7 +207,7 @@ mod tests {
         );
         assert!(
             !scan_text_capped_with_repository_policy(
-                &format!("{b} agit:allow-secret"),
+                &format!("{b} sqln:allow-secret"),
                 &HashSet::from([b.to_owned()]),
                 Policy::STRICT,
                 8,

@@ -1,4 +1,4 @@
-//! Session reuse receipts: `agit run` tells the Hub which session it starts from.
+//! Session reuse receipts: `sqln run` tells the Hub which session it starts from.
 //!
 //! The receipt is bookkeeping for the Hub, not part of the run. It is sent on a background
 //! thread so the launch never waits for the Hub, and every failure is dropped: a Hub that is
@@ -38,7 +38,7 @@ impl ReuseMode {
 /// One receipt: the session at `commit` of `owner/name`, taken up as `mode`.
 ///
 /// The session id and commit become part of the request path and body, so only the shapes the
-/// Hub accepts can be built: a settled `agit-` id and a full lowercase commit id.
+/// Hub accepts can be built: a settled `sqln-` id and a full lowercase commit id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionReuse {
     owner: String,
@@ -56,7 +56,7 @@ impl SessionReuse {
         commit: &str,
         mode: ReuseMode,
     ) -> Option<Self> {
-        // A version id is `agit-` plus a full commit id, so its check covers the commit too.
+        // A version id is `sqln-` plus a full commit id, so its check covers the commit too.
         let full_commit = meta::is_bare_id(&meta::id_from_sha(commit));
         (meta::is_bare_id(session_id) && full_commit).then(|| Self {
             owner: owner.to_owned(),
@@ -111,7 +111,7 @@ pub fn client() -> Option<Client> {
 /// outcome.
 pub fn send(client: Client, receipt: SessionReuse) -> Pending {
     let worker = std::thread::Builder::new()
-        .name("agit-reuse-receipt".into())
+        .name("sqln-reuse-receipt".into())
         .spawn(move || {
             let _ = client.record_session_reuse(&receipt);
         })

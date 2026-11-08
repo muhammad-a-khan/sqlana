@@ -74,7 +74,7 @@ fn pick_telemetry_inner(cwd: &Path, title: &str) -> crate::Result<Option<Row>> {
     if rows.is_empty() {
         println!("no settled sessions on this machine yet.");
         crate::ui::hint(
-            "import a conversation with `agit import`, or fetch a repo with `agit clone`",
+            "import a conversation with `sqln import`, or fetch a repo with `sqln clone`",
         );
         return Ok(None);
     }

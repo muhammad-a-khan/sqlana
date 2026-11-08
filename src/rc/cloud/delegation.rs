@@ -1,7 +1,7 @@
 //! Delegation narrows Hub controller authority and fences replaced owners.
 
 use super::{refusal::Refusal, resources::Resources, store};
-use agit_peer::{
+use sqln_peer::{
     access::{Access, Policy, Principal, Resource, Rule},
     cloud::{ConnectionGrant, ProjectController, SessionController},
 };
@@ -243,8 +243,8 @@ impl Controller {
 
     pub fn authority(&self) -> &'static str {
         match self.scope {
-            Scope::Session(_) => agit_peer::cloud::SESSION_CONTROLLER_AUTHORITY,
-            Scope::Project(_) => agit_peer::cloud::PROJECT_CONTROLLER_AUTHORITY,
+            Scope::Session(_) => sqln_peer::cloud::SESSION_CONTROLLER_AUTHORITY,
+            Scope::Project(_) => sqln_peer::cloud::PROJECT_CONTROLLER_AUTHORITY,
         }
     }
 
@@ -631,7 +631,7 @@ mod tests {
     #[test]
     fn source_controller_keeps_its_resource_through_page_eviction_but_not_source_revocation() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let project = root.path().join("project");
             std::fs::create_dir(&project).unwrap();
             let project = project.canonicalize().unwrap();

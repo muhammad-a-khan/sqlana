@@ -1,4 +1,4 @@
-//! Sessions whose settlement waits for the privacy check, so that `agit status` can say so: a
+//! Sessions whose settlement waits for the privacy check, so that `sqln status` can say so: a
 //! settlement started by a hook runs quietly, and a wait nobody sees could last for as long as its
 //! cause does. The record is best effort; losing it hides the note, never content.
 
@@ -20,7 +20,7 @@ pub struct Waiting {
 }
 
 fn path(file: &str) -> Option<std::path::PathBuf> {
-    crate::infra::config::agit_home()
+    crate::infra::config::sqln_home()
         .ok()
         .map(|home| home.join(file))
 }
@@ -85,39 +85,39 @@ fn now() -> u64 {
 
 /// Whether a wait's reason says the privacy worker could not run at all: it did not start, broke,
 /// or is held back after either. Such a wait ends by itself on a later attempt; one that keeps
-/// recurring points at a fault `agit doctor` names.
+/// recurring points at a fault `sqln doctor` names.
 pub fn worker_unavailable(reason: &str) -> bool {
     matches!(reason, "spawn_failed" | "backoff" | "protocol_error")
 }
 
 /// What to do when a [`worker_unavailable`] wait keeps recurring.
-pub const WORKER_UNAVAILABLE_STEP: &str = "if it keeps failing, run `agit doctor`";
+pub const WORKER_UNAVAILABLE_STEP: &str = "if it keeps failing, run `sqln doctor`";
 
 /// Generic incompleteness can be bounded progress or a dependency no retry repairs.
-pub const SOURCE_INCOMPLETE_STEP: &str = "the local privacy check is incomplete; if this keeps recurring, run `agit doctor` and `agit secrets status --json` on this computer and resolve any reported account, key or rule problem before retrying. These checks may not identify every cause; waiting or restarting alone may not resolve it";
+pub const SOURCE_INCOMPLETE_STEP: &str = "the local privacy check is incomplete; if this keeps recurring, run `sqln doctor` and `sqln secrets status --json` on this computer and resolve any reported account, key or rule problem before retrying. These checks may not identify every cause; waiting or restarting alone may not resolve it";
 
 /// Diagnostic or repair steps for a wait, including failures that can also recover on retry.
 pub fn steps(reason: &str) -> Option<Vec<String>> {
     match reason {
         "source_incomplete" => Some(vec![SOURCE_INCOMPLETE_STEP.into()]),
         "device_rules" => Some(super::service::unreadable_rule_hints().unwrap_or_else(|_| {
-            vec!["run `agit doctor` to see which privacy rules cannot be read".into()]
+            vec!["run `sqln doctor` to see which privacy rules cannot be read".into()]
         })),
         "legacy_rules" => Some(vec![
-            "an older secret list cannot be read whole, so a value it blocks could pass; run `agit doctor` to see what cannot be read".into(),
+            "an older secret list cannot be read whole, so a value it blocks could pass; run `sqln doctor` to see what cannot be read".into(),
         ]),
         "oversize" => Some(vec![
-            "a record in this conversation is too large to check, so it can't be published; it stays on this computer. To stop uploading this conversation, and only it, run `agit project drop` inside it; its local history stays, `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead".into(),
+            "a record in this conversation is too large to check, so it can't be published; it stays on this computer. To stop uploading this conversation, and only it, run `sqln project drop` inside it; its local history stays, `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead".into(),
         ]),
         "findings_cap" => Some(vec![
-            "a record holds more secret values than one check replaces, so waiting does not end this; `agit scan` shows where they are".into(),
+            "a record holds more secret values than one check replaces, so waiting does not end this; `sqln scan` shows where they are".into(),
         ]),
         _ => None,
     }
 }
 
 /// Uploads that wait for the privacy check, by the `owner/repo@branch` they push: nothing of such
-/// a push was sent. An automatic upload has nobody watching it, so `agit status` is where its wait
+/// a push was sent. An automatic upload has nobody watching it, so `sqln status` is where its wait
 /// shows. The record is best effort, like the settlement record.
 pub mod upload {
     use std::collections::BTreeMap;

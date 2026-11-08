@@ -309,7 +309,7 @@ fn is_shell(interpreter: &str) -> bool {
 }
 
 /// The module a launcher is asked to run; `hermes/entry.py` runs the script in its place.
-const ENTRY_MODULE: &str = "agit_hermes_entry";
+const ENTRY_MODULE: &str = "sqln_hermes_entry";
 
 fn launcher_command(launcher: &Path, script: &str) -> Result<Command> {
     let output = Command::new(launcher)
@@ -325,12 +325,12 @@ fn launcher_command(launcher: &Path, script: &str) -> Result<Command> {
         .context("Hermes reported an unreadable runtime command")?;
     ensure!(
         argv.len() >= 4 && argv[1] == "-I" && argv[2] == "-c" && Path::new(&argv[0]).is_absolute(),
-        "Hermes reported a runtime command this agit cannot run a script in"
+        "Hermes reported a runtime command this sqln cannot run a script in"
     );
     // The bootstrap may start itself again with the same `-c` text, so the script travels in that
     // text rather than in the arguments the bootstrap reads.
     argv[3] = format!(
-        "AGIT_SCRIPT = {}\n{}\n{}",
+        "SQLN_SCRIPT = {}\n{}\n{}",
         serde_json::to_string(script)?,
         include_str!("hermes/entry.py"),
         argv[3]

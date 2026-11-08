@@ -209,7 +209,7 @@ impl OutboundTx {
             // A release build does not panic, and it does not pretend nothing happened
             // either: sending this frame is the same as throwing it away.
             eprintln!(
-                "agitd: refusing to send a stream frame with no seq (method {:?}) — the hub would drop it silently",
+                "sqlnd: refusing to send a stream frame with no seq (method {:?}) — the hub would drop it silently",
                 f.method
             );
             return Sent::DroppedReplayable(Box::new(f));

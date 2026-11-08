@@ -1,14 +1,14 @@
-//! A fresh Codex session holds the branch an agit launch made for it, and nothing else does.
+//! A fresh Codex session holds the branch an sqln launch made for it, and nothing else does.
 //!
-//! An agit launch that starts a fresh Codex session writes a claim for it before launching: the
+//! An sqln launch that starts a fresh Codex session writes a claim for it before launching: the
 //! branch, the folder and the time, under a single-use id the launch passes along as
-//! `AGIT_LAUNCH`. The new session's start takes that claim, once, if it starts in the same folder
-//! soon after. A session that sees agit's launch variables without a claim it can take was not
-//! started by that launch, so agit records nothing for it and tells the person once.
+//! `SQLN_LAUNCH`. The new session's start takes that claim, once, if it starts in the same folder
+//! soon after. A session that sees sqln's launch variables without a claim it can take was not
+//! started by that launch, so sqln records nothing for it and tells the person once.
 //!
 //! A link made before this, from the launch variables alone, is unconfirmed when another session
 //! holds the same branch: such a link may belong to another conversation, so the branch it names
-//! is held back from every upload, and `agit status` says so.
+//! is held back from every upload, and `sqln status` says so.
 
 use super::{Link, list};
 use crate::Result;
@@ -17,8 +17,8 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// The environment variable an agit launch passes its claim id in.
-pub const ENV: &str = "AGIT_LAUNCH";
+/// The environment variable an sqln launch passes its claim id in.
+pub const ENV: &str = "SQLN_LAUNCH";
 /// How long after a launch its session may take the claim.
 pub const WINDOW_MS: u64 = 2 * 60 * 1000;
 /// What a link that took a launch's claim records as `claimed_by`.
@@ -70,7 +70,7 @@ pub const STARTUP: &str = "startup";
 pub const RESUME: &str = "resume";
 
 /// Writes the claim a launch of `runtime` in `cwd` makes for `slug`@`branch`, for the session it
-/// starts the way `start` says; its id, for `AGIT_LAUNCH`.
+/// starts the way `start` says; its id, for `SQLN_LAUNCH`.
 pub fn mint(
     store: &Store,
     runtime: &str,
@@ -218,11 +218,11 @@ pub fn retire(store: &Store, runtime: &str, id: &str, slug: &str, branch: &str, 
     }
 }
 
-/// What a person is told, when the conversation starts, about a Codex conversation agit isn't
+/// What a person is told, when the conversation starts, about a Codex conversation sqln isn't
 /// saving.
-pub const NOTICE: &str = "agit isn't saving this Codex conversation: it started while Codex \
-    was still carrying an earlier agit launch. Restarting Codex fixes it for new conversations; \
-    `agit import` can link this one.";
+pub const NOTICE: &str = "sqln isn't saving this Codex conversation: it started while Codex \
+    was still carrying an earlier sqln launch. Restarting Codex fixes it for new conversations; \
+    `sqln import` can link this one.";
 
 /// Whether `link` holds its branch only on the word of launch variables, from before launches
 /// made their claims: nothing else confirms it, and another session holds the same branch.
@@ -250,16 +250,16 @@ fn bare(link: &Link) -> bool {
         && link.is_active()
 }
 
-/// How a person confirms a link an older agit made: it then holds its branch on their word.
+/// How a person confirms a link an older sqln made: it then holds its branch on their word.
 pub const CONFIRMED: &str = "confirmed";
 
-/// Whether `link` is a Codex link an agit before launches made their claims bound to its branch
+/// Whether `link` is a Codex link an sqln before launches made their claims bound to its branch
 /// from the launch variables alone, at the session's start, whatever turns it took since.
 ///
 /// Every other way a Codex link comes to name a branch leaves its own mark, and that claim alone
-/// leaves none: a launch's claim since then (`claimed_by`), agit's own resume, which writes the
-/// link before launching (`materialized_from`; resuming a thread agit already holds writes no
-/// link), an import, including a project's capture through `agit on` and `agit save`, which
+/// leaves none: a launch's claim since then (`claimed_by`), sqln's own resume, which writes the
+/// link before launching (`materialized_from`; resuming a thread sqln already holds writes no
+/// link), an import, including a project's capture through `sqln on` and `sqln save`, which
 /// imports (`session_privacy`), a desktop session (`native_binding`) and a merge's archive role
 /// (`merge_archive`). What a turn's settlement adds to any link doesn't tell them apart.
 pub fn older(link: &Link) -> bool {
@@ -293,7 +293,7 @@ pub struct Hold {
     pub branch: String,
     /// The sessions whose unconfirmed links named it, `<runtime>/<id>`.
     pub sessions: Vec<String>,
-    /// The sessions an older agit linked to it that the person hasn't confirmed yet.
+    /// The sessions an older sqln linked to it that the person hasn't confirmed yet.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub older: Vec<String>,
     /// The person let it upload again, as it is.
@@ -372,7 +372,7 @@ fn slug_of(link: &Link) -> Option<(String, &String)> {
     Some((slug, branch))
 }
 
-/// The holds the store's links call for, by branch: unconfirmed links, and links an older agit
+/// The holds the store's links call for, by branch: unconfirmed links, and links an older sqln
 /// made.
 fn called_for(store: &Store) -> Vec<Hold> {
     called_by(&list(store))
@@ -492,7 +492,7 @@ pub fn release(store: &Store, slug: &str, branch: &str) -> Result<()> {
     write_hold(store, &hold)
 }
 
-/// The links an older agit made to `slug`@`branch` that the person hasn't confirmed yet.
+/// The links an older sqln made to `slug`@`branch` that the person hasn't confirmed yet.
 pub fn unconfirmed_older(store: &Store, slug: &str, branch: &str) -> Vec<Link> {
     list(store)
         .into_iter()
@@ -503,7 +503,7 @@ pub fn unconfirmed_older(store: &Store, slug: &str, branch: &str) -> Vec<Link> {
         .collect()
 }
 
-/// Confirms that the older agit's links of `sessions` belong to `slug`@`branch`: each then holds
+/// Confirms that the older sqln's links of `sessions` belong to `slug`@`branch`: each then holds
 /// it on the person's word, and the hold on that branch no longer counts them. Nothing else
 /// changes, on this branch or any other.
 pub fn confirm(store: &Store, slug: &str, branch: &str, sessions: &[String]) -> Result<()> {
@@ -520,7 +520,7 @@ fn confirm_listed(store: &Store, slug: &str, branch: &str, listed: &[Link]) -> R
     for listed in listed {
         let _guard = super::lock(store, &listed.source, &listed.session_id)?;
         // Read again under the lock: an import or a settlement may have changed the link since it
-        // was listed, and only a link that still is the older agit's, on this branch, is confirmed.
+        // was listed, and only a link that still is the older sqln's, on this branch, is confirmed.
         let Some(link) = super::get(store, &listed.source, &listed.session_id).filter(|link| {
             older(link)
                 && slug_of(link).is_some_and(|(owner, named)| owner == slug && named == branch)
@@ -545,7 +545,7 @@ fn confirm_listed(store: &Store, slug: &str, branch: &str, listed: &[Link]) -> R
 }
 
 /// Every hold on this store's branches: those recorded, and those its links call for that aren't
-/// recorded yet. Writes nothing, so `agit status` can show them.
+/// recorded yet. Writes nothing, so `sqln status` can show them.
 pub fn all_holds(store: &Store) -> Vec<Hold> {
     let mut found: Vec<Hold> = std::fs::read_dir(holds(store))
         .into_iter()
@@ -577,34 +577,34 @@ pub fn explain(hold: &Hold) -> String {
     }
     format!(
         "{slug}@{branch} {REFUSAL}, so it stays on this computer. To go on, fork it at your own \
-         last turn: `agit fork {slug}@{branch}#<n> -b <new-name>`. Once the other turns are moved \
-         out, `agit branch unhold {branch} --repo {slug}` lets it upload again, with its turns as they are.",
+         last turn: `sqln fork {slug}@{branch}#<n> -b <new-name>`. Once the other turns are moved \
+         out, `sqln branch unhold {branch} --repo {slug}` lets it upload again, with its turns as they are.",
         slug = hold.slug,
         branch = hold.branch,
     )
 }
 
-/// Why a branch an older agit linked a Codex conversation to doesn't upload, and the two ways on:
+/// Why a branch an older sqln linked a Codex conversation to doesn't upload, and the two ways on:
 /// confirming the conversation belongs there, which an agent acting for the person may run, or
 /// forking.
 fn explain_older(hold: &Hold) -> String {
     let confirm = if hold.older.len() > 1 {
         format!(
-            "confirm each that belongs there: `agit branch confirm {branch} --repo {slug} --session <id>`",
+            "confirm each that belongs there: `sqln branch confirm {branch} --repo {slug} --session <id>`",
             slug = hold.slug,
             branch = hold.branch,
         )
     } else {
         format!(
-            "confirm it belongs there: `agit branch confirm {branch} --repo {slug}`",
+            "confirm it belongs there: `sqln branch confirm {branch} --repo {slug}`",
             slug = hold.slug,
             branch = hold.branch,
         )
     };
     format!(
-        "{slug}@{branch} was linked to a Codex conversation by an older agit and {REFUSAL}, so it \
+        "{slug}@{branch} was linked to a Codex conversation by an older sqln and {REFUSAL}, so it \
          stays on this computer. To go on, {confirm}, or fork it at your own last turn: \
-         `agit fork {slug}@{branch}#<n> -b <new-name>`.",
+         `sqln fork {slug}@{branch}#<n> -b <new-name>`.",
         slug = hold.slug,
         branch = hold.branch,
     )
@@ -674,7 +674,7 @@ mod tests {
     }
 
     /// A link an import moves after a confirmation listed it, and before the confirmation takes
-    /// its lock, stays as the import left it: it is no longer the older agit's link to that branch.
+    /// its lock, stays as the import left it: it is no longer the older sqln's link to that branch.
     #[test]
     fn a_confirmation_writes_the_link_as_it_is_under_its_lock() {
         let dir = tempfile::tempdir().unwrap();

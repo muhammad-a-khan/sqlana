@@ -947,7 +947,7 @@ mod tests {
     #[test]
     fn substituted_fifo_cannot_block_before_the_carrier_check() {
         use std::os::unix::ffi::OsStrExt;
-        const CHILD: &str = "AGIT_TEST_NATIVE_FIFO_CHILD";
+        const CHILD: &str = "SQLN_TEST_NATIVE_FIFO_CHILD";
         if let Some(path) = std::env::var_os(CHILD) {
             let path = std::path::PathBuf::from(path);
             let replacement = path.clone();
@@ -1114,7 +1114,7 @@ mod tests {
     }
 
     /// A Pi session is found by the id after the time in its file name, `<time>_<id>.jsonl`, as
-    /// `agit import --from pi <id>` asks for it. A lookup that compared the whole file name with
+    /// `sqln import --from pi <id>` asks for it. A lookup that compared the whole file name with
     /// the id never finds one, and an explicit import of a Pi conversation fails as not found.
     #[test]
     fn a_pi_session_is_found_by_the_id_after_its_time() {

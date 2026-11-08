@@ -165,7 +165,7 @@ mod tests {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, "fn main() {}\n").unwrap();
         let mut meta = Meta::new(
-            "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+            "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
             "codex".into(),
             root.path().display().to_string(),
         );
@@ -208,7 +208,7 @@ mod tests {
         );
         assert!(project_value.get("branch").is_none());
         let mut synthetic = Meta::new(
-            "agit-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
+            "sqln-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
             "claude-code".into(),
             String::new(),
         );

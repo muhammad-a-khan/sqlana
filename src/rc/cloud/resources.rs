@@ -1,6 +1,6 @@
 //! Resource coordinates come from executor records and executor-produced catalogs.
 
-use agit_peer::access::{Access, Policy, Principal, Resource};
+use sqln_peer::access::{Access, Policy, Principal, Resource};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -598,7 +598,7 @@ impl Resources {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agit_peer::access::Rule;
+    use sqln_peer::access::Rule;
     use serde_json::json;
 
     #[test]
@@ -647,7 +647,7 @@ mod tests {
         resources.watch_alias("hidden-native");
         assert_eq!(
             resources
-                .session("agit-watch-local-owner-hidden-native")
+                .session("sqln-watch-local-owner-hidden-native")
                 .unwrap()
                 .access(&policy, &principal),
             Access::Deny
@@ -764,8 +764,8 @@ mod tests {
         let request =
             crate::protocol::Frame::request("session.resume", json!({"session_id":session.id}));
         super::super::access::authorize(request, &principal, &policy, &mut resources).unwrap();
-        resources.resumed(&session, &json!({"session_id":"agit-managed", "workspace_id":super::super::super::endpoint::WORKSPACE}));
-        let managed = resources.session("agit-managed").unwrap();
+        resources.resumed(&session, &json!({"session_id":"sqln-managed", "workspace_id":super::super::super::endpoint::WORKSPACE}));
+        let managed = resources.session("sqln-managed").unwrap();
         assert_eq!(managed.access(&policy, &principal), Access::Control);
         let mut copied = managed.clone();
         for method in [
@@ -777,7 +777,7 @@ mod tests {
         ] {
             let request = crate::protocol::Frame::request(
                 method,
-                json!({"session_id":"agit-managed",
+                json!({"session_id":"sqln-managed",
                 "source_id":"forged","native_session_id":"forged","client_msg_id":uuid::Uuid::new_v4().to_string(),
                 "message":"queue message","effort":"high","mode":"plan","approval_id":"request","decision":"deny","scope":"once"}),
             );
@@ -797,7 +797,7 @@ mod tests {
                 2,
                 vec![Rule {
                     principal: principal.clone(),
-                    resource: Resource::Session("agit-managed".into()),
+                    resource: Resource::Session("sqln-managed".into()),
                     access: Access::Read,
                 }],
             )
@@ -807,7 +807,7 @@ mod tests {
                     .is_err()
             );
         }
-        copied.id = "agit-other".into();
+        copied.id = "sqln-other".into();
         copied.source.as_mut().unwrap().source_id = "source-b".into();
         assert_eq!(copied.access(&policy, &principal), Access::Deny);
     }

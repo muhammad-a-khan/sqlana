@@ -84,8 +84,8 @@ impl SwitchedSession {
         );
         if self.owned {
             let show = match &self.target {
-                Some(target) => format!("agit privacy access show {target}"),
-                None => "agit privacy access show".to_owned(),
+                Some(target) => format!("sqln privacy access show {target}"),
+                None => "sqln privacy access show".to_owned(),
             };
             notice.push_str(&format!(
                 " People you gave access to the originals keep it for earlier turns only (`{show}` lists them)."
@@ -874,7 +874,7 @@ fn remote_movement(
                 _ => "has commits this checkout does not have".into(),
             };
             format!(
-                "remote branch {branch} {state} (Hub tip {tip}), and {NOTHING_NEW}\n  → bring the Hub's turns here: `agit pull {target}`"
+                "remote branch {branch} {state} (Hub tip {tip}), and {NOTHING_NEW}\n  → bring the Hub's turns here: `sqln pull {target}`"
             )
         }
         // The Hub's newer turn sits on a published copy, which is a different commit from this
@@ -882,10 +882,10 @@ fn remote_movement(
         // turn over as the Hub holds it; where it can't, the way on is a separate checkout of the
         // Hub's copy, with this one kept for its originals.
         Position::BehindProjected { encrypted: false } => format!(
-            "remote branch {branch}: the Hub has a newer turn from another computer on top of what this checkout uploaded (Hub tip {tip}), and {NOTHING_NEW}\n  → bring it over: `agit pull {target}`, then `agit push {target}`; if it can't be brought over, keep this checkout, which holds your own turns as they ran, and clone {repository} into a separate checkout"
+            "remote branch {branch}: the Hub has a newer turn from another computer on top of what this checkout uploaded (Hub tip {tip}), and {NOTHING_NEW}\n  → bring it over: `sqln pull {target}`, then `sqln push {target}`; if it can't be brought over, keep this checkout, which holds your own turns as they ran, and clone {repository} into a separate checkout"
         ),
         Position::BehindProjected { encrypted: true } => format!(
-            "remote branch {branch} moved on from this checkout's encrypted publication (Hub tip {tip}), and {NOTHING_NEW}; `agit pull` cannot move a branch whose published copy is encrypted\n  → continue from the Hub's copy: keep this checkout, which holds the originals, and clone {repository} into a separate checkout"
+            "remote branch {branch} moved on from this checkout's encrypted publication (Hub tip {tip}), and {NOTHING_NEW}; `sqln pull` cannot move a branch whose published copy is encrypted\n  → continue from the Hub's copy: keep this checkout, which holds the originals, and clone {repository} into a separate checkout"
         ),
         Position::DivergedFiles { same } => {
             let state = match counts {
@@ -894,11 +894,11 @@ fn remote_movement(
             };
             if same {
                 format!(
-                    "remote branch {branch} has diverged from this checkout ({state}; Hub tip {tip}), but both sides hold the same files; local unpublished commits are kept\n  → bring the Hub's line in: `agit pull {target}`, then `agit push {target}`"
+                    "remote branch {branch} has diverged from this checkout ({state}; Hub tip {tip}), but both sides hold the same files; local unpublished commits are kept\n  → bring the Hub's line in: `sqln pull {target}`, then `sqln push {target}`"
                 )
             } else {
                 format!(
-                    "remote branch {branch} has diverged from this checkout ({state}; Hub tip {tip}); local unpublished commits are kept\n  → bring the Hub's changes in: `agit pull {target}` (it merges the files and stops only where both sides changed the same lines), then `agit push {target}`"
+                    "remote branch {branch} has diverged from this checkout ({state}; Hub tip {tip}); local unpublished commits are kept\n  → bring the Hub's changes in: `sqln pull {target}` (it merges the files and stops only where both sides changed the same lines), then `sqln push {target}`"
                 )
             }
         }
@@ -916,7 +916,7 @@ fn remote_movement(
                 "if the user wants to keep both"
             };
             format!(
-                "remote branch {branch} {DIVERGED} ({state}; Hub tip {tip}); local unpublished commits are kept\n  → {keep}: `agit push {target} --keep-both` publishes this checkout's line as {keep_both}, beside the Hub's\n  → or merge the Hub's line in: `agit fetch {peer}`, then `agit merge {merge_source} --into {target}`, then `agit push {target}`"
+                "remote branch {branch} {DIVERGED} ({state}; Hub tip {tip}); local unpublished commits are kept\n  → {keep}: `sqln push {target} --keep-both` publishes this checkout's line as {keep_both}, beside the Hub's\n  → or merge the Hub's line in: `sqln fetch {peer}`, then `sqln merge {merge_source} --into {target}`, then `sqln push {target}`"
             )
         }
     }
@@ -949,7 +949,7 @@ impl ProjectedHistory {
         let source = source.clone().local_objects_only();
         let policy = effective_policy(&source, additional)?;
         let policy_digest = policy.digest()?;
-        let parent = source.common_dir()?.join("agit/privacy-publication");
+        let parent = source.common_dir()?.join("sqln/privacy-publication");
         crate::infra::config::create_state_dir(&parent)?;
         let lock_path = parent.join("lock");
         let lock = crate::infra::config::state_file_options()
@@ -1784,7 +1784,7 @@ impl ProjectedHistory {
             |line| {
                 let line = std::str::from_utf8(line).context("tag record is not valid UTF-8")?;
                 let (oid, name) = line.split_once(' ').context("tag record is malformed")?;
-                if name.strip_prefix("refs/tags/agit-") != Some(oid)
+                if name.strip_prefix("refs/tags/sqln-") != Some(oid)
                     && !references.contains_key(name)
                 {
                     refs.push_str(&format!("delete {name}\n"));
@@ -1812,7 +1812,7 @@ impl ProjectedHistory {
             .map(|tag| (tag.name().to_owned(), tag.oid().to_owned()))
             .collect::<BTreeMap<_, _>>();
         for name in &carried {
-            if !planned.contains_key(name) && !name.starts_with("refs/tags/agit-") {
+            if !planned.contains_key(name) && !name.starts_with("refs/tags/sqln-") {
                 left_out_tags.push(LeftOutTag::new(name, TagLeftOut::OtherBranch));
             }
         }
@@ -1881,10 +1881,10 @@ fn recorded_on(metadata: &Meta, hub: &str) -> bool {
         .is_some_and(|recorded| recorded == hub)
 }
 
-/// Puts the fork wording agit generates into its neutral form where it names `source_ref`, the
+/// Puts the fork wording sqln generates into its neutral form where it names `source_ref`, the
 /// withheld source of the snapshot `metadata` and `commit` describe: the milestone
-/// `fork from <reference>` becomes `fork`, the message `agit: fork <name> from <reference>` becomes
-/// `agit: fork <name>`. Text matches only in that exact form with a `<reference>` that resolves
+/// `fork from <reference>` becomes `fork`, the message `sqln: fork <name> from <reference>` becomes
+/// `sqln: fork <name>`. Text matches only in that exact form with a `<reference>` that resolves
 /// into the repository and ref `source_ref` names, so a milestone or message the person wrote is
 /// never changed. Returns whether either changed; `commit` holds the published commit bytes.
 fn neutral_fork_text(source_ref: &str, metadata: &mut Meta, commit: &mut Vec<u8>) -> bool {
@@ -1904,14 +1904,14 @@ fn neutral_fork_text(source_ref: &str, metadata: &mut Meta, commit: &mut Vec<u8>
     let neutral = std::str::from_utf8(&commit[boundary + 2..])
         .ok()
         .and_then(|message| message.strip_suffix('\n'))
-        .and_then(|message| message.strip_prefix("agit: fork "))
+        .and_then(|message| message.strip_prefix("sqln: fork "))
         .and_then(|rest| rest.split_once(" from "))
         .filter(|(name, reference)| {
             !name.is_empty()
                 && !name.contains(char::is_whitespace)
                 && names_fork_source(reference, source_ref)
         })
-        .map(|(name, _)| format!("agit: fork {name}\n"));
+        .map(|(name, _)| format!("sqln: fork {name}\n"));
     if let Some(neutral) = neutral {
         commit.truncate(boundary + 2);
         commit.extend_from_slice(neutral.as_bytes());
@@ -1920,7 +1920,7 @@ fn neutral_fork_text(source_ref: &str, metadata: &mut Meta, commit: &mut Vec<u8>
     changed
 }
 
-/// Whether `reference`, as `agit fork` or `agit run` was given it, can name the fork point
+/// Whether `reference`, as `sqln fork` or `sqln run` was given it, can name the fork point
 /// `source_ref` records: trimmed as the CLI trims it, it parses as one reference, any repository
 /// it writes is the one `source_ref` names, and any ref name it writes is that ref. A fork point
 /// recorded as a bare commit keeps no ref name to compare, so any ref name matches it.
@@ -2511,7 +2511,7 @@ fn conversation_commit(
         .iter()
         .map(|line| storage::parse_legacy_envelope_line(line))
         .collect::<Result<Vec<_>>>()?;
-    // A tool step's context agit's plugin handed over goes out as the typed message it was,
+    // A tool step's context sqln's plugin handed over goes out as the typed message it was,
     // where this device's records vouch for it; any other stays context and is left out.
     let typed = crate::rc::step_delivery::typed_records(
         envelopes
@@ -3053,7 +3053,7 @@ fn retain_tags(
         .filter(|tag| !withheld.contains(tag.name()))
     {
         // Source version names encode source identities, which may differ from public commits.
-        if tag.name() == format!("refs/tags/agit-{}", tag.oid())
+        if tag.name() == format!("refs/tags/sqln-{}", tag.oid())
             && plan.commit_objects().iter().any(|oid| oid == tag.oid())
         {
             continue;
@@ -3099,10 +3099,10 @@ fn retain_tags(
 }
 
 /// The session candidate cache in `bytes`, at this build's version. A cache from another version,
-/// or with a shape this build cannot read, was written by another agit on this machine: its
+/// or with a shape this build cannot read, was written by another sqln on this machine: its
 /// session aliases are kept wherever they can still be read, since history accepted before session
 /// envelopes records its published session nowhere else, and its candidates are dropped and
-/// prepared again. Refusing such a cache would fail every session on a machine where two agit
+/// prepared again. Refusing such a cache would fail every session on a machine where two sqln
 /// versions publish.
 fn candidate_cache(bytes: &[u8]) -> Cache {
     #[derive(Deserialize)]
@@ -3124,7 +3124,7 @@ fn candidate_cache(bytes: &[u8]) -> Cache {
     // commits; it is upgraded in place without a note.
     if version != Some(2) {
         crate::ui::warning(
-            "the session publication cache was written by another agit version; rebuilding it",
+            "the session publication cache was written by another sqln version; rebuilding it",
         );
     }
     Cache {
@@ -3250,7 +3250,7 @@ impl TagLeftOut {
     pub(crate) fn describe(self) -> &'static str {
         match self {
             Self::Annotated => {
-                "it has a message; a tag on a session turn is published only without one (`agit tag NAME TARGET`)"
+                "it has a message; a tag on a session turn is published only without one (`sqln tag NAME TARGET`)"
             }
             Self::Ambiguous => {
                 "its turn was published more than once; tag the published commit you mean"
@@ -3298,7 +3298,7 @@ fn published_elsewhere(
         ],
         |line| {
             let (local, name) = tag_record(line)?;
-            if !name.starts_with("refs/tags/agit-")
+            if !name.starts_with("refs/tags/sqln-")
                 && let Some(public) = references.get(name)
                 && local != public
             {
@@ -3369,7 +3369,7 @@ fn place_unreached_tags(
             let (oid, name) = tag_record(line)?;
             if handled.contains(name)
                 || references.contains_key(name)
-                || name.starts_with("refs/tags/agit-")
+                || name.starts_with("refs/tags/sqln-")
                 || ledger.withheld().contains(name)
                 || remote.refs.get(name).is_some_and(|current| current == oid)
             {
@@ -3869,7 +3869,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         git(temp.path(), &["init", "-q"]);
         let mut session = Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             "claude-code".into(),
             String::new(),
         );
@@ -3930,7 +3930,7 @@ mod tests {
         let root = temp.path().join("source");
         std::fs::create_dir_all(&root).unwrap();
         git(&root, &["init", "-q"]);
-        let session = format!("agit-{}", "b".repeat(40));
+        let session = format!("sqln-{}", "b".repeat(40));
         let line = |content: serde_json::Value| {
             storage::envelope_line(&Envelope {
                 source: "workbuddy".into(),
@@ -4110,7 +4110,7 @@ mod tests {
     /// A fork names its source only in that source's own repository, or while an anonymous lookup
     /// on the same Hub finds the source public; `source_ref` and `source_commit` go together, and
     /// `fork_origin` goes whole, on every snapshot the publication introduces. Where they are
-    /// withheld, the fork message and milestone agit wrote take the neutral form, so neither the
+    /// withheld, the fork message and milestone sqln wrote take the neutral form, so neither the
     /// source repository nor its branch is left in any published commit or meta, while the text the
     /// person wrote is published as written. A projection that strips only the branch tip still
     /// publishes the fork point beneath it, one that takes an unanswered lookup for a public
@@ -4148,7 +4148,7 @@ mod tests {
             source.git(&["rev-parse", "HEAD"]).unwrap()
         };
         let mut base = Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             "codex".into(),
             "".into(),
         );
@@ -4156,7 +4156,7 @@ mod tests {
         base.session_privacy = Some(SessionPrivacy::new(Some(account)).unwrap());
         let point = snapshot(&base, "snapshot");
         let mut forked = base.clone();
-        forked.session = format!("agit-{}", "b".repeat(40));
+        forked.session = format!("sqln-{}", "b".repeat(40));
         forked.source_ref = Some("alice/private@hidden#1".into());
         forked.source_commit = Some(point.clone());
         let origin = ForkOrigin {
@@ -4166,7 +4166,7 @@ mod tests {
         };
         forked.fork_origin = Some(origin.clone());
         forked.milestone = Some("fork from alice/private@hidden".into());
-        snapshot(&forked, "agit: fork fork from alice/private@hidden");
+        snapshot(&forked, "sqln: fork fork from alice/private@hidden");
         forked.turn = Some(2);
         forked.milestone = Some("fork from the review plan".into());
         snapshot(&forked, "Turn 2: fork from here");
@@ -4261,7 +4261,7 @@ mod tests {
                     None,
                     None,
                     Some("fork".into()),
-                    "agit: fork fork".into()
+                    "sqln: fork fork".into()
                 ),
                 base.clone(),
             ]
@@ -4277,7 +4277,7 @@ mod tests {
                 kept(written),
                 kept((
                     Some("fork from alice/private@hidden".into()),
-                    "agit: fork fork from alice/private@hidden".into(),
+                    "sqln: fork fork from alice/private@hidden".into(),
                 )),
                 base,
             ]
@@ -4359,7 +4359,7 @@ mod tests {
         let root = directory.path().join("source");
         std::fs::create_dir(&root).unwrap();
         git(&root, &["init", "-q"]);
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         meta::write(
             &root,
             &Meta::new(session.clone(), "claude-code".into(), String::new()),
@@ -4377,7 +4377,7 @@ mod tests {
         let mut names_bytes = 0;
         let mut generated = 0;
         while names_bytes <= 1024 * 1024 {
-            let name = format!("refs/tags/agit-{generated:040x}");
+            let name = format!("refs/tags/sqln-{generated:040x}");
             writeln!(packed, "{local} {name}").unwrap();
             names_bytes += name.len() + 1;
             generated += 1;
@@ -4455,24 +4455,24 @@ mod tests {
     #[test]
     fn a_switched_session_is_told_in_plain_words() {
         let own = SwitchedSession {
-            session: "agit-x".into(),
+            session: "sqln-x".into(),
             target: Some("alice/app@work".into()),
             owned: true,
         };
         assert_eq!(
             own.notice(false),
-            "agit-x now publishes like your other sessions: new turns upload only the redacted view people with access already see, and the originals stay on this computer. Files it changed before this, such as memory or skills, are not uploaded. People you gave access to the originals keep it for earlier turns only (`agit privacy access show alice/app@work` lists them)."
+            "sqln-x now publishes like your other sessions: new turns upload only the redacted view people with access already see, and the originals stay on this computer. Files it changed before this, such as memory or skills, are not uploaded. People you gave access to the originals keep it for earlier turns only (`sqln privacy access show alice/app@work` lists them)."
         );
         assert!(
             own.notice(true)
-                .starts_with("agit-x will publish, once pushed, like")
+                .starts_with("sqln-x will publish, once pushed, like")
         );
         let theirs = SwitchedSession {
             owned: false,
             ..own
         };
         let told = theirs.notice(false);
-        assert!(told.starts_with("agit-x, another account's session, now publishes like"));
+        assert!(told.starts_with("sqln-x, another account's session, now publishes like"));
         assert!(told.ends_with("are not uploaded. Its owner is told on the Hub."));
     }
 

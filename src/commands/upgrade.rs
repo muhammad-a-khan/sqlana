@@ -1,4 +1,4 @@
-//! `agit upgrade` — bring the CLI itself up to the latest version the hub names.
+//! `sqln upgrade` — bring the CLI itself up to the latest version the hub names.
 //!
 //! ## The whole trust chain
 //!
@@ -9,8 +9,8 @@
 //!    instead of guessing.
 //! 2. "Is it newer than mine" compares the semver inside the tag — a commit hash cannot say
 //!    newer or older, only same or different.
-//! 3. "Re-download" pulls this platform's asset `agit-<VERSION>-<triple>.tar.gz` from GitHub
-//!    Releases (the naming contract of release.yml; the archive holds a bare `agit`) and checks
+//! 3. "Re-download" pulls this platform's asset `sqln-<VERSION>-<triple>.tar.gz` from GitHub
+//!    Releases (the naming contract of release.yml; the archive holds a bare `sqln`) and checks
 //!    it against the matching line in the same release's `SHA256SUMS` — the checksum string
 //!    comes from the release too, so the trust anchor is the GitHub account's control over its
 //!    releases, and the hub only points the way.
@@ -45,11 +45,11 @@ pub struct Args {
 /// Nudge cache: one check per day. A failed write is not an error — at worst it asks again
 /// tomorrow.
 const NUDGE_INTERVAL_SECS: u64 = 24 * 3600;
-/// Incidental checks must fail quickly. The explicit `agit upgrade` command keeps the normal
+/// Incidental checks must fail quickly. The explicit `sqln upgrade` command keeps the normal
 /// 30-second hub timeout; a startup hint is best-effort and must not make a command feel stuck.
 const NUDGE_TIMEOUT_SECS: u64 = 2;
 
-pub const RESTART_ENV: &str = "AGIT_INTERNAL_UPDATE_RESTART";
+pub const RESTART_ENV: &str = "SQLN_INTERNAL_UPDATE_RESTART";
 
 pub fn run(args: Args) -> CmdResult {
     if !crate::infra::config::is_production_release() {
@@ -87,7 +87,7 @@ pub fn run(args: Args) -> CmdResult {
         Ordering::Less => {
             if args.check || !ui::quiet() {
                 println!(
-                    "agit {} is available (you have {cur}).",
+                    "sqln {} is available (you have {cur}).",
                     ui::accent(&latest.version)
                 );
             }
@@ -98,14 +98,14 @@ pub fn run(args: Args) -> CmdResult {
                 );
             }
             if args.check {
-                println!("  run `agit upgrade` to install it: {}", latest.url);
+                println!("  run `sqln upgrade` to install it: {}", latest.url);
                 return Ok(ExitCode::Ok);
             }
         }
         Ordering::Same | Ordering::Newer => {
             if args.check || !ui::quiet() {
                 println!(
-                    "{} agit {cur} is up to date.",
+                    "{} sqln {cur} is up to date.",
                     ui::ok(ui::theme::symbols().check)
                 );
             }
@@ -124,7 +124,7 @@ pub fn run(args: Args) -> CmdResult {
     if let Err(e) = download_and_replace(&latest) {
         ui::error(&format!("upgrade failed: {e:#}"));
         ui::hint(
-            "fallback: `npx -y create-agit@latest`, or `cargo install --path .` from a fresh clone.",
+            "fallback: `npx -y create-sqln@latest`, or `cargo install --path .` from a fresh clone.",
         );
         return Ok(ExitCode::Network);
     }
@@ -144,7 +144,7 @@ fn reconcile_upgraded_daemon(
         let output = crate::infra::background::command(exe)
             .args(["rc", "local", "after-upgrade", "--target"])
             .arg(serde_json::to_string(&target)?)
-            .env("AGIT_TELEMETRY_DEFER", "1")
+            .env("SQLN_TELEMETRY_DEFER", "1")
             .env(RESTART_ENV, "1")
             .stdin(std::process::Stdio::null())
             .output()
@@ -182,12 +182,12 @@ fn refresh_installed_skills(exe: &Path) -> CmdResult {
             "--skill",
             "--installed-only",
         ])
-        .env("AGIT_TELEMETRY_DEFER", "1")
+        .env("SQLN_TELEMETRY_DEFER", "1")
         .stdin(std::process::Stdio::null())
         .output();
     match output {
         Ok(output) if output.status.success() => {
-            ui::info(format_args!("Installed AgentGit skills refreshed."));
+            ui::info(format_args!("Installed Sqlana skills refreshed."));
         }
         result => {
             let detail = match result {
@@ -197,15 +197,15 @@ fn refresh_installed_skills(exe: &Path) -> CmdResult {
             ui::warning(&format!(
                 "CLI is installed, but skill refresh failed: {detail}"
             ));
-            ui::hint("run `agit setup --skill --installed-only` to retry.");
+            ui::hint("run `sqln setup --skill --installed-only` to retry.");
             return Ok(ExitCode::Precondition);
         }
     }
-    // A runtime installed since the last setup carries no agit yet; the refresh above touches only
+    // A runtime installed since the last setup carries no sqln yet; the refresh above touches only
     // what is there, so it is set up as a bare setup would have.
     let output = std::process::Command::new(exe)
         .args(["--no-tui", "--quiet", "setup", "--new-runtimes"])
-        .env("AGIT_TELEMETRY_DEFER", "1")
+        .env("SQLN_TELEMETRY_DEFER", "1")
         .stdin(std::process::Stdio::null())
         .output();
     match output {
@@ -213,7 +213,7 @@ fn refresh_installed_skills(exe: &Path) -> CmdResult {
             let set_up = String::from_utf8_lossy(&output.stdout).trim().to_owned();
             if !set_up.is_empty() {
                 ui::info(format_args!(
-                    "AgentGit is now set up for {set_up}, installed since the last setup."
+                    "Sqlana is now set up for {set_up}, installed since the last setup."
                 ));
             }
         }
@@ -225,7 +225,7 @@ fn refresh_installed_skills(exe: &Path) -> CmdResult {
             ui::warning(&format!(
                 "CLI is installed, but setting up runtimes installed since the last setup failed: {detail}"
             ));
-            ui::hint("run `agit setup` to retry.");
+            ui::hint("run `sqln setup` to retry.");
             return Ok(ExitCode::Precondition);
         }
     }
@@ -244,9 +244,9 @@ enum Ordering {
 /// semver tuple comparison; a prerelease suffix (`-rc.1`) sorts before the same release number.
 /// Deliberately not the full semver spec — the only question here is whether to offer a download.
 fn parse(v: &str) -> Option<(u64, u64, u64, bool)> {
-    // A release tag looks like `agit-v0.1.0` (the README release flow); the version the server
-    // returns is the stripped "0.1.0". Same convention on both sides: strip `agit-`, then `v`.
-    let v = v.strip_prefix("agit-").unwrap_or(v);
+    // A release tag looks like `sqln-v0.1.0` (the README release flow); the version the server
+    // returns is the stripped "0.1.0". Same convention on both sides: strip `sqln-`, then `v`.
+    let v = v.strip_prefix("sqln-").unwrap_or(v);
     let v = v.strip_prefix('v').unwrap_or(v);
     let (core, stable) = match v.split_once('-') {
         Some((c, _)) => (c, false), // a suffix = prerelease
@@ -305,13 +305,13 @@ fn triple() -> Result<&'static str> {
         ("macos", "x86_64") => Ok("x86_64-apple-darwin"),
         ("windows", "x86_64") => Ok("x86_64-pc-windows-msvc"),
         _ => bail!(
-            "no prebuilt binary for {os}/{t} — build from source: git clone https://github.com/Einsia/agent-git && ./setup.sh"
+            "no prebuilt binary for {os}/{t} — build from source: git clone https://github.com/muhammad-a-khan/sqlana && ./setup.sh"
         ),
     }
 }
 
 fn asset_name(version: &str) -> Result<String> {
-    Ok(format!("agit-{version}-{}.tar.gz", triple()?))
+    Ok(format!("sqln-{version}-{}.tar.gz", triple()?))
 }
 
 fn download(url: &str) -> Result<Vec<u8>> {
@@ -334,7 +334,7 @@ fn download_and_replace(latest: &crate::hub::CliVersion) -> Result<()> {
         return download_from_npm(latest);
     }
     let repo = if latest.repo.is_empty() {
-        "Einsia/agent-git"
+        "muhammad-a-khan/sqlana"
     } else {
         &latest.repo
     };
@@ -370,12 +370,12 @@ fn download_and_replace(latest: &crate::hub::CliVersion) -> Result<()> {
 
     let exe = std::env::current_exe()?;
     let dir = exe.parent().context("current_exe has no parent")?;
-    let tmp_tar: PathBuf = dir.join(format!(".agit-upgrade-{}.tar.gz", std::process::id()));
+    let tmp_tar: PathBuf = dir.join(format!(".sqln-upgrade-{}.tar.gz", std::process::id()));
     std::fs::write(&tmp_tar, &tarball)?;
-    // Unpack into a separate temp directory, not straight into the exe directory: the bare `agit`
+    // Unpack into a separate temp directory, not straight into the exe directory: the bare `sqln`
     // in the archive must not touch the running binary — only the final atomic rename replaces
     // it. GNU tar's --transform is out too (macOS bsdtar does not know that flag).
-    let unpack: PathBuf = dir.join(format!(".agit-unpack-{}", std::process::id()));
+    let unpack: PathBuf = dir.join(format!(".sqln-unpack-{}", std::process::id()));
     std::fs::create_dir(&unpack)?;
     let out = std::process::Command::new("tar")
         .args(["-xzf"])
@@ -397,12 +397,12 @@ fn download_and_replace(latest: &crate::hub::CliVersion) -> Result<()> {
 }
 
 fn executable_name() -> String {
-    format!("agit{}", std::env::consts::EXE_SUFFIX)
+    format!("sqln{}", std::env::consts::EXE_SUFFIX)
 }
 
 fn atomic_replace(exe: &Path, bytes: &[u8]) -> Result<()> {
     let dir = exe.parent().context("current_exe has no parent")?;
-    let tmp: PathBuf = dir.join(format!(".agit-upgrade-{}", std::process::id()));
+    let tmp: PathBuf = dir.join(format!(".sqln-upgrade-{}", std::process::id()));
     std::fs::write(&tmp, bytes)?;
     #[cfg(unix)]
     {
@@ -427,7 +427,7 @@ fn atomic_replace(exe: &Path, bytes: &[u8]) -> Result<()> {
 
 // ── npm registry path ─────────────────────────────────────────────────
 
-/// The platform key in node's spelling: `@einsia/agent-git-<key>`. The same key set that
+/// The platform key in node's spelling: `sqlana-<key>`. The same key set that
 /// npm/lib/platform.js and publish.mjs use.
 fn npm_platform_key() -> Result<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
@@ -437,17 +437,17 @@ fn npm_platform_key() -> Result<&'static str> {
         ("macos", "aarch64") => Ok("darwin-arm64"),
         ("windows", "x86_64") => Ok("win32-x64"),
         (os, t) => bail!(
-            "no prebuilt binary for {os}/{t} — build from source: git clone https://github.com/Einsia/agent-git && ./setup.sh"
+            "no prebuilt binary for {os}/{t} — build from source: git clone https://github.com/muhammad-a-khan/sqlana && ./setup.sh"
         ),
     }
 }
 
 /// Take this platform's subpackage tgz from the registry, check it against the packument's SRI
-/// (sha512 base64), unpack package/bin/agit, replace atomically. The registry address is
+/// (sha512 base64), unpack package/bin/sqln, replace atomically. The registry address is
 /// overridable (a self-hosted mirror).
 fn download_from_npm(latest: &crate::hub::CliVersion) -> Result<()> {
     use sha2::Digest as _;
-    let registry = std::env::var("AGIT_NPM_REGISTRY")
+    let registry = std::env::var("SQLN_NPM_REGISTRY")
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "https://registry.npmjs.org".into());
@@ -490,7 +490,7 @@ fn download_from_npm(latest: &crate::hub::CliVersion) -> Result<()> {
     let dir = exe.parent().context("current_exe has no parent")?;
     // Same rule as the GitHub path: unpack into a separate temp directory; only the final atomic
     // rename replaces the binary.
-    let unpack: PathBuf = dir.join(format!(".agit-unpack-{}", std::process::id()));
+    let unpack: PathBuf = dir.join(format!(".sqln-unpack-{}", std::process::id()));
     std::fs::create_dir(&unpack)?;
     let tmp_tgz = unpack.join("pkg.tgz");
     std::fs::write(&tmp_tgz, &tgz)?;
@@ -520,7 +520,7 @@ struct NudgeCache {
 
 fn nudge_path() -> Option<PathBuf> {
     Some(
-        crate::infra::config::agit_home()
+        crate::infra::config::sqln_home()
             .ok()?
             .join("cli-update.json"),
     )
@@ -550,9 +550,9 @@ fn save_cache(latest: &str) {
 
 /// Check for an update at a user-facing CLI startup. The result is one line on stderr, printed
 /// before JSON capture so it stays out of the envelope. An ordinary command never waits on it:
-/// only `agit upgrade` installs.
+/// only `sqln upgrade` installs.
 pub fn maybe_startup_nudge(command: &str) {
-    let quiet = std::env::var_os("AGIT_QUIET").is_some();
+    let quiet = std::env::var_os("SQLN_QUIET").is_some();
     if startup_nudge_allowed(command, quiet) {
         maybe_nudge_with_timeout(std::time::Duration::from_secs(NUDGE_TIMEOUT_SECS));
     }
@@ -594,12 +594,12 @@ fn maybe_nudge_with_timeout(timeout: std::time::Duration) {
 }
 
 /// The hint names no version: `latest` can be a day old, and a number from it would be wrong as
-/// soon as a newer release exists. `agit upgrade --check` asks the Hub and reports the real one.
+/// soon as a newer release exists. `sqln upgrade --check` asks the Hub and reports the real one.
 fn nudge_with(latest: &str) {
     if !latest.is_empty() && compare(env!("CARGO_PKG_VERSION"), latest) == Ordering::Less {
         eprintln!(
             "{}",
-            ui::dim("A newer version of agit is available; `agit upgrade` installs it.")
+            ui::dim("A newer version of sqln is available; `sqln upgrade` installs it.")
         );
     }
 }
@@ -626,19 +626,19 @@ mod tests {
             assert!(status.success());
         }
         let root = tempfile::tempdir().unwrap();
-        let exe = root.path().join("new agit");
+        let exe = root.path().join("new sqln");
         write_executable(
             &exe,
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$0.args\"\nprintf '%s' \"$AGIT_TELEMETRY_DEFER\" > \"$0.telemetry\"\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$0.args\"\nprintf '%s' \"$SQLN_TELEMETRY_DEFER\" > \"$0.telemetry\"\n",
         );
         assert_eq!(refresh_installed_skills(&exe).unwrap(), ExitCode::Ok);
         // The refresh of what is there, then the setup of runtimes installed since.
         assert_eq!(
-            std::fs::read_to_string(root.path().join("new agit.args")).unwrap(),
+            std::fs::read_to_string(root.path().join("new sqln.args")).unwrap(),
             "--no-tui\n--quiet\nsetup\n--skill\n--installed-only\n--no-tui\n--quiet\nsetup\n--new-runtimes\n"
         );
         assert_eq!(
-            std::fs::read_to_string(root.path().join("new agit.telemetry")).unwrap(),
+            std::fs::read_to_string(root.path().join("new sqln.telemetry")).unwrap(),
             "1"
         );
         write_executable(&exe, "#!/bin/sh\nexit 4\n");
@@ -675,7 +675,7 @@ mod tests {
     fn asset_names_cover_shipped_platforms() {
         let n = asset_name("0.1.0");
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-        assert_eq!(n.unwrap(), "agit-0.1.0-x86_64-unknown-linux-musl.tar.gz");
+        assert_eq!(n.unwrap(), "sqln-0.1.0-x86_64-unknown-linux-musl.tar.gz");
         let _ = n;
     }
 

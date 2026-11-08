@@ -1,6 +1,6 @@
-//! Failures of agit's own state under `AGIT_HOME`, kept apart from Hub and network failures.
+//! Failures of sqln's own state under `SQLN_HOME`, kept apart from Hub and network failures.
 //!
-//! Every lock file agit keeps is an advisory OS lock: the kernel releases it when the holding
+//! Every lock file sqln keeps is an advisory OS lock: the kernel releases it when the holding
 //! process exits, so a lock file left on disk never blocks anything by itself. Deleting one while
 //! its holder still runs lets the next process lock a fresh file of the same name, and two
 //! writers then change the same state at once.
@@ -8,16 +8,16 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// How long a command waits for another agit process to release one of its state locks. Holders
+/// How long a command waits for another sqln process to release one of its state locks. Holders
 /// keep these locks only for local reads and writes, so a lock that stays held this long belongs
 /// to a process that is stuck or still waiting for input.
 pub const LOCK_WAIT: Duration = Duration::from_secs(30);
 
-/// [`LOCK_WAIT`], unless a debug build's `AGIT_TEST_LOCK_WAIT_MS` shortens it so a test can watch
+/// [`LOCK_WAIT`], unless a debug build's `SQLN_TEST_LOCK_WAIT_MS` shortens it so a test can watch
 /// a command give up without waiting the whole bound. A release build ignores the variable.
 fn lock_wait() -> Duration {
     #[cfg(debug_assertions)]
-    if let Some(millis) = std::env::var("AGIT_TEST_LOCK_WAIT_MS")
+    if let Some(millis) = std::env::var("SQLN_TEST_LOCK_WAIT_MS")
         .ok()
         .and_then(|millis| millis.parse().ok())
     {
@@ -33,7 +33,7 @@ const LOCK_POLL: Duration = Duration::from_millis(50);
 /// wait also writes one when it begins, so a hung command names its lock at once and a test knows
 /// the command is waiting. No state content. It is for finding a hidden holder in a test run, and
 /// off otherwise.
-pub const LOCK_DIAGNOSTICS_ENV: &str = "AGIT_DIAGNOSE_LOCK_WAITS";
+pub const LOCK_DIAGNOSTICS_ENV: &str = "SQLN_DIAGNOSE_LOCK_WAITS";
 const DIAGNOSED_WAIT: Duration = Duration::from_secs(1);
 
 /// Says a long wait for `what` at `path` ended, when [`LOCK_DIAGNOSTICS_ENV`] is set.
@@ -41,7 +41,7 @@ fn diagnose_wait(what: &str, path: &Path, started: Instant, outcome: &str) {
     let waited = started.elapsed();
     if waited >= DIAGNOSED_WAIT && std::env::var_os(LOCK_DIAGNOSTICS_ENV).is_some() {
         eprintln!(
-            "agit lock wait: {what} ({}) process {} waited {:.1}s, {outcome}",
+            "sqln lock wait: {what} ({}) process {} waited {:.1}s, {outcome}",
             path.display(),
             std::process::id(),
             waited.as_secs_f64()
@@ -53,21 +53,21 @@ fn diagnose_wait(what: &str, path: &Path, started: Instant, outcome: &str) {
 /// before it says what it is waiting for (see [`lock_patiently`]).
 pub const LOCK_NOTICE: Duration = Duration::from_secs(2);
 
-/// Local state that agit cannot use, as opposed to a Hub that cannot be reached.
+/// Local state that sqln cannot use, as opposed to a Hub that cannot be reached.
 #[derive(Debug)]
 pub enum LocalStateError {
-    /// The operating system refused a write under `AGIT_HOME`.
+    /// The operating system refused a write under `SQLN_HOME`.
     NotWritable {
         home: Option<PathBuf>,
         path: PathBuf,
         source: std::io::Error,
     },
-    /// Another process kept an agit lock for the whole wait.
+    /// Another process kept an sqln lock for the whole wait.
     Contended { what: &'static str, path: PathBuf },
 }
 
 /// How [`LocalStateError::Contended`] begins, for a parent that reads a child's error text.
-pub const CONTENDED: &str = "another agit process is holding";
+pub const CONTENDED: &str = "another sqln process is holding";
 /// What [`LocalStateError::NotWritable`] says before the path it couldn't write, for a parent that
 /// reads a child's error text. It goes on to the path, so it isn't read from a refusal that only
 /// says something is not writable, such as a namespace on the Hub.
@@ -78,8 +78,8 @@ impl std::fmt::Display for LocalStateError {
         match self {
             Self::NotWritable { home, path, source } => {
                 match home {
-                    Some(home) => write!(f, "AGIT_HOME ({}) {NOT_WRITABLE}", home.display())?,
-                    None => write!(f, "agit's local state {NOT_WRITABLE}")?,
+                    Some(home) => write!(f, "SQLN_HOME ({}) {NOT_WRITABLE}", home.display())?,
+                    None => write!(f, "sqln's local state {NOT_WRITABLE}")?,
                 }
                 write!(f, " {}: {source}", path.display())
             }
@@ -103,16 +103,16 @@ impl LocalStateError {
                 let target = home
                     .as_ref()
                     .map(|home| home.display().to_string())
-                    .unwrap_or_else(|| "AGIT_HOME".into());
+                    .unwrap_or_else(|| "SQLN_HOME".into());
                 vec![
-                    "this commonly happens when agit runs inside an agent sandbox that only allows writes to the workspace".into(),
-                    format!("allow writes to {target}, or run this agit command outside the sandbox"),
+                    "this commonly happens when sqln runs inside an agent sandbox that only allows writes to the workspace".into(),
+                    format!("allow writes to {target}, or run this sqln command outside the sandbox"),
                 ]
             }
             Self::Contended { path, .. } => {
                 let mut hints = vec![
-                    "agit lock files are advisory OS locks that are released when the holding process exits; do not delete them".into(),
-                    "wait for the other agit command to finish, or stop it, then retry".into(),
+                    "sqln lock files are advisory OS locks that are released when the holding process exits; do not delete them".into(),
+                    "wait for the other sqln command to finish, or stop it, then retry".into(),
                 ];
                 if cfg!(unix) {
                     hints.push(format!(
@@ -138,7 +138,7 @@ pub fn find(error: &anyhow::Error) -> Option<&LocalStateError> {
         .find_map(|cause| cause.downcast_ref::<LocalStateError>())
 }
 
-/// Classify a filesystem failure at `path`. A refused write names `AGIT_HOME`; any other failure
+/// Classify a filesystem failure at `path`. A refused write names `SQLN_HOME`; any other failure
 /// keeps its own wording, with `action` saying what was attempted.
 pub fn io_failure(action: &str, path: &Path, error: std::io::Error) -> anyhow::Error {
     if matches!(
@@ -146,7 +146,7 @@ pub fn io_failure(action: &str, path: &Path, error: std::io::Error) -> anyhow::E
         std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem
     ) {
         anyhow::Error::new(LocalStateError::NotWritable {
-            home: super::config::agit_home().ok(),
+            home: super::config::sqln_home().ok(),
             path: path.to_owned(),
             source: error,
         })
@@ -191,7 +191,7 @@ fn lock_within(
             Err(error) if is_contended(&error) => {
                 if !waiting && std::env::var_os(LOCK_DIAGNOSTICS_ENV).is_some() {
                     eprintln!(
-                        "agit lock wait: {what} ({}) process {} waiting",
+                        "sqln lock wait: {what} ({}) process {} waiting",
                         path.display(),
                         std::process::id()
                     );
@@ -250,7 +250,7 @@ pub fn lock_patiently(
         String::new()
     };
     crate::warn(&format!(
-        "waiting for another agit process to release {what} ({}); it is released when that process exits, so do not delete it{holder}",
+        "waiting for another sqln process to release {what} ({}); it is released when that process exits, so do not delete it{holder}",
         path.display()
     ));
     let locked = if exclusive {
@@ -269,7 +269,7 @@ pub fn lock_patiently(
 
 /// A lock taken without waiting, released when the guard drops.
 ///
-/// agit opens every file close-on-exec, and spawning a child returns only once the child has
+/// sqln opens every file close-on-exec, and spawning a child returns only once the child has
 /// exec'd, so a holder's own children never keep its lock. The one other copy of the open file
 /// description is in a child that some thread has forked and that has not exec'd yet. `flock`
 /// belongs to the description, so a guard that only closed its descriptor would leave the lock
@@ -367,7 +367,7 @@ mod tests {
             what: "the credential lock",
             path: "/state/credentials.lock".into(),
         });
-        assert!(held.to_string().contains("another agit process"), "{held}");
+        assert!(held.to_string().contains("another sqln process"), "{held}");
         assert!(
             hints(&held)
                 .iter()

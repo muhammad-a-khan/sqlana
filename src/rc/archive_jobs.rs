@@ -12,7 +12,7 @@ use std::{
 use crate::{
     domain::{meta, repo::Repo},
     protocol::NativeSourceRef,
-    rc::{capture::RepositoryKind, lineage::AgitSession},
+    rc::{capture::RepositoryKind, lineage::SqlnSession},
 };
 
 const MAX_JOBS: usize = 4096;
@@ -70,7 +70,7 @@ impl Job {
         runtime: &str,
         native_source: Option<NativeSourceRef>,
         cwd: &Path,
-        lineage: &AgitSession,
+        lineage: &SqlnSession,
         turn_id: &str,
         transcript: &Path,
         prefix_bytes: u64,
@@ -128,8 +128,8 @@ impl Job {
         Ok(())
     }
 
-    pub(crate) fn session(&self) -> crate::Result<AgitSession> {
-        let mut lineage = AgitSession::parse(&self.lineage, &self.repository_id)?;
+    pub(crate) fn session(&self) -> crate::Result<SqlnSession> {
+        let mut lineage = SqlnSession::parse(&self.lineage, &self.repository_id)?;
         lineage.capture = self.capture.clone();
         Ok(lineage)
     }
@@ -573,7 +573,7 @@ pub(crate) mod tests {
         let path = root.join("native.jsonl");
         let text = transcript();
         fs::write(&path, &text).unwrap();
-        let lineage = AgitSession::parse(
+        let lineage = SqlnSession::parse(
             "alice/project@conversation",
             "00000000-0000-0000-0000-000000000001",
         )
@@ -602,8 +602,8 @@ pub(crate) mod tests {
     #[test]
     fn a_turn_end_is_read_again_only_when_no_turn_follows_it() {
         let root = tempfile::tempdir().unwrap();
-        super::super::with_agit_home(&root.path().join("agit"), || {
-            let lineage = AgitSession::parse(
+        super::super::with_sqln_home(&root.path().join("sqln"), || {
+            let lineage = SqlnSession::parse(
                 "alice/project@conversation",
                 "00000000-0000-0000-0000-000000000001",
             )
@@ -651,7 +651,7 @@ pub(crate) mod tests {
     #[test]
     fn archive_jobs_survive_restart_and_replay_without_recapturing_new_input() {
         let root = tempfile::tempdir().unwrap();
-        super::super::with_agit_home(root.path(), || {
+        super::super::with_sqln_home(root.path(), || {
             let job = fixture(root.path());
             job.record().unwrap();
             let mut text = fs::read_to_string(&job.transcript).unwrap();
@@ -695,7 +695,7 @@ pub(crate) mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let cwd = root.path().join("project");
@@ -764,7 +764,7 @@ pub(crate) mod tests {
         )
         .unwrap();
         crate::domain::link::write(&store, &claim).unwrap();
-        let lineage = AgitSession::parse(
+        let lineage = SqlnSession::parse(
             "alice/project@conversation",
             "00000000-0000-0000-0000-000000000001",
         )
@@ -851,7 +851,7 @@ pub(crate) mod tests {
     #[test]
     fn unreadable_archive_jobs_remain_a_recovery_error() {
         let root = tempfile::tempdir().unwrap();
-        super::super::with_agit_home(root.path(), || {
+        super::super::with_sqln_home(root.path(), || {
             let job = fixture(root.path());
             job.record().unwrap();
             let path = directory().unwrap().join(job.filename());

@@ -183,7 +183,7 @@ async fn release_after_exit(
         }
         drop(state);
         eprintln!(
-            "agitd: a harness process from a failed launch of {session_id} survived forced termination; the conversation stays reserved until it exits"
+            "sqlnd: a harness process from a failed launch of {session_id} survived forced termination; the conversation stays reserved until it exits"
         );
         while !groups.exited() {
             tokio::time::sleep(LINGER_POLL).await;
@@ -344,7 +344,7 @@ impl PreparedSpawn {
             project: self.capture_project.clone(),
             prior_entry: self.prior_entry.clone(),
             prior_capture: self.prior_capture.clone(),
-            wire: self.spec.agit_session.clone(),
+            wire: self.spec.sqln_session.clone(),
             authority: self.authority.clone(),
             settlement: self.settlement.clone(),
         };
@@ -365,7 +365,7 @@ impl PreparedSpawn {
             };
         self.info.agent = lineage.as_ref().map(|lineage| lineage.slug());
         self.info.branch = lineage.as_ref().map(|lineage| lineage.branch().into());
-        self.spec.agit_session = lineage;
+        self.spec.sqln_session = lineage;
         Ok(())
     }
 
@@ -373,11 +373,11 @@ impl PreparedSpawn {
     /// resume whose binding resolves settles the turns this run adds.
     fn degrade_capture(&mut self, reason: &str) {
         eprintln!(
-            "agitd: session {} runs without archive capture ({reason}); it will not settle until a later resume resolves its capture binding",
+            "sqlnd: session {} runs without archive capture ({reason}); it will not settle until a later resume resolves its capture binding",
             self.info.session_id
         );
         self.capture_degraded = true;
-        self.spec.agit_session = None;
+        self.spec.sqln_session = None;
         self.info.agent = None;
         self.info.branch = None;
     }
@@ -386,7 +386,7 @@ impl PreparedSpawn {
     /// starts (`crate::rc::team_memory`), and what the conversation is to be told of it. It never
     /// stops the launch.
     async fn place_memory(&self) -> Option<String> {
-        let lineage = self.spec.agit_session.clone()?;
+        let lineage = self.spec.sqln_session.clone()?;
         if self.spec.attach_only {
             return None;
         }
@@ -404,7 +404,7 @@ impl PreparedSpawn {
 
     async fn revalidate_capture(&self) -> Result<(), RpcError> {
         if self.local_owner
-            && let Some(lineage) = self.spec.agit_session.clone()
+            && let Some(lineage) = self.spec.sqln_session.clone()
         {
             let runtime = self.info.runtime.clone();
             let native = self.spec.resume_from.as_ref().map(|native| {
@@ -476,7 +476,7 @@ impl PreparedSpawn {
         let mut info = self.info.clone();
         // The session says where its turns upload from the start, so a Hub whose binding names
         // another repository can show that before anything is uploaded.
-        if let Some(lineage) = self.spec.agit_session.clone()
+        if let Some(lineage) = self.spec.sqln_session.clone()
             && let Ok(Some(target)) =
                 tokio::task::spawn_blocking(move || crate::rc::capture::upload_target(&lineage))
                     .await
@@ -589,7 +589,7 @@ impl Daemon {
                 entry.native_source.clone(),
                 entry.cwd.clone(),
                 entry.workspace_id.clone(),
-                entry.agit_session.clone(),
+                entry.sqln_session.clone(),
                 entry.expected_agent_id.clone(),
             )
         };
@@ -601,7 +601,7 @@ impl Daemon {
             ));
         }
         let previous = self.roster.clone();
-        if let Some(lineage) = &spawn.spec.agit_session
+        if let Some(lineage) = &spawn.spec.sqln_session
             && let Some(kind) = &lineage.capture
         {
             if self
@@ -619,17 +619,17 @@ impl Daemon {
         }
         let prior = self.roster.get(id);
         // A degraded launch keeps the recorded route so a later resume can settle its turns.
-        let (agit_session, expected_agent_id) = if spawn.capture_degraded {
+        let (sqln_session, expected_agent_id) = if spawn.capture_degraded {
             (
-                prior.and_then(|entry| entry.agit_session.clone()),
+                prior.and_then(|entry| entry.sqln_session.clone()),
                 prior.and_then(|entry| entry.expected_agent_id.clone()),
             )
         } else {
             (
-                spawn.spec.agit_session.as_ref().map(ToString::to_string),
+                spawn.spec.sqln_session.as_ref().map(ToString::to_string),
                 spawn
                     .spec
-                    .agit_session
+                    .sqln_session
                     .as_ref()
                     .map(|lineage| lineage.agent_id().into()),
             )
@@ -641,7 +641,7 @@ impl Daemon {
             cwd: spawn.spec.cwd.to_string_lossy().into_owned(),
             workspace_id: spawn.info.workspace_id.clone(),
             project_id: spawn.info.project_id.clone(),
-            agit_session,
+            sqln_session,
             expected_agent_id,
             permission_mode: match prior {
                 Some(entry) if spawn.keep_recorded_mode => entry.permission_mode,
@@ -819,7 +819,7 @@ impl Daemon {
         self.roster.forget_start(start_id);
         if let Err(error) = self.roster.save() {
             eprintln!(
-                "agitd: released session.start {start_id} in memory but could not persist it: {error:#}"
+                "sqlnd: released session.start {start_id} in memory but could not persist it: {error:#}"
             );
         }
         failure.error
@@ -844,7 +844,7 @@ impl Daemon {
             self.roster.forget_start(start_id);
             if let Err(error) = self.roster.save() {
                 eprintln!(
-                    "agitd: released session.start {start_id} in memory but could not persist it: {error:#}"
+                    "sqlnd: released session.start {start_id} in memory but could not persist it: {error:#}"
                 );
             }
         }
@@ -925,7 +925,7 @@ impl Daemon {
         if (interrupted || paused)
             && let Err(error) = self.roster.save()
         {
-            eprintln!("agitd: a resumed conversation is still recorded as interrupted: {error:#}");
+            eprintln!("sqlnd: a resumed conversation is still recorded as interrupted: {error:#}");
         }
         self.sessions.insert(
             session_id.clone(),
@@ -984,7 +984,7 @@ mod tests {
         let reply = |runtime: &str, shared: bool, started: bool| {
             let (tx, _rx) = mpsc::channel(1);
             let mut live = super::super::tests::rpc_test_live(
-                "agit-resumed",
+                "sqln-resumed",
                 1,
                 tx,
                 crate::protocol::PermissionMode::Default,
@@ -994,7 +994,7 @@ mod tests {
             live.started_process = started;
             let info = live.info.clone();
             let daemon = super::super::tests::rpc_test_daemon(
-                HashMap::from([("agit-resumed".to_owned(), live)]),
+                HashMap::from([("sqln-resumed".to_owned(), live)]),
                 Roster::default(),
             );
             let mut state = daemon.try_lock().unwrap();
@@ -1080,7 +1080,7 @@ mod tests {
             paused: None,
             lease: None,
             publication: None,
-            session_id: "agit-opening".into(),
+            session_id: "sqln-opening".into(),
             native_source: None,
             runtime_session_id: None,
             workspace_id: "ws".into(),
@@ -1101,7 +1101,7 @@ mod tests {
         let spec = LaunchSpec {
             cwd,
             resume_from: None,
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,
@@ -1132,7 +1132,7 @@ mod tests {
     fn a_named_mode_is_recorded_only_once_its_process_binds() {
         use crate::protocol::PermissionMode as M;
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -1149,20 +1149,20 @@ mod tests {
                     state
                         .roster
                         .sessions
-                        .insert("agit-opening".into(), prior.clone());
+                        .insert("sqln-opening".into(), prior.clone());
                     spawn.prior_entry = Some(prior);
                     spawn.local_owner = true;
                     spawn.info.permission_mode = Some(M::Bypass);
                     spawn.keep_recorded_mode = true;
                     state.persist_capture(&spawn).unwrap();
                     assert_eq!(
-                        state.roster.sessions["agit-opening"].permission_mode,
+                        state.roster.sessions["sqln-opening"].permission_mode,
                         Some(M::Default)
                     );
                     spawn.keep_recorded_mode = false;
                     state.persist_capture(&spawn).unwrap();
                     assert_eq!(
-                        state.roster.sessions["agit-opening"].permission_mode,
+                        state.roster.sessions["sqln-opening"].permission_mode,
                         Some(M::Bypass)
                     );
                 })
@@ -1180,11 +1180,11 @@ mod tests {
         }
         use crate::{
             domain::{link, repo::Repo, store::Store},
-            rc::lineage::AgitSession,
+            rc::lineage::SqlnSession,
         };
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path().join("agit"));
+            std::env::set_var("SQLN_HOME", home.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let (_root, daemon, mut spawn) = fixture().await;
@@ -1220,7 +1220,7 @@ mod tests {
         claim.agent = Some("imported".into());
         claim.branch = Some("work".into());
         link::write(&store, &claim).unwrap();
-        let lineage = AgitSession::new(
+        let lineage = SqlnSession::new(
             "alice/imported",
             "00000000-0000-0000-0000-000000000001",
             "work",
@@ -1278,7 +1278,7 @@ mod tests {
                 .roster
                 .get(&spawn.info.session_id)
                 .unwrap()
-                .agit_session
+                .sqln_session
                 .is_none()
         );
         assert!(state.sessions.is_empty());
@@ -1292,13 +1292,13 @@ mod tests {
             restarted
                 .get(&spawn.info.session_id)
                 .unwrap()
-                .agit_session
+                .sqln_session
                 .as_deref(),
             Some("alice/imported@work")
         );
         assert_eq!(
             restarted.captures.get(&spawn.info.session_id),
-            spawn.spec.agit_session.as_ref().unwrap().capture.as_ref()
+            spawn.spec.sqln_session.as_ref().unwrap().capture.as_ref()
         );
         assert!(
             state.persist_capture(&spawn).is_err(),
@@ -1328,14 +1328,14 @@ mod tests {
         }
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path().join("agit"));
+            std::env::set_var("SQLN_HOME", home.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let (_root, daemon, mut spawn) = fixture().await;
         let route = "alice/imported@work";
         let row: roster::Entry = serde_json::from_value(serde_json::json!({
             "runtime":"codex", "thread_id":"native", "cwd":spawn.spec.cwd,
-            "workspace_id":"ws", "project_id":"project", "agit_session":route,
+            "workspace_id":"ws", "project_id":"project", "sqln_session":route,
             "expected_agent_id":"00000000-0000-0000-0000-000000000001"
         }))
         .unwrap();
@@ -1351,7 +1351,7 @@ mod tests {
             .unwrap();
         spawn.resolve_capture().await.unwrap();
         assert!(spawn.capture_degraded);
-        assert!(spawn.spec.agit_session.is_none());
+        assert!(spawn.spec.sqln_session.is_none());
         assert!(spawn.info.agent.is_none() && spawn.info.branch.is_none());
         let mut state = daemon.lock().await;
         state.persist_capture(&spawn).unwrap();
@@ -1360,7 +1360,7 @@ mod tests {
                 .roster
                 .get(&spawn.info.session_id)
                 .unwrap()
-                .agit_session
+                .sqln_session
                 .as_deref(),
             Some(route)
         );
@@ -1385,7 +1385,7 @@ mod tests {
             .unwrap()
             .native_id = Some("native".into());
         let mut alias = spawn.info.clone();
-        alias.session_id = "agit-alias".into();
+        alias.session_id = "sqln-alias".into();
         alias.workspace_id = "another-workspace".into();
         let mut spec = spawn.spec.clone();
         spec.resume_from = Some("native".into());
@@ -1445,7 +1445,7 @@ mod tests {
                 .try_lock()
                 .expect("an opening worker must release daemon state");
             assert!(state.sessions.is_empty());
-            assert!(state.opening_sessions.contains_key("agit-opening"));
+            assert!(state.opening_sessions.contains_key("sqln-opening"));
         }
         tokio::time::advance(LAUNCH_TIMEOUT).await;
         task.await.unwrap();
@@ -1475,7 +1475,7 @@ mod tests {
         }
         use std::os::unix::fs::PermissionsExt;
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()

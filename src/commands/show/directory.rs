@@ -51,7 +51,7 @@ pub(super) fn print(session: &Session, page: usize, saved: Option<Saved<'_>>) ->
         println!("Next directory page: --page {}", page + 1);
     }
     println!(
-        "Search first with `agit search`, then read a saved turn with `agit show <ref>#n`. Use `--all` for the full conversation."
+        "Search first with `sqln search`, then read a saved turn with `sqln show <ref>#n`. Use `--all` for the full conversation."
     );
     Ok(())
 }

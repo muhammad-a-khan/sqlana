@@ -640,7 +640,7 @@ mod tests {
     use std::sync::Mutex;
     use zeroize::Zeroizing;
 
-    const SESSION: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const SESSION: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     #[derive(Default)]
     struct MemoryKeys(Mutex<HashMap<String, Vec<u8>>>);
@@ -1417,7 +1417,7 @@ mod tests {
         };
         let log = storage::materialize_at(fixture.repo.root(), &commit, meta::LOG_FILE).unwrap();
         assert!(!log.contains("blue horse battery"));
-        assert!(log.contains("AGIT_SECRET_V1"));
+        assert!(log.contains("SQLN_SECRET_V1"));
         assert!(
             fixture
                 .dictionary
@@ -1435,7 +1435,7 @@ mod tests {
 
     #[test]
     fn inherited_git_routing_refuses_before_any_repository_or_authority_effect() {
-        const CHILD: &str = "AGIT_ARCHIVE_ROUTING_CHILD";
+        const CHILD: &str = "SQLN_ARCHIVE_ROUTING_CHILD";
         if let Some(path) = std::env::var_os(CHILD) {
             let input: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
@@ -1737,7 +1737,7 @@ mod tests {
     #[test]
     fn unsupported_worktree_listing_refuses_before_locks_or_writes() {
         use std::os::unix::fs::PermissionsExt;
-        const CHILD: &str = "AGIT_ARCHIVE_CAPABILITY_CHILD";
+        const CHILD: &str = "SQLN_ARCHIVE_CAPABILITY_CHILD";
         if let Some(path) = std::env::var_os(CHILD) {
             let input: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

@@ -17,7 +17,7 @@ mod frozen_publication_http {
     use crate::hub::git::{FrozenPublication, PublicationStatus};
     use std::process::{Command, Stdio};
 
-    const CHILD: &str = "AGIT_FROZEN_HTTP_TEST_ROOT";
+    const CHILD: &str = "SQLN_FROZEN_HTTP_TEST_ROOT";
     const COMPLETE: &str = "frozen HTTP boundary verified";
     const PUSH_PATH: &str = "/alice/example.git/info/refs?service=git-receive-pack";
 
@@ -34,7 +34,7 @@ mod frozen_publication_http {
             "WINDIR",
             "ComSpec",
             "PATHEXT",
-            "AGIT_TEST_REQUIRE_LFS",
+            "SQLN_TEST_REQUIRE_LFS",
         ] {
             if let Some(value) = std::env::var_os(name) {
                 command.env(name, value);
@@ -139,11 +139,11 @@ mod frozen_publication_http {
             Some(format!("Bearer {token}").as_str())
         );
         assert_eq!(
-            request.header("X-AgentGit-Expected-Agent-Id"),
+            request.header("X-Sqlana-Expected-Agent-Id"),
             Some(AGENT_ID)
         );
         assert_eq!(request.header("X-Unapproved"), None);
-        assert_eq!(request.header("X-AgentGit-Accept-Secret-Findings"), None);
+        assert_eq!(request.header("X-Sqlana-Accept-Secret-Findings"), None);
         assert_eq!(
             request.header("User-Agent"),
             Some("frozen-publication-fixture")
@@ -684,7 +684,7 @@ mod frozen_publication_http {
         // The isolated child and environment lock outlive the source identity observation.
         unsafe {
             std::env::set_var("GIT_DIR", other_root.join(".git"));
-            std::env::set_var("AGIT_EXPECTED_AGENT_ID", &other_identity.agent_id);
+            std::env::set_var("SQLN_EXPECTED_AGENT_ID", &other_identity.agent_id);
         }
         assert!(
             FrozenPublication::prepare(&repo, &plan, &url, &other_identity).is_err(),

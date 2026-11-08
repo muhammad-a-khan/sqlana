@@ -13,35 +13,35 @@ const THREAD: &str = "11111111-2222-4333-8444-555555555555";
 #[tokio::test]
 async fn each_flush_sends_one_list_change_for_a_project_whose_rows_changed() {
     let (tx, _commands) = mpsc::channel(COMMAND_QUEUE_CAPACITY);
-    let mut live = rpc_test_live("agit-h", 1, tx, crate::protocol::PermissionMode::Default);
+    let mut live = rpc_test_live("sqln-h", 1, tx, crate::protocol::PermissionMode::Default);
     live.info.runtime = "claude-code".into();
     live.info.project_id = Some("p".into());
     live.runtime_thread_id = Some(THREAD.into());
     let mut roster = Roster::default();
-    let mut entry = rpc_test_roster_entry("agit-h", crate::protocol::PermissionMode::Default);
+    let mut entry = rpc_test_roster_entry("sqln-h", crate::protocol::PermissionMode::Default);
     entry.project_id = Some("p".into());
-    roster.sessions.insert("agit-h".into(), entry);
-    let daemon = rpc_test_daemon(HashMap::from([("agit-h".into(), live)]), roster);
+    roster.sessions.insert("sqln-h".into(), entry);
+    let daemon = rpc_test_daemon(HashMap::from([("sqln-h".into(), live)]), roster);
     let (out, mut rx) = crate::rc::outbound::channel();
     let mut state = daemon.lock().await;
     state.outbound = Some(out.clone());
     let mut status = Frame::notification(
         method::SESSION_STATUS,
-        serde_json::json!({"session_id": "agit-h", "status": "running"}),
+        serde_json::json!({"session_id": "sqln-h", "status": "running"}),
     );
-    status.stream = Some("agit-h".into());
+    status.stream = Some("sqln-h".into());
     state.project_session_frame(status.clone());
     state.project_session_frame(status);
     state.send_list_changes();
     state.send_list_changes();
     state.terminal_opened(THREAD, std::process::id(), true, None);
     state.send_list_changes();
-    state.sessions.remove("agit-h");
+    state.sessions.remove("sqln-h");
     let mut ended = Frame::notification(
         method::SESSION_STATUS,
-        serde_json::json!({"session_id": "agit-h", "status": "ended"}),
+        serde_json::json!({"session_id": "sqln-h", "status": "ended"}),
     );
-    ended.stream = Some("agit-h".into());
+    ended.stream = Some("sqln-h".into());
     state.project_session_frame(ended);
     state.send_list_changes();
     out.send(Frame::notification("test.sentinel", serde_json::json!({})));
@@ -72,7 +72,7 @@ async fn each_flush_sends_one_list_change_for_a_project_whose_rows_changed() {
 /// before the rebuild, without the session the rebuild found again.
 #[tokio::test]
 async fn a_catalog_reset_reaches_a_reader_of_one_session() {
-    use agit_peer::access::{Access, Policy, Principal, Resource, Rule};
+    use sqln_peer::access::{Access, Policy, Principal, Resource, Rule};
     let reader = Principal {
         issuer: "https://cloud.example".into(),
         account_id: "reader".into(),

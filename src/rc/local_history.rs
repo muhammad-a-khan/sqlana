@@ -784,7 +784,7 @@ mod tests {
     #[test]
     fn source_history_keeps_parents_pages_and_revocation_in_the_registered_home() {
         let directory = tempfile::tempdir().unwrap();
-        super::super::with_agit_home(directory.path(), || {
+        super::super::with_sqln_home(directory.path(), || {
             let project = directory.path().join("project");
             std::fs::create_dir(&project).unwrap();
             let project = project.canonicalize().unwrap();
@@ -1227,13 +1227,13 @@ mod tests {
     /// Once native history has been seen, deleting it cannot restore the empty state.
     #[test]
     fn new_launch_history_stays_missing_after_it_was_seen_or_restarted() {
-        const CHILD: &str = "AGIT_TEST_REMOVED_NATIVE_HISTORY";
+        const CHILD: &str = "SQLN_TEST_REMOVED_NATIVE_HISTORY";
         let Some(root) = std::env::var_os(CHILD).map(std::path::PathBuf::from) else {
             let directory = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "rc::local_history::tests::new_launch_history_stays_missing_after_it_was_seen_or_restarted", "--nocapture"])
                 .env(CHILD, directory.path())
-                .env("AGIT_HOME", directory.path().join("agit"))
+                .env("SQLN_HOME", directory.path().join("sqln"))
                 .env("CLAUDE_CONFIG_DIR", directory.path().join("claude"))
                 .output().unwrap();
             assert!(output.status.success(), "{output:?}");

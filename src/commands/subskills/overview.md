@@ -1,45 +1,45 @@
 ---
-name: agit-overview
-description: What bare agit shows - whether this folder is saved, its recent sessions, and the next step.
+name: sqln-overview
+description: What bare sqln shows - whether this folder is saved, its recent sessions, and the next step.
 ---
 
-# agit (no command)
+# sqln (no command)
 
 ## Purpose
 
-Run `agit` with no command to see, from local state only: the signed-in account, whether the
+Run `sqln` with no command to see, from local state only: the signed-in account, whether the
 current folder is on and where it uploads, its recent sessions with their upload state (`not
 saved`, `not uploaded yet`, `uploading`, `uploaded`), the last automatic upload's error, and
 the next step. In a folder that is on it also hands sessions the Hub still lacks to the
-background uploader. `agit --tui` opens the session picker instead.
+background uploader. `sqln --tui` opens the session picker instead.
 
 ## Examples
 
 ```bash
-agit
-agit --json
+sqln
+sqln --json
 ```
 
-## The AgentGit model
+## The Sqlana model
 
 The references cover explicit and advanced operations, and runtimes other than Claude
 Code and Codex.
 
-AgentGit (`agit`) is a version-control layer for agent conversations. It is not a replacement for the project code repository: it stores conversation context, VIEWs, events, shared memory, and skills in a real Git repository.
+Sqlana (`sqln`) is a version-control layer for agent conversations. It is not a replacement for the project code repository: it stores conversation context, VIEWs, events, shared memory, and skills in a real Git repository.
 
 The core model:
 
 ```text
 project workspace    = where the agent reads and edits code
 code Git repo        = the project's own .git
-Agent repo           = ~/.agit/repos/<owner>/<name>, storing conversation history
+Agent repo           = ~/.sqln/repos/<owner>/<name>, storing conversation history
 workspace binding    = a directory's persistent route to one Agent repo
 session branch       = a branch in an Agent repo reserved by one session
 main file line       = AGENTS.md / memory/ / skills/ shared across sessions
 session files       = ordinary files in a branch worktree, including artifacts/
 ```
 
-Do not confuse the project's `.git` with `~/.agit/repos/...`. Only `--code` also touches the project code repository; ordinary `agit commit` records the AgentGit conversation repository. Each directory has at most one persisted `bound repo`. Multiple session links may share the same cwd and belong to different repos. Apart from `agit save` and a bare `agit share` run inside a conversation, which take that conversation, and `agit memory status` and `agit memory diff`, which without a target read the folder's only conversation, every existing-session operation selects its target through explicit arguments or `AGIT_SESSION`; directory state and native runtime IDs never select a session.
+Do not confuse the project's `.git` with `~/.sqln/repos/...`. Only `--code` also touches the project code repository; ordinary `sqln commit` records the Sqlana conversation repository. Each directory has at most one persisted `bound repo`. Multiple session links may share the same cwd and belong to different repos. Apart from `sqln save` and a bare `sqln share` run inside a conversation, which take that conversation, and `sqln memory status` and `sqln memory diff`, which without a target read the folder's only conversation, every existing-session operation selects its target through explicit arguments or `SQLN_SESSION`; directory state and native runtime IDs never select a session.
 
 ## Working from an agent or script
 
@@ -47,33 +47,33 @@ Do not confuse the project's `.git` with `~/.agit/repos/...`. Only `--code` also
   `result.format`. Structured data is in `result.value`; text-only commands
   expose `result.lines`. Command errors and hints are in `diagnostics.stderr`.
   Startup update notices can also appear on process stderr, outside the JSON envelope.
-  When a startup notice reports a newer version, run `agit upgrade` before continuing.
+  When a startup notice reports a newer version, run `sqln upgrade` before continuing.
   `--quiet` suppresses these startup notices.
 - Machine output disables terminal pickers. Supply required targets and options;
   runtime-launching commands require `--no-launch` with `--json`. `--yes` only
   answers confirmation prompts and never selects a session identity.
-- agit never waits for an answer inside an agent session, even under a
+- sqln never waits for an answer inside an agent session, even under a
   pseudo-terminal: a question it cannot ask takes its documented default and
   prints which, or fails with the flag that answers it. Create a repo from an
-  agent with an explicit publishing choice: `agit init <name> --auto-push=false`
+  agent with an explicit publishing choice: `sqln init <name> --auto-push=false`
   (or `=true`). The `=` is required; `--auto-push false` is refused. Automatic
   pushing needs an account: signed out, `--auto-push=true` prints a login link
-  for the human and stops before creating anything. A first `agit push` without
+  for the human and stops before creating anything. A first `sqln push` without
   `--public` or `--private` publishes private when nobody can be asked. New
   sessions record their creator and default to plain publication. Existing
   sessions retain their recorded settings. First publication confirms
   repository creation, then presents the prepared session preview; unattended
   explicit publication requires `--yes`.
-- Never delete files under `~/.agit/store` or any `*.lock` file. AgentGit's locks
+- Never delete files under `~/.sqln/store` or any `*.lock` file. Sqlana's locks
   are released when the process holding them exits, and deleting a lock file lets
   two writers in at once. `was already adopted` is informational; the import
-  continues. If a lock error persists, look for a still-running `agit` or `git`
+  continues. If a lock error persists, look for a still-running `sqln` or `git`
   process and report it to the user.
 - When a command fails, follow the `hint` in `diagnostics.stderr`; it names the next
   command. Do not guess other commands or run diagnostics first. When a command says
   the person must sign in, run the login steps in [login](login.md), then rerun the same command.
 - Read only the command reference needed for the operation; use
-  `agit <command> --help` to check this installed build's exact options.
+  `sqln <command> --help` to check this installed build's exact options.
 
 ## Command groups
 
@@ -117,7 +117,7 @@ Do not confuse the project's `.git` with `~/.agit/repos/...`. Only `--code` also
 | `distill` | Promote selected memory files from a session branch into the shared `main` file line |
 | `tag` | Name a ref with a version tag |
 | `log` | Show turn/merge/view/file history |
-| `show` | Render a VIEW; an omitted target or `@` requires `AGIT_SESSION` and selects that exact branch |
+| `show` | Render a VIEW; an omitted target or `@` requires `SQLN_SESSION` and selects that exact branch |
 | `diff` | Compare turns, VIEWs, or shared-file content |
 | `view` | Print the structured VIEW used by merge agents and tools |
 
@@ -142,8 +142,8 @@ Do not confuse the project's `.git` with `~/.agit/repos/...`. Only `--code` also
 | `share` | Create or revoke read-only sharing links |
 | `activity` | Query submitted user and assistant messages by author and commit time; fetch locally when available, otherwise query the Hub |
 | `month` | Draft your month in an organization from your own sessions, write it with your agent, and publish it as your own text |
-| `search` | Search the AgentGit corpus visible to the current identity |
-| `rc` | Start and manage the `agitd` remote-control daemon and peer/Cloud connections |
+| `search` | Search the Sqlana corpus visible to the current identity |
+| `rc` | Start and manage the `sqlnd` remote-control daemon and peer/Cloud connections |
 
 ### Export, integration, and diagnostics
 
@@ -167,20 +167,20 @@ These two commands are normally not used interactively.
 
 ## History
 
-- Never use rebase, amend, force-push, or ordinary `git checkout` to rewrite AgentGit history.
+- Never use rebase, amend, force-push, or ordinary `git checkout` to rewrite Sqlana history.
 
 ## Commands and what they do
 
 | Goal | Command | Result |
 |---|---|---|
-| Create the first Agent repo | `agit init <name> --auto-push=<true\|false>` | Creates the local repo and `main`, optionally binding the directory; omitting `--auto-push` inherits the user preference |
-| Start an empty session in an existing repo | `agit new <owner/repo> -b <branch>` | Creates a real session branch and starts a runtime |
-| Import an existing Codex, Claude Code or agy conversation | `agit import <runtime-id> --from <runtime> --repo <owner/repo> -b <branch>` | Chooses lineage, then adopts and settles the transcript |
-| Open a line from an old point | `agit fork <source> -b <branch>` | Creates a branch; add `--resume` to start it |
-| Continue an existing session | `agit resume <owner/repo>@<branch>` | Restores that session's VIEW and starts it; never forks |
-| Open a branch or saved point | `agit run <owner/repo>@<ref>` | Continues a writable branch head; forks other saved points |
-| Save completed turns | `agit commit <owner/repo>@<branch>` | Records completed pending turns; an in-progress turn waits for settlement after it ends |
-| Edit shared files on the file line (README.md, AGENTS.md, memory/, skills/) | `agit commit <owner/repo>@main -m "<msg>" [-- <path>...]` | Pure file commit on `main`; needs no session; publish with `agit push <owner/repo> -b main` |
-| Invite someone to a repository | `agit repo invite <owner/repo>[@branch] --role read\|write --json` | Prints an invite link (owners only); `@branch` lands them on that session |
-| Find how something was done before | `agit search "<words>" --scope org --json` | Cited session links from the person's organizations |
-| Publish local history | `agit push <owner/repo>@<branch> --yes` | Prints the destination, visibility and snapshot summary, then uploads; add `--dry-run` only when the user wants a preview first |
+| Create the first Agent repo | `sqln init <name> --auto-push=<true\|false>` | Creates the local repo and `main`, optionally binding the directory; omitting `--auto-push` inherits the user preference |
+| Start an empty session in an existing repo | `sqln new <owner/repo> -b <branch>` | Creates a real session branch and starts a runtime |
+| Import an existing Codex, Claude Code or agy conversation | `sqln import <runtime-id> --from <runtime> --repo <owner/repo> -b <branch>` | Chooses lineage, then adopts and settles the transcript |
+| Open a line from an old point | `sqln fork <source> -b <branch>` | Creates a branch; add `--resume` to start it |
+| Continue an existing session | `sqln resume <owner/repo>@<branch>` | Restores that session's VIEW and starts it; never forks |
+| Open a branch or saved point | `sqln run <owner/repo>@<ref>` | Continues a writable branch head; forks other saved points |
+| Save completed turns | `sqln commit <owner/repo>@<branch>` | Records completed pending turns; an in-progress turn waits for settlement after it ends |
+| Edit shared files on the file line (README.md, AGENTS.md, memory/, skills/) | `sqln commit <owner/repo>@main -m "<msg>" [-- <path>...]` | Pure file commit on `main`; needs no session; publish with `sqln push <owner/repo> -b main` |
+| Invite someone to a repository | `sqln repo invite <owner/repo>[@branch] --role read\|write --json` | Prints an invite link (owners only); `@branch` lands them on that session |
+| Find how something was done before | `sqln search "<words>" --scope org --json` | Cited session links from the person's organizations |
+| Publish local history | `sqln push <owner/repo>@<branch> --yes` | Prints the destination, visibility and snapshot summary, then uploads; add `--dry-run` only when the user wants a preview first |

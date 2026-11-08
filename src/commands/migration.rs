@@ -61,12 +61,12 @@ struct MigrationMetrics {
     duplicate_event_reuses: usize,
 }
 
-const MIGRATION_SPOOL_PREFIX: &str = "agit-layout-v1-spool-";
-const MIGRATION_SPOOL_LOCK: &str = "agit-layout-v1-spool.lock";
+const MIGRATION_SPOOL_PREFIX: &str = "sqln-layout-v1-spool-";
+const MIGRATION_SPOOL_LOCK: &str = "sqln-layout-v1-spool.lock";
 const MIGRATION_STDERR_BYTES: usize = 64 * 1024;
 const STARTUP_MIGRATION_COMPLETE: &str = "layout-v1.complete";
 /// The namespace that keeps each migrated branch's pre-migration tip as a permanent audit record.
-const LEGACY_RECOVERY_REF_PREFIX: &str = "refs/agit/layout-v0/";
+const LEGACY_RECOVERY_REF_PREFIX: &str = "refs/sqln/layout-v0/";
 const STARTUP_RECOVERY_DIR: &str = "layout-v1-recovery";
 const STARTUP_RECOVERY_PREFIX: &str = "pending-";
 const STARTUP_MIGRATION_VERSION: &[u8] = b"1\n";
@@ -150,7 +150,7 @@ fn is_owned_spool_name(name: &OsStr) -> Result<bool> {
 
 /// Remove only stale directories created by [`LegacySnapshotSpool`]. The caller holds the
 /// repository migration lock for both this cleanup and every subsequent spool creation, so an
-/// entry matching the reserved prefix cannot belong to a live AgentGit migration.
+/// entry matching the reserved prefix cannot belong to a live Sqlana migration.
 fn cleanup_stale_spools(git_dir: &Path, _lock: &File) -> Result<usize> {
     let mut removed = 0usize;
     for entry in std::fs::read_dir(git_dir)
@@ -257,7 +257,7 @@ fn has_reserved_spool(git_dir: &Path) -> Result<bool> {
     Ok(false)
 }
 
-/// Pure read-only decision boundary. In particular, it never opens either AgentGit lock file.
+/// Pure read-only decision boundary. In particular, it never opens either Sqlana lock file.
 #[cfg(test)]
 fn probe_repo_migration(repo: &Repo) -> RepoMigrationResult<MigrationProbe> {
     probe_repo_migration_with_failure_kind(repo, MigrationFailureKind::Skippable)
@@ -336,7 +336,7 @@ impl StartupRecoveryEvidence {
 
 /// Publish recovery evidence before an operation can leave durable partial state.
 ///
-/// Repositories outside the configured AgentGit store have no startup route and therefore keep
+/// Repositories outside the configured Sqlana store have no startup route and therefore keep
 /// using their repository-local recovery metadata alone.
 pub(super) fn begin_startup_recovery(
     repo: &Repo,
@@ -349,7 +349,7 @@ pub(super) fn begin_startup_recovery_for_path(
     repo_root: &Path,
     operation: &str,
 ) -> Result<Option<StartupRecoveryEvidence>> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     let repos = crate::infra::config::repos_dir()?;
     begin_startup_recovery_at(&home, &repos, repo_root, operation)
 }
@@ -459,7 +459,7 @@ pub(super) fn finish_external_history_update(
 
 #[cfg(test)]
 fn maybe_crash_after_external_history_update() {
-    if std::env::var("AGIT_TEST_CRASH_AFTER_EXTERNAL_HISTORY_UPDATE").as_deref() == Ok("1") {
+    if std::env::var("SQLN_TEST_CRASH_AFTER_EXTERNAL_HISTORY_UPDATE").as_deref() == Ok("1") {
         std::process::exit(88);
     }
 }
@@ -529,7 +529,7 @@ fn startup_migration_complete(home: &Path) -> Result<bool> {
 
 /// A direct Stop only reads prepared storage; workers perform migration and recovery.
 pub(crate) fn stop_admission_ready() -> Result<bool> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     if !startup_migration_complete(&home)? {
         return Ok(false);
     }
@@ -661,21 +661,21 @@ fn clear_recovery_snapshot(home: &Path, evidence: &[PathBuf]) -> Result<()> {
     sync_directory(&home.join(STARTUP_RECOVERY_DIR))
 }
 
-/// A CLI startup scans `$AGIT_HOME/repos/<owner>/<name>` until the current migration completes.
+/// A CLI startup scans `$SQLN_HOME/repos/<owner>/<name>` until the current migration completes.
 ///
 /// Later clean starts read one completion marker. Operations publish recovery evidence before
 /// durable partial state, and that evidence sends startup back through the scan and repository
 /// locks until recovery finishes.
 pub fn migrate_startup() -> Result<Report> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     let repos = crate::infra::config::repos_dir()?;
     migrate_startup_at(&home, &repos)
 }
 
 /// Startup recovery evidence that a read-only command refuses on, in the person's terms: either
-/// another command is still writing, or one stopped part-way and `agit config --list`, which only
-/// reads settings and uploads nothing, finishes it (as does the next `agit save`, `agit on` or
-/// `agit off`).
+/// another command is still writing, or one stopped part-way and `sqln config --list`, which only
+/// reads settings and uploads nothing, finishes it (as does the next `sqln save`, `sqln on` or
+/// `sqln off`).
 #[derive(Debug)]
 pub struct Interrupted {
     pub running: bool,
@@ -684,9 +684,9 @@ pub struct Interrupted {
 impl std::fmt::Display for Interrupted {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(if self.running {
-            "another agit command is still running"
+            "another sqln command is still running"
         } else {
-            "an earlier agit command stopped before it finished"
+            "an earlier sqln command stopped before it finished"
         })
     }
 }
@@ -698,7 +698,7 @@ impl Interrupted {
         if self.running {
             "run this again when it has finished"
         } else {
-            "`agit config --list` finishes it (it only reads your settings); then run this again"
+            "`sqln config --list` finishes it (it only reads your settings); then run this again"
         }
     }
 }
@@ -732,7 +732,7 @@ fn operation_running(home: &Path) -> Result<bool> {
 /// Refuses while recovery evidence is held: a command that moves checkouts must not run while
 /// another is still writing, or one stopped part-way, since what it would move may be half-written.
 pub fn refuse_interrupted() -> Result<()> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     if startup_recovery_evidence(&home)?.is_empty() {
         return Ok(());
     }
@@ -745,7 +745,7 @@ pub fn refuse_interrupted() -> Result<()> {
 /// Finishes what a command that stopped part-way left behind, for the front door's commands that
 /// otherwise skip startup migration. Evidence a running command still holds is left to it.
 pub fn finish_interrupted() -> Result<()> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     if startup_recovery_evidence(&home)?.is_empty() || operation_running(&home)? {
         return Ok(());
     }
@@ -759,7 +759,7 @@ pub fn finish_interrupted() -> Result<()> {
 /// first in repository order; any other is left out of the process with a note, and doctor names
 /// each as a finding instead. Recovery evidence and pending recovery stop every command.
 pub fn check_readonly_startup(reads: impl FnOnce() -> Reads) -> Result<()> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     if !startup_recovery_evidence(&home)?.is_empty() {
         return Err(Interrupted {
             running: operation_running(&home)?,
@@ -868,7 +868,7 @@ fn check_readonly_repository(path: &Path) -> std::result::Result<(), Checked> {
             Ok(false) => {}
             Ok(true) => {
                 return Err(Checked::Stop(anyhow::anyhow!(
-                    "{} has pending recovery; complete recovery through the original AgentGit store before inspecting status",
+                    "{} has pending recovery; complete recovery through the original Sqlana store before inspecting status",
                     worktree.path.display()
                 )));
             }
@@ -910,7 +910,7 @@ fn check_readonly_repo_startup_with_policy(
     preflight: impl Fn(&Repo) -> Result<()>,
 ) -> Result<()> {
     preflight(repo)?;
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     let repos = crate::infra::config::repos_dir()?;
     // What Git can't inspect here is named: the repository, the worktree and what Git said.
     let uninspectable = |worktree: Option<&Path>, error: anyhow::Error| -> anyhow::Error {
@@ -1028,7 +1028,7 @@ fn check_readonly_repo_startup_with_policy(
             match result {
                 Ok(false) => {}
                 Ok(true) => anyhow::bail!(
-                    "{} has pending recovery; complete recovery through the original AgentGit store before inspecting it",
+                    "{} has pending recovery; complete recovery through the original Sqlana store before inspecting it",
                     root.display()
                 ),
                 Err(error) if about_git_itself(&error) => return Err(error),
@@ -1498,7 +1498,7 @@ fn migrate_repo_after_checkout_recovery(repo: &Repo) -> Result<usize> {
         if let Err(rollback_error) = rollback_heads_atomically(repo, &updates, &created_recoveries)
         {
             anyhow::bail!(
-                "storage refs moved to v1, checkout refresh failed ({:#}), and the CAS rollback also failed ({rollback_error:#}); the checkout journal and refs/agit/layout-v0 recovery refs were retained",
+                "storage refs moved to v1, checkout refresh failed ({:#}), and the CAS rollback also failed ({rollback_error:#}); the checkout journal and refs/sqln/layout-v0 recovery refs were retained",
                 refresh_error.error
             );
         }
@@ -1570,7 +1570,7 @@ fn interrupted_storage_checkout_with_policy(
     }))
 }
 
-/// Old AgentGit versions could move the migration ref without a checkout journal. Recovery refs
+/// Old Sqlana versions could move the migration ref without a checkout journal. Recovery refs
 /// are intentionally permanent audit records, so their mere presence is not pending work. Use a
 /// no-optional-locks status restricted to migration-owned paths to distinguish a clean completed
 /// checkout from the old or partially refreshed endpoint without touching the Git directory.
@@ -2187,7 +2187,7 @@ fn stream_legacy_snapshot(
 
 #[cfg(test)]
 fn maybe_crash_migration_after_spool() {
-    if std::env::var("AGIT_TEST_MIGRATION_CRASH_AFTER_SPOOL").as_deref() == Ok("1") {
+    if std::env::var("SQLN_TEST_MIGRATION_CRASH_AFTER_SPOOL").as_deref() == Ok("1") {
         // Real process termination is intentional: no TempDir/File/fs2 guard destructor runs.
         std::process::exit(87);
     }
@@ -2430,7 +2430,7 @@ fn update_refs_atomically(
         let branch = name
             .strip_prefix("refs/heads/")
             .context("migration only accepts branch refs")?;
-        let recovery = format!("refs/agit/layout-v0/{branch}");
+        let recovery = format!("refs/sqln/layout-v0/{branch}");
         match optional_ref(repo, &recovery)? {
             None => {
                 script.push_str(&format!("create {recovery} {old}\n"));
@@ -2461,7 +2461,7 @@ fn rollback_heads_atomically(
     }
     for recovery in created_recoveries {
         let branch = recovery
-            .strip_prefix("refs/agit/layout-v0/")
+            .strip_prefix("refs/sqln/layout-v0/")
             .context("invalid recovery ref recorded by migration")?;
         let old = updates
             .iter()
@@ -2480,7 +2480,7 @@ fn rollback_heads_atomically(
 mod tests {
     use super::*;
 
-    /// A refusal on recovery evidence names a step that only finishes recovery: never `agit save`,
+    /// A refusal on recovery evidence names a step that only finishes recovery: never `sqln save`,
     /// which uploads and can turn a folder on, whichever command reports it. A command still
     /// running is waited for, not finished.
     #[test]
@@ -2488,8 +2488,8 @@ mod tests {
         for running in [false, true] {
             let error = anyhow::Error::new(Interrupted { running });
             let step = interrupted_step(&error).unwrap();
-            assert!(!step.contains("agit save"), "{step}");
-            assert_eq!(step.contains("`agit config --list`"), !running, "{step}");
+            assert!(!step.contains("sqln save"), "{step}");
+            assert_eq!(step.contains("`sqln config --list`"), !running, "{step}");
             let wrapped = error.context("guarded revert requires settled local storage");
             assert_eq!(interrupted_step(&wrapped), Some(step));
         }
@@ -2497,7 +2497,7 @@ mod tests {
     }
     use crate::domain::meta::{Line, Meta};
 
-    // Byte-for-byte fixture shared with AgentGit-Backend's migration tests. Keep the parent object
+    // Byte-for-byte fixture shared with Sqlana-Backend's migration tests. Keep the parent object
     // raw and configuration-independent so both runtimes must derive the same child commit.
     const CROSS_RUNTIME_V0_META: &[u8] = b"{\"line\":\"file\",\"extension\":{\"z\":1,\"a\":{\"y\":\"\\u8de8\\u8fd0\\u884c\\u65f6\",\"b\":[3,2,1]}},\"kind\":\"file\"}\n";
     const CROSS_RUNTIME_V0_COMMIT: &str = "8f5754435d83945342213688ed2629daf550779c";
@@ -2530,7 +2530,7 @@ mod tests {
         .trim()
         .to_owned();
         let commit = format!(
-            "tree {tree}\nauthor AgentGit fixture <fixture@agentgit.local> 1700000000 +0000\ncommitter AgentGit fixture <fixture@agentgit.local> 1700000000 +0000\n\nagit: cross-runtime storage v0 fixture\n"
+            "tree {tree}\nauthor Sqlana fixture <fixture@agentgit.local> 1700000000 +0000\ncommitter Sqlana fixture <fixture@agentgit.local> 1700000000 +0000\n\nsqln: cross-runtime storage v0 fixture\n"
         );
         crate::commands::plumbing::raw_git(
             repo,
@@ -2694,7 +2694,7 @@ mod tests {
             "a clean startup must not create the global migration lock"
         );
         assert!(!git_dir.join(MIGRATION_SPOOL_LOCK).exists());
-        assert!(!git_dir.join("agit-checkout-transaction.lock").exists());
+        assert!(!git_dir.join("sqln-checkout-transaction.lock").exists());
         assert!(other.git(&["status", "--porcelain"]).unwrap().is_empty());
         assert!(
             !other
@@ -2914,7 +2914,7 @@ mod tests {
         assert!(
             !repo
                 .root()
-                .join(".git/agit-checkout-transaction.lock")
+                .join(".git/sqln-checkout-transaction.lock")
                 .exists(),
             "the locked re-probe must return before unrelated recovery work"
         );
@@ -2929,7 +2929,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let repos = home.path().join("repos");
         let repo = local_repo_with_layout(&repos, "owner", "active", LayoutVersion::V1);
-        let checkout_lock = repo.root().join(".git/agit-checkout-transaction.lock");
+        let checkout_lock = repo.root().join(".git/sqln-checkout-transaction.lock");
         let holder = OpenOptions::new()
             .create_new(true)
             .read(true)
@@ -3041,13 +3041,13 @@ mod tests {
                 .create_new(true)
                 .read(true)
                 .write(true)
-                .open(broken.root().join(".git/agit-checkout-transaction.lock"))
+                .open(broken.root().join(".git/sqln-checkout-transaction.lock"))
                 .unwrap();
         }
         let journal = broken
             .root()
             .join(".git")
-            .join("agit-checkout-transaction.json");
+            .join("sqln-checkout-transaction.json");
         std::fs::write(&journal, b"not a checkout journal\n").unwrap();
 
         let error = migrate_startup_at(home.path(), &repos).unwrap_err();
@@ -3188,12 +3188,12 @@ mod tests {
     fn migration_adds_one_commit_and_preserves_old_tag_sha() {
         let d = tempfile::tempdir().unwrap();
         let repo = Repo::init(d.path()).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         meta::ensure_session_dir(repo.root()).unwrap();
         let log = envelope(serde_json::json!({"type":"event","n":1}), &session);
         let marker_content = serde_json::json!({
             "type":"system",
-            "subtype":"agit:__merge_start__"
+            "subtype":"sqln:__merge_start__"
         });
         let legacy_marker = format!(
             "{}\n",
@@ -3205,7 +3205,7 @@ mod tests {
             })
         );
         let canonical_marker = envelope(
-            serde_json::json!({"type":"system","subtype":"agit:__merge_start__"}),
+            serde_json::json!({"type":"system","subtype":"sqln:__merge_start__"}),
             &session,
         );
         std::fs::write(repo.root().join(meta::LEGACY_LOG_FILE), &log).unwrap();
@@ -3222,7 +3222,7 @@ mod tests {
         repo.add_all().unwrap();
         repo.commit("v0").unwrap();
         let old = repo.git(&["rev-parse", "HEAD"]).unwrap();
-        repo.git(&["tag", &format!("agit-{old}")]).unwrap();
+        repo.git(&["tag", &format!("sqln-{old}")]).unwrap();
 
         assert_eq!(migrate_repo(&repo).unwrap(), 1);
         assert!(
@@ -3235,12 +3235,12 @@ mod tests {
         let new = repo.git(&["rev-parse", "HEAD"]).unwrap();
         assert_ne!(new, old);
         assert_eq!(
-            repo.git(&["rev-parse", &format!("agit-{old}")]).unwrap(),
+            repo.git(&["rev-parse", &format!("sqln-{old}")]).unwrap(),
             old,
             "immutable snapshot tag must keep its old commit"
         );
         assert_eq!(
-            repo.git(&["rev-parse", "refs/agit/layout-v0/main"])
+            repo.git(&["rev-parse", "refs/sqln/layout-v0/main"])
                 .unwrap(),
             old,
             "automatic migration must leave an explicit rollback ref"
@@ -3258,7 +3258,7 @@ mod tests {
     /// the private spool behind exactly as SIGKILL or power loss would.
     #[test]
     fn migration_spool_crash_child() {
-        let Some(root) = std::env::var_os("AGIT_TEST_MIGRATION_REPO") else {
+        let Some(root) = std::env::var_os("SQLN_TEST_MIGRATION_REPO") else {
             return;
         };
         let repo = Repo::open(PathBuf::from(root)).unwrap();
@@ -3270,10 +3270,10 @@ mod tests {
     /// local but before its migration begins.
     #[test]
     fn external_history_update_crash_child() {
-        let Some(root) = std::env::var_os("AGIT_TEST_EXTERNAL_HISTORY_REPO") else {
+        let Some(root) = std::env::var_os("SQLN_TEST_EXTERNAL_HISTORY_REPO") else {
             return;
         };
-        let legacy = std::env::var("AGIT_TEST_EXTERNAL_HISTORY_COMMIT").unwrap();
+        let legacy = std::env::var("SQLN_TEST_EXTERNAL_HISTORY_COMMIT").unwrap();
         let repo = Repo::open(PathBuf::from(root)).unwrap();
         let recovery = begin_startup_recovery(&repo, "test-external-history").unwrap();
         crate::commands::plumbing::update_ref_cas(&repo, "refs/heads/imported", &legacy, None)
@@ -3286,7 +3286,7 @@ mod tests {
     fn restart_removes_hard_exit_spool_before_retrying_migration() {
         let d = tempfile::tempdir().unwrap();
         let repo = Repo::init(d.path()).unwrap();
-        let session = format!("agit-{}", "e".repeat(40));
+        let session = format!("sqln-{}", "e".repeat(40));
         let event = envelope(serde_json::json!({"type":"event","n":1}), &session);
         let old = legacy_session_tip(&repo, &session, &event, &event);
 
@@ -3296,8 +3296,8 @@ mod tests {
                 "commands::migration::tests::migration_spool_crash_child",
                 "--nocapture",
             ])
-            .env("AGIT_TEST_MIGRATION_REPO", repo.root())
-            .env("AGIT_TEST_MIGRATION_CRASH_AFTER_SPOOL", "1")
+            .env("SQLN_TEST_MIGRATION_REPO", repo.root())
+            .env("SQLN_TEST_MIGRATION_CRASH_AFTER_SPOOL", "1")
             .output()
             .unwrap();
         assert_eq!(
@@ -3343,7 +3343,7 @@ mod tests {
 
         let repo = Repo::init(&repos.join("owner/legacy")).unwrap();
         repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-        let session = format!("agit-{}", "f".repeat(40));
+        let session = format!("sqln-{}", "f".repeat(40));
         let event = envelope(serde_json::json!({"type":"event","n":1}), &session);
         let old = legacy_session_tip(&repo, &session, &event, &event);
 
@@ -3353,9 +3353,9 @@ mod tests {
                 "commands::migration::tests::migration_spool_crash_child",
                 "--nocapture",
             ])
-            .env("AGIT_HOME", home.path())
-            .env("AGIT_TEST_MIGRATION_REPO", repo.root())
-            .env("AGIT_TEST_MIGRATION_CRASH_AFTER_SPOOL", "1")
+            .env("SQLN_HOME", home.path())
+            .env("SQLN_TEST_MIGRATION_REPO", repo.root())
+            .env("SQLN_TEST_MIGRATION_CRASH_AFTER_SPOOL", "1")
             .output()
             .unwrap();
         assert_eq!(
@@ -3405,10 +3405,10 @@ mod tests {
                 "commands::migration::tests::external_history_update_crash_child",
                 "--nocapture",
             ])
-            .env("AGIT_HOME", home.path())
-            .env("AGIT_TEST_EXTERNAL_HISTORY_REPO", repo.root())
-            .env("AGIT_TEST_EXTERNAL_HISTORY_COMMIT", &legacy)
-            .env("AGIT_TEST_CRASH_AFTER_EXTERNAL_HISTORY_UPDATE", "1")
+            .env("SQLN_HOME", home.path())
+            .env("SQLN_TEST_EXTERNAL_HISTORY_REPO", repo.root())
+            .env("SQLN_TEST_EXTERNAL_HISTORY_COMMIT", &legacy)
+            .env("SQLN_TEST_CRASH_AFTER_EXTERNAL_HISTORY_UPDATE", "1")
             .output()
             .unwrap();
         assert_eq!(
@@ -3455,7 +3455,7 @@ mod tests {
         repo.add_all().unwrap();
         repo.commit("v1").unwrap();
         let git_dir = repo.root().join(".git");
-        let lookalike = git_dir.join("agit-layout-v1-spoolish-user");
+        let lookalike = git_dir.join("sqln-layout-v1-spoolish-user");
         std::fs::create_dir(&lookalike).unwrap();
         let outside = repo.root().join("outside-spool-target");
         std::fs::create_dir(&outside).unwrap();
@@ -3486,7 +3486,7 @@ mod tests {
         let selected = Repo::init(&directory.path().join("selected repo")).unwrap();
         let repo = Repo::open(selected.root().canonicalize().unwrap()).unwrap();
         let other = Repo::init(&directory.path().join("other repo")).unwrap();
-        let session = format!("agit-{}", "d".repeat(40));
+        let session = format!("sqln-{}", "d".repeat(40));
         let log = envelope(
             serde_json::json!({"type":"event","text":"saved content"}),
             &session,
@@ -3549,7 +3549,7 @@ mod tests {
     fn streamed_migration_uses_fixed_git_batches_for_many_events() {
         let d = tempfile::tempdir().unwrap();
         let repo = Repo::init(d.path()).unwrap();
-        let session = format!("agit-{}", "c".repeat(40));
+        let session = format!("sqln-{}", "c".repeat(40));
         let events: Vec<String> = (0..64)
             .map(|n| envelope(serde_json::json!({"type":"event","n":n}), &session))
             .collect();
@@ -3582,7 +3582,7 @@ mod tests {
     fn streamed_migration_checks_per_sequence_and_union_caps() {
         let d = tempfile::tempdir().unwrap();
         let repo = Repo::init(d.path()).unwrap();
-        let session = format!("agit-{}", "d".repeat(40));
+        let session = format!("sqln-{}", "d".repeat(40));
         let in_log = envelope(serde_json::json!({"type":"event","n":1}), &session);
         let view_only = envelope(
             serde_json::json!({"type":"__merge_summary__","n":2}),
@@ -3658,7 +3658,7 @@ mod tests {
 
         let d = tempfile::tempdir().unwrap();
         let repo = Repo::init(d.path()).unwrap();
-        let session = format!("agit-{}", "9".repeat(40));
+        let session = format!("sqln-{}", "9".repeat(40));
         let event = envelope(
             serde_json::json!({"type":"event","payload":"repeated"}),
             &session,
@@ -3689,7 +3689,7 @@ mod tests {
     fn duplicate_event_cache_compares_the_full_digest() {
         let d = tempfile::tempdir().unwrap();
         let repo = Repo::init(d.path()).unwrap();
-        let session = format!("agit-{}", "8".repeat(40));
+        let session = format!("sqln-{}", "8".repeat(40));
         let first = envelope(serde_json::json!({"type":"event","n":1}), &session);
         let same_length_other = envelope(serde_json::json!({"type":"event","n":2}), &session);
         assert_eq!(first.len(), same_length_other.len());
@@ -3836,7 +3836,7 @@ mod tests {
             ])
             .unwrap(),
             format!(
-                "AgentGit migration <migration@agentgit.local>|{old_time}|AgentGit migration <migration@agentgit.local>|{old_time}"
+                "Sqlana migration <migration@agentgit.local>|{old_time}|Sqlana migration <migration@agentgit.local>|{old_time}"
             )
         );
     }
@@ -3888,7 +3888,7 @@ mod tests {
             "orphan log\n"
         );
         assert!(
-            repo.git_opt(&["rev-parse", "--verify", "refs/agit/layout-v0/main"])
+            repo.git_opt(&["rev-parse", "--verify", "refs/sqln/layout-v0/main"])
                 .is_none()
         );
     }
@@ -3916,7 +3916,7 @@ mod tests {
             "orphan view\n"
         );
         assert!(
-            repo.git_opt(&["rev-parse", "--verify", "refs/agit/layout-v0/main"])
+            repo.git_opt(&["rev-parse", "--verify", "refs/sqln/layout-v0/main"])
                 .is_none()
         );
     }
@@ -4065,7 +4065,7 @@ mod tests {
 
     #[test]
     fn migration_appends_each_view_only_event_to_log_exactly_once() {
-        let session = format!("agit-{}", "b".repeat(40));
+        let session = format!("sqln-{}", "b".repeat(40));
         let in_log = envelope(serde_json::json!({"type":"event","n":1}), &session);
         let view_only = envelope(
             serde_json::json!({"type":"__merge_summary__","n":2}),
@@ -4093,11 +4093,11 @@ mod tests {
         let updates = vec![("refs/heads/main".to_owned(), old.clone(), new.clone())];
 
         let created = update_refs_atomically(&repo, &updates).unwrap();
-        assert_eq!(created, vec!["refs/agit/layout-v0/main"]);
+        assert_eq!(created, vec!["refs/sqln/layout-v0/main"]);
         rollback_heads_atomically(&repo, &updates, &created).unwrap();
         assert_eq!(repo.git(&["rev-parse", "HEAD"]).unwrap(), old);
         assert!(
-            repo.git_opt(&["rev-parse", "--verify", "refs/agit/layout-v0/main"])
+            repo.git_opt(&["rev-parse", "--verify", "refs/sqln/layout-v0/main"])
                 .is_none()
         );
 
@@ -4128,11 +4128,11 @@ mod tests {
         assert!(
             !repo
                 .root()
-                .join(".git/agit-checkout-transaction.json")
+                .join(".git/sqln-checkout-transaction.json")
                 .exists()
         );
         assert!(
-            repo.git_opt(&["rev-parse", "--verify", "refs/agit/layout-v0/main"])
+            repo.git_opt(&["rev-parse", "--verify", "refs/sqln/layout-v0/main"])
                 .is_none()
         );
 

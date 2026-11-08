@@ -2,7 +2,7 @@
 //!
 //! Two entry points share this screen:
 //!
-//! * `agit show --tui` — lists the sessions in a repo (`commands::show` enters here);
+//! * `sqln show --tui` — lists the sessions in a repo (`commands::show` enters here);
 //! * Enter in the Timeline — lists that branch turn by turn, with the selected turn's
 //!   conversation on the right.
 //!
@@ -33,7 +33,7 @@ use std::time::SystemTime;
 
 /// How many characters of each message survive when a conversation is rendered.
 ///
-/// Not the same number as the default for `agit show`'s line rendering: that one feeds a pipe
+/// Not the same number as the default for `sqln show`'s line rendering: that one feeds a pipe
 /// and may run arbitrarily long, while here every cursor move re-renders, and one over-long
 /// message packs the whole screen into a wall.
 const MESSAGE_CHARS: usize = 1500;
@@ -71,7 +71,7 @@ enum Source {
     /// The **runtime-native** transcript a store link points at: one file, read directly.
     ///
     /// Kept apart from [`Source::Worktree`] for a reason, not out of tidiness: that path goes
-    /// through `materialize_worktree` looking for AgentGit's storage layout, while a native
+    /// through `materialize_worktree` looking for Sqlana's storage layout, while a native
     /// transcript's parent is the runtime's own session directory, which has none — the symptom
     /// is every row reporting that it cannot read the LOG.
     Native { path: PathBuf, runtime: String },
@@ -79,7 +79,7 @@ enum Source {
     ///
     /// It takes **this turn**, not the whole VIEW at this point — the key table in
     /// `docs/07_tui.md` §3.3 reads "Enter shows this turn", and it goes through the same
-    /// function as `agit show <ref>#n` ([`crate::commands::show::turn_envelopes`]), so the two
+    /// function as `sqln show <ref>#n` ([`crate::commands::show::turn_envelopes`]), so the two
     /// never diverge.
     Turn {
         repo: PathBuf,
@@ -194,7 +194,7 @@ fn worktree_root(path: &std::path::Path) -> PathBuf {
     up.unwrap_or(path).to_path_buf()
 }
 
-/// `agit show --tui --agent <slug>`: lists the sessions in that repo (transcripts are
+/// `sqln show --tui --agent <slug>`: lists the sessions in that repo (transcripts are
 /// envelopes).
 pub fn browse_repo(
     repo: &Repo,
@@ -222,7 +222,7 @@ fn repo_source(repo: &Repo, s: &crate::domain::session::Stored) -> Source {
     }
 }
 
-/// `agit show --tui` (no agent named): lists the native transcripts the store links point at.
+/// `sqln show --tui` (no agent named): lists the native transcripts the store links point at.
 pub fn browse_native(
     sessions: &[crate::domain::session::Stored],
     start: usize,
@@ -346,7 +346,7 @@ fn event_loop(entries: &[Entry], start: usize, title: &str) -> crate::CmdResultA
         }
         // Nothing cached for this row means **draw a frame first, then read**.
         //
-        // Reading a turn is not instant (it costs what `agit show <ref>#n` costs, in
+        // Reading a turn is not instant (it costs what `sqln show <ref>#n` costs, in
         // `merge::turn_lines` and in materialization). Reading before drawing leaves the screen
         // frozen on the blank it just cleared, which reads as a hang — while the screen has a
         // way to say it is reading.
@@ -482,7 +482,7 @@ fn draw(f: &mut Frame, pane: &Pane<'_>, view: &[&Entry], state: &mut ListState) 
         f,
         panes.status,
         &widgets::Status {
-            title: "agit show".into(),
+            title: "sqln show".into(),
             identity: Some(format!("{} {}", view.len(), title)),
             rc_online: None,
             counters: widgets::Counters::default(),
@@ -898,7 +898,7 @@ mod tests {
                 })
                 .collect()
         };
-        assert!(rows[0].contains("agit show"), "{:?}", rows[0]);
+        assert!(rows[0].contains("sqln show"), "{:?}", rows[0]);
         assert!(rows[0].contains("2 turns"), "{:?}", rows[0]);
         assert!(rows[1].contains("turns (2)"), "{:?}", rows[1]);
         assert!(rows[1].contains("conversation"), "{:?}", rows[1]);

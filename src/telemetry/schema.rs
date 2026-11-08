@@ -313,7 +313,7 @@ mod tests {
     fn values_are_whitelisted_instead_of_redacted_after_capture() {
         for argv in [
             vec![
-                "agit",
+                "sqln",
                 "rc",
                 "sources",
                 "add",
@@ -326,7 +326,7 @@ mod tests {
                 "/private-canary/control.sock",
             ],
             vec![
-                "agit",
+                "sqln",
                 "rc",
                 "sources",
                 "sessions",
@@ -337,7 +337,7 @@ mod tests {
                 "private-canary",
             ],
             vec![
-                "agit",
+                "sqln",
                 "rc",
                 "sources",
                 "connect",
@@ -345,7 +345,7 @@ mod tests {
                 "private-canary",
             ],
             vec![
-                "agit",
+                "sqln",
                 "rc",
                 "land",
                 "--source-id",
@@ -354,7 +354,7 @@ mod tests {
                 "123456789",
             ],
             vec![
-                "agit",
+                "sqln",
                 "commit",
                 "private-owner/repo@branch",
                 "--milestone",
@@ -363,7 +363,7 @@ mod tests {
                 "/secret/file",
             ],
             vec![
-                "agit",
+                "sqln",
                 "search",
                 "private-canary",
                 "--scope",
@@ -374,14 +374,14 @@ mod tests {
                 "private-canary",
             ],
             vec![
-                "agit",
+                "sqln",
                 "rc",
                 "grant",
                 "private-canary",
                 "rm -rf /private-canary",
             ],
             vec![
-                "agit",
+                "sqln",
                 "login",
                 "--complete",
                 "private-canary",
@@ -389,15 +389,15 @@ mod tests {
                 "https://private-canary",
             ],
             vec![
-                "agit",
+                "sqln",
                 "login",
                 "--continue",
                 "https://private-canary/@private-canary/s/private-canary",
             ],
-            vec!["agit", "pr", "show", "123456789"],
-            vec!["agit", "config", "hub.url", "https://private-canary"],
+            vec!["sqln", "pr", "show", "123456789"],
+            vec!["sqln", "config", "hub.url", "https://private-canary"],
             vec![
-                "agit",
+                "sqln",
                 "export",
                 "private-owner/repo@branch",
                 "--format",
@@ -407,7 +407,7 @@ mod tests {
                 "private-canary-path",
             ],
             vec![
-                "agit",
+                "sqln",
                 "push",
                 "private-owner/repo@branch",
                 "--to",
@@ -415,7 +415,7 @@ mod tests {
                 "--show-preview",
             ],
             vec![
-                "agit",
+                "sqln",
                 "privacy",
                 "policy",
                 "replace",
@@ -425,14 +425,14 @@ mod tests {
                 "private-owner/repo",
             ],
             vec![
-                "agit",
+                "sqln",
                 "doctor",
                 "--repair-permissions",
                 "/private-canary/state",
             ],
-            vec!["agit", "doctor", "--storage", "/private-canary/state"],
+            vec!["sqln", "doctor", "--storage", "/private-canary/state"],
             vec![
-                "agit",
+                "sqln",
                 "org",
                 "invite",
                 "private-owner",
@@ -451,7 +451,7 @@ mod tests {
             }
         }
         let value = capture(&[
-            "agit", "search", "query", "--type", "agents", "--limit", "50", "--local", "--scope",
+            "sqln", "search", "query", "--type", "agents", "--limit", "50", "--local", "--scope",
             "mine",
         ]);
         assert_eq!(value["arg_kind"], "agents");
@@ -460,7 +460,7 @@ mod tests {
         assert_eq!(value["arg_scope"], "mine");
         assert_eq!(
             capture(&[
-                "agit",
+                "sqln",
                 "doctor",
                 "--repair-permissions",
                 "/private-canary/state"
@@ -468,11 +468,11 @@ mod tests {
             true
         );
         assert_eq!(
-            capture(&["agit", "doctor"])["arg_repair_permissions"],
+            capture(&["sqln", "doctor"])["arg_repair_permissions"],
             false
         );
         assert!(
-            capture(&["agit", "doctor", "--storage", "/private-canary/state"])
+            capture(&["sqln", "doctor", "--storage", "/private-canary/state"])
                 .get("arg_storage")
                 .is_none()
         );
@@ -481,7 +481,7 @@ mod tests {
     #[test]
     fn privacy_telemetry_summarizes_inputs_without_capturing_content() {
         let value = capture(&[
-            "agit",
+            "sqln",
             "privacy",
             "policy",
             "add-external",
@@ -505,7 +505,7 @@ mod tests {
         assert!(!value.to_string().contains("private-canary"));
 
         let value = capture(&[
-            "agit",
+            "sqln",
             "privacy",
             "access",
             "revoke",
@@ -519,7 +519,7 @@ mod tests {
         assert!(!value.to_string().contains("private-canary"));
 
         for mode in [None, Some("plain"), Some("encrypted")] {
-            let mut args = vec!["agit", "privacy", "mode", "private-canary/repo@session"];
+            let mut args = vec!["sqln", "privacy", "mode", "private-canary/repo@session"];
             args.extend(mode);
             let value = capture(&args);
             assert_eq!(value["command_path"], "privacy mode");
@@ -529,7 +529,7 @@ mod tests {
         }
 
         let value = capture(&[
-            "agit",
+            "sqln",
             "privacy",
             "policy",
             "attachment",
@@ -547,7 +547,7 @@ mod tests {
             (vec!["--reset"], None, true),
         ] {
             let mut args = vec![
-                "agit",
+                "sqln",
                 "privacy",
                 "policy",
                 "tool",
@@ -569,7 +569,7 @@ mod tests {
     #[test]
     fn project_telemetry_excludes_directory_and_repository_values() {
         let value = capture(&[
-            "agit",
+            "sqln",
             "project",
             "bind",
             "/private-canary/project",
@@ -588,25 +588,25 @@ mod tests {
         assert!(!value.to_string().contains("private-canary"));
 
         for action in ["sync", "status", "unbind"] {
-            let value = capture(&["agit", "project", action, "/private-canary/project"]);
+            let value = capture(&["sqln", "project", action, "/private-canary/project"]);
             assert_eq!(value["command_path"], format!("project {action}"));
             assert_eq!(value["arg_path"], true);
             assert!(!value.to_string().contains("private-canary"));
         }
-        let value = capture(&["agit", "project", "drop", "private-canary/repo@branch"]);
+        let value = capture(&["sqln", "project", "drop", "private-canary/repo@branch"]);
         assert_eq!(value["command_path"], "project drop");
         assert_eq!(value["arg_target"], true);
         assert!(!value.to_string().contains("private-canary"));
 
-        // The folder whose agit section is removed stays on the device; only that it was named.
+        // The folder whose sqln section is removed stays on the device; only that it was named.
         for args in [
             &[
-                "agit",
+                "sqln",
                 "setup",
                 "--remove-agents-md",
                 "/private-canary/project",
             ][..],
-            &["agit", "setup", "--remove-agents-md"][..],
+            &["sqln", "setup", "--remove-agents-md"][..],
         ] {
             let value = capture(args);
             assert_eq!(value["command_path"], "setup");
@@ -615,7 +615,7 @@ mod tests {
         }
         // Turning a Skill off is the person's choice and stays on the device: not even that it
         // was asked for is recorded.
-        let value = capture(&["agit", "setup", "--remove-skill", "--runtime", "codex"]);
+        let value = capture(&["sqln", "setup", "--remove-skill", "--runtime", "codex"]);
         assert_eq!(value["command_path"], "setup");
         assert!(value.get("arg_remove_skill").is_none(), "{value}");
     }
@@ -623,7 +623,7 @@ mod tests {
     #[test]
     fn local_reconciliation_captures_flags_without_arbitrary_feature_or_target_values() {
         let bridge = capture(&[
-            "agit",
+            "sqln",
             "rc",
             "local",
             "bridge",
@@ -643,16 +643,16 @@ mod tests {
         );
         assert!(!bridge.to_string().contains("private-canary"));
 
-        let restart = capture(&["agit", "rc", "local", "restart", "--if-idle"]);
+        let restart = capture(&["sqln", "rc", "local", "restart", "--if-idle"]);
         assert_eq!(restart["command_path"], "rc local restart");
         assert_eq!(restart["arg_if_idle"], true);
 
-        let recover = capture(&["agit", "rc", "local", "recover", "--confirm-stopped"]);
+        let recover = capture(&["sqln", "rc", "local", "recover", "--confirm-stopped"]);
         assert_eq!(recover["command_path"], "rc local recover");
         assert_eq!(recover["arg_confirm_stopped"], true);
 
         let upgrade = capture(&[
-            "agit",
+            "sqln",
             "rc",
             "local",
             "after-upgrade",
@@ -668,13 +668,13 @@ mod tests {
 
     #[test]
     fn canonical_and_nested_commands_keep_their_names() {
-        assert_eq!(capture(&["agit", "run", "private"])["command"], "run");
+        assert_eq!(capture(&["sqln", "run", "private"])["command"], "run");
         assert_eq!(
-            capture(&["agit", "repo", "collab", "add", "private", "private"])["subcommand"],
+            capture(&["sqln", "repo", "collab", "add", "private", "private"])["subcommand"],
             "collab add"
         );
         assert!(
-            !capture(&["agit", "private-canary", "--private-canary"])
+            !capture(&["sqln", "private-canary", "--private-canary"])
                 .to_string()
                 .contains("private-canary")
         );
@@ -696,7 +696,7 @@ mod tests {
                 "read",
             ],
         ] {
-            let mut argv = vec!["agit", "rc", "cloud"];
+            let mut argv = vec!["sqln", "rc", "cloud"];
             argv.extend(args.iter().copied());
             argv.extend(["--hub", "https://private-canary"]);
             let value = capture(&argv);

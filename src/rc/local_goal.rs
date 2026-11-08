@@ -172,7 +172,7 @@ mod tests {
     #[test]
     fn source_goals_pin_home_and_revalidate_scope_before_returning() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let project = root.path().join("project");
             std::fs::create_dir(&project).unwrap();
             let project = project.canonicalize().unwrap();

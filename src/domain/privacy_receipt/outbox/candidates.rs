@@ -98,7 +98,7 @@ mod tests {
             branch: request.branch.clone(),
             source: request.source.clone(),
             published: "b".repeat(40),
-            projected_session_id: Some(format!("agit-{}", "c".repeat(40))),
+            projected_session_id: Some(format!("sqln-{}", "c".repeat(40))),
             destination: request.destination.clone(),
             url: "https://hub.invalid/owner/project.git".into(),
             policy_digest: None,

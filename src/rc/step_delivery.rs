@@ -1,4 +1,4 @@
-//! This device's record of each message agit's plugin handed to a running Claude Code turn with
+//! This device's record of each message sqln's plugin handed to a running Claude Code turn with
 //! a tool step's result.
 //!
 //! Claude Code keeps such a message only as a hook's context, and that record does not name the
@@ -10,7 +10,7 @@
 //! over. It is written before the plugin is given the text, so it already exists when Claude Code
 //! writes the context and a viewer's live transcript reads it, and it is removed again when the
 //! message doesn't go with a tool step after all. It lives in an owner-only file under the
-//! account's AGIT_HOME state, outside every capture path, and is never committed, uploaded,
+//! account's SQLN_HOME state, outside every capture path, and is never committed, uploaded,
 //! previewed or logged.
 //!
 //! A record lasts as long as the conversation's local transcript, because publication reads that
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn only_a_vouched_context_publishes_as_the_typed_words_and_only_once() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let sent = framed("also update the README");
             record(CONVERSATION, "client-1", &sent).unwrap();
             let records = [

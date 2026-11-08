@@ -108,8 +108,8 @@ impl std::error::Error for RefsWithdrawn {}
 impl ReceiveReceipt {
     pub(crate) fn headers(&self) -> Vec<(&'static str, &str)> {
         let mut headers = vec![
-            ("X-AgentGit-Privacy-Preview-Id", self.id.as_str()),
-            ("X-AgentGit-Privacy-Receiver-Scope", self.scope.as_str()),
+            ("X-Sqlana-Privacy-Preview-Id", self.id.as_str()),
+            ("X-Sqlana-Privacy-Receiver-Scope", self.scope.as_str()),
         ];
         if self.carried_records {
             headers.push((
@@ -385,7 +385,7 @@ mod tests {
         use crate::domain::session_privacy::PublishedSnapshot;
         let plain = |commit: char| PublishedSnapshot::Plain {
             commit: commit.to_string().repeat(40),
-            session_id: format!("agit-{}", "b".repeat(40)),
+            session_id: format!("sqln-{}", "b".repeat(40)),
             config_revision: 1,
         };
         let repository = "9f2c3b53-7fe0-412f-b62a-bf68a6845ce7".to_owned();
@@ -449,7 +449,7 @@ mod tests {
                 },
                 PublishedSnapshot::Plain {
                     commit: "b".repeat(40),
-                    session_id: format!("agit-{}", "b".repeat(40)),
+                    session_id: format!("sqln-{}", "b".repeat(40)),
                     config_revision: 1,
                 },
             ],
@@ -728,7 +728,7 @@ mod tests {
     fn receipt_ref_listing_is_bounded_by_bytes_not_by_ref_count() {
         let listing = |refs: usize| -> String {
             (0..refs)
-                .map(|index| format!("{index:040x}\trefs/tags/agit-{index:040x}\n"))
+                .map(|index| format!("{index:040x}\trefs/tags/sqln-{index:040x}\n"))
                 .collect()
         };
         assert_eq!(parse_refs(&listing(10_000)).unwrap().len(), 10_000);

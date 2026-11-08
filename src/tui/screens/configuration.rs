@@ -1,4 +1,4 @@
-//! The zero-argument `agit config` editor.
+//! The zero-argument `sqln config` editor.
 //!
 //! Each row keeps the effective value separate from the value persisted in `config.json`.
 //! Environment overrides therefore remain visible while a stored value is edited or removed.
@@ -176,7 +176,7 @@ fn draw(
         frame,
         panes.status,
         &widgets::Status {
-            title: "agit config".into(),
+            title: "sqln config".into(),
             identity: crate::infra::credentials::current_user()
                 .map(|user| format!("{user} @ {}", crate::infra::config::hub_url())),
             rc_online: None,
@@ -275,11 +275,11 @@ mod tests {
     fn entry(source: Source) -> Entry {
         Entry {
             key: "hub.url",
-            description: "default hub address (AGIT_HUB_URL takes priority)",
+            description: "default hub address (SQLN_HUB_URL takes priority)",
             effective: Some("https://env.example".into()),
             stored: Some("https://stored.example".into()),
             source,
-            environment_name: Some("AGIT_HUB_URL"),
+            environment_name: Some("SQLN_HUB_URL"),
             environment: Some("https://env.example".into()),
         }
     }
@@ -332,10 +332,10 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n");
         for expected in [
-            "agit config",
+            "sqln config",
             "https://env.example",
             "https://stored.example",
-            "AGIT_HUB_URL overrides",
+            "SQLN_HUB_URL overrides",
         ] {
             assert!(
                 text.contains(expected),

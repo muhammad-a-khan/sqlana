@@ -1,14 +1,14 @@
 ---
-name: agit-show
-description: Display a session VIEW or selected AgentGit history content.
+name: sqln-show
+description: Display a session VIEW or selected Sqlana history content.
 ---
 
-# agit show
+# sqln show
 
 ## Synopsis
 
 ```bash
-agit show [session] [options]
+sqln show [session] [options]
 ```
 
 `--tui` opens the transcript browser for a session point or a complete turn such as
@@ -53,30 +53,30 @@ TUI can still use raw output. Global `--json` retains the unified CLI envelope a
 native values through its existing JSON/JSONL result representation; it is not raw stdout.
 File-line points have no native transcript and reject `--raw`.
 Raw selections exceeding 65536 bytes fail before printing evidence. Select a turn or event,
-or write the complete saved selection with `agit export <ref> --view-only -o <file>`.
+or write the complete saved selection with `sqln export <ref> --view-only -o <file>`.
 For an explicit LOG export, omit `--view-only`.
 
-An explicit file-line ref such as `agit show owner/repo@main` prints that point's top-level tree
-and recent commits. Use `agit show owner/repo@main:README.md` to read a selected file verbatim.
+An explicit file-line ref such as `sqln show owner/repo@main` prints that point's top-level tree
+and recent commits. Use `sqln show owner/repo@main:README.md` to read a selected file verbatim.
 
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `[session]` | Session ID, prefix, or ref; omitted targets require `AGIT_SESSION` and show its exact branch |
+| `[session]` | Session ID, prefix, or ref; omitted targets require `SQLN_SESSION` and show its exact branch |
 | `--agent <owner/agent>` | Restrict output to one local agent's sessions |
 | `--log-only` | Render the complete LOG instead of the saved VIEW; a complete turn remains scoped to that turn |
 | `--raw` | Emit native JSONL for the selected VIEW, LOG or turn, without headers or truncation |
 | `--max-chars <count>` | Maximum characters per segment; default 2000 |
-| `--tui` / `--no-tui` | Open or forbid the full-screen interface. `--tui` overrides the agent-session check but not `--json`, `-q`, `-y`, or `AGIT_TUI=0` |
+| `--tui` / `--no-tui` | Open or forbid the full-screen interface. `--tui` overrides the agent-session check but not `--json`, `-q`, `-y`, or `SQLN_TUI=0` |
 | `-y/--yes`, `-q/--quiet`, `-C/--directory`, `--no-color` | Common options; global `--json` emits the unified CLI JSON envelope |
 
 ## Examples
 
 ```bash
-agit show @
-agit show 132bf69f-22a --agent szh/p1 --max-chars 4000
-agit show 132bf69f-22a --tui
+sqln show @
+sqln show 132bf69f-22a --agent szh/p1 --max-chars 4000
+sqln show 132bf69f-22a --tui
 ```
 
-With no argument, agit uses the exact branch named by `AGIT_SESSION`. Without that variable, name a session or fully qualified ref explicitly. `@` also requires `AGIT_SESSION`.
+With no argument, sqln uses the exact branch named by `SQLN_SESSION`. Without that variable, name a session or fully qualified ref explicitly. `@` also requires `SQLN_SESSION`.

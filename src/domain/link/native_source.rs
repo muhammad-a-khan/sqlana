@@ -365,7 +365,7 @@ mod tests {
     fn fork_parents_resolve_across_bound_projects_and_report_their_real_failure() {
         use crate::adapter::native_snapshot::Unavailable;
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let project = |name: &str| {
                 let path = root.path().join(name);
                 std::fs::create_dir(&path).unwrap();
@@ -464,7 +464,7 @@ mod tests {
     #[test]
     fn copied_threads_have_independent_links_and_source_confined_parent_bytes() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let cwd = root.path().join("project");
             std::fs::create_dir(&cwd).unwrap();
             let cwd = cwd.canonicalize().unwrap();

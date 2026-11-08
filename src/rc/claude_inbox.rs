@@ -23,7 +23,7 @@
 //! each one:
 //!
 //! ```text
-//! <agit home>/claude-inbox/<session id>/
+//! <sqln home>/claude-inbox/<session id>/
 //!     relay.lock          held exclusively by the session's live relay; probes share it briefly
 //!     pending/<key>.json  written atomically, waiting for a sender
 //!     sending/<key>.json  claimed by exactly one sender; kept when delivery is uncertain
@@ -48,7 +48,7 @@ use std::{
 pub const NATIVE_INBOX: &str = "claude_socket";
 
 /// The sender label Claude Code shows beside a delivered message.
-const FROM: &str = "agit-rc";
+const FROM: &str = "sqln-rc";
 /// The framing below is the one this protocol version defines; another version may frame
 /// messages differently, so its sessions are not offered an inbox.
 const PEER_PROTOCOL: u64 = 1;
@@ -707,7 +707,7 @@ fn names(path: &Path, file: &std::fs::File) -> bool {
 #[cfg(unix)]
 fn debug_note(note: std::fmt::Arguments<'_>) {
     if cfg!(debug_assertions) {
-        eprintln!("agit hooks relay: {note}");
+        eprintln!("sqln hooks relay: {note}");
     }
 }
 
@@ -1179,7 +1179,7 @@ pub(crate) fn run_relay(session_id: &str, credentials: Credentials) -> crate::Re
 /// either namespace `rc_dir` selects.
 #[cfg(unix)]
 pub(crate) fn remote_control_configured() -> bool {
-    crate::infra::config::agit_home().is_ok_and(|home| {
+    crate::infra::config::sqln_home().is_ok_and(|home| {
         ["rc", "desktop-rc"]
             .iter()
             .any(|namespace| home.join(namespace).join(super::mirror::FILE).is_file())
@@ -1244,7 +1244,7 @@ pub(crate) mod fixture {
         received
     }
 
-    /// A relay of `session_id` that holds the child `token`, as `agit hooks relay` runs one.
+    /// A relay of `session_id` that holds the child `token`, as `sqln hooks relay` runs one.
     pub(crate) fn relay(
         registry: &Path,
         queue: &Path,
@@ -1410,7 +1410,7 @@ mod tests {
                 json!({"type": "auth", "token": token}),
                 json!({
                     "type": "user", "session_id": session, "msg_id": "message-1",
-                    "from": "agit-rc", "priority": "next",
+                    "from": "sqln-rc", "priority": "next",
                     "message": {"role": "user", "content": "Please rerun CI."},
                 }),
             ]

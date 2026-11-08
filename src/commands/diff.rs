@@ -1,4 +1,4 @@
-//! `agit diff` — between two points.
+//! `sqln diff` — between two points.
 //!
 //! * `--turns` (default): the fork point plus the turns each side added, the reconnaissance view
 //!   before a merge. A fork point is a verified Git merge-base, including shared history stored
@@ -316,9 +316,9 @@ fn right_repository(
 /// The VIEW at one endpoint. **No VIEW does not mean broken.**
 ///
 /// The left endpoint of `--view` is almost always the kind of commit that carries no VIEW: `main`
-/// is the file line `agit init` writes (its tree deliberately holds no LOG/VIEW), and for two
+/// is the file line `sqln init` writes (its tree deliberately holds no LOG/VIEW), and for two
 /// session lines grown off `main` the merge-base of `a...b` lands right back on that commit —
-/// `agit diff <target>...pr/{id} --view`, the form `pr show` prints itself, is this shape. A bare
+/// `sqln diff <target>...pr/{id} --view`, the form `pr show` prints itself, is this shape. A bare
 /// `materialize_at?` kills the whole command with `cannot inspect <sha>:VIEW` and prints nothing.
 ///
 /// The test is the one used everywhere else (commit / revert / cherry-pick / merge all use it):
@@ -606,8 +606,8 @@ mod tests {
 
     #[test]
     fn view_delta_uses_full_envelope_identity_and_preserves_multiplicity() {
-        let a_session = format!("agit-{}", "a".repeat(40));
-        let b_session = format!("agit-{}", "b".repeat(40));
+        let a_session = format!("sqln-{}", "a".repeat(40));
+        let b_session = format!("sqln-{}", "b".repeat(40));
         let content = serde_json::json!({"same": "content"});
         let a = envelope(&a_session, content.clone());
         let b = envelope(&b_session, content);
@@ -646,7 +646,7 @@ mod tests {
         assert!(added.is_empty());
     }
 
-    /// The `main` `agit init` writes (a file line, no VIEW in its tree) plus one session line
+    /// The `main` `sqln init` writes (a file line, no VIEW in its tree) plus one session line
     /// grown off it with one settled turn. Returns (tempdir, repo, sha of main, sha of the
     /// session line).
     fn file_line_main_and_one_settled_branch() -> (tempfile::TempDir, Repo, String, String) {
@@ -658,22 +658,22 @@ mod tests {
         meta::write(r.root(), &meta::Meta::new_file_line()).unwrap();
         std::fs::write(r.root().join("AGENTS.md"), "hi\n").unwrap();
         r.add_all().unwrap();
-        assert!(r.commit("agit: init").unwrap());
+        assert!(r.commit("sqln: init").unwrap());
         let main = r.git(&["rev-parse", "HEAD"]).unwrap().trim().to_string();
         assert!(
             r.show_result(&main, meta::VIEW_FILE).unwrap().is_none(),
-            "precondition: the main written by `agit init` has no VIEW in its tree"
+            "precondition: the main written by `sqln init` has no VIEW in its tree"
         );
 
         r.git(&["checkout", "-q", "-b", "b"]).unwrap();
-        let claim = format!("agit-{}", "b".repeat(40));
+        let claim = format!("sqln-{}", "b".repeat(40));
         let env = transcript::wrap_lines("{\"a\":1}\n{\"b\":2}\n", "codex", &claim);
         storage::write_snapshot(r.root(), &env, &env).unwrap();
         let mut m = meta::Meta::new(claim, "codex".into(), "/r".into());
         m.turn = Some(1);
         meta::write(r.root(), &m).unwrap();
         r.add_all().unwrap();
-        assert!(r.commit("agit: turn 1").unwrap());
+        assert!(r.commit("sqln: turn 1").unwrap());
         let b = r.git(&["rev-parse", "HEAD"]).unwrap().trim().to_string();
         (d, r, main, b)
     }
@@ -682,11 +682,11 @@ mod tests {
     ///
     /// # What this pins
     ///
-    /// The `main` that `agit init` writes is a file line, and its tree deliberately holds no
+    /// The `main` that `sqln init` writes is a file line, and its tree deliberately holds no
     /// LOG/VIEW. For two session lines grown off `main`, the merge-base of `a...b` lands right
     /// back on that commit, and the left end of `main..b` is that commit outright. A hard
     /// `materialize_at?` on the left end kills the whole command with `cannot inspect
-    /// <sha>:VIEW` and prints not a word — while `agit diff <target>...pr/{id} --view`, the
+    /// <sha>:VIEW` and prints not a word — while `sqln diff <target>...pr/{id} --view`, the
     /// form `pr show` prints for the user to copy, is exactly this.
     ///
     /// It also pins the edge of the exemption: a session line that **has claimed an identity**

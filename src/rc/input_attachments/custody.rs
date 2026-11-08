@@ -30,7 +30,7 @@ pub(crate) enum Owner {
 }
 
 impl Owner {
-    pub(crate) fn device(device: &agit_peer::cloud::Device) -> Self {
+    pub(crate) fn device(device: &sqln_peer::cloud::Device) -> Self {
         Self::Cloud {
             hub: device.owner.issuer.clone(),
             account: device.owner.account_id.clone(),
@@ -465,7 +465,7 @@ pub(crate) struct Retirement(Vec<(PathBuf, Reference, Owner, Vec<u8>)>);
 
 pub(crate) fn snapshot_account(hub: &str, account: &str) -> Retirement {
     let collected = (|| -> anyhow::Result<Retirement> {
-        let origin = agit_peer::client::Client::new(hub)?.origin().to_owned();
+        let origin = sqln_peer::client::Client::new(hub)?.origin().to_owned();
         let mut found = Vec::new();
         for daemon in ["rc", crate::rc::LOCAL_NAMESPACE] {
             let root = crate::rc::namespace_dir(daemon)?.join("task-attachments");
@@ -486,7 +486,7 @@ pub(crate) fn snapshot_account(hub: &str, account: &str) -> Retirement {
         Ok(Retirement(found))
     })();
     collected.unwrap_or_else(|_| {
-        eprintln!("agit: attachment cleanup is incomplete");
+        eprintln!("sqln: attachment cleanup is incomplete");
         Retirement::default()
     })
 }
@@ -587,14 +587,14 @@ impl Retirement {
                 Ok(())
             })();
             if result.is_err() {
-                eprintln!("agit: attachment cleanup is incomplete");
+                eprintln!("sqln: attachment cleanup is incomplete");
             }
         }
     }
 }
 
 /// Only a committed replacement of the exact enrollment retires its attachment ownership.
-pub(crate) fn retire_device(root: &Path, device: &agit_peer::cloud::Device) -> anyhow::Result<()> {
+pub(crate) fn retire_device(root: &Path, device: &sqln_peer::cloud::Device) -> anyhow::Result<()> {
     let owner = Owner::device(device);
     if !root.join(LEGACY_MANAGED).try_exists()? {
         return Ok(());
@@ -653,7 +653,7 @@ mod tests {
     #[test]
     fn retiring_an_owner_revokes_delivery_and_preserves_its_files() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || -> anyhow::Result<()> {
+        crate::rc::with_sqln_home(home.path(), || -> anyhow::Result<()> {
             let root = crate::rc::rc_dir()?.join("task-attachments");
             let owner = Owner::Cloud {
                 hub: "https://synthetic.invalid".into(),

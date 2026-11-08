@@ -3,7 +3,7 @@
 //!
 //! A terminal (TUI) that resumes a conversation the daemon runs headless takes it over at the
 //! headless turn boundary. Claude Code keeps a conversation as a tree of records, and a terminal
-//! continues one branch of it. With the AgentGit plugin on both sides, a terminal is judged by
+//! continues one branch of it. With the Sqlana plugin on both sides, a terminal is judged by
 //! that branch: it is current only if the newest record it appended descends from the headless
 //! writer's last record. A terminal that loaded another branch (one a terminal opened mid-turn
 //! wrote to, which Claude Code may resume afterwards) is `stale` however late it started.
@@ -42,7 +42,7 @@ const PARENT_CACHE: usize = 8;
 pub struct Terminal {
     pub pid: u32,
     pub started_ms: i64,
-    /// The AgentGit plugin runs in this terminal: it can carry web input and hold local input.
+    /// The Sqlana plugin runs in this terminal: it can carry web input and hold local input.
     pub plugin: bool,
 }
 
@@ -950,7 +950,7 @@ impl Lease {
             }
             (Holder::Headless { .. }, State::ReleaseFailed, _) => (
                 *opener,
-                "agit could not confirm that the web's process for this conversation has stopped, \
+                "sqln could not confirm that the web's process for this conversation has stopped, \
                  so this terminal cannot take over yet.",
             ),
             (Holder::Tui(terminal), State::Stale, _) if terminal.same_process(opener) => (
@@ -971,8 +971,8 @@ impl Lease {
                     pid = writer.pid
                 ),
                 None => format!(
-                    "Make sure no `claude -p` for it is still running, then restart agit's \
-                     background service (`agit rc stop`, then `agit rc start`), exit and run \
+                    "Make sure no `claude -p` for it is still running, then restart sqln's \
+                     background service (`sqln rc stop`, then `sqln rc start`), exit and run \
                      `claude --resume {thread}` before typing here."
                 ),
             },
@@ -1001,7 +1001,7 @@ impl Lease {
     }
 
     /// The line of a terminal that opened a releasing conversation after another terminal did:
-    /// that one takes over from agit's own writer, and this one writes only once it is closed, as
+    /// that one takes over from sqln's own writer, and this one writes only once it is closed, as
     /// between any two terminals. True whether that writer is in a turn or already stopping.
     fn behind_first_terminal(&self, thread: &str, opener: &Terminal) -> String {
         let by = self
@@ -1010,16 +1010,16 @@ impl Lease {
             .unwrap_or_default();
         let situation = format!(
             "Another terminal opened this conversation before this one and takes it over from \
-             agit{by}."
+             sqln{by}."
         );
         if opener.plugin {
             format!(
-                "{situation} This terminal can write once that one is closed and agit's own \
+                "{situation} This terminal can write once that one is closed and sqln's own \
                  process for it has stopped; your input waits here."
             )
         } else {
             format!(
-                "{situation} Once that one is closed and agit's own process for it has \
+                "{situation} Once that one is closed and sqln's own process for it has \
                  stopped, exit and run `claude --resume {thread}` before typing here."
             )
         }
@@ -1029,7 +1029,7 @@ impl Lease {
     /// local time, as a clause of the waiting line; empty when no deadline is set.
     fn latest_takeover(&self) -> String {
         self.latest_takeover_minute()
-            .map(|minute| format!(", at {minute} at the latest, when agit stops that turn"))
+            .map(|minute| format!(", at {minute} at the latest, when sqln stops that turn"))
             .unwrap_or_default()
     }
 
@@ -1101,7 +1101,7 @@ mod tests {
 
     fn headless() -> Option<Headless<'static>> {
         Some(Headless {
-            session_id: "agit-h",
+            session_id: "sqln-h",
         })
     }
 
@@ -1117,25 +1117,25 @@ mod tests {
         assert_eq!(
             leases.open("t", tui(false), headless(), START + 2_000),
             Opened::Release {
-                session_id: "agit-h".into()
+                session_id: "sqln-h".into()
             }
         );
         assert!(leases.releasing("t"));
-        assert!(leases.ended("t", "agit-h", START + 2_100));
+        assert!(leases.ended("t", "sqln-h", START + 2_100));
         assert_eq!(leases.get("t").unwrap().state, State::Held);
 
         // Mid-turn at the announcement: its end is output after the start.
         let mut leases = Leases::default();
         leases.open("t", tui(false), headless(), START + 2_000);
         leases.record_output("t", START + 9_000);
-        leases.ended("t", "agit-h", START + 9_100);
+        leases.ended("t", "sqln-h", START + 9_100);
         assert_eq!(leases.get("t").unwrap().state, State::Stale);
 
         // The race: the headless turn ends after the terminal started, before it announced.
         let mut leases = Leases::default();
         leases.record_output("t", START + 500);
         leases.open("t", tui(false), headless(), START + 2_000);
-        leases.ended("t", "agit-h", START + 2_100);
+        leases.ended("t", "sqln-h", START + 2_100);
         assert_eq!(leases.get("t").unwrap().state, State::Stale);
 
         // Start times are coarse: output just before the start counts as after it.
@@ -1204,7 +1204,7 @@ mod tests {
                 ..tui(true)
             },
             Some(Headless {
-                session_id: "agit-g",
+                session_id: "sqln-g",
             }),
             START + 1,
         );
@@ -1257,7 +1257,7 @@ mod tests {
         let path = directory.path().join("leases.json");
         let mut leases = Leases::default();
         leases.open("t", tui(true), headless(), START + 1);
-        assert!(leases.release_failed("t", "agit-h", None, START + 2));
+        assert!(leases.release_failed("t", "sqln-h", None, START + 2));
         let other = Terminal {
             pid: 8,
             started_ms: START + 10,
@@ -1270,7 +1270,7 @@ mod tests {
         let lease = leases.get("t").unwrap();
         assert!(matches!(lease.holder, Holder::Headless { .. }));
         let notice = lease.notice_for("t", &other).unwrap();
-        assert!(notice.contains("agit rc stop") && notice.contains("before typing here"));
+        assert!(notice.contains("sqln rc stop") && notice.contains("before typing here"));
         assert!(lease.notice_for("t", &tui(true)).is_some());
         leases.save(&path).unwrap();
 
@@ -1292,7 +1292,7 @@ mod tests {
         };
         let mut leases = Leases::default();
         leases.open("t", tui(true), headless(), START + 1);
-        assert!(leases.release_failed("t", "agit-h", Some(writer), START + 2));
+        assert!(leases.release_failed("t", "sqln-h", Some(writer), START + 2));
         let notice = leases
             .get("t")
             .unwrap()
@@ -1329,8 +1329,8 @@ mod tests {
     #[test]
     fn a_failed_release_with_nobody_waiting_still_binds_later_openers() {
         let mut leases = Leases::default();
-        assert!(leases.release_failed("t", "agit-h", None, START + 1));
-        assert!(!leases.release_failed("t", "agit-h", None, START + 2));
+        assert!(leases.release_failed("t", "sqln-h", None, START + 1));
+        assert!(!leases.release_failed("t", "sqln-h", None, START + 2));
         let later = Terminal {
             pid: 8,
             started_ms: START + 10,
@@ -1355,7 +1355,7 @@ mod tests {
         };
         let mut leases = Leases::default();
         leases.record_output("t", START - 60_000);
-        assert!(leases.release_failed("t", "agit-h", Some(writer), START + 1));
+        assert!(leases.release_failed("t", "sqln-h", Some(writer), START + 1));
         assert_eq!(
             leases.open("t", tui(true), None, START + 2_000),
             Opened::Unchanged(State::ReleaseFailed)
@@ -1460,12 +1460,12 @@ mod tests {
                 START + 1_000
             ),
             Opened::Release {
-                session_id: "agit-h".into()
+                session_id: "sqln-h".into()
             }
         );
         leases.record_output("t", START + 9_000);
         leases.writer_reported("t", "a2", START);
-        assert!(leases.headless_ended("t", "agit-h", &descends, START + 9_100));
+        assert!(leases.headless_ended("t", "sqln-h", &descends, START + 9_100));
         assert_eq!(leases.get("t").unwrap().state, State::Stale);
 
         let reload = Terminal {

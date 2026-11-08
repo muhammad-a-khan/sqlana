@@ -96,7 +96,7 @@ fn durable_guard_bind_wait_preserves_the_complete_hub_rpc_window() {
 #[test]
 fn an_immediate_mode_change_waits_through_slow_bound_without_the_daemon_mutex() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -169,7 +169,7 @@ fn an_immediate_mode_change_waits_through_slow_bound_without_the_daemon_mutex() 
                     generation: 1,
                     runtime_thread_id: "native-codex-thread".into(),
                     cwd: home.path().to_string_lossy().into_owned(),
-                    agit_session: None,
+                    sqln_session: None,
                     expected_agent_id: None,
                     writer: None,
                 });
@@ -349,7 +349,7 @@ fn only_claude_with_an_inherited_guard_uses_the_internal_ready_barrier() {
 #[test]
 fn bound_preserves_all_guard_tokens_and_applies_the_shutdown_floor() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -386,7 +386,7 @@ fn bound_preserves_all_guard_tokens_and_applies_the_shutdown_floor() {
                     generation,
                     runtime_thread_id: thread.into(),
                     cwd: "/tmp/project".into(),
-                    agit_session: None,
+                    sqln_session: None,
                     expected_agent_id: None,
                     writer: None,
                 };
@@ -429,7 +429,7 @@ fn bound_preserves_all_guard_tokens_and_applies_the_shutdown_floor() {
 #[test]
 fn a_failed_bound_save_keeps_the_rotated_thread_locked_to_the_owner() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -438,32 +438,32 @@ fn a_failed_bound_save_keeps_the_rotated_thread_locked_to_the_owner() {
                 use crate::protocol::PermissionMode;
 
                 let (tx, _rx) = mpsc::channel(2);
-                let mut live = rpc_test_live("agit-x", 1, tx, PermissionMode::Bypass);
+                let mut live = rpc_test_live("sqln-x", 1, tx, PermissionMode::Bypass);
                 live.info.runtime = "claude-code".into();
                 live.info.dangerous = true;
 
-                let mut entry = rpc_test_roster_entry("agit-x", PermissionMode::Bypass);
+                let mut entry = rpc_test_roster_entry("sqln-x", PermissionMode::Bypass);
                 entry.runtime = "claude-code".into();
                 entry.thread_id = "t-old".into();
                 entry.cwd = "/srv/app".into();
                 entry.workspace_id = "ws-a".into();
                 entry.ever_dangerous = true;
                 let mut roster = Roster::default();
-                roster.sessions.insert("agit-x".into(), entry);
+                roster.sessions.insert("sqln-x".into(), entry);
                 // The one `spawn_session` arms before launch.
-                assert!(roster.arm_unconfirmed_binding("agit-x"));
+                assert!(roster.arm_unconfirmed_binding("sqln-x"));
                 roster.save().unwrap();
 
                 let daemon =
-                    rpc_test_daemon([("agit-x".into(), live)].into_iter().collect(), roster);
+                    rpc_test_daemon([("sqln-x".into(), live)].into_iter().collect(), roster);
                 let mut state = daemon.lock().await;
 
                 let bound = |thread: &str| SessionNote::Bound {
-                    session_id: "agit-x".into(),
+                    session_id: "sqln-x".into(),
                     generation: 1,
                     runtime_thread_id: thread.into(),
                     cwd: "/srv/app".into(),
-                    agit_session: None,
+                    sqln_session: None,
                     expected_agent_id: None,
                     writer: None,
                 };
@@ -507,7 +507,7 @@ fn a_failed_bound_save_keeps_the_rotated_thread_locked_to_the_owner() {
                 );
                 drop(state);
                 let disk = Roster::load();
-                assert_eq!(disk.sessions["agit-x"].thread_id, "t-new");
+                assert_eq!(disk.sessions["sqln-x"].thread_id, "t-new");
                 assert!(disk.unconfirmed_dangerous_bindings.is_empty());
             });
     });
@@ -516,7 +516,7 @@ fn a_failed_bound_save_keeps_the_rotated_thread_locked_to_the_owner() {
 #[test]
 fn restart_ready_clears_only_its_spawn_snapshot_after_a_durable_save() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -652,7 +652,7 @@ fn restart_ready_clears_only_its_spawn_snapshot_after_a_durable_save() {
 #[test]
 fn prearm_failure_never_enqueues_or_leaves_an_in_memory_token() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -700,7 +700,7 @@ fn prearm_failure_never_enqueues_or_leaves_an_in_memory_token() {
 #[test]
 fn late_confirmation_clears_only_its_token_and_never_rearms_on_rpc_completion() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -864,7 +864,7 @@ fn late_confirmation_clears_only_its_token_and_never_rearms_on_rpc_completion() 
 #[test]
 fn accepted_mode_mismatches_are_projected_fail_closed_in_both_directions() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -953,7 +953,7 @@ fn accepted_mode_mismatches_are_projected_fail_closed_in_both_directions() {
 #[test]
 fn fatal_prewrite_turn_exhaustion_clears_its_guard_without_persisting_plan() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1034,7 +1034,7 @@ fn fatal_prewrite_turn_exhaustion_clears_its_guard_without_persisting_plan() {
 #[test]
 fn a_coalesced_initial_retry_clears_only_its_prearm_token() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1215,7 +1215,7 @@ async fn owner_browsing_does_not_bind_roots_or_allow_members_to_browse() {
 #[test]
 fn shared_native_settings_are_generation_fenced_and_durably_dangerous() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1278,11 +1278,11 @@ fn shared_native_settings_are_generation_fenced_and_durably_dangerous() {
 #[test]
 fn a_project_bound_at_the_home_directory_takes_a_colleague_as_the_owner() {
     const NAME: &str = "rc::daemon::tests::guards::a_project_bound_at_the_home_directory_takes_a_colleague_as_the_owner";
-    if std::env::var_os("AGIT_HOME_ROOT_TEST").is_none() {
+    if std::env::var_os("SQLN_HOME_ROOT_TEST").is_none() {
         let home = tempfile::tempdir().unwrap();
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", NAME, "--nocapture", "--test-threads=1"])
-            .env("AGIT_HOME_ROOT_TEST", "1")
+            .env("SQLN_HOME_ROOT_TEST", "1")
             .env("HOME", home.path())
             .env("USERPROFILE", home.path())
             .output()

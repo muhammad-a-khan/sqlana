@@ -10,7 +10,7 @@ function invoke(command, action, payload) {
     let stderr = "";
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
-      reject(new Error("AgentGit hook timed out"));
+      reject(new Error("Sqlana hook timed out"));
     }, 60000);
     child.stdout.on("data", chunk => { stdout += chunk; });
     child.stderr.on("data", chunk => { if (stderr.length < 4096) stderr += chunk; });
@@ -18,20 +18,20 @@ function invoke(command, action, payload) {
     child.stdin.on("error", error => { clearTimeout(timer); reject(error); });
     child.on("close", code => {
       clearTimeout(timer);
-      if (code !== 0) return reject(new Error(`AgentGit ${action} failed: ${stderr.trim()}`));
+      if (code !== 0) return reject(new Error(`Sqlana ${action} failed: ${stderr.trim()}`));
       try { resolve(stdout.trim() ? JSON.parse(stdout) : null); }
-      catch { reject(new Error("AgentGit hook returned invalid JSON")); }
+      catch { reject(new Error("Sqlana hook returned invalid JSON")); }
     });
     child.stdin.end(JSON.stringify(payload));
   });
 }
 
 export default {
-  id: "agit",
-  name: "AgentGit",
+  id: "sqln",
+  name: "Sqlana",
   register(api) {
     const command = api.pluginConfig?.command;
-    if (typeof command !== "string" || !command) throw new Error("AgentGit executable is not configured");
+    if (typeof command !== "string" || !command) throw new Error("Sqlana executable is not configured");
     const payload = context => ({
       session_id: context.sessionId,
       cwd: context.workspaceDir,

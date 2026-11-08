@@ -1,4 +1,4 @@
-//! `agit doctor --repair-objects OWNER/REPO`: restore what the Hub has of a repository whose loose
+//! `sqln doctor --repair-objects OWNER/REPO`: restore what the Hub has of a repository whose loose
 //! objects a hard stop left empty, and say plainly what only this machine had.
 
 use super::CmdResult;
@@ -42,7 +42,7 @@ pub(super) fn repair(slug: &str) -> CmdResult {
             "the damaged objects are recorded, but refetching from the Hub failed: {error:#}"
         ));
         ui::hint(&format!(
-            "connect and run `agit doctor --repair-objects {slug}` again; nothing else was changed"
+            "connect and run `sqln doctor --repair-objects {slug}` again; nothing else was changed"
         ));
         return Ok(ExitCode::Network);
     }
@@ -137,11 +137,11 @@ fn set_aside(repo: &Repo, slug: &str, branches: &[String]) -> CmdResult {
                 .collect::<Vec<_>>()
         )
     );
-    let confirmed = std::env::var_os("AGIT_YES").is_some()
+    let confirmed = std::env::var_os("SQLN_YES").is_some()
         || ui::prompt::confirm(&prompt, false)?.unwrap_or(false);
     if !confirmed {
         ui::hint(&format!(
-            "nothing was set aside; run `agit --yes doctor --repair-objects {slug}` to do it"
+            "nothing was set aside; run `sqln --yes doctor --repair-objects {slug}` to do it"
         ));
         return Ok(ExitCode::Precondition);
     }
@@ -217,7 +217,7 @@ fn settle(repo: &Repo, slug: &str, done: &str) -> CmdResult {
     ));
     ui::hint(&format!(
         "delete those refs, or drop remote-tracking refs the Hub no longer has with \
-         `git fetch --prune origin`, then run `agit doctor --repair-objects {slug}` again"
+         `git fetch --prune origin`, then run `sqln doctor --repair-objects {slug}` again"
     ));
     Ok(ExitCode::Precondition)
 }

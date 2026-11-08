@@ -46,7 +46,7 @@ fn audit_is_optional_and_global_yes_does_not_supply_consent() {
         vec!["--dry-run"],
         vec!["--allow-secrets"],
     ] {
-        let mut argv = vec!["agit", "push", "me/qa@work", "--audit"];
+        let mut argv = vec!["sqln", "push", "me/qa@work", "--audit"];
         argv.extend(extra);
         let cli = crate::commands::Cli::try_parse_from(argv).unwrap();
         let crate::commands::Commands::Push(args) = cli.command.unwrap() else {
@@ -58,7 +58,7 @@ fn audit_is_optional_and_global_yes_does_not_supply_consent() {
             Decision::Declined
         );
     }
-    let cli = crate::commands::Cli::try_parse_from(["agit", "push", "me/qa@work"]).unwrap();
+    let cli = crate::commands::Cli::try_parse_from(["sqln", "push", "me/qa@work"]).unwrap();
     let crate::commands::Commands::Push(args) = cli.command.unwrap() else {
         panic!("push command")
     };
@@ -70,7 +70,7 @@ fn audit_json_is_rejected_without_changing_ordinary_push_json() {
     for version in ["1", "2"] {
         for tail in [vec!["--audit"], vec!["--audit", "--dry-run", "--yes"]] {
             let mut argv = vec![
-                "agit",
+                "sqln",
                 "--json",
                 "--json-version",
                 version,
@@ -87,14 +87,14 @@ fn audit_json_is_rejected_without_changing_ordinary_push_json() {
         }
     }
     let cli =
-        crate::commands::Cli::try_parse_from(["agit", "--json", "push", "me/qa@work"]).unwrap();
+        crate::commands::Cli::try_parse_from(["sqln", "--json", "push", "me/qa@work"]).unwrap();
     assert!(crate::commands::json::incompatible(&cli.command.unwrap()).is_none());
 }
 
 #[test]
 fn cross_hub_delivery_requires_an_explicit_destination_flag() {
     let cli = crate::commands::Cli::try_parse_from([
-        "agit",
+        "sqln",
         "push",
         "me/qa@work",
         "--to-hub",
@@ -107,7 +107,7 @@ fn cross_hub_delivery_requires_an_explicit_destination_flag() {
     assert_eq!(args.to_hub.as_deref(), Some("https://other.example"));
     assert!(
         crate::commands::Cli::try_parse_from([
-            "agit",
+            "sqln",
             "push",
             "me/qa@work",
             "--to-hub",
@@ -351,7 +351,7 @@ fn incomplete_inspection_and_native_failures_keep_their_exit_categories() {
 #[test]
 fn publication_recovery_distinguishes_unattempted_acknowledged_and_unknown_ref_updates() {
     let cli = crate::commands::Cli::try_parse_from([
-        "agit",
+        "sqln",
         "push",
         "me/qa@work",
         "--audit",
@@ -365,7 +365,7 @@ fn publication_recovery_distinguishes_unattempted_acknowledged_and_unknown_ref_u
     let retry = retry_push_command(&args, "me/qa", &["work".into()]);
     assert_eq!(
         retry,
-        "agit push me/qa --branch=work --to=team/wiki --audit"
+        "sqln push me/qa --branch=work --to=team/wiki --audit"
     );
     let mut report = PublicationReport {
         lfs: None,
@@ -439,7 +439,7 @@ fn publication_recovery_distinguishes_unattempted_acknowledged_and_unknown_ref_u
             error: Some("lost acknowledgement".into()),
         });
     let recovery = publication_recovery(&report, &retry, "team/wiki");
-    assert!(recovery.contains("unconfirmed") && recovery.contains("agit fetch team/wiki"));
+    assert!(recovery.contains("unconfirmed") && recovery.contains("sqln fetch team/wiki"));
     assert!(
         !recovery.contains("is safe") && !recovery.contains("no branch or tag refs were updated")
     );
@@ -635,11 +635,11 @@ fn copy_promotion_preserves_local_content_and_exact_source_claims() {
     use std::process::Command;
     use std::time::Instant;
 
-    const CHILD: &str = "AGIT_AUDITED_LOCAL_PROMOTION_FIXTURE";
+    const CHILD: &str = "SQLN_AUDITED_LOCAL_PROMOTION_FIXTURE";
     const COMPLETE: &str = "local promotion verified";
     let Some(root) = std::env::var_os(CHILD) else {
         let root = tempfile::tempdir().unwrap();
-        for name in ["home", "agit", "tmp", "templates"] {
+        for name in ["home", "sqln", "tmp", "templates"] {
             std::fs::create_dir(root.path().join(name)).unwrap();
         }
         let mut command = Command::new(std::env::current_exe().unwrap());
@@ -661,7 +661,7 @@ fn copy_promotion_preserves_local_content_and_exact_source_claims() {
             .env(CHILD, root.path())
             .env("HOME", root.path().join("home"))
             .env("USERPROFILE", root.path().join("home"))
-            .env("AGIT_HOME", root.path().join("agit"))
+            .env("SQLN_HOME", root.path().join("sqln"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", root.path().join("empty-config"))
             .env("GIT_TEMPLATE_DIR", root.path().join("templates"))
@@ -825,7 +825,7 @@ fn audit_and_new_destinations_require_full_inspection() {
         (vec!["--audit"], false),
         (vec!["--audit", "--dry-run"], false),
     ] {
-        let mut argv = vec!["agit", "push", "me/qa@work"];
+        let mut argv = vec!["sqln", "push", "me/qa@work"];
         argv.extend(flags);
         let cli = crate::commands::Cli::try_parse_from(argv).unwrap();
         let crate::commands::Commands::Push(args) = cli.command.unwrap() else {
@@ -838,7 +838,7 @@ fn audit_and_new_destinations_require_full_inspection() {
             incremental
         );
     }
-    let cli = crate::commands::Cli::try_parse_from(["agit", "push", "me/qa@work"]).unwrap();
+    let cli = crate::commands::Cli::try_parse_from(["sqln", "push", "me/qa@work"]).unwrap();
     let crate::commands::Commands::Push(args) = cli.command.unwrap() else {
         panic!("push command");
     };
@@ -881,7 +881,7 @@ fn refused_report(hub_line: &str) -> PublicationReport {
 /// and is not offered as something to rerun.
 #[test]
 fn a_refusal_for_good_is_told_by_its_reason_and_not_offered_again() {
-    let retry = "agit push me/qa --branch=work";
+    let retry = "sqln push me/qa --branch=work";
     let recovery = publication_recovery(
         &refused_report(
             "HTTP 422 provenance_rejected: refs/heads/work: session/meta.json unreadable",
@@ -909,9 +909,9 @@ fn a_refusal_for_good_is_told_by_its_reason_and_not_offered_again() {
         "{recovery}"
     );
 
-    // An agit too old for the Hub is told how to get past it.
+    // An sqln too old for the Hub is told how to get past it.
     let recovery = publication_recovery(
-        &refused_report("HTTP 428 agentgit_upgrade_required: this agit is too old"),
+        &refused_report("HTTP 428 agentgit_upgrade_required: this sqln is too old"),
         retry,
         "me/qa",
     );

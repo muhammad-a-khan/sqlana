@@ -1,4 +1,4 @@
-//! `agit branch` — branch listing and governance.
+//! `sqln branch` — branch listing and governance.
 //!
 //! Branch names are mere aliases; rename freely. **There is no branch-creation command** —
 //! branches are born only from import / fork / new / run: no empty session, no empty branch
@@ -15,7 +15,7 @@ use clap::Args as ClapArgs;
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// Agent repo; else AGIT_SESSION's, and for the listing only, this folder's.
+    /// Agent repo; else SQLN_SESSION's, and for the listing only, this folder's.
     #[arg(long, global = true, value_name = "owner/repo")]
     pub repo: Option<String>,
     #[command(subcommand)]
@@ -40,10 +40,10 @@ pub enum Cmd {
     },
     /// Seal: not resumable, only forkable/viewable (hand-off done, distillation source).
     Seal { name: String },
-    /// Confirm that a Codex conversation an older agit linked to a branch belongs there
+    /// Confirm that a Codex conversation an older sqln linked to a branch belongs there
     Confirm {
         name: String,
-        /// The conversation to confirm; needed, once for each, when an older agit linked more
+        /// The conversation to confirm; needed, once for each, when an older sqln linked more
         /// than one to the branch
         #[arg(long = "session", value_name = "ID")]
         sessions: Vec<String>,
@@ -60,7 +60,7 @@ pub enum Cmd {
 }
 
 /// Filename of the seal marker (committed into the branch tree; its content is the seal notice).
-pub const SEAL_FILE: &str = ".agit-sealed";
+pub const SEAL_FILE: &str = ".sqln-sealed";
 
 /// Checked by resume / run: whether this branch is sealed.
 pub fn is_sealed(repo: &Repo, branch: &str) -> bool {
@@ -81,9 +81,9 @@ fn ctx_repo(explicit: Option<&str>) -> Option<(Repo, String)> {
             match super::context::repo_for(&cwd) {
                 Ok(repo) => repo,
                 Err(_) => {
-                    // The shared error names a session branch, which `agit branch` doesn't take.
+                    // The shared error names a session branch, which `sqln branch` doesn't take.
                     ui::error("no agent repo named");
-                    ui::hint("use `agit branch --repo <owner>/<repo>` or set AGIT_SESSION");
+                    ui::hint("use `sqln branch --repo <owner>/<repo>` or set SQLN_SESSION");
                     return None;
                 }
             }
@@ -92,7 +92,7 @@ fn ctx_repo(explicit: Option<&str>) -> Option<(Repo, String)> {
     open_local(slug)
 }
 
-/// What a bare `agit branch` lists: the repo `--repo` names, else AGIT_SESSION's, else the one
+/// What a bare `sqln branch` lists: the repo `--repo` names, else SQLN_SESSION's, else the one
 /// this folder saves to. Listing writes nothing, so the folder may choose here; every change still
 /// needs an explicit target. With none of them, the agent repos on this computer are named.
 fn listing_repo(explicit: Option<&str>) -> Option<(Repo, String, super::echo::Source)> {
@@ -119,7 +119,7 @@ fn listing_repo(explicit: Option<&str>) -> Option<(Repo, String, super::echo::So
             eprintln!("  {owner}/{name}");
         }
     }
-    ui::hint("use `agit branch --repo <owner>/<repo>` or set AGIT_SESSION");
+    ui::hint("use `sqln branch --repo <owner>/<repo>` or set SQLN_SESSION");
     None
 }
 
@@ -132,7 +132,7 @@ fn open_local(slug: String) -> Option<(Repo, String)> {
         Some(r) => Some((r, slug)),
         None => {
             ui::error(&format!("{slug} doesn’t exist locally."));
-            ui::hint(&format!("fetch it first: `agit clone {slug}`"));
+            ui::hint(&format!("fetch it first: `sqln clone {slug}`"));
             None
         }
     }
@@ -197,9 +197,9 @@ pub fn run(args: Args) -> CmdResult {
                         "`{name}` was never pushed — deleting destroys it (there may be unshared memory in here)."
                     ));
                     ui::hint(&format!(
-                        "to really delete: `agit branch rm {name} --force`"
+                        "to really delete: `sqln branch rm {name} --force`"
                     ));
-                    ui::hint(&format!("or publish first: `agit push -b {name}`"));
+                    ui::hint(&format!("or publish first: `sqln push -b {name}`"));
                     return Ok(ExitCode::Precondition);
                 }
             }
@@ -238,7 +238,7 @@ pub fn run(args: Args) -> CmdResult {
                     Some(false) => return Ok(ExitCode::Ok),
                     None => {
                         ui::error("nothing was changed: with nobody here to ask, it needs --yes");
-                        ui::hint(&format!("agit branch unhold {name} --repo {slug} --yes"));
+                        ui::hint(&format!("sqln branch unhold {name} --repo {slug} --yes"));
                         return Ok(ExitCode::Interactive);
                     }
                 }
@@ -278,7 +278,7 @@ pub fn run(args: Args) -> CmdResult {
                 &repo,
                 &["hash-object", "-w", "--stdin"],
                 Some(
-                    "this branch is sealed (agit branch seal): not resumable, forkable/viewable only.\n",
+                    "this branch is sealed (sqln branch seal): not resumable, forkable/viewable only.\n",
                 ),
             )?;
             let new_tree = with_temp_index(&repo, &head, blob.trim())?;
@@ -291,7 +291,7 @@ pub fn run(args: Args) -> CmdResult {
                     "-p",
                     &head,
                     "-m",
-                    &format!("agit: seal {name}"),
+                    &format!("sqln: seal {name}"),
                 ],
                 None,
             )?;
@@ -315,9 +315,9 @@ pub fn run(args: Args) -> CmdResult {
     }
 }
 
-/// Add a blob (`.agit-sealed`) to a commit's tree without touching the working tree.
+/// Add a blob (`.sqln-sealed`) to a commit's tree without touching the working tree.
 fn with_temp_index(repo: &Repo, head: &str, blob: &str) -> crate::Result<String> {
-    let idx = repo.git_path("agit-seal-index")?;
+    let idx = repo.git_path("sqln-seal-index")?;
     let _ = std::fs::remove_file(&idx);
     let run = |args: &[&str]| -> crate::Result<String> {
         let out = crate::infra::git_runtime::command()
@@ -403,7 +403,7 @@ fn list(repo: &Repo, slug: &str, verbose: bool, all: bool) -> CmdResult {
     let local: Vec<_> = rows.iter().filter(|row| row.local).collect();
     if local.is_empty() {
         println!("{slug} has no branches yet.");
-        ui::hint("branches are born via `agit import` / `fork` / `new` / `run`");
+        ui::hint("branches are born via `sqln import` / `fork` / `new` / `run`");
     }
     for row in local {
         let star = if row.current { "*" } else { " " };
@@ -497,7 +497,7 @@ fn rename(repo: &Repo, slug: &str, old: &str, new: &str) -> CmdResult {
         .is_some_and(|tx| tx.target == old || tx.source_branch.as_deref() == Some(old))
     {
         ui::error(&format!(
-            "`{old}` is in an open merge transaction; `agit merge --abort` or `--continue` first"
+            "`{old}` is in an open merge transaction; `sqln merge --abort` or `--continue` first"
         ));
         return Ok(ExitCode::Precondition);
     }
@@ -520,7 +520,7 @@ fn rename(repo: &Repo, slug: &str, old: &str, new: &str) -> CmdResult {
     for claim in claims_old() {
         let step = (|| -> crate::Result<bool> {
             #[cfg(debug_assertions)]
-            if std::env::var("AGIT_TEST_FAIL_CLAIM_MOVE").as_deref()
+            if std::env::var("SQLN_TEST_FAIL_CLAIM_MOVE").as_deref()
                 == Ok(claim.session_id.as_str())
             {
                 anyhow::bail!("injected failure moving {}", claim.session_id);
@@ -560,7 +560,7 @@ fn rename(repo: &Repo, slug: &str, old: &str, new: &str) -> CmdResult {
             ));
         }
         ui::hint(&format!(
-            "run the same command again to move them: `agit branch rename {old} {new} --repo {slug}`"
+            "run the same command again to move them: `sqln branch rename {old} {new} --repo {slug}`"
         ));
         return Ok(ExitCode::Failure);
     }
@@ -589,7 +589,7 @@ fn warn_orphaned_claims(slug: &str, branch: &str) {
             lk.source, lk.session_id
         ));
         ui::hint(&format!(
-            "to keep recording it, move the claim to another branch: `agit import {} --from {} --into {slug}@<branch> --independent -y`",
+            "to keep recording it, move the claim to another branch: `sqln import {} --from {} --into {slug}@<branch> --independent -y`",
             ui::session::shell_arg(&lk.session_id),
             lk.source
         ));
@@ -604,11 +604,11 @@ mod tests {
     fn seal_file_is_a_stable_name() {
         // The VIEW / exclusion rules, doctor and resume all find the marker by this name;
         // renaming it is a breaking change.
-        assert_eq!(SEAL_FILE, ".agit-sealed");
+        assert_eq!(SEAL_FILE, ".sqln-sealed");
     }
 }
 
-/// One conversation an older agit linked to a branch, as this computer knows it: its id, the day
+/// One conversation an older sqln linked to a branch, as this computer knows it: its id, the day
 /// it was last active, and, when `opening`, its opening words, read from the conversation itself.
 /// Shown to the person only: never in JSON output or telemetry.
 pub(crate) fn conversation_line(
@@ -629,14 +629,14 @@ pub(crate) fn conversation_line(
     }
 }
 
-/// `agit branch confirm`: the conversations named, or the only one, belong to the branch; the
-/// hold an older agit's link put on it no longer counts them. With more than one, each is named.
+/// `sqln branch confirm`: the conversations named, or the only one, belong to the branch; the
+/// hold an older sqln's link put on it no longer counts them. With more than one, each is named.
 fn confirm_older(slug: &str, branch: &str, sessions: &[String]) -> CmdResult {
     let store = crate::domain::store::Store::open_or_init()?;
     let older = crate::domain::link::launch::unconfirmed_older(&store, slug, branch);
     if older.is_empty() {
         ui::info(format_args!(
-            "no Codex conversation an older agit linked to {slug}@{branch} is waiting; nothing to confirm"
+            "no Codex conversation an older sqln linked to {slug}@{branch} is waiting; nothing to confirm"
         ));
         return Ok(ExitCode::Ok);
     }
@@ -647,12 +647,12 @@ fn confirm_older(slug: &str, branch: &str, sessions: &[String]) -> CmdResult {
     if older.len() > 1 && sessions.is_empty() || !unknown.is_empty() {
         if unknown.is_empty() {
             ui::error(&format!(
-                "an older agit linked {} Codex conversations to {slug}@{branch}; confirm each that belongs there by name",
+                "an older sqln linked {} Codex conversations to {slug}@{branch}; confirm each that belongs there by name",
                 older.len()
             ));
         } else {
             ui::error(&format!(
-                "{} isn't a Codex conversation an older agit linked to {slug}@{branch}",
+                "{} isn't a Codex conversation an older sqln linked to {slug}@{branch}",
                 unknown
                     .iter()
                     .map(|session| session.as_str())
@@ -664,7 +664,7 @@ fn confirm_older(slug: &str, branch: &str, sessions: &[String]) -> CmdResult {
             ui::info(format_args!("  {}", conversation_line(&store, link, true)));
         }
         ui::hint(&format!(
-            "agit branch confirm {branch} --repo {slug} --session <id>"
+            "sqln branch confirm {branch} --repo {slug} --session <id>"
         ));
         return Ok(ExitCode::Usage);
     }

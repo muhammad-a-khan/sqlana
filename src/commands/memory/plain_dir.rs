@@ -167,7 +167,7 @@ mod unix {
             listed
         }
 
-        /// The folder `name` in this one for agit's own private files: made with 0700 if absent,
+        /// The folder `name` in this one for sqln's own private files: made with 0700 if absent,
         /// opened without following a link, owned by this user, and left with no access for
         /// anyone else. Fails, changing nothing in it, when it is someone else's.
         pub(in crate::commands::memory) fn private_child(&self, name: &OsStr) -> io::Result<Self> {
@@ -340,7 +340,7 @@ mod paths {
             Ok(Some(names))
         }
 
-        /// The folder `name` for agit's own private files. On Windows it is made, or checked, with
+        /// The folder `name` for sqln's own private files. On Windows it is made, or checked, with
         /// an access list for this user alone and no reparse point on its path.
         pub(in crate::commands::memory) fn private_child(&self, name: &OsStr) -> io::Result<Self> {
             let path = self.0.join(name);

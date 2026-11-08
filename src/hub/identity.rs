@@ -8,9 +8,9 @@ use crate::domain::repo::Repo;
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 
-const CONFIG_KEY: &str = "agit.remoteIdentity";
-pub const EXPECTED_AGENT_ID_HEADER: &str = "X-AgentGit-Expected-Agent-Id";
-pub const EXPECTED_AGENT_ID_ENV: &str = "AGIT_EXPECTED_AGENT_ID";
+const CONFIG_KEY: &str = "sqln.remoteIdentity";
+pub const EXPECTED_AGENT_ID_HEADER: &str = "X-Sqlana-Expected-Agent-Id";
+pub const EXPECTED_AGENT_ID_ENV: &str = "SQLN_EXPECTED_AGENT_ID";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RemoteIdentity {
@@ -45,7 +45,7 @@ impl HubMismatch {
             ));
         } else {
             message.push_str(
-                "; select its recorded Hub to continue, or run `agit doctor` for managed-checkout recovery commands",
+                "; select its recorded Hub to continue, or run `sqln doctor` for managed-checkout recovery commands",
             );
         }
         if let Some(slug) = slug
@@ -226,7 +226,7 @@ pub fn rebind(
 pub fn require_current(repo: &Repo, hub: &str) -> crate::Result<RemoteIdentity> {
     let identity = read(repo)?.ok_or_else(|| {
         anyhow::anyhow!(
-            "this is a legacy checkout with no immutable remote identity; re-run `agit clone <owner>/<agent>` into a fresh checkout before network access"
+            "this is a legacy checkout with no immutable remote identity; re-run `sqln clone <owner>/<agent>` into a fresh checkout before network access"
         )
     })?;
     let current = normalize_hub(hub)?;
@@ -366,8 +366,8 @@ mod tests {
     #[test]
     fn hub_normalization_is_stable_but_preserves_mount_path_case() {
         assert_eq!(
-            normalize_hub(" HTTPS://Hub.Example.COM/AgentGit/// ").unwrap(),
-            "https://hub.example.com/AgentGit"
+            normalize_hub(" HTTPS://Hub.Example.COM/Sqlana/// ").unwrap(),
+            "https://hub.example.com/Sqlana"
         );
         assert!(normalize_hub("ssh://hub/x").is_err());
         assert!(normalize_hub("https://hub/x?q=1").is_err());
@@ -397,7 +397,7 @@ mod tests {
     }
 
     /// The bounded read gives what `read` gives while its deadline holds, and nothing once it has
-    /// passed: `agit status` reads the pin this way and must not wait on Git.
+    /// passed: `sqln status` reads the pin this way and must not wait on Git.
     #[test]
     fn the_bounded_pin_read_answers_only_within_its_deadline() {
         use crate::infra::local_git::Deadline;

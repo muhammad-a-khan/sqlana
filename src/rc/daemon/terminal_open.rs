@@ -96,7 +96,7 @@ impl OpenClaim {
     }
 
     fn storage_error(error: anyhow::Error) -> RpcError {
-        eprintln!("agitd: terminal operation receipt unavailable: {error}");
+        eprintln!("sqlnd: terminal operation receipt unavailable: {error}");
         RpcError::new(
             ErrorCode::Internal,
             "terminal operation receipt unavailable",

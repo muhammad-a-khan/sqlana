@@ -34,7 +34,7 @@ pub fn owner(hub: &str, account: &str) -> crate::Result<Owner> {
 }
 
 pub fn root() -> crate::Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?.join("privacy"))
+    Ok(crate::infra::config::sqln_home()?.join("privacy"))
 }
 
 pub fn owner_directory(root: &Path, owner: &Owner) -> PathBuf {

@@ -145,7 +145,7 @@ mod tests {
     #[test]
     fn custom_codex_home_registration_is_a_public_cli_command() {
         let args = crate::commands::Cli::try_parse_from([
-            "agit",
+            "sqln",
             "rc",
             "sources",
             "add",

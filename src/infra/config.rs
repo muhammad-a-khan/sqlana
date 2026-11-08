@@ -6,8 +6,8 @@
 //! # The repo-to-agent mapping lives on the server
 //!
 //! **No binding file is written into the code repo.** "Which agent should this repo pick up" is
-//! answered by the server (with no argument, `agit clone` has the hub look up "which agents have
-//! worked in this repo"). So there is no `.agit.toml` path resolution here — that file does not
+//! answered by the server (with no argument, `sqln clone` has the hub look up "which agents have
+//! worked in this repo"). So there is no `.sqln.toml` path resolution here — that file does not
 //! exist.
 
 use anyhow::{Context, Result};
@@ -37,36 +37,36 @@ fn user_home_from(
         .map(PathBuf::from)
 }
 
-/// The agit home directory: an explicit `$AGIT_HOME` or `.agit` under the user home.
+/// The sqln home directory: an explicit `$SQLN_HOME` or `.sqln` under the user home.
 ///
-/// An empty string is rejected: used as-is, `AGIT_HOME=""` resolves to the **relative** path
-/// `.agit`, and a hidden store grows under every working directory.
-pub fn agit_home() -> Result<PathBuf> {
-    if let Ok(h) = std::env::var("AGIT_HOME") {
+/// An empty string is rejected: used as-is, `SQLN_HOME=""` resolves to the **relative** path
+/// `.sqln`, and a hidden store grows under every working directory.
+pub fn sqln_home() -> Result<PathBuf> {
+    if let Ok(h) = std::env::var("SQLN_HOME") {
         let h = h.trim();
         if !h.is_empty() {
             return Ok(PathBuf::from(h));
         }
     }
     let home =
-        user_home().context("no user home or $AGIT_HOME is set — cannot locate the agit home")?;
-    Ok(home.join(".agit"))
+        user_home().context("no user home or $SQLN_HOME is set — cannot locate the sqln home")?;
+    Ok(home.join(".sqln"))
 }
 
 /// Mandatory policies are discovered outside repository content; the manifest adds sources
 /// without replacing the administrator's system-wide policy.
 pub(crate) fn privacy_policy_sources() -> Result<(PathBuf, PathBuf)> {
     #[cfg(target_os = "macos")]
-    let system = PathBuf::from("/Library/Application Support/AgentGit/privacy-policy.json");
+    let system = PathBuf::from("/Library/Application Support/Sqlana/privacy-policy.json");
     #[cfg(all(unix, not(target_os = "macos")))]
-    let system = PathBuf::from("/etc/agit/privacy-policy.json");
+    let system = PathBuf::from("/etc/sqln/privacy-policy.json");
     #[cfg(windows)]
     let system = std::env::var_os("PROGRAMDATA")
         .filter(|path| !path.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
-        .join("AgentGit/privacy-policy.json");
-    Ok((system, agit_home()?.join("privacy-policy-sources.json")))
+        .join("Sqlana/privacy-policy.json");
+    Ok((system, sqln_home()?.join("privacy-policy-sources.json")))
 }
 
 #[cfg(unix)]
@@ -109,21 +109,21 @@ pub(crate) fn state_file_options() -> std::fs::OpenOptions {
     options
 }
 
-/// The local store: `$AGIT_HOME/store/`.
+/// The local store: `$SQLN_HOME/store/`.
 ///
 /// **The MVP has one local store**, not a directory per agent. Naming is deferred to `push` —
 /// before publishing, a session belongs to no agent and has no name to use as a directory name.
 /// The relation "these sessions belong to agent X" is established on the server at publish time.
 pub fn store_root() -> Result<PathBuf> {
-    Ok(agit_home()?.join("store"))
+    Ok(sqln_home()?.join("store"))
 }
 
 /// Where repos live.
 ///
-/// What your own `commit` produces and what `agit clone` copies down both live here. Both carry
+/// What your own `commit` produces and what `sqln clone` copies down both live here. Both carry
 /// an explicit identity (`<owner>/<name>`), so they are split into owner/name directories.
 pub fn repos_dir() -> Result<PathBuf> {
-    Ok(agit_home()?.join("repos"))
+    Ok(sqln_home()?.join("repos"))
 }
 
 /// The local path of one repo, refused for a repository this process leaves out.
@@ -172,7 +172,7 @@ fn refuse_left_out(dir: &std::path::Path) -> Result<()> {
 /// untracked files; and the scans over the two-level `repos/<owner>/<name>` structure (startup
 /// migration, `repo list`) must not take it for another repo.
 pub fn worktrees_dir() -> Result<PathBuf> {
-    Ok(agit_home()?.join("worktrees"))
+    Ok(sqln_home()?.join("worktrees"))
 }
 
 /// The worktree path of one branch: `<worktrees>/<owner>/<name>/<branch>`, refused for a
@@ -189,7 +189,7 @@ pub fn worktree_dir(owner: &str, name: &str, branch: &str) -> Result<PathBuf> {
 /// actions — syncing across machines, sending the wrong file, a backup tool packing things up —
 /// carry the other hubs' credentials along with it.
 pub fn credentials_dir() -> Result<PathBuf> {
-    Ok(agit_home()?.join("credentials"))
+    Ok(sqln_home()?.join("credentials"))
 }
 
 /// The credentials file of one hub: `credentials/<hub-host>.json`.
@@ -252,12 +252,12 @@ pub(crate) fn hub_record_key_matches(path: &std::path::Path, key: &str) -> bool 
 
 /// User preferences supply defaults for repositories without a local override.
 pub fn global_config_path() -> Result<PathBuf> {
-    Ok(agit_home()?.join("config.json"))
+    Ok(sqln_home()?.join("config.json"))
 }
 
 /// The private directory of this device's low-entropy secret filter.
 pub fn secret_filter_dir() -> Result<PathBuf> {
-    Ok(agit_home()?.join("secret-filter"))
+    Ok(sqln_home()?.join("secret-filter"))
 }
 
 /// The encrypted vault. The KEK is not here; the configured keystore holds it.
@@ -271,7 +271,7 @@ pub fn secret_filter_vault_path() -> Result<PathBuf> {
 /// A sibling of `secret-filter/`, never inside it: the vault directory is what a backup or a
 /// copy of the filter carries along, and the key must not travel with it by default.
 pub fn keystore_dir() -> Result<PathBuf> {
-    Ok(agit_home()?.join("keystore"))
+    Ok(sqln_home()?.join("keystore"))
 }
 
 /// Where the secret-filter KEK lives.
@@ -287,7 +287,7 @@ pub enum SecretKeystore {
 
 impl SecretKeystore {
     pub const KEY: &str = "secrets.keystore";
-    pub const ENV: &str = "AGIT_SECRETS_KEYSTORE";
+    pub const ENV: &str = "SQLN_SECRETS_KEYSTORE";
 
     pub fn parse(v: &str) -> Option<Self> {
         match v.trim() {
@@ -305,7 +305,7 @@ impl SecretKeystore {
     }
 }
 
-/// The configured keystore: `$AGIT_SECRETS_KEYSTORE` > `secrets.keystore` > `os`.
+/// The configured keystore: `$SQLN_SECRETS_KEYSTORE` > `secrets.keystore` > `os`.
 ///
 /// A value outside the domain is an error, not the default: a misspelt setting that silently
 /// selected the OS store would create the key there, and every later run under the intended
@@ -315,7 +315,7 @@ pub fn secret_keystore() -> Result<SecretKeystore> {
         None => Ok(SecretKeystore::Os),
         Some(v) => crate::input_argument(SecretKeystore::parse(&v).with_context(|| {
             format!(
-                "`{}` takes `os` or `file`, not `{v}` (from ${} or `agit config {}`)",
+                "`{}` takes `os` or `file`, not `{v}` (from ${} or `sqln config {}`)",
                 SecretKeystore::KEY,
                 SecretKeystore::ENV,
                 SecretKeystore::KEY
@@ -338,7 +338,7 @@ pub fn privacy_entropy_replace() -> bool {
 
 /// The environment variable that names the Hub, ahead of `hub.url` (see [`hub_url`]). A child
 /// started with it set sends every Hub request there.
-pub const HUB_URL_ENV: &str = "AGIT_HUB_URL";
+pub const HUB_URL_ENV: &str = "SQLN_HUB_URL";
 
 /// The config keys an environment variable overrides, and the variable.
 const ENV_OVERRIDES: [(&str, &str); 2] = [
@@ -348,8 +348,8 @@ const ENV_OVERRIDES: [(&str, &str); 2] = [
 
 /// Read one global config key.
 ///
-/// Order: **the environment variable** (`hub.url` ← `AGIT_HUB_URL`, `secrets.keystore` ←
-/// `AGIT_SECRETS_KEYSTORE`) > the config file > None (the caller supplies the default).
+/// Order: **the environment variable** (`hub.url` ← `SQLN_HUB_URL`, `secrets.keystore` ←
+/// `SQLN_SECRETS_KEYSTORE`) > the config file > None (the caller supplies the default).
 pub fn get_global(key: &str) -> Result<Option<String>> {
     if let Some((_, value)) = global_env_override(key) {
         return Ok(Some(value));
@@ -425,7 +425,7 @@ pub fn auto_push_default() -> Result<bool> {
         None | Some("false") => Ok(false),
         Some("true") => Ok(true),
         Some(_) => anyhow::bail!(
-            "invalid user push.auto preference; set it to true or false with agit config"
+            "invalid user push.auto preference; set it to true or false with sqln config"
         ),
     }
 }
@@ -444,8 +444,8 @@ pub fn list_global() -> Result<std::collections::BTreeMap<String, String>> {
 
 /// The root of the current code repo.
 ///
-/// Returns None instead of erroring: many commands work outside a repo (`agit log`,
-/// `agit clone owner/x`). A command that needs a repo decides for itself.
+/// Returns None instead of erroring: many commands work outside a repo (`sqln log`,
+/// `sqln clone owner/x`). A command that needs a repo decides for itself.
 pub fn repo_root() -> Option<PathBuf> {
     let out = crate::infra::git_runtime::command()
         .args(["rev-parse", "--show-toplevel"])
@@ -479,19 +479,19 @@ pub fn repo_origin() -> Option<String> {
 
 /// The hub address.
 ///
-/// `$AGIT_HUB_URL` → the default public hub.
+/// `$SQLN_HUB_URL` → the default public hub.
 ///
 /// A loopback default looks safer — "sending session transcripts to the public internet with no
 /// environment variable configured is unacceptable" — but that worry rests on a false premise:
 /// nothing is sent out after installing. `import` and `commit` are purely local actions; only an
-/// explicit `agit push` uploads, and push requires a sign-in and requires naming an agent. What
+/// explicit `sqln push` uploads, and push requires a sign-in and requires naming an agent. What
 /// carries a transcript out the door is that one explicit command, not this constant.
 ///
-/// The cost is that a self-hosted instance must set `AGIT_HUB_URL` explicitly — but those people
+/// The cost is that a self-hosted instance must set `SQLN_HUB_URL` explicitly — but those people
 /// have to set it anyway, and requiring every ordinary user to export an environment variable
 /// before anything works puts the cost on the wrong people.
 pub fn hub_url() -> String {
-    hub_url_at(agit_home().ok().as_deref())
+    hub_url_at(sqln_home().ok().as_deref())
 }
 
 /// Resolve routing for a known store without changing the process working directory.
@@ -507,10 +507,10 @@ pub(crate) fn hub_url_at(home: Option<&std::path::Path>) -> String {
     DEFAULT_HUB_URL.to_string()
 }
 
-/// The Hub the config file names (what `agit login --hub` records), ignoring `AGIT_HUB_URL`.
+/// The Hub the config file names (what `sqln login --hub` records), ignoring `SQLN_HUB_URL`.
 #[cfg(feature = "cli")]
 pub(crate) fn configured_hub_url() -> String {
-    agit_home()
+    sqln_home()
         .ok()
         .and_then(|home| {
             get_global_file_at(&home.join("config.json"), "hub.url")
@@ -520,7 +520,7 @@ pub(crate) fn configured_hub_url() -> String {
         .unwrap_or_else(|| DEFAULT_HUB_URL.to_string())
 }
 
-/// The non-empty, normalized `AGIT_HUB_URL` override, when one is active.
+/// The non-empty, normalized `SQLN_HUB_URL` override, when one is active.
 ///
 /// Configuration UIs need the source as well as the effective value: a stored value hidden by
 /// the environment must not look as though editing the file will change the running process.
@@ -541,17 +541,17 @@ fn get_global_file_at(path: &std::path::Path, key: &str) -> Result<Option<String
 
 /// Built-in hub address.
 ///
-/// Release builds use the public AgentGit endpoint. Deployment and acceptance-test builds can
+/// Release builds use the public Sqlana endpoint. Deployment and acceptance-test builds can
 /// pin a different immutable default without relying on the caller's shell environment:
 ///
 /// ```text
-/// AGIT_DEFAULT_HUB_URL=https://staging.agent-git.com cargo build --release
+/// SQLN_DEFAULT_HUB_URL=https://staging.sqlana.com cargo build --release
 /// ```
 ///
-/// Runtime `AGIT_HUB_URL` and `hub.url` still take precedence over this value.
-pub const DEFAULT_HUB_URL: &str = match option_env!("AGIT_DEFAULT_HUB_URL") {
+/// Runtime `SQLN_HUB_URL` and `hub.url` still take precedence over this value.
+pub const DEFAULT_HUB_URL: &str = match option_env!("SQLN_DEFAULT_HUB_URL") {
     Some(url) => url,
-    None => "https://agent-git.com",
+    None => "https://sqlana.com",
 };
 
 /// CLI release channel embedded by the build pipeline.
@@ -559,14 +559,14 @@ pub const DEFAULT_HUB_URL: &str = match option_env!("AGIT_DEFAULT_HUB_URL") {
 /// GitHub release builds intentionally use the default (`prod`). GitLab's internal builds set
 /// this to `dev` or `staging`; those binaries must never replace themselves with the public npm
 /// release because doing so would silently change both the tested commit and its built-in hub.
-pub const RELEASE_CHANNEL: &str = match option_env!("AGIT_RELEASE_CHANNEL") {
+pub const RELEASE_CHANNEL: &str = match option_env!("SQLN_RELEASE_CHANNEL") {
     Some(channel) => channel,
     None => "prod",
 };
 
 /// User-visible build version. Internal CI includes the channel and source commit here, while a
 /// normal source or GitHub release build keeps Cargo's package version.
-pub const BUILD_VERSION: &str = match option_env!("AGIT_BUILD_VERSION") {
+pub const BUILD_VERSION: &str = match option_env!("SQLN_BUILD_VERSION") {
     Some(version) => version,
     None => env!("CARGO_PKG_VERSION"),
 };
@@ -577,7 +577,7 @@ pub fn is_production_release() -> bool {
 
 /// Legacy server acceptance compatibility; local privacy never requires this flag.
 pub fn allow_secrets() -> bool {
-    std::env::var("AGIT_ALLOW_SECRETS")
+    std::env::var("SQLN_ALLOW_SECRETS")
         .map(|v| {
             let v = v.trim().to_ascii_lowercase();
             v == "1" || v == "true" || v == "yes"
@@ -586,7 +586,7 @@ pub fn allow_secrets() -> bool {
 }
 
 /// The lock to take before a test changes a process-level environment variable such as
-/// `AGIT_HOME`.
+/// `SQLN_HOME`.
 ///
 /// Environment variables are shared by the whole test process, and cargo runs tests in parallel
 /// by default: two tests that each `set_var` and each restore it interleave, and one reads the
@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn state_creation_respects_umask_and_existing_permissions() {
         use std::os::unix::fs::PermissionsExt;
-        const CHILD: &str = "AGIT_TEST_STATE_CREATION_CHILD";
+        const CHILD: &str = "SQLN_TEST_STATE_CREATION_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args([
@@ -674,15 +674,15 @@ mod tests {
 
     /// A pure-function form, so no process-global environment variable is touched (parallel
     /// tests overwrite each other).
-    fn resolve_home(agit_home: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
-        if let Some(h) = agit_home.map(str::trim).filter(|h| !h.is_empty()) {
+    fn resolve_home(sqln_home: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
+        if let Some(h) = sqln_home.map(str::trim).filter(|h| !h.is_empty()) {
             return Some(PathBuf::from(h));
         }
-        home.map(|h| PathBuf::from(h).join(".agit"))
+        home.map(|h| PathBuf::from(h).join(".sqln"))
     }
 
     #[test]
-    fn blank_agit_home_falls_back_never_relative() {
+    fn blank_sqln_home_falls_back_never_relative() {
         assert_eq!(
             resolve_home(Some("/x/store"), Some("/home/dev")),
             Some("/x/store".into())
@@ -690,8 +690,8 @@ mod tests {
         for blank in ["", "   ", "\t"] {
             assert_eq!(
                 resolve_home(Some(blank), Some("/home/dev")),
-                Some("/home/dev/.agit".into()),
-                "a blank value must fall back and must not become the relative path .agit"
+                Some("/home/dev/.sqln".into()),
+                "a blank value must fall back and must not become the relative path .sqln"
             );
         }
     }
@@ -761,7 +761,7 @@ mod tests {
     #[test]
     fn hub_host_key_is_a_filename_and_ignores_the_scheme() {
         assert_eq!(
-            hub_host_key("https://agent-git.com").unwrap(),
+            hub_host_key("https://sqlana.com").unwrap(),
             hub_host_key("HTTP://AGENT-GIT.COM/").unwrap()
         );
         assert_ne!(

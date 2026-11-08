@@ -1,9 +1,9 @@
 ---
-name: agit-pr
+name: sqln-pr
 description: Create, inspect, fetch, and merge pull requests between Agent repos.
 ---
 
-# agit pr
+# sqln pr
 
 ## Subcommands
 
@@ -18,11 +18,11 @@ description: Create, inspect, fetch, and merge pull requests between Agent repos
 ## Synopsis
 
 ```bash
-agit pr create <owner/repo> -b <your-branch> -m "description"
-agit pr list <owner/repo>
-agit pr show <id>
-agit pr fetch <id>
-agit pr merge <id> [--adopt <new-branch>]
+sqln pr create <owner/repo> -b <your-branch> -m "description"
+sqln pr list <owner/repo>
+sqln pr show <id>
+sqln pr fetch <id>
+sqln pr merge <id> [--adopt <new-branch>]
 ```
 
 All `pr` commands support common `-y/--yes`, `-q/--quiet`, `-C/--directory`, and `--no-color` options. Global `--json` emits the unified CLI JSON envelope.
@@ -30,11 +30,11 @@ All `pr` commands support common `-y/--yes`, `-q/--quiet`, `-C/--directory`, and
 ## Example
 
 ```bash
-agit push szh/p1 -b feature-a
-agit pr create alice/p1 -b feature-a -m "Implementation and tests"
-agit pr fetch 42
-agit diff pr/42
-agit pr merge 42
+sqln push szh/p1 -b feature-a
+sqln pr create alice/p1 -b feature-a -m "Implementation and tests"
+sqln pr fetch 42
+sqln diff pr/42
+sqln pr merge 42
 ```
 
-`pr merge` is a remote approval/landing action. Use `agit merge` when turns must be selected by intent.
+`pr merge` is a remote approval/landing action. Use `sqln merge` when turns must be selected by intent.

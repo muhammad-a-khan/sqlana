@@ -458,7 +458,7 @@ mod tests {
     use sha2::{Digest, Sha256};
     use std::path::PathBuf;
 
-    const SESSION: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const SESSION: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     struct Fixture {
         _directory: tempfile::TempDir,
@@ -892,7 +892,7 @@ mod tests {
                 }
                 _ => {
                     let mut request_binding = fixture.binding.clone();
-                    request_binding.role.logical_session = format!("agit-{}", "b".repeat(40));
+                    request_binding.role.logical_session = format!("sqln-{}", "b".repeat(40));
                     let mut request = fixture.request();
                     request.binding = &request_binding;
                     assert!(
@@ -1074,7 +1074,7 @@ mod tests {
                     fixture.binding.source.head = fixture.binding.role.origin_head.clone();
                     "source~1".into()
                 }
-                _ => format!("agit-{}", fixture.binding.source.head),
+                _ => format!("sqln-{}", fixture.binding.source.head),
             };
             fixture.binding.source.reference = format!("alice/photo@{selector}");
             fixture.binding.source.branch = Some(if selection == "historical" {

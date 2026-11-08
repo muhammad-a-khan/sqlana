@@ -1,4 +1,4 @@
-//! The repos screen (bare `agit new`): pick an agent, then name the new session.
+//! The repos screen (bare `sqln new`): pick an agent, then name the new session.
 //!
 //! # Why the alt screen is left as soon as a repo is picked
 //!
@@ -9,7 +9,7 @@
 //!
 //! # "how many sessions" counts session lines
 //!
-//! The `main` that `agit init` creates is a **file line** and never claims a session
+//! The `main` that `sqln init` creates is a **file line** and never claims a session
 //! (`03_branch_model.md` §1). Taking the branch total as the session count makes a repo that was
 //! just initialized, with no session at all, show `1 session` — that trades "cannot be counted"
 //! for "counted wrong", and the second is harder to spot.
@@ -36,7 +36,7 @@ use std::time::Duration;
 /// `--from` is the default. Let the two literals move apart and what should be blocked is not —
 /// a failure that shows no error, only one missing gate.
 ///
-/// This constant is **not** "the inheritance point is hardwired to main": `agit new --from v0.3`
+/// This constant is **not** "the inheritance point is hardwired to main": `sqln new --from v0.3`
 /// goes through this screen too, and then the whole screen reckons in `v0.3` (see
 /// [`Input::from`]).
 use crate::commands::new::DEFAULT_FROM;
@@ -134,7 +134,7 @@ pub fn assemble(input: &Input) -> Vec<Row> {
             from_ref: input.from.clone(),
             from_line: s.from_line,
             branches: s.branches.clone(),
-            // The test is shared with `agit push` (`push::is_read_only`): both halves must hold.
+            // The test is shared with `sqln push` (`push::is_read_only`): both halves must hold.
             // When not signed in the first half cannot be decided — then **do not mark it**; better
             // to say one thing less than to tell you your own repo cannot be pushed to. The status
             // bar's "not signed in" already says it.
@@ -180,11 +180,11 @@ pub fn choose(r: &Row) -> Result<Outcome, String> {
         Some(BranchLine::Session) => Err(format!(
             "`{from}` in {slug} is a session line. `new` carries memory only — inheriting from a \
              session line would be a fork, which carries the conversation too.\n\n\
-             if that is what you want: agit fork {slug}@{from} -b <name> --resume"
+             if that is what you want: sqln fork {slug}@{from} -b <name> --resume"
         )),
         // An unreadable declaration means two different things; they must not be conflated.
         //
-        // The default `main`: a repo made by `agit init` always has a file line, so failing to
+        // The default `main`: a repo made by `sqln init` always has a file line, so failing to
         // read one means this checkout is broken — blocking is right.
         //
         // A `--from` the user wrote: its syntax is wider than this screen knows (`~n`, `#turn`,
@@ -194,8 +194,8 @@ pub fn choose(r: &Row) -> Result<Outcome, String> {
         // have run, so let it through and leave it to the layer that can tell.
         None if from == DEFAULT_FROM => Err(format!(
             "{slug} has no `{from}` file line, so there is nothing for a new session to inherit.\n\n\
-             a repo made by `agit init` always has one — re-fetch this checkout, or start over \
-             with `agit init`."
+             a repo made by `sqln init` always has one — re-fetch this checkout, or start over \
+             with `sqln init`."
         )),
         None => Ok(Outcome::Pick(slug)),
     }
@@ -232,7 +232,7 @@ pub(super) fn collect_local(from: &str) -> Vec<Row> {
 /// The two refs a name can land on: the local one, and one that exists only on the remote.
 ///
 /// Asking only `refs/heads/` mirrors the failure where a branch that was never pushed cannot be
-/// counted — after `agit fetch`, a branch a collaborator just pushed makes it into the list yet
+/// counted — after `sqln fetch`, a branch a collaborator just pushed makes it into the list yet
 /// contributes 0 to the session count. Both go into the same batch, so the process count does not
 /// change ([`crate::domain::meta::lines_at_refs`] already tolerates objects it cannot read).
 fn both_places(name: &str) -> [String; 2] {
@@ -339,11 +339,11 @@ enum HubStatus {
 impl HubStatus {
     fn label(self) -> &'static str {
         match self {
-            Self::SignedOut => "Hub: sign in with agit login",
+            Self::SignedOut => "Hub: sign in with sqln login",
             Self::Loading => "Hub: loading repositories",
             Self::Ready => "Hub: repositories loaded",
             Self::Unavailable => "Hub: unavailable · r retry",
-            Self::SignInRequired => "Hub: sign in with agit login · r retry",
+            Self::SignInRequired => "Hub: sign in with sqln login · r retry",
         }
     }
 
@@ -351,13 +351,13 @@ impl HubStatus {
         match self {
             Self::Loading => "Looking for your Hub repositories…\nYou can cancel with q.",
             Self::Unavailable => {
-                "No local repositories.\nHub repositories could not be loaded.\nPress r to retry, or q to cancel.\nCreate a local repo: agit init <name>"
+                "No local repositories.\nHub repositories could not be loaded.\nPress r to retry, or q to cancel.\nCreate a local repo: sqln init <name>"
             }
             Self::SignInRequired | Self::SignedOut => {
-                "No local repositories.\nSign in to find your Hub repos: agit login\nCreate a repo: agit init <name>\nPress q to return to the shell."
+                "No local repositories.\nSign in to find your Hub repos: sqln login\nCreate a repo: sqln init <name>\nPress q to return to the shell."
             }
             Self::Ready => {
-                "No repositories found.\nCreate one: agit init <name>\nOr clone one: agit clone <owner>/<repo>\nPress q to return to the shell."
+                "No repositories found.\nCreate one: sqln init <name>\nOr clone one: sqln clone <owner>/<repo>\nPress q to return to the shell."
             }
         }
     }
@@ -396,7 +396,7 @@ impl HubDiscovery {
         // Only one request may be outstanding. Dropping the picker drops its receiver, so a
         // late response cannot update another screen or keep cancellation waiting on the Hub.
         let spawned = std::thread::Builder::new()
-            .name("agit-repo-picker".into())
+            .name("sqln-repo-picker".into())
             .spawn(move || {
                 let result = crate::hub::Client::from_env_without_refresh(Duration::from_secs(4))
                     .agents_owned_by(&me)
@@ -527,7 +527,7 @@ fn pick_telemetry_inner(from: &str) -> crate::Result<Option<Picked>> {
 
 /// Ask for the branch name on the normal screen.
 ///
-/// **There is no "press enter for the default".** `agit init` already set this rule: the
+/// **There is no "press enter for the default".** `sqln init` already set this rule: the
 /// directory name is only a suggestion, and only typing it yourself counts. The name is this
 /// session's identity in version control, and it is worth one keystroke.
 fn name_it(slug: &str, row: Option<&Row>) -> Option<String> {
@@ -555,7 +555,7 @@ fn name_it(slug: &str, row: Option<&Row>) -> Option<String> {
         }
         if r.read_only {
             println!(
-                "  {}  {} is a read-only checkout — publishing needs `agit push --mine`",
+                "  {}  {} is a read-only checkout — publishing needs `sqln push --mine`",
                 crate::ui::dim("note    "),
                 r.slug()
             );
@@ -757,7 +757,7 @@ fn draw(
         f,
         panes.status,
         &widgets::Status {
-            title: "agit new".into(),
+            title: "sqln new".into(),
             identity: crate::infra::credentials::current_user()
                 .map(|u| format!("{u} @ {}", crate::infra::config::hub_url())),
             rc_online: None,
@@ -873,7 +873,7 @@ fn detail_text(r: Option<&Row>, shared: Option<&Shared>, notice: Option<&str>) -
             "source    Hub (not cloned)\nfrom      {} (verified after clone)\n",
             r.from_ref
         ));
-        out.push_str("\nAfter you select this repo and name the session, agit clones it locally and validates the inheritance point.\n\nNo repository or branch is created on the Hub.");
+        out.push_str("\nAfter you select this repo and name the session, sqln clones it locally and validates the inheritance point.\n\nNo repository or branch is created on the Hub.");
         return out;
     }
     out.push_str(&format!(
@@ -896,7 +896,7 @@ fn detail_text(r: Option<&Row>, shared: Option<&Shared>, notice: Option<&str>) -
     if r.read_only {
         out.push_str(
             "\nread-only checkout: starting a session here works, but publishing it needs your \
-             own copy (`agit push --mine`).",
+             own copy (`sqln push --mine`).",
         );
     }
     out.push_str("\nthe new session inherits the shared files above, and no conversation.");
@@ -1027,7 +1027,7 @@ mod tests {
 
     /// The session count counts session lines only.
     ///
-    /// A repo fresh out of `agit init`, holding nothing but the file line `main`, must show
+    /// A repo fresh out of `sqln init`, holding nothing but the file line `main`, must show
     /// **0**. Taking the branch total as the session count makes it show 1 — that trades
     /// "cannot be counted" for "counted wrong", and the second is harder to spot.
     #[test]
@@ -1072,7 +1072,7 @@ mod tests {
     ///
     /// The second half cannot be dropped: a promoted copy sits under someone else's namespace
     /// with its `upstream` pointing at the original, and it **can** be pushed to. The test is
-    /// shared with `agit push`.
+    /// shared with `sqln push`.
     #[test]
     fn a_read_only_checkout_is_marked_and_a_promoted_one_is_not() {
         let foreign = scan("alice", "infra", &[]);
@@ -1111,7 +1111,7 @@ mod tests {
             "the message must name the test: {err}"
         );
         assert!(
-            err.contains("agit fork nana/payments@main"),
+            err.contains("sqln fork nana/payments@main"),
             "the message must give the command form: {err}"
         );
         assert!(
@@ -1122,7 +1122,7 @@ mod tests {
 
     /// `--from` is carried all the way to the screen and never hardwired to `main`.
     ///
-    /// `agit new --from v0.3` leaves the key argument empty just the same, so the interface
+    /// `sqln new --from v0.3` leaves the key argument empty just the same, so the interface
     /// still opens; if the whole screen reckoned in `main`, it would say it inherits from `main`
     /// while what downstream inherits is `v0.3` — the opposite of "explicit is better than
     /// implicit".
@@ -1135,7 +1135,7 @@ mod tests {
         assert_eq!(rows[0].from_ref, "v0.3");
         let err = choose(&rows[0]).unwrap_err();
         assert!(err.contains("`v0.3` in nana/payments"), "{err}");
-        assert!(err.contains("agit fork nana/payments@v0.3"), "{err}");
+        assert!(err.contains("sqln fork nana/payments@v0.3"), "{err}");
     }
 
     /// With an unreadable declaration, the default `main` is blocked and a `--from` the user wrote
@@ -1159,7 +1159,7 @@ mod tests {
     /// A branch that exists only on the remote still counts.
     ///
     /// Asking only `refs/heads/` mirrors the failure where a branch that was never pushed cannot be
-    /// counted — after `agit fetch`, a branch a collaborator just pushed makes it into the list yet
+    /// counted — after `sqln fetch`, a branch a collaborator just pushed makes it into the list yet
     /// contributes 0 to the session count.
     #[test]
     fn a_branch_that_exists_only_on_the_remote_still_counts() {
@@ -1273,7 +1273,7 @@ mod tests {
                 .join("\n")
         };
         assert!(
-            text.contains("agit new"),
+            text.contains("sqln new"),
             "the status bar must name the screen: {text}"
         );
         assert!(text.contains("alice/infra"), "{text}");

@@ -63,14 +63,14 @@ pub(super) enum Holder {
     /// running, or the lock is newer than the check.
     Running,
     /// Whether anything still writes the index can't be shown: no runner is recorded for the
-    /// journal, the processes of this user can't all be read, or this platform is not one agit
+    /// journal, the processes of this user can't all be read, or this platform is not one sqln
     /// reads them on. Only a person removes such a lock.
     Unknown,
 }
 
 /// Who may hold `lock`, the index lock of the checkout at `worktree` whose private Git directory
 /// is `git_dir`, given the runner recorded for its transaction's journal. Only reads: removing the
-/// lock is the caller's, which holds the checkout's transaction lock so that no agit transaction
+/// lock is the caller's, which holds the checkout's transaction lock so that no sqln transaction
 /// starts there meanwhile.
 pub(super) fn holder(
     lock: &Path,
@@ -223,7 +223,7 @@ fn reach(places: &Places, reading: &Reading) -> Reach {
     let inside = cwd.is_some_and(|cwd| places.in_checkout(cwd))
         || reading.open.as_ref().is_ok_and(|open| {
             open.iter()
-                .any(|path| places.in_git_dir(path) && !agit_own(path))
+                .any(|path| places.in_git_dir(path) && !sqln_own(path))
         })
         || reading.arguments.as_ref().is_ok_and(|arguments| {
             arguments
@@ -244,14 +244,14 @@ fn reach(places: &Places, reading: &Reading) -> Reach {
     }
 }
 
-/// Whether `path` is one of agit's own checkout files (`agit-checkout-*`), which no Git opens. A
+/// Whether `path` is one of sqln's own checkout files (`sqln-checkout-*`), which no Git opens. A
 /// process has one open while recovery holds the checkout's transaction lock only as a child
 /// forked meanwhile, which keeps that descriptor until it starts its own program.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn agit_own(path: &Path) -> bool {
+fn sqln_own(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| name.starts_with("agit-checkout-"))
+        .is_some_and(|name| name.starts_with("sqln-checkout-"))
 }
 
 /// The paths `argument` may name: itself, and the value of an `--option=value` argument.
@@ -461,7 +461,7 @@ fn note_inside(pid: i32, me: i32, places: &Places, reading: &Reading) {
         "inside by cwd"
     } else if reading.open.as_ref().is_ok_and(|open| {
         open.iter()
-            .any(|path| places.in_git_dir(path) && !agit_own(path))
+            .any(|path| places.in_git_dir(path) && !sqln_own(path))
     }) {
         "inside by an open file"
     } else {
@@ -744,7 +744,7 @@ fn process_arguments(pid: i32) -> Option<(Vec<std::ffi::OsString>, Vec<std::ffi:
     parsed
 }
 
-/// On a platform agit doesn't read processes on, nothing can be shown.
+/// On a platform sqln doesn't read processes on, nothing can be shown.
 #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
 struct Places;
 
@@ -767,12 +767,12 @@ mod tests {
     /// One process's reading decides alone whether it may write the index. A part that shows the
     /// process ended while it was read means it works nowhere, even after another part placed it
     /// in the checkout; a part a live process of this user refuses leaves it unknown; and an
-    /// `--option=value` argument relative to its working directory names that place; and agit's
+    /// `--option=value` argument relative to its working directory names that place; and sqln's
     /// own checkout file open in the Git directory doesn't. An implementation that counted a
     /// process ending mid-scan as unreadable would never clear a lock on a busy machine; one that
     /// skipped a refusing live process would take a lock that process may hold; one that read
     /// arguments only as absolute paths would miss a Git started next to the checkout; one that
-    /// counted agit's own transaction lock would find recovery's lock in any child forked while
+    /// counted sqln's own transaction lock would find recovery's lock in any child forked while
     /// recovery holds it, and keep the index lock for no Git.
     #[test]
     fn one_process_reading_decides_whether_it_may_write_the_index() {
@@ -810,7 +810,7 @@ mod tests {
         assert_eq!(reach(&places, &beside), Reach::Inside);
         let forked = Reading {
             open: Ok(vec![
-                "/store/checkout/.git/agit-checkout-transaction.lock".into(),
+                "/store/checkout/.git/sqln-checkout-transaction.lock".into(),
             ]),
             ..elsewhere()
         };

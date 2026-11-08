@@ -36,21 +36,21 @@ struct VerifiedInstall {
 impl VerifiedInstall {
     fn current(destination: &Destination) -> Self {
         Self {
-            campaign: std::env::var("AGIT_CAMPAIGN_URL")
+            campaign: std::env::var("SQLN_CAMPAIGN_URL")
                 .ok()
                 .and_then(|raw| super::campaign::Campaign::from_url(&raw)),
             verified_at: chrono::Utc::now(),
             route: destination.route.clone(),
-            acquisition_id: std::env::var("AGIT_ACQUISITION_ID")
+            acquisition_id: std::env::var("SQLN_ACQUISITION_ID")
                 .ok()
                 .and_then(|id| uuid::Uuid::parse_str(&id).ok())
                 .filter(|id| id.get_version_num() == 4),
-            channel: std::env::var("AGIT_INSTALL_CHANNEL")
+            channel: std::env::var("SQLN_INSTALL_CHANNEL")
                 .ok()
                 .filter(|channel| {
                     matches!(
                         channel.as_str(),
-                        "npm_global" | "create_agit" | "source" | "archive"
+                        "npm_global" | "create_sqln" | "source" | "archive"
                     )
                 })
                 .unwrap_or_else(|| "unknown".into()),

@@ -1,4 +1,4 @@
-//! `agit revert` — drop: remove the given events from the target branch's VIEW.
+//! `sqln revert` — drop: remove the given events from the target branch's VIEW.
 //!
 //! It lands a view commit and the agent stops seeing that content — a bad conclusion, sensitive
 //! content that slipped in, a detour that went nowhere all go through here. **The evidence stays
@@ -53,7 +53,7 @@ fn target_from_refs(refs_: &[refs::RefSpec], into: Option<&str>) -> Option<(Stri
 pub fn run(args: Args) -> CmdResult {
     if args.refs_.is_empty() {
         ui::error("no ref to drop was given.");
-        ui::hint("e.g.: agit revert @#12.4  or  agit revert @#7");
+        ui::hint("e.g.: sqln revert @#12.4  or  sqln revert @#7");
         return Ok(ExitCode::Usage);
     }
     if args
@@ -194,7 +194,7 @@ pub fn run(args: Args) -> CmdResult {
     };
     if snap.is_file_line() {
         ui::error(&format!("`{target}` is the file line — it has no VIEW."));
-        ui::hint("file-line changes go through `agit commit -m`");
+        ui::hint("file-line changes go through `sqln commit -m`");
         return Ok(ExitCode::Precondition);
     }
 
@@ -298,7 +298,7 @@ pub fn run(args: Args) -> CmdResult {
         ui::error(
             "these events aren’t in the target branch’s VIEW (they may live only in the log — the agent never saw them).",
         );
-        ui::hint("`agit view @ --json` shows the VIEW’s composition");
+        ui::hint("`sqln view @ --json` shows the VIEW’s composition");
         return Ok(ExitCode::Precondition);
     }
 
@@ -310,7 +310,7 @@ pub fn run(args: Args) -> CmdResult {
     let tree =
         super::plumbing::session_snapshot_tree(&repo, &head, &new_log, &new_view, &snap_text)?;
     let msg = format!(
-        "agit: revert {}\n\n{}",
+        "sqln: revert {}\n\n{}",
         what,
         args.message.clone().unwrap_or_default()
     );
@@ -541,7 +541,7 @@ mod tests {
     ///
     /// v0 does not reserve those two names, so the coexistence is legal. Once a same-named entry
     /// takes over the logical read, [`reverted_snapshot`] gets ordinary text while it needs
-    /// `storage::event_id` for every line of the VIEW — `agit revert` then errors out on a
+    /// `storage::event_id` for every line of the VIEW — `sqln revert` then errors out on a
     /// perfectly healthy history. The second half pins that consequence itself.
     #[test]
     fn optional_materialization_never_takes_a_same_named_user_file() {

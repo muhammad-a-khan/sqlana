@@ -46,7 +46,7 @@ pub(super) struct Descriptor {
 
 /// Prefer a live daemon and retain the selected namespace across total disconnection.
 pub(super) fn discover_descriptor(preferred: Option<&Path>) -> crate::Result<PathBuf> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     let candidates = ["rc", "desktop-rc"].map(|name| home.join(name).join("claude-native.json"));
     Ok(select_descriptor(&candidates, preferred).unwrap_or(descriptor_path()?))
 }
@@ -340,7 +340,7 @@ pub struct Endpoint {
 impl Endpoint {
     pub fn start() -> crate::Result<Self> {
         let directory = tempfile::Builder::new()
-            .prefix("agit-claude-")
+            .prefix("sqln-claude-")
             .tempdir_in("/tmp")?;
         std::fs::set_permissions(directory.path(), std::fs::Permissions::from_mode(0o700))?;
         let descriptor = Descriptor {
@@ -1385,7 +1385,7 @@ pub(crate) mod fixture {
 
     /// Register this process as a terminal Claude Code session in `root`, start the daemon's
     /// endpoint and take one module report from it, between turns and with no mode reported, as
-    /// the plugin leaves it. Runs inside a Tokio runtime, in a process whose `AGIT_HOME` and
+    /// the plugin leaves it. Runs inside a Tokio runtime, in a process whose `SQLN_HOME` and
     /// `CLAUDE_CONFIG_DIR` lie under `root`.
     pub(crate) fn registered(root: &Path) -> Registered {
         let cwd = root.canonicalize().unwrap();
@@ -1443,10 +1443,10 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
             std::env::set_var("CLAUDE_CONFIG_DIR", root.path());
         }
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -1482,7 +1482,7 @@ mod tests {
                         descriptor: descriptor_path().unwrap(),
                     };
                     super::super::publish(&directory().unwrap(), &registration).unwrap();
-                    let lineage = crate::rc::lineage::AgitSession::new(
+                    let lineage = crate::rc::lineage::SqlnSession::new(
                         "fixture/native",
                         "00000000-0000-0000-0000-000000000001",
                         "work",
@@ -1558,7 +1558,7 @@ mod tests {
                         crate::rc::harness::LaunchSpec {
                             cwd,
                             resume_from: Some(session.clone()),
-                            agit_session: None,
+                            sqln_session: None,
                             effort: None,
                             model: None,
                             dangerous: false,
@@ -1611,7 +1611,7 @@ mod tests {
         use crate::protocol::{ApprovalDecision, ApprovalResponse, ApprovalScope};
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
             std::env::set_var("CLAUDE_CONFIG_DIR", root.path());
         }
         // The daemon's handlers run on blocking threads, so the home comes from the process
@@ -1797,7 +1797,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
             std::env::set_var("CLAUDE_CONFIG_DIR", root.path());
         }
         tokio::runtime::Builder::new_current_thread()
@@ -2029,7 +2029,7 @@ mod tests {
         assert_eq!(
             approval_decision(&approval, &response).unwrap(),
             json!({"behavior":"deny","message":
-                "The person reviewing this in AgentGit denied this tool call. Their reason: Ask about the selected project"})
+                "The person reviewing this in Sqlana denied this tool call. Their reason: Ask about the selected project"})
         );
     }
 
@@ -2053,14 +2053,14 @@ mod tests {
         assert_eq!(
             approval_decision(&approval, &response).unwrap(),
             json!({"behavior":"deny","message":
-                "The person reviewing this in AgentGit denied this tool call. Their reason: push to a new branch instead"})
+                "The person reviewing this in Sqlana denied this tool call. Their reason: push to a new branch instead"})
         );
         for blank in [None, Some(" ".to_string())] {
             response.message = blank;
             assert_eq!(
                 approval_decision(&approval, &response).unwrap(),
                 json!({"behavior":"deny","message":
-                    "The person reviewing this in AgentGit denied this tool call."})
+                    "The person reviewing this in Sqlana denied this tool call."})
             );
         }
         response.message = Some("x".repeat(crate::rc::native_inbox::MAX_MESSAGE));

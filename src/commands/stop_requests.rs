@@ -105,7 +105,7 @@ impl Pending {
     }
 }
 
-const PUBLICATION_ENV: &str = "AGIT_STOP_PUBLICATION";
+const PUBLICATION_ENV: &str = "SQLN_STOP_PUBLICATION";
 
 /// The child repeats the request's restrictions before its ordinary publication gates run.
 pub(crate) fn verify_publication(target: Option<&str>, tip: Option<&str>) -> crate::Result<()> {
@@ -176,13 +176,13 @@ pub(crate) fn verify_publication(target: Option<&str>, tip: Option<&str>) -> cra
 
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "automatic saving is queued but its worker could not start; `agit status` shows its recovery command"
+    "automatic saving is queued but its worker could not start; `sqln status` shows its recovery command"
 )]
 pub(crate) struct WorkerUnavailable;
 
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "automatic saving could not queue this Stop; its work is not confirmed saved; run `agit save` to save it explicitly"
+    "automatic saving could not queue this Stop; its work is not confirmed saved; run `sqln save` to save it explicitly"
 )]
 pub(crate) struct AdmissionFailed;
 
@@ -208,7 +208,7 @@ pub(crate) fn enqueue(store: &Store, selected: &Link) -> crate::Result<bool> {
     ensure!(
         !super::branch::is_sealed(&repo, &branch),
         super::settle_failures::NotSaved(format!(
-            "`{branch}` is sealed — read-only. Fork it to keep working: `agit fork {branch} -b <new> --resume`"
+            "`{branch}` is sealed — read-only. Fork it to keep working: `sqln fork {branch} -b <new> --resume`"
         ))
     );
     super::hooks::require_stop_admission_ready()?;
@@ -374,15 +374,15 @@ fn key(queue: &journal::Journal) -> crate::Result<&str> {
 
 fn spawn(queue: &journal::Journal) -> crate::Result<()> {
     #[cfg(debug_assertions)]
-    if std::env::var("AGIT_TEST_STOP_SPAWN_FAIL").as_deref() == Ok("1") {
+    if std::env::var("SQLN_TEST_STOP_SPAWN_FAIL").as_deref() == Ok("1") {
         anyhow::bail!("synthetic Stop worker launch failure");
     }
     let mut command = crate::infra::background::command(std::env::current_exe()?);
     command
         .args(["--quiet", "hooks", "drain-stops", key(queue)?])
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_YES")
-        .env_remove("AGIT_LOCAL_AGENT_ID")
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_YES")
+        .env_remove("SQLN_LOCAL_AGENT_ID")
         .env_remove(identity::EXPECTED_AGENT_ID_ENV)
         .env_remove(super::commit::SUPERVISOR_RESULT_ENV)
         .env_remove(super::commit::SUPERVISOR_PREPARED_ENV)
@@ -455,7 +455,7 @@ impl Attempt<'_> {
     }
 
     fn pin(&self, repo: &Repo, tip: &str) -> crate::Result<()> {
-        let reference = format!("refs/agit/stop-requests/{}", self.request.id.as_str());
+        let reference = format!("refs/sqln/stop-requests/{}", self.request.id.as_str());
         repo.git(&["update-ref", &reference, tip])?;
         Ok(())
     }
@@ -480,7 +480,7 @@ impl Attempt<'_> {
         repo.git(&[
             "update-ref",
             "-d",
-            &format!("refs/agit/stop-requests/{}", self.request.id.as_str()),
+            &format!("refs/sqln/stop-requests/{}", self.request.id.as_str()),
             tip,
         ])?;
         self.owner.retire(&self.request)
@@ -590,10 +590,10 @@ impl Attempt<'_> {
                 super::auto_push::automatic_push_up_to(&mut command, &target, &tip);
                 command
                     .current_dir(repo.root())
-                    .env("AGIT_SESSION", &target)
+                    .env("SQLN_SESSION", &target)
                     .env(identity::EXPECTED_AGENT_ID_ENV, &agent_id)
                     .env(PUBLICATION_ENV, &publication)
-                    .env("AGIT_TUI", "0")
+                    .env("SQLN_TUI", "0")
                     .stdin(Stdio::null());
                 command.output()
             },
@@ -1039,8 +1039,8 @@ pub(crate) fn status(cwd: &Path, repository: Option<&str>) -> crate::Result<serd
                     "branch": pending.destination_branch(&store).ok(), "outcome": request.phase,
                     "worker_owned": active, "description": description,
                     "recovery": recoverable.then(|| match &pending.project {
-                        Some(project) => serde_json::json!({"program": "agit", "args": ["project", "recover", project.root]}),
-                        None => serde_json::json!({"program": "agit", "args": ["hooks", "recover", name]}),
+                        Some(project) => serde_json::json!({"program": "sqln", "args": ["project", "recover", project.root]}),
+                        None => serde_json::json!({"program": "sqln", "args": ["hooks", "recover", name]}),
                     }),
                 }));
             }

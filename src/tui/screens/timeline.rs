@@ -1,4 +1,4 @@
-//! The Timeline screen (bare `agit log`): turn-by-turn history, `Tab` switches to the
+//! The Timeline screen (bare `sqln log`): turn-by-turn history, `Tab` switches to the
 //! branch-level view.
 //!
 //! # Fetching does not happen here
@@ -125,7 +125,7 @@ pub fn turn_line(t: &Turn, width: u16) -> Line<'static> {
 }
 
 fn turn_head(t: &Turn) -> String {
-    // The turn ordinal is printed only on commits that settled that turn, marked as `agit log`
+    // The turn ordinal is printed only on commits that settled that turn, marked as `sqln log`
     // marks it ([`Turn::label`]); the rest stay blank. Blank is not empty: the placeholder still
     // occupies four columns, otherwise the sha column jumps left and right between numbered and
     // unnumbered rows.
@@ -288,7 +288,7 @@ fn run_telemetry_inner(repo: &Repo, slug: &str, branch: &str, head: &str) -> cra
     if turns.is_empty() {
         // Zero candidates never enter an empty shell, the same as the other screens.
         println!("no turns on {slug} @ {branch} yet.");
-        crate::ui::hint("a session gets its first turn when it settles — see `agit commit`");
+        crate::ui::hint("a session gets its first turn when it settles — see `sqln commit`");
         return Ok(crate::ExitCode::Ok);
     }
     let mut screen = Screen {
@@ -503,7 +503,7 @@ fn draw(
                  identify a turn, show activity and preserve branch divergence"
             ))
             .wrap(ratatui::widgets::Wrap { trim: false })
-            .block(widgets::pane("agit log")),
+            .block(widgets::pane("sqln log")),
             f.area(),
         );
         return;
@@ -515,7 +515,7 @@ fn draw(
         f,
         panes.status,
         &widgets::Status {
-            title: "agit log".into(),
+            title: "sqln log".into(),
             identity: Some(format!("{} @ {}", screen.slug, screen.branch)),
             rc_online: None,
             counters: widgets::Counters::default(),
@@ -729,7 +729,7 @@ mod tests {
     /// This pins that a narrow width cuts the **message** while `#n`, the sha and the kind lose
     /// not one character.
     ///
-    /// Those three locate the turn — they are what gets `agit show` to it; the message is only a
+    /// Those three locate the turn — they are what gets `sqln show` to it; the message is only a
     /// hint. A plausible wrong implementation cuts from the end of the row, which takes the time
     /// and the tags first and the message last: exactly backwards.
     #[test]
@@ -777,7 +777,7 @@ mod tests {
     fn a_cjk_row_still_fits_the_columns_it_was_given() {
         let mut t = turn(
             14,
-            "上传自己：从真实 Session 出发，对 Agent 说把你自己上传到 AgentGitHub",
+            "上传自己：从真实 Session 出发，对 Agent 说把你自己上传到 SqlanaHub",
         );
         t.tags = vec!["v0.3".into()];
         // The sweep starts where **even the fields that never yield do not fit**: from 40 columns
@@ -948,7 +948,7 @@ mod tests {
         })
         .unwrap();
         let rows = rows_of(term.backend());
-        assert!(rows[0].contains("agit log"), "{:?}", rows[0]);
+        assert!(rows[0].contains("sqln log"), "{:?}", rows[0]);
         assert!(
             rows[0].contains("nana/payments @ refund-fix"),
             "{:?}",

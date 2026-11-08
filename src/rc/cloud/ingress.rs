@@ -7,7 +7,7 @@ use super::{
     store,
 };
 use crate::protocol::{Frame, RequestId, RpcError};
-use agit_peer::access::{Policy, Principal};
+use sqln_peer::access::{Policy, Principal};
 use anyhow::Context;
 use std::{
     collections::HashMap,
@@ -125,7 +125,7 @@ impl Registry {
 
     pub fn admitted(
         &self,
-        grant: agit_peer::cloud::ConnectionGrant,
+        grant: sqln_peer::cloud::ConnectionGrant,
     ) -> impl std::future::Future<Output = anyhow::Result<Client>> + Send + use<> {
         let mut client = self.client(grant.caller.clone(), grant.expires_at_ms);
         let (state, owners, reload) = (self.state.clone(), self.owners.clone(), self.reload);
@@ -257,7 +257,7 @@ impl Lease {
 #[derive(Clone)]
 pub struct Client {
     pub principal: Principal,
-    grant: Option<agit_peer::cloud::ConnectionGrant>,
+    grant: Option<sqln_peer::cloud::ConnectionGrant>,
     controller: Option<delegation::Controller>,
     lease: Lease,
     state: Arc<RwLock<State>>,
@@ -282,7 +282,7 @@ impl Drop for Client {
 }
 
 struct ExecutionAuthority {
-    grant: Option<agit_peer::cloud::ConnectionGrant>,
+    grant: Option<sqln_peer::cloud::ConnectionGrant>,
     controller: Option<delegation::Controller>,
     lease: Lease,
     principal: Principal,
@@ -316,7 +316,7 @@ impl crate::rc::authority::Authority for ExecutionAuthority {
                     && grant.source.owner == grant.target.owner
             })
     }
-    fn owned_machine_grant(&self) -> Option<agit_peer::cloud::ConnectionGrant> {
+    fn owned_machine_grant(&self) -> Option<sqln_peer::cloud::ConnectionGrant> {
         if self.permit.method != crate::protocol::method::PROJECT_PUBLICATION_BIND {
             return None;
         }
@@ -332,7 +332,7 @@ impl crate::rc::authority::Authority for ExecutionAuthority {
         Some(grant)
     }
 
-    fn folder_bind_owner(&self) -> Option<agit_peer::access::Principal> {
+    fn folder_bind_owner(&self) -> Option<sqln_peer::access::Principal> {
         if self.permit.method != crate::protocol::method::PROJECT_BIND {
             return None;
         }
@@ -344,7 +344,7 @@ impl crate::rc::authority::Authority for ExecutionAuthority {
             .then(|| grant.target.owner.clone())
     }
 
-    fn publication_grant(&self) -> Option<agit_peer::cloud::ConnectionGrant> {
+    fn publication_grant(&self) -> Option<sqln_peer::cloud::ConnectionGrant> {
         if self.permit.method != crate::protocol::method::SESSION_PUBLICATION_DELIVER {
             return None;
         }
@@ -411,8 +411,8 @@ pub enum Rejection {
 const DELIVERY_ONLY: &str = "this connection only collects publication receipts";
 
 /// Whether `grant` is the Hub's publication delivery for one session (see
-/// [`agit_peer::cloud::SessionController::delivery_only`]).
-fn delivery_only(grant: &agit_peer::cloud::ConnectionGrant) -> bool {
+/// [`sqln_peer::cloud::SessionController::delivery_only`]).
+fn delivery_only(grant: &sqln_peer::cloud::ConnectionGrant) -> bool {
     grant
         .session_controller
         .as_ref()
@@ -745,20 +745,20 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agit_peer::access::{Access, Resource, Rule};
+    use sqln_peer::access::{Access, Resource, Rule};
     use serde_json::json;
 
     /// Only an admitted current controller can provide authority for a publication receipt.
     #[test]
     fn publication_grant_follows_live_controller_policy_and_generation() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .unwrap();
             runtime.block_on(async {
-                use agit_peer::cloud::{ConnectionGrant, Device, SessionController};
+                use sqln_peer::cloud::{ConnectionGrant, Device, SessionController};
                 let policy = || {
                     Policy::new(
                         1,
@@ -784,7 +784,7 @@ mod tests {
                     machine_id: "machine".into(),
                     display_name: "Fixture".into(),
                     credential_epoch: 1,
-                    certificate: agit_peer::Identity::generate()
+                    certificate: sqln_peer::Identity::generate()
                         .unwrap()
                         .certificate()
                         .clone(),
@@ -880,13 +880,13 @@ mod tests {
     #[test]
     fn a_delivery_only_controller_collects_receipts_and_nothing_else() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .unwrap();
             runtime.block_on(async {
-                use agit_peer::cloud::{ConnectionGrant, Device, SessionController};
+                use sqln_peer::cloud::{ConnectionGrant, Device, SessionController};
                 let registry = Registry::fixed(
                     Policy::new(
                         1,
@@ -911,7 +911,7 @@ mod tests {
                     machine_id: "machine".into(),
                     display_name: "Fixture".into(),
                     credential_epoch: 1,
-                    certificate: agit_peer::Identity::generate()
+                    certificate: sqln_peer::Identity::generate()
                         .unwrap()
                         .certificate()
                         .clone(),
@@ -996,7 +996,7 @@ mod tests {
 
     #[tokio::test]
     async fn project_publication_grants_require_the_current_device_owner() {
-        use agit_peer::cloud::{ConnectionGrant, Device};
+        use sqln_peer::cloud::{ConnectionGrant, Device};
         let owner = principal();
         let policy = || {
             Policy::new(
@@ -1016,7 +1016,7 @@ mod tests {
             machine_id: "machine".into(),
             display_name: "Fixture".into(),
             credential_epoch: 1,
-            certificate: agit_peer::Identity::generate()
+            certificate: sqln_peer::Identity::generate()
                 .unwrap()
                 .certificate()
                 .clone(),

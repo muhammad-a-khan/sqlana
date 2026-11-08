@@ -138,7 +138,7 @@ fn draft(repo: &Repo, target: &str, source: &str, base: Option<&str>) -> Result<
         Some(base) => {
             let stand_in = |side: &str| {
                 let tree = repo.git(&["rev-parse", "--verify", &format!("{side}^{{tree}}")])?;
-                super::super::plumbing::fixed_commit(repo, &tree, &[base], "agit: merge side")
+                super::super::plumbing::fixed_commit(repo, &tree, &[base], "sqln: merge side")
             };
             Some((stand_in(target)?, stand_in(source)?))
         }
@@ -181,13 +181,13 @@ fn draft(repo: &Repo, target: &str, source: &str, base: Option<&str>) -> Result<
 }
 
 /// The subject of the one commit of a `main` this computer started on its own: import's, when the
-/// Hub's `main` couldn't be read, and `agit init`'s.
-const STARTED_HERE: &str = "agit: init (main file line)";
+/// Hub's `main` couldn't be read, and `sqln init`'s.
+const STARTED_HERE: &str = "sqln: init (main file line)";
 
 /// A `main` this computer started on its own, which shares no history with the `main` it is
 /// pulled from.
 pub(super) struct StartedHere {
-    /// The fixed base its merge is drawn against: what the start holds exactly as agit's scaffold
+    /// The fixed base its merge is drawn against: what the start holds exactly as sqln's scaffold
     /// writes it. That takes the other side's version, and what the person added at the start, or
     /// changed from the scaffold, is carried in.
     pub(super) base: String,
@@ -242,7 +242,7 @@ pub(super) fn started_here(repo: &Repo, target: &str, source: &str) -> Result<Op
         }
     }
     let tree = super::super::plumbing::tree_apply_owned(repo, target, edits)?;
-    let base = super::super::plumbing::fixed_commit(repo, &tree, &[], "agit: scaffold")?;
+    let base = super::super::plumbing::fixed_commit(repo, &tree, &[], "sqln: scaffold")?;
     let carried = names(repo.git_bytes_result(&[
         "diff-tree",
         "-r",
@@ -272,7 +272,7 @@ pub(super) fn base_of(
     };
     ensure!(
         started.base == recorded,
-        "the merge transaction's base is not the one agit draws for a main started here"
+        "the merge transaction's base is not the one sqln draws for a main started here"
     );
     Ok(Some(started.base))
 }
@@ -390,7 +390,7 @@ pub(super) fn tree(
 mod tests {
     use super::*;
 
-    /// Only a `main` that is one root commit of agit's start, sharing no history with the other
+    /// Only a `main` that is one root commit of sqln's start, sharing no history with the other
     /// side, is drawn against the scaffold; its base holds the scaffold the start didn't change,
     /// and what the person added or changed is carried.
     #[test]
@@ -432,7 +432,7 @@ mod tests {
         );
         assert!(base_of(&repo, &start, &hub, &hub).is_err());
 
-        // A main that went on after its start, one that isn't agit's start, and one that shares
+        // A main that went on after its start, one that isn't sqln's start, and one that shares
         // history with the other side are not.
         let start_tree = repo
             .git(&["rev-parse", &format!("{start}^{{tree}}")])

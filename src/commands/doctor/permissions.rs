@@ -79,9 +79,9 @@ fn constraint(relative: &Path) -> Result<Constraint> {
             crate::domain::repo::valid_name(name)?;
             match tail {
                 [] | [".git"] => ordinary_dir,
-                [".git", "AGIT_MERGE_TX" | "AGIT_MERGE_TX.control"] => ordinary_file,
-                [".git", "AGIT_MERGE_ARCHIVES"] => Constraint::PRIVATE_DIRECTORY,
-                [".git", "AGIT_MERGE_ARCHIVES", filename] => {
+                [".git", "SQLN_MERGE_TX" | "SQLN_MERGE_TX.control"] => ordinary_file,
+                [".git", "SQLN_MERGE_ARCHIVES"] => Constraint::PRIVATE_DIRECTORY,
+                [".git", "SQLN_MERGE_ARCHIVES", filename] => {
                     let generation = [".json", ".recovery", ".control"]
                         .iter()
                         .find_map(|suffix| filename.strip_suffix(suffix))
@@ -91,17 +91,17 @@ fn constraint(relative: &Path) -> Result<Constraint> {
                 }
                 [".git", filename] => {
                     let generation = filename
-                        .strip_prefix("AGIT_MERGE_TX.landed-")
-                        .or_else(|| filename.strip_prefix("AGIT_MERGE_TX.aborted-"))
+                        .strip_prefix("SQLN_MERGE_TX.landed-")
+                        .or_else(|| filename.strip_prefix("SQLN_MERGE_TX.aborted-"))
                         .and_then(|name| name.strip_suffix(".json"))
                         .context("path is not a repairable transaction carrier")?;
                     crate::domain::merge_archive::checked_generation(generation)?;
                     Constraint::PRIVATE_FILE
                 }
-                _ => anyhow::bail!("path is not a repairable Agit authority carrier"),
+                _ => anyhow::bail!("path is not a repairable Sqln authority carrier"),
             }
         }
-        _ => anyhow::bail!("path is not a repairable Agit authority carrier"),
+        _ => anyhow::bail!("path is not a repairable Sqln authority carrier"),
     };
     Ok(value)
 }
@@ -176,12 +176,12 @@ impl Repair {
         let target = absolute(target)?;
         let relative = target
             .strip_prefix(&home)
-            .context("repair target must be within AGIT_HOME")?;
+            .context("repair target must be within SQLN_HOME")?;
         constraint(relative)
             .with_context(|| format!("refusing permission repair for {}", target.display()))?;
         let parent = home
             .parent()
-            .context("AGIT_HOME must not be a filesystem root")?;
+            .context("SQLN_HOME must not be a filesystem root")?;
         crate::domain::merge_archive::validate_unix_ancestors(&home)?;
         let canonical = parent.canonicalize()?;
         let mut anchor = File::open("/")?;
@@ -198,7 +198,7 @@ impl Repair {
             ensure!(
                 (metadata.uid() == uid || metadata.uid() == 0)
                     && (metadata.mode() & 0o022 == 0 || metadata.mode() & 0o1000 != 0),
-                "unsafe ancestor outside AGIT_HOME: {} (mode {:04o}, uid {}); have its owner secure it before retrying",
+                "unsafe ancestor outside SQLN_HOME: {} (mode {:04o}, uid {}); have its owner secure it before retrying",
                 outside.display(),
                 metadata.mode() & 0o7777,
                 metadata.uid()
@@ -282,7 +282,7 @@ impl Repair {
 }
 
 pub(super) fn run(path: &Path) -> super::CmdResult {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     let repair = Repair::prepare(&home, path, unsafe { libc::geteuid() })?;
     for line in repair.apply()? {
         crate::ui::success(&line);
@@ -387,7 +387,7 @@ mod tests {
         let repo = crate::domain::repo::Repo::init(&home.join("repos/me/qa")).unwrap();
         let generation = uuid::Uuid::now_v7().to_string();
         let target = home
-            .join("repos/me/qa/.git/AGIT_MERGE_ARCHIVES")
+            .join("repos/me/qa/.git/SQLN_MERGE_ARCHIVES")
             .join(format!("{generation}.json"));
         crate::infra::config::create_state_dir(target.parent().unwrap()).unwrap();
         crate::infra::config::state_file_options()

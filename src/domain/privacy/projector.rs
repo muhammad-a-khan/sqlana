@@ -542,7 +542,7 @@ pub struct Projector {
 /// text carries raw delimiters, so escaped spellings are not placeholders here.
 pub fn tokens(text: &str) -> impl Iterator<Item = (usize, usize, &str)> {
     let legacy = text
-        .match_indices("{{AGIT_SECRET_V")
+        .match_indices("{{SQLN_SECRET_V")
         .filter_map(|(start, _)| {
             let tail = &text[start..];
             let end = tail
@@ -2156,7 +2156,7 @@ mod tests {
         let mut legacy = |value: &str| {
             let record = Record {
                 token: format!(
-                    "{{{{AGIT_SECRET_V2:{}:{}}}}}",
+                    "{{{{SQLN_SECRET_V2:{}:{}}}}}",
                     projector.store.dictionary_id,
                     uuid::Uuid::new_v4()
                 ),
@@ -2207,7 +2207,7 @@ mod tests {
         let saved = crate::domain::transcript::wrap_lines(
             &protected.content,
             "hermes",
-            &format!("agit-{}", "a".repeat(40)),
+            &format!("sqln-{}", "a".repeat(40)),
         );
         let repaired = crate::domain::install::repair_saved_protocol_ids(&saved).unwrap();
         let hydrated = projector.transform(&repaired, Mode::HydrateEnvelopes);
@@ -2366,7 +2366,7 @@ mod tests {
         let saved = crate::domain::transcript::wrap_lines(
             &protected.content,
             "hermes",
-            &format!("agit-{}", "a".repeat(40)),
+            &format!("sqln-{}", "a".repeat(40)),
         );
         let hydrated = projector.transform(&saved, Mode::HydrateEnvelopes);
         assert!(hydrated.status == Status::Complete);
@@ -2914,7 +2914,7 @@ mod tests {
         let secret = "ghp_R7kQ2mXv9LpZ4tNc8WjF3bHy6sVd1aGe5uKr";
         let legacy = Record {
             token: format!(
-                "{{{{AGIT_SECRET_V2:{}:{}}}}}",
+                "{{{{SQLN_SECRET_V2:{}:{}}}}}",
                 projector.store.dictionary_id,
                 uuid::Uuid::new_v4()
             ),
@@ -2955,7 +2955,7 @@ mod tests {
     #[test]
     fn media_stays_opaque_and_a_capped_field_is_replaced_whole() {
         let root = tempfile::tempdir().unwrap();
-        let run = "agitblockedliteral";
+        let run = "sqlnblockedliteral";
         let mut projector = Projector {
             store: Store::open(&root.path().join("privacy"), None).unwrap(),
             dictionary: Dictionary::default(),
@@ -3056,7 +3056,7 @@ mod tests {
         use base64::Engine as _;
         let engine = base64::engine::general_purpose::STANDARD;
         let root = tempfile::tempdir().unwrap();
-        let run = "agitblockedliteral";
+        let run = "sqlnblockedliteral";
         let mut projector = Projector {
             store: Store::open(&root.path().join("privacy"), None).unwrap(),
             dictionary: Dictionary::default(),
@@ -3364,7 +3364,7 @@ mod tests {
                     Mode::ProtectEnvelopes => crate::domain::transcript::wrap_lines(
                         &original.to_string(),
                         runtime,
-                        &format!("agit-{}", "a".repeat(40)),
+                        &format!("sqln-{}", "a".repeat(40)),
                     ),
                     _ => original.to_string(),
                 };

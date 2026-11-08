@@ -29,12 +29,12 @@ fn header(content: &str) -> Option<(std::ops::Range<usize>, Value)> {
     None
 }
 
-/// A header agit wrote itself rather than copied from a native rollout.
+/// A header sqln wrote itself rather than copied from a native rollout.
 fn synthesized(header: &Value) -> bool {
     header
         .pointer("/payload/originator")
         .and_then(Value::as_str)
-        == Some("agit")
+        == Some("sqln")
 }
 
 fn header_provider(content: &str) -> Option<String> {
@@ -66,7 +66,7 @@ fn localize_with(
 }
 
 /// Only an unregistered display label is localized; configured provider identifiers are opaque.
-/// A header agit wrote names a placeholder provider, and Codex refuses to open a rollout whose
+/// A header sqln wrote names a placeholder provider, and Codex refuses to open a rollout whose
 /// header provider differs from the configured one, so that header takes the configured provider.
 pub(super) fn localize(content: &str, cwd: &Path) -> Option<String> {
     let (_, value) = header(content)?;
@@ -196,7 +196,7 @@ async fn read_registry(proc: &mut Proc, cwd: &Path, sid: Option<&str>) -> Option
         "id": 1,
         "method": "initialize",
         "params": {
-            "clientInfo": {"name": "agit-provider-check", "version": env!("CARGO_PKG_VERSION")},
+            "clientInfo": {"name": "sqln-provider-check", "version": env!("CARGO_PKG_VERSION")},
             "capabilities": {"experimentalApi": true, "requestAttestation": false}
         }
     }))

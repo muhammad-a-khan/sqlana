@@ -304,7 +304,7 @@ mod tests {
     fn line(content: Value) -> Option<String> {
         Some(storage::envelope_line(&Envelope {
             source: SOURCE.into(),
-            session_id: format!("agit-{}", "e".repeat(40)),
+            session_id: format!("sqln-{}", "e".repeat(40)),
             object_hash: crate::domain::transcript::object_hash(&content),
             content,
         }))

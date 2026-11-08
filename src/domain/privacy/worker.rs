@@ -399,12 +399,12 @@ fn stamp(repo: Option<&Path>) -> Vec<(u64, Option<std::time::SystemTime>)> {
     if let Ok(path) = crate::infra::config::secret_filter_vault_path() {
         paths.push(path);
     }
-    if let Ok(home) = crate::infra::config::agit_home() {
+    if let Ok(home) = crate::infra::config::sqln_home() {
         paths.push(home.join(crate::domain::secrets::ALLOWLIST_FILE));
     }
     if let Some(repo) = repo {
         paths.push(
-            crate::domain::repo::common_git_dir(repo).join("agit/secret-dictionary/vault.json"),
+            crate::domain::repo::common_git_dir(repo).join("sqln/secret-dictionary/vault.json"),
         );
     }
     paths
@@ -890,7 +890,7 @@ fn execute(request: &Request, loaded: &mut Option<Loaded>) -> crate::Result<Outc
     let credential = crate::infra::credentials::load(&hub);
     let (route, owner) = route(&root, &hub, credential.as_ref())?;
     // Start-up only loads what exists. Opening the journal creates it, and a read-only command
-    // that merely starts the worker (`agit doctor`, `agit status`) must leave the privacy
+    // that merely starts the worker (`sqln doctor`, `sqln status`) must leave the privacy
     // directory as it found it; the first request that needs the journal creates it.
     if matches!(request.mode, Mode::Prepare) && !route.join("journal.sqlite").try_exists()? {
         return Ok(Outcome {
@@ -1058,7 +1058,7 @@ fn execute(request: &Request, loaded: &mut Option<Loaded>) -> crate::Result<Outc
                 }),
         );
         lap("legacy_ms", &mut phases);
-        let global_allows = crate::infra::config::agit_home()
+        let global_allows = crate::infra::config::sqln_home()
             .map(|home| crate::domain::secrets::load_allowlist(&home))
             .unwrap_or_default();
         lap("allowlist_ms", &mut phases);

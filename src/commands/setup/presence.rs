@@ -1,17 +1,17 @@
-//! Whether agit is set up on this computer, and what a command says when it is not.
+//! Whether sqln is set up on this computer, and what a command says when it is not.
 //!
-//! An installed agit can be left without setup without anyone choosing that: npm 12 blocks an
+//! An installed sqln can be left without setup without anyone choosing that: npm 12 blocks an
 //! install script it has not been told to allow, a policy can block or skip install scripts,
-//! pnpm's install script configures nothing, and a copied binary has none. Such an agit captures
+//! pnpm's install script configures nothing, and a copied binary has none. Such an sqln captures
 //! no conversation. Setting it up writes into the person's runtimes, so it stays the person's
 //! choice: a terminal a person answers is asked once, with No as the default; every other caller
 //! gets one line a day that tells whoever reads it to ask the person first.
 //!
-//! Detection reads file metadata, and, where no runtime has agit's Skill, the hook files
-//! `agit setup --hooks` writes, only to learn whether they carry agit's hooks. The one file this
-//! writes is [`RECORD`] in `AGIT_HOME`, holding when the line was last shown and whether the
-//! person declined; nothing outside `AGIT_HOME`, and nothing in any runtime's configuration, is
-//! written short of `agit setup`.
+//! Detection reads file metadata, and, where no runtime has sqln's Skill, the hook files
+//! `sqln setup --hooks` writes, only to learn whether they carry sqln's hooks. The one file this
+//! writes is [`RECORD`] in `SQLN_HOME`, holding when the line was last shown and whether the
+//! person declined; nothing outside `SQLN_HOME`, and nothing in any runtime's configuration, is
+//! written short of `sqln setup`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::commands::CmdResult;
 use crate::{ExitCode, ui};
 
-/// The notice record, in `AGIT_HOME`. A successful `agit setup` removes it.
+/// The notice record, in `SQLN_HOME`. A successful `sqln setup` removes it.
 pub(crate) const RECORD: &str = "setup-notice.json";
 
 /// The least time between two unattended notices.
@@ -30,17 +30,17 @@ const QUIET_PERIOD: chrono::Duration = chrono::Duration::hours(24);
 
 /// The line for a caller that cannot answer. An agent reads it too, so it tells the reader to ask
 /// the person instead of handing it a command to run.
-pub(crate) const UNATTENDED_LINE: &str = "agit is not set up on this computer, so nothing is captured. `agit setup` sets it up; an agent asks the person before running it.";
+pub(crate) const UNATTENDED_LINE: &str = "sqln is not set up on this computer, so nothing is captured. `sqln setup` sets it up; an agent asks the person before running it.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Presence {
-    /// Some runtime has agit's Skill, or agit's capture hooks.
+    /// Some runtime has sqln's Skill, or sqln's capture hooks.
     SetUp,
-    /// No runtime agit sets up is on this computer, so there is nothing to set up.
+    /// No runtime sqln sets up is on this computer, so there is nothing to set up.
     NoRuntime,
-    /// These runtimes are here and none of them has agit's Skill.
+    /// These runtimes are here and none of them has sqln's Skill.
     NotSetUp(Vec<&'static str>),
-    /// agit's Skill is set up for some runtime, but these runtimes are here with neither its Skill
+    /// sqln's Skill is set up for some runtime, but these runtimes are here with neither its Skill
     /// nor its capture hooks, such as one installed after the last setup.
     Partly(Vec<&'static str>),
 }
@@ -48,7 +48,7 @@ pub(crate) enum Presence {
 /// [`UNATTENDED_LINE`] for runtimes here that the last setup did not cover.
 fn unattended_partly(runtimes: &[&str]) -> String {
     format!(
-        "agit is not set up for {} on this computer, so their conversations are not captured. `agit setup` sets it up; an agent asks the person before running it.",
+        "sqln is not set up for {} on this computer, so their conversations are not captured. `sqln setup` sets it up; an agent asks the person before running it.",
         labels(runtimes)
     )
 }
@@ -61,14 +61,14 @@ pub(crate) fn labels(runtimes: &[&str]) -> String {
         .join(", ")
 }
 
-/// Whether agit is set up here. agit counts as set up when any runtime has its Skill entrypoint,
-/// which every full setup writes, or when `agit setup --hooks` left agit's hooks, which capture
+/// Whether sqln is set up here. sqln counts as set up when any runtime has its Skill entrypoint,
+/// which every full setup writes, or when `sqln setup --hooks` left sqln's hooks, which capture
 /// adopted sessions without the Skill. A runtime counts as here when its configuration folder
 /// exists, which it makes when it first runs: a program on PATH that never ran has no
 /// conversation to capture yet, and counting it would make the answer depend on the machine
 /// rather than on the home. Only the folder's existence is read, never what is in it. The hook
 /// files are read only where no runtime has the Skill and some runtime is here, and only whether
-/// they carry agit's hooks is kept. `agit setup` does not ask this; it installs for runtimes
+/// they carry sqln's hooks is kept. `sqln setup` does not ask this; it installs for runtimes
 /// whether or not they have run.
 pub(crate) fn presence() -> Presence {
     // A Skill the person turned off is a choice made in setup, not a setup still to do.
@@ -88,8 +88,8 @@ pub(crate) fn presence() -> Presence {
         }
     }
     if skilled {
-        // After a full setup, a runtime here without agit is one it did not cover, such as one
-        // installed since; one carrying agit's hooks alone was set up that way on purpose.
+        // After a full setup, a runtime here without sqln is one it did not cover, such as one
+        // installed since; one carrying sqln's hooks alone was set up that way on purpose.
         here.retain(|id| !super::runtime_hooks_installed(id));
         return if here.is_empty() {
             Presence::SetUp
@@ -106,9 +106,9 @@ pub(crate) fn presence() -> Presence {
     }
 }
 
-/// A runtime on this computer whose conversations agit does not capture, why, and the one command
-/// that sets it up. No agit process runs when such a conversation starts or ends, so this is said
-/// by the commands that do run: `agit status`, and `agit on` when it turns a folder on.
+/// A runtime on this computer whose conversations sqln does not capture, why, and the one command
+/// that sets it up. No sqln process runs when such a conversation starts or ends, so this is said
+/// by the commands that do run: `sqln status`, and `sqln on` when it turns a folder on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Uncaptured {
     pub(crate) runtime: &'static str,
@@ -136,8 +136,8 @@ impl Uncaptured {
     }
 }
 
-/// Each runtime here that agit captures nothing from, judged on its own: one with neither agit's
-/// Skill nor its own capture hooks, and Claude Code holding agit's Skill without the SessionStart
+/// Each runtime here that sqln captures nothing from, judged on its own: one with neither sqln's
+/// Skill nor its own capture hooks, and Claude Code holding sqln's Skill without the SessionStart
 /// or Stop hook its capture runs from. A runtime counts as here as [`presence`] counts it, and one
 /// whose Skill the person turned off is their choice, not a gap. [`presence`] answers for the
 /// whole computer, so one runtime's hooks would hide another runtime that has nothing.
@@ -154,8 +154,8 @@ pub(crate) fn uncaptured() -> Vec<Uncaptured> {
         if !super::runtime_set_up(runtime) {
             gaps.push(Uncaptured {
                 runtime,
-                reason: "agit isn't set up for it".into(),
-                command: format!("agit setup --runtime {runtime}"),
+                reason: "sqln isn't set up for it".into(),
+                command: format!("sqln setup --runtime {runtime}"),
             });
         } else if runtime == "claude-code"
             && let Some(missing) =
@@ -172,7 +172,7 @@ pub(crate) fn uncaptured() -> Vec<Uncaptured> {
                         "hooks are"
                     }
                 ),
-                command: "agit setup --runtime claude-code --hooks".into(),
+                command: "sqln setup --runtime claude-code --hooks".into(),
             });
         }
     }
@@ -184,7 +184,7 @@ pub(crate) fn uncaptured() -> Vec<Uncaptured> {
 static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// [`uncaptured`] for lines a command prints, silenced by the same switches as the setup notice:
-/// `AGIT_SKIP_SETUP` and quiet presentation. A JSON answer carries [`uncaptured`] whatever they
+/// `SQLN_SKIP_SETUP` and quiet presentation. A JSON answer carries [`uncaptured`] whatever they
 /// say, since it is data an agent reads, not a notice.
 pub(crate) fn uncaptured_to_say() -> Vec<Uncaptured> {
     if skip_setup() || ui::quiet() {
@@ -206,7 +206,7 @@ pub(crate) fn say_uncaptured() {
     }
 }
 
-/// The runtimes installed on this computer, which bare `agit setup` sets up: those whose program is
+/// The runtimes installed on this computer, which bare `sqln setup` sets up: those whose program is
 /// on PATH, or whose configuration folder exists, as it does once the runtime has run. A runtime
 /// installed later is set up by the next bare setup.
 pub(crate) fn installed() -> Vec<&'static str> {
@@ -242,7 +242,7 @@ pub(crate) struct Record {
 }
 
 fn record_path() -> Option<PathBuf> {
-    crate::infra::config::agit_home()
+    crate::infra::config::sqln_home()
         .ok()
         .map(|home| home.join(RECORD))
 }
@@ -256,7 +256,7 @@ pub(crate) fn record() -> Record {
         .unwrap_or_default()
 }
 
-/// Written only into an `AGIT_HOME` that already exists, so the record is the one path the notice
+/// Written only into an `SQLN_HOME` that already exists, so the record is the one path the notice
 /// ever creates. Without one, an unattended notice repeats until some command creates it.
 fn save(record: &Record) {
     let Some(path) = record_path() else {
@@ -287,7 +287,7 @@ pub(crate) enum Action {
 }
 
 /// What a command says about setup. `can_ask` is whether a person answers this terminal;
-/// `silenced` is `AGIT_SKIP_SETUP` or quiet presentation.
+/// `silenced` is `SQLN_SKIP_SETUP` or quiet presentation.
 pub(crate) fn decide(
     presence: &Presence,
     record: &Record,
@@ -310,9 +310,9 @@ pub(crate) fn decide(
     }
 }
 
-/// `AGIT_SKIP_SETUP` as the npm install scripts read it: set to anything but empty, `0` or `false`.
+/// `SQLN_SKIP_SETUP` as the npm install scripts read it: set to anything but empty, `0` or `false`.
 fn skip_setup() -> bool {
-    std::env::var("AGIT_SKIP_SETUP")
+    std::env::var("SQLN_SKIP_SETUP")
         .is_ok_and(|value| !matches!(value.to_ascii_lowercase().as_str(), "" | "0" | "false"))
 }
 
@@ -353,7 +353,7 @@ pub(crate) fn after(result: CmdResult) -> CmdResult {
 fn notice(may_ask: bool) {
     let silenced = skip_setup() || ui::quiet();
     let record = record();
-    // Settled before looking at any runtime, so a declined or silenced agit stats nothing.
+    // Settled before looking at any runtime, so a declined or silenced sqln stats nothing.
     if silenced || record.declined_at.is_some() {
         return;
     }
@@ -362,7 +362,7 @@ fn notice(may_ask: bool) {
     // Under CI the answer is meant for a program, and `--yes` asks not to be asked; neither is a
     // person agreeing to capture hooks, so both get the unattended line.
     let person =
-        may_ask && ui::prompt::may_prompt() && !crate::telemetry::state::positive("AGIT_YES");
+        may_ask && ui::prompt::may_prompt() && !crate::telemetry::state::positive("SQLN_YES");
     match decide(&presence, &record, person, silenced, now) {
         Action::Nothing => {}
         Action::Say => {
@@ -386,15 +386,15 @@ fn notice(may_ask: bool) {
 fn ask(presence: &Presence, record: Record, now: DateTime<Utc>) {
     match presence {
         Presence::Partly(runtimes) => eprintln!(
-            "agit is set up on this computer, but not for {}, so their conversations are not captured.",
+            "sqln is set up on this computer, but not for {}, so their conversations are not captured.",
             labels(runtimes)
         ),
         _ => eprintln!(
-            "agit is installed but not set up on this computer: no runtime has agit's Skill or capture hooks, so no conversation is captured."
+            "sqln is installed but not set up on this computer: no runtime has sqln's Skill or capture hooks, so no conversation is captured."
         ),
     }
     eprintln!(
-        "Setting it up writes, for the runtimes installed on this computer (`agit setup --all` writes for every runtime agit supports):"
+        "Setting it up writes, for the runtimes installed on this computer (`sqln setup --all` writes for every runtime sqln supports):"
     );
     for line in preview() {
         eprintln!("  {line}");
@@ -402,7 +402,7 @@ fn ask(presence: &Presence, record: Record, now: DateTime<Utc>) {
     match ui::prompt::confirm("Set it up now?", false) {
         Ok(Some(true)) => {
             if let Err(error) = super::run(super::Args::everything()) {
-                ui::warning(&format!("agit setup did not finish: {error:#}"));
+                ui::warning(&format!("sqln setup did not finish: {error:#}"));
             }
         }
         // No, or no answer: the person has seen the question once.
@@ -413,7 +413,7 @@ fn ask(presence: &Presence, record: Record, now: DateTime<Utc>) {
     }
 }
 
-/// One line per runtime a bare `agit setup` writes into, which are the runtimes installed here:
+/// One line per runtime a bare `sqln setup` writes into, which are the runtimes installed here:
 /// the folder, and what goes there.
 fn preview() -> Vec<String> {
     installed()
@@ -429,7 +429,7 @@ fn preview() -> Vec<String> {
         .collect()
 }
 
-/// What a bare `agit setup` writes for a runtime, as its `install_skill`, `install_hooks` and
+/// What a bare `sqln setup` writes for a runtime, as its `install_skill`, `install_hooks` and
 /// `register_mcp` decide it: the Skill for every runtime, and hooks and MCP where each of them
 /// installs them. The preview lists exactly the runtimes "y" writes for, so it neither hides a
 /// file "y" writes nor names a tool the person does not have.
@@ -452,7 +452,7 @@ mod tests {
 
     /// Only a person who answers a terminal is ever asked, and nothing but an ask can lead to
     /// setup: an implementation that asks, or sets up, from an agent's or a script's run fails
-    /// the unattended rows. A decline, `AGIT_SKIP_SETUP` or `AGIT_QUIET`, an agit that is set
+    /// the unattended rows. A decline, `SQLN_SKIP_SETUP` or `SQLN_QUIET`, an sqln that is set
     /// up, and a computer with no runtime all keep it silent; an unattended notice repeats only
     /// after a quiet day, and a stamp from the future does not mute it.
     #[test]

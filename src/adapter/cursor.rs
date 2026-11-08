@@ -82,9 +82,9 @@ pub(crate) fn resolve_readonly(session_id: &str) -> Result<PathBuf> {
 /// The Claude Code slug with the leading `-` removed, in every sample observed:
 ///
 /// ```text
-/// /Users/nana/Projects/AgentGit
-///   Cursor        Users-nana-Projects-AgentGit
-///   Claude Code  -Users-nana-Projects-AgentGit
+/// /Users/nana/Projects/Sqlana
+///   Cursor        Users-nana-Projects-Sqlana
+///   Claude Code  -Users-nana-Projects-Sqlana
 /// ```
 pub fn slug_for(cwd: &Path) -> String {
     crate::domain::store::slug_for(cwd)
@@ -157,7 +157,7 @@ impl Adapter for Cursor {
     /// project.
     ///
     /// **One session id can appear under two slugs with diverging content** (the same id runs 75
-    /// lines under `Users-nana-Projects-AgentGit` and 56 lines under `empty-window` — not a
+    /// lines under `Users-nana-Projects-Sqlana` and 56 lines under `empty-window` — not a
     /// copy). The cause is unknown, so the fallback takes the newest mtime — a guess, but better
     /// than taking whatever readdir happens to return first, which is random.
     ///
@@ -274,7 +274,7 @@ impl Adapter for Cursor {
 /// Every transcript under one project directory (`<slug>/agent-transcripts`).
 ///
 /// Main sessions and subagents both count. A subagent is a self-contained stretch of work, and
-/// hiding it only makes `agit import <prefix>` and `doctor` blind to it.
+/// hiding it only makes `sqln import <prefix>` and `doctor` blind to it.
 fn collect_project(dir: &Path, cwd: Option<String>) -> Vec<SessionRef> {
     let mut out = vec![];
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -594,8 +594,8 @@ pub(crate) fn parse_preview_at(path: &Path, text: &str) -> Session {
 ///
 /// The slug turns every non-alphanumeric character into `-`, so `/`, `-`, `.`, `_` and space all
 /// become the same character and the information is already gone.
-/// `Users-nana-Projects-AgentGit` can come from `/Users/nana/Projects/AgentGit` or from
-/// `/Users/nana/Projects-AgentGit`.
+/// `Users-nana-Projects-Sqlana` can come from `/Users/nana/Projects/Sqlana` or from
+/// `/Users/nana/Projects-Sqlana`.
 ///
 /// # Verify against evidence instead
 ///
@@ -745,11 +745,11 @@ mod tests {
     /// the whole reverse lookup fail silently.
     #[test]
     fn slug_drops_the_leading_dash() {
-        let p = Path::new("/Users/nana/Projects/AgentGit");
-        assert_eq!(slug_for(p), "Users-nana-Projects-AgentGit");
+        let p = Path::new("/Users/nana/Projects/Sqlana");
+        assert_eq!(slug_for(p), "Users-nana-Projects-Sqlana");
         assert_eq!(
             crate::domain::store::slug_for(p),
-            "-Users-nana-Projects-AgentGit",
+            "-Users-nana-Projects-Sqlana",
             "the Claude Code slug keeps the leading `-`"
         );
     }
@@ -844,7 +844,7 @@ mod tests {
         assert_eq!(Cursor.parse(line).unwrap().counts().prompts, 0);
     }
 
-    /// Human input must never be misjudged — that leaves `agit log` unable to say what this
+    /// Human input must never be misjudged — that leaves `sqln log` unable to say what this
     /// stretch of work was.
     #[test]
     fn real_input_is_never_synthetic() {
@@ -993,13 +993,13 @@ mod tests {
     #[test]
     fn cwd_is_recovered_by_verifying_ancestors() {
         let path = Path::new(
-            "/home/u/.cursor/projects/Users-nana-Projects-AgentGit/agent-transcripts/abc/abc.jsonl",
+            "/home/u/.cursor/projects/Users-nana-Projects-Sqlana/agent-transcripts/abc/abc.jsonl",
         );
-        let text = r#"{"role":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"path":"/Users/nana/Projects/AgentGit/agent-git/src/lib.rs"}}]}}"#;
+        let text = r#"{"role":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"path":"/Users/nana/Projects/Sqlana/sqlana/src/lib.rs"}}]}}"#;
         let hints = parse_text(text).1;
         assert_eq!(
             cwd_from(path, &hints).as_deref(),
-            Some("/Users/nana/Projects/AgentGit")
+            Some("/Users/nana/Projects/Sqlana")
         );
     }
 
@@ -1040,7 +1040,7 @@ mod tests {
     /// Three kinds of slug are not paths at all; when nothing can be recovered, say so.
     #[test]
     fn unreversible_slugs_yield_no_cwd() {
-        let text = r#"{"role":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"path":"/Users/nana/Projects/AgentGit/x.rs"}}]}}"#;
+        let text = r#"{"role":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"path":"/Users/nana/Projects/Sqlana/x.rs"}}]}}"#;
         let hints = parse_text(text).1;
         for slug in ["empty-window", "1785313507111"] {
             let p = PathBuf::from(format!(
@@ -1068,7 +1068,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let dir = d
             .path()
-            .join("projects/Users-nana-Projects-AgentGit/agent-transcripts/ID-1");
+            .join("projects/Users-nana-Projects-Sqlana/agent-transcripts/ID-1");
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("ID-1.jsonl");
         std::fs::write(
@@ -1076,7 +1076,7 @@ mod tests {
             concat!(
                 r#"{"role":"user","message":{"content":[{"type":"text","text":"<user_query>\nhi\n</user_query>"}]}}"#,
                 "\n",
-                r#"{"role":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"path":"/Users/nana/Projects/AgentGit/a.rs"}}]}}"#,
+                r#"{"role":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"path":"/Users/nana/Projects/Sqlana/a.rs"}}]}}"#,
                 "\n",
             ),
         )
@@ -1084,7 +1084,7 @@ mod tests {
 
         let s = Cursor.parse_at(&f).unwrap();
         assert_eq!(s.id, "ID-1");
-        assert_eq!(s.cwd.as_deref(), Some("/Users/nana/Projects/AgentGit"));
+        assert_eq!(s.cwd.as_deref(), Some("/Users/nana/Projects/Sqlana"));
         assert_eq!(s.counts().prompts, 1);
     }
 

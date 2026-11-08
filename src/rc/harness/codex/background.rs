@@ -421,14 +421,14 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires an isolated Codex home, executable and paused localhost provider"]
     async fn real_private_fallback_releases_observes_and_reacquires_without_stopping_work() {
-        let home = PathBuf::from(std::env::var("AGIT_TEST_BACKGROUND_HOME").unwrap());
-        let executable = PathBuf::from(std::env::var("AGIT_TEST_BACKGROUND_EXECUTABLE").unwrap());
+        let home = PathBuf::from(std::env::var("SQLN_TEST_BACKGROUND_HOME").unwrap());
+        let executable = PathBuf::from(std::env::var("SQLN_TEST_BACKGROUND_EXECUTABLE").unwrap());
         let project = home.join("project");
         let source = crate::rc::native_codex::Source::new(&home, &executable, None).unwrap();
         let spec = LaunchSpec {
             cwd: project.clone(),
             resume_from: None,
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,

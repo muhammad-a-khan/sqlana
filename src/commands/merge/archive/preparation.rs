@@ -537,7 +537,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    const SESSION: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const SESSION: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const VISIBLE: &str = "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"visible installation context\"}]}}\n";
 
     struct FileFixture {
@@ -696,7 +696,7 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn file_opencode_import_probe() {
-        let Ok(receipt) = std::env::var("AGIT_FILE_OPENCODE_IMPORT_PAYLOAD") else {
+        let Ok(receipt) = std::env::var("SQLN_FILE_OPENCODE_IMPORT_PAYLOAD") else {
             return;
         };
         let body: serde_json::Value =
@@ -704,7 +704,7 @@ mod tests {
         let id = body["info"]["id"].as_str().unwrap();
         assert_eq!(body["messages"], serde_json::json!([]));
         assert_eq!(Path::new(&receipt).file_stem().unwrap(), id);
-        let marker = std::env::var_os("AGIT_FILE_OPENCODE_IMPORT_MARKER").unwrap();
+        let marker = std::env::var_os("SQLN_FILE_OPENCODE_IMPORT_MARKER").unwrap();
         use std::io::Write;
         writeln!(
             std::fs::OpenOptions::new()
@@ -715,7 +715,7 @@ mod tests {
             "{receipt}"
         )
         .unwrap();
-        let mode = std::env::var("AGIT_FILE_OPENCODE_IMPORT_MODE").unwrap();
+        let mode = std::env::var("SQLN_FILE_OPENCODE_IMPORT_MODE").unwrap();
         assert_ne!(mode, "import-failure", "controlled import failure");
         if mode == "missing-native" {
             return;
@@ -750,7 +750,7 @@ mod tests {
     fn file_opencode_preparation_uses_real_import_and_readback_before_admission() {
         use std::os::unix::fs::PermissionsExt;
         use std::process::Command;
-        const CHILD: &str = "AGIT_FILE_OPENCODE_PREPARATION_CHILD";
+        const CHILD: &str = "SQLN_FILE_OPENCODE_PREPARATION_CHILD";
         if std::env::var_os(CHILD).is_none() {
             for mode in ["ok", "import-failure", "missing-native"] {
                 let home = tempfile::tempdir().unwrap();
@@ -759,8 +759,8 @@ mod tests {
                 let shim = bin.join("opencode");
                 std::fs::write(&shim, concat!(
                     "#!/bin/sh\nset -eu\nif [ \"$1\" = --version ]; then echo 1.19.5; exit 0; fi\n[ \"$#\" -eq 2 ]\n[ \"$1\" = import ]\n",
-                    "export AGIT_FILE_OPENCODE_IMPORT_PAYLOAD=\"$2\"\n",
-                    "exec \"$AGIT_FILE_OPENCODE_TEST_EXECUTABLE\" --exact commands::merge::archive::preparation::tests::file_opencode_import_probe --nocapture\n",
+                    "export SQLN_FILE_OPENCODE_IMPORT_PAYLOAD=\"$2\"\n",
+                    "exec \"$SQLN_FILE_OPENCODE_TEST_EXECUTABLE\" --exact commands::merge::archive::preparation::tests::file_opencode_import_probe --nocapture\n",
                 )).unwrap();
                 std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o700)).unwrap();
                 let mut paths = vec![bin];
@@ -772,15 +772,15 @@ mod tests {
                     .env(CHILD, "1")
                     .env("HOME", home.path())
                     .env("USERPROFILE", home.path())
-                    .env("AGIT_HOME", home.path().join("agit"))
+                    .env("SQLN_HOME", home.path().join("sqln"))
                     .env("XDG_DATA_HOME", home.path().join("data"))
                     .env_remove("OPENCODE_DB")
                     .env("PATH", std::env::join_paths(paths).unwrap())
                     .env("GIT_CONFIG_GLOBAL", home.path().join("gitconfig"))
                     .env("GIT_CONFIG_NOSYSTEM", "1")
-                    .env("AGIT_FILE_OPENCODE_IMPORT_MODE", mode)
-                    .env("AGIT_FILE_OPENCODE_IMPORT_MARKER", home.path().join("imports.log"))
-                    .env("AGIT_FILE_OPENCODE_TEST_EXECUTABLE", std::env::current_exe().unwrap());
+                    .env("SQLN_FILE_OPENCODE_IMPORT_MODE", mode)
+                    .env("SQLN_FILE_OPENCODE_IMPORT_MARKER", home.path().join("imports.log"))
+                    .env("SQLN_FILE_OPENCODE_TEST_EXECUTABLE", std::env::current_exe().unwrap());
                 for name in archive_history::GIT_ROUTING_ENV {
                     command.env_remove(name);
                 }
@@ -793,7 +793,7 @@ mod tests {
             return;
         }
         let fixture = FileFixture::new();
-        let mode = std::env::var("AGIT_FILE_OPENCODE_IMPORT_MODE").unwrap();
+        let mode = std::env::var("SQLN_FILE_OPENCODE_IMPORT_MODE").unwrap();
         let tx = mergetx::checked_activation_image(&fixture.json).unwrap();
         let worktree = fixture.repo.git(&["status", "--porcelain"]).unwrap();
         let run = |transaction_json: &str| {
@@ -808,7 +808,7 @@ mod tests {
             })
         };
         let result = run(&fixture.json);
-        let marker = std::env::var_os("AGIT_FILE_OPENCODE_IMPORT_MARKER").unwrap();
+        let marker = std::env::var_os("SQLN_FILE_OPENCODE_IMPORT_MARKER").unwrap();
         let imported = std::fs::read_to_string(&marker).unwrap_or_else(|error| {
             panic!(
                 "import marker unavailable: {error}; preparation error: {:?}",
@@ -1512,13 +1512,13 @@ mod tests {
 
     #[test]
     fn preparation_actual_codex_install_and_live_readback_keep_log_only_evidence_out() {
-        const CHILD: &str = "AGIT_ARCHIVE_PREPARATION_CODEX_CHILD";
+        const CHILD: &str = "SQLN_ARCHIVE_PREPARATION_CODEX_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let home = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "commands::merge::archive::preparation::tests::preparation_actual_codex_install_and_live_readback_keep_log_only_evidence_out", "--nocapture"])
                 .env(CHILD, "1").env("HOME", home.path()).env("CODEX_HOME", home.path().join(".codex"))
-                .env("AGIT_HOME", home.path().join(".agit")).output().unwrap();
+                .env("SQLN_HOME", home.path().join(".sqln")).output().unwrap();
             assert!(
                 output.status.success(),
                 "{}\n{}",

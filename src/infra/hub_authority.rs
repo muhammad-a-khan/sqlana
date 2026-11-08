@@ -96,7 +96,7 @@ impl HubAuthority {
     /// A bounded, case-stable filename component without URI routing or user information.
     pub fn storage_key(&self) -> String {
         let mut hash = Sha256::new();
-        hash.update(b"agit.hub-authority.v2\0");
+        hash.update(b"sqln.hub-authority.v2\0");
         hash.update((self.host.len() as u64).to_be_bytes());
         hash.update(self.host.as_bytes());
         match self.port {

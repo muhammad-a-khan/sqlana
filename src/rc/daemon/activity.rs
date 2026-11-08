@@ -605,7 +605,7 @@ mod tests {
     fn a_status_event_moves_the_sessions_last_activity_in_the_report() {
         use crate::protocol::{Frame, PermissionMode, method};
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()

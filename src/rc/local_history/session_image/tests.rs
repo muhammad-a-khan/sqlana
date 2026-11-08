@@ -71,7 +71,7 @@ fn a_reply_names_the_images_the_page_renders() {
 #[test]
 fn a_session_image_is_read_only_as_an_agent_reply_of_the_session_shows_it() {
     let directory = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(directory.path(), || {
+    crate::rc::with_sqln_home(directory.path(), || {
         let root = directory.path().canonicalize().unwrap();
         let project = root.join("project");
         let outside = root.join("outside");

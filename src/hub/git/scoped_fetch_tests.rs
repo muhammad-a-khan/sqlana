@@ -34,7 +34,7 @@ fn default_clone_uses_remote_head_full_history_without_other_branches_or_tags() 
     let source_path = source.root().to_owned();
     let hub = FakeHub::with_config(serde_json::json!({}), move |request| {
         assert_eq!(
-            request.header("X-AgentGit-Expected-Agent-Id"),
+            request.header("X-Sqlana-Expected-Agent-Id"),
             Some(AGENT_ID)
         );
         assert_eq!(request.header(super::scoped_fetch::HEADER), None);
@@ -128,10 +128,10 @@ fn scoped_branch_pickup_binds_discovery_and_git_retries_to_one_reader() {
                 return refreshed();
             }
             assert_eq!(
-                request.header("X-AgentGit-Expected-Agent-Id"),
+                request.header("X-Sqlana-Expected-Agent-Id"),
                 Some(AGENT_ID)
             );
-            if request.path.ends_with("/agit-refs") {
+            if request.path.ends_with("/sqln-refs") {
                 discoveries += 1;
                 let expected_oid = observed_oid.lock().unwrap().clone();
                 let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
@@ -246,7 +246,7 @@ fn scoped_branch_pickup_binds_discovery_and_git_retries_to_one_reader() {
             .count(),
         1
     );
-    assert!(requests.last().unwrap().path.ends_with("/agit-refs"));
+    assert!(requests.last().unwrap().path.ends_with("/sqln-refs"));
 }
 
 /// A version retry keeps its resolved commit, and successful Git cannot substitute an unrelated
@@ -274,7 +274,7 @@ fn scoped_version_pickup_pins_retry_identity_and_requires_fetched_root_reachabil
     let other = source
         .git(&["commit-tree", &tree, "-m", "unrelated version"])
         .unwrap();
-    let tag = format!("refs/tags/agit-{old}");
+    let tag = format!("refs/tags/sqln-{old}");
     source.git(&["update-ref", &tag, &old]).unwrap();
     source
         .git(&["update-ref", "refs/tags/unselected", &other])
@@ -296,7 +296,7 @@ fn scoped_version_pickup_pins_retry_identity_and_requires_fetched_root_reachabil
                 return refreshed();
             }
             assert_eq!(
-                request.header("X-AgentGit-Expected-Agent-Id"),
+                request.header("X-Sqlana-Expected-Agent-Id"),
                 Some(AGENT_ID)
             );
             let phase = server_phase.load(Ordering::SeqCst);
@@ -310,7 +310,7 @@ fn scoped_version_pickup_pins_retry_identity_and_requires_fetched_root_reachabil
             } else {
                 "refs/heads/selected"
             };
-            if request.path.ends_with("/agit-version") {
+            if request.path.ends_with("/sqln-version") {
                 let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
                 if phase == 0 {
                     let expected = if lookups == 0 {
@@ -336,7 +336,7 @@ fn scoped_version_pickup_pins_retry_identity_and_requires_fetched_root_reachabil
                     .unwrap(),
                 };
             }
-            if request.path.ends_with("/agit-refs") {
+            if request.path.ends_with("/sqln-refs") {
                 let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
                 assert_eq!(body["refs"], serde_json::json!([reference]));
                 return Reply { status:200, content_type:"application/json", headers:Vec::new(),
@@ -372,13 +372,13 @@ fn scoped_version_pickup_pins_retry_identity_and_requires_fetched_root_reachabil
     let identity = RemoteIdentity::new(&hub.base, AGENT_ID).unwrap();
     let url = format!("{}/alice/example.git", hub.base);
     let dest = home.workspace().join("version-clone");
-    let transfer = super::clone_version(&url, &dest, &identity, &format!("agit-{}", &old[..7]))
+    let transfer = super::clone_version(&url, &dest, &identity, &format!("sqln-{}", &old[..7]))
         .unwrap()
         .unwrap();
     assert!(transfer.outcome.ok(), "{}", transfer.outcome.stderr);
     assert_eq!(transfer.commit.as_deref(), Some(old.as_str()));
     let repo = Repo::at(&dest);
-    assert_eq!(repo.git(&["tag", "--list"]).unwrap(), format!("agit-{old}"));
+    assert_eq!(repo.git(&["tag", "--list"]).unwrap(), format!("sqln-{old}"));
     assert_eq!(
         repo.git(&["config", "--get-all", "remote.origin.fetch"])
             .unwrap(),
@@ -394,7 +394,7 @@ fn scoped_version_pickup_pins_retry_identity_and_requires_fetched_root_reachabil
         .git(&["update-ref", "refs/heads/selected", &old])
         .unwrap();
     phase.store(1, Ordering::SeqCst);
-    let error = match super::fetch_version(&repo, &identity, &format!("agit-{old}")) {
+    let error = match super::fetch_version(&repo, &identity, &format!("sqln-{old}")) {
         Err(error) => error,
         Ok(_) => panic!("an unrelated fetched root must not authorize the old local object"),
     };

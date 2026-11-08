@@ -11,7 +11,7 @@
 //! So a session in the store is one small JSON:
 //!
 //! ```text
-//! ~/.agit/store/claude-code/db57fdab-....json
+//! ~/.sqln/store/claude-code/db57fdab-....json
 //! ```
 //!
 //! ```json
@@ -23,21 +23,21 @@
 //! hold first when looking a session up — so the body does not repeat `runtime` and
 //! `session_id`.
 //!
-//! `cwd` is the **source of truth** for "which project this belongs to": `agit log --here`
+//! `cwd` is the **source of truth** for "which project this belongs to": `sqln log --here`
 //! filters by repo, and the snapshot's `code` field and the naming suggestion both rely on it.
 //! Partition slugs collide; cwd does not.
 //!
-//! `agent` is "which agent this session belongs to". `agit import -n <agent>` writes it in as it
+//! `agent` is "which agent this session belongs to". `sqln import -n <agent>` writes it in as it
 //! records the session's initial version. The recorded namespace and branch complete the claim;
-//! ordinary commands still require an explicit target or AGIT_SESSION.
+//! ordinary commands still require an explicit target or SQLN_SESSION.
 //!
 //! The only steps that write a link are the ones that bind content to a runtime:
 //!
-//! * `agit import` writes down the existence of an existing session as it adopts it (`agit hooks
+//! * `sqln import` writes down the existence of an existing session as it adopts it (`sqln hooks
 //!   ingest` likewise, only without guessing the ownership).
-//! * `agit resume` / `run` / `fork` write the ownership and the baseline at the moment they
+//! * `sqln resume` / `run` / `fork` write the ownership and the baseline at the moment they
 //!   materialize into the runtime — lineage not recorded at install time is lost forever.
-//! * `agit commit` fills in cwd, ownership and branch as it settles, so committing the same
+//! * `sqln commit` fills in cwd, ownership and branch as it settles, so committing the same
 //!   session again and again needs no session id.
 //!
 //! A branch can retain historical runtime instances, but superseded and merge archive links
@@ -45,8 +45,8 @@
 //! prepare can therefore reuse the same instance, while a newer tip can replace an instance only
 //! after its byte baseline proves that no runtime content was appended.
 //!
-//! `agit clone` does **not** write one: it only fetches, it does not run (see
-//! [`crate::commands::clone`]); materializing is `agit run`'s job.
+//! `sqln clone` does **not** write one: it only fetches, it does not run (see
+//! [`crate::commands::clone`]); materializing is `sqln run`'s job.
 //!
 //! # One file per session
 //!
@@ -136,13 +136,13 @@ pub struct Link {
     pub merge_archive: Option<MergeArchiveRole>,
     /// The user dismissed this unclaimed session from the naming inbox.
     pub naming_ignored: bool,
-    /// How a fresh session came to hold its branch: `launch` when it took the claim an agit launch
+    /// How a fresh session came to hold its branch: `launch` when it took the claim an sqln launch
     /// made for it. Absent for links made before this was recorded, and for every other path.
     pub claimed_by: Option<String>,
     /// A milestone or tag asked for while the turn it names had not been saved yet. The
     /// settlement that lands that turn records it and clears it.
     pub pending_milestone: Option<PendingMilestone>,
-    /// When a settlement last moved this claim's branch forward, in UTC seconds. `agit status`
+    /// When a settlement last moved this claim's branch forward, in UTC seconds. `sqln status`
     /// lists a folder's conversations newest first by it without reading a commit; a link that
     /// has none sorts after every one that has, in the store's order. Only a settlement that
     /// lands turns sets it, so recording a hold, a dismissal or a supersede reorders nothing.
@@ -494,7 +494,7 @@ pub(crate) fn try_lock(store: &Store, source: &str, session_id: &str) -> Result<
 }
 
 /// Create and open one of the link, branch or repository lock files. A refused write is reported
-/// as agit's home not being writable rather than as a problem with the lock itself.
+/// as sqln's home not being writable rather than as a problem with the lock itself.
 fn open_lock_file(dir: &Path, path: &Path) -> Result<std::fs::File> {
     use crate::infra::local_state::io_failure;
     crate::infra::config::create_state_dir(dir)
@@ -1436,7 +1436,7 @@ pub fn dismiss_naming(
     Ok(link)
 }
 
-/// Whether there is enough ownership evidence to treat the session as managed by AgentGit.
+/// Whether there is enough ownership evidence to treat the session as managed by Sqlana.
 ///
 /// A link that carries only a hook pre-registration or `--link-only` still has no agent, no
 /// branch and no baseline; it has no recoverable version identity yet, so the current
@@ -1450,7 +1450,7 @@ pub fn is_managed(link: &Link) -> bool {
 
 /// One session recorded under an agent name.
 ///
-/// The same memory can be materialized into more than one runtime (`agit resume --as` carries on
+/// The same memory can be materialized into more than one runtime (`sqln resume --as` carries on
 /// in another harness), so "one agent to many sessions" is a normal state, not an anomaly.
 #[derive(Debug, Clone)]
 pub struct Candidate {
@@ -1531,7 +1531,7 @@ pub fn find(store: &Store, selector: &str) -> Result<Link> {
     match matches.len() {
         0 => bail!(
             "no session `{sel}` in the store.\n  \
-             `agit import <full-session-id> --from <runtime> --into <owner/repo>@<branch>` lets you choose its lineage, or `agit log` lists what you have."
+             `sqln import <full-session-id> --from <runtime> --into <owner/repo>@<branch>` lets you choose its lineage, or `sqln log` lists what you have."
         ),
         1 => Ok(matches.into_iter().next().unwrap()),
         n => {
@@ -1565,7 +1565,7 @@ mod tests {
         (d, s)
     }
 
-    /// Every way agit takes a link off a held branch leaves the hold on record first.
+    /// Every way sqln takes a link off a held branch leaves the hold on record first.
     #[test]
     fn a_hold_outlasts_every_change_to_the_links_behind_it() {
         let held = |change: &dyn Fn(&Store, &Link, &Link)| {
@@ -1929,7 +1929,7 @@ mod tests {
             slug: "alice/photo".to_owned(),
             branch: "work".to_owned(),
             origin_head: "a".repeat(40),
-            logical_session: format!("agit-{}", "b".repeat(40)),
+            logical_session: format!("sqln-{}", "b".repeat(40)),
         }
     }
 
@@ -2410,8 +2410,8 @@ mod tests {
     /// "Use the most recent one when the session argument is omitted" must really pick by time.
     ///
     /// The list is sorted by (runtime, id), so taking the first picks by lexicographic uuid order
-    /// — which has nothing to do with "most recent", and "most recent" is what `agit show` /
-    /// `agit resume` say in their help.
+    /// — which has nothing to do with "most recent", and "most recent" is what `sqln show` /
+    /// `sqln resume` say in their help.
     #[test]
     fn latest_is_by_time_not_by_id_order() {
         let (_d, s) = store();
@@ -2466,17 +2466,17 @@ mod tests {
         let (_d, s) = store();
         let e = find(&s, "nope").unwrap_err().to_string();
         assert!(
-            e.contains("agit import"),
+            e.contains("sqln import"),
             "the error must give the next step: {e}"
         );
         assert!(
             e.contains(
-                "agit import <full-session-id> --from <runtime> --into <owner/repo>@<branch>"
+                "sqln import <full-session-id> --from <runtime> --into <owner/repo>@<branch>"
             ),
             "the next step requires complete source and destination identity: {e}"
         );
         assert!(
-            !e.contains("agit import nope"),
+            !e.contains("sqln import nope"),
             "a missing selector is not a resolved native ID: {e}"
         );
     }
@@ -2487,7 +2487,7 @@ mod tests {
         Candidate { link: l, touched }
     }
 
-    /// The reverse lookup behind `agit commit <agent>`: agent name → session.
+    /// The reverse lookup behind `sqln commit <agent>`: agent name → session.
     #[test]
     fn for_agent_is_the_reverse_index() {
         let (_d, s) = store();

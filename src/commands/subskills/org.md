@@ -1,9 +1,9 @@
 ---
-name: agit-org
+name: sqln-org
 description: Invite an existing account to an explicitly named organization using the selected Hub login.
 ---
 
-# `agit org`
+# `sqln org`
 
 ## Purpose
 
@@ -12,10 +12,10 @@ Invite an existing account as a member of an explicitly named organization.
 ## Synopsis
 
 ```bash
-agit org invite <org> --user <username> [--json]
+sqln org invite <org> --user <username> [--json]
 ```
 
-Use the organization owner's normal `agit login`. Personal access tokens and sessions exchanged
+Use the organization owner's normal `sqln login`. Personal access tokens and sessions exchanged
 from them cannot invite. The organization and username must both be explicit; do not infer them
 from a repository, current directory or email address. Sending an invitation requires the user's
 authorization to invite that recipient.
@@ -33,5 +33,5 @@ another attempt, not an automatic resend.
 ## Examples
 
 ```bash
-agit org invite acme --user carol
+sqln org invite acme --user carol
 ```

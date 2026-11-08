@@ -170,7 +170,7 @@ impl Snapshot {
             mut findings,
             mut complete,
         } = self.explicit_findings(text, limit);
-        let lines = (self.inline_allow && text.contains("agit:allow-secret"))
+        let lines = (self.inline_allow && text.contains("sqln:allow-secret"))
             .then(|| detector::Lines::new(text));
         let heuristics = detector::scan_filtered(
             text,
@@ -183,7 +183,7 @@ impl Snapshot {
                     .is_some_and(|allows| allows.is_match(value))
                     && !lines
                         .as_ref()
-                        .is_some_and(|lines| lines.text_at(start).contains("agit:allow-secret"))
+                        .is_some_and(|lines| lines.text_at(start).contains("sqln:allow-secret"))
             },
             // A full Git object id the text names as one keeps its text, as a typed digest does:
             // it is exempt from bare entropy alone, before it counts against `limit`, and every
@@ -249,7 +249,7 @@ mod tests {
     #[test]
     fn explicit_blocks_override_both_user_allows_and_inline_exceptions() {
         let secret = "AKIA2E7YQXK4NMZ5VJ3T";
-        let text = format!("{secret} low-entropy agit:allow-secret");
+        let text = format!("{secret} low-entropy sqln:allow-secret");
         let policy = Snapshot::compile(
             &[
                 Literal {
@@ -281,7 +281,7 @@ mod tests {
     /// assignment detection to entropy would leave the password; one whose assignment rule
     /// ignored code would replace the configuration lookup, the type annotations, the document
     /// tokens and a search result's file name; one that read every camel-shaped value as code
-    /// would leave the shell passwords. AgentGit's own credentials and a bearer value outside a
+    /// would leave the shell passwords. Sqlana's own credentials and a bearer value outside a
     /// curl command are replaced, while a word or placeholder written after "Bearer" is not: a
     /// policy relying on gitleaks alone would publish the token an agent printed from its
     /// configuration. A provider token is replaced to its end, also where it runs past the length
@@ -302,9 +302,9 @@ mod tests {
         let password = "c7Zq4xR2mNv8LpT3!wYb6Ks1Hd9Fg5Jt0";
         let opaque = "c7Zq4xR2mNv8LpT3wYb6Ks1Hd9Fg5Jt0";
         let posthog = "phx_R7kQ2mXv9LpZ4tNc8WjF3bHy6sVd1aGe5uKr2Tq";
-        let pat = "agit_pat_6f3c9a1e8b2d4f70a5c1e9b3d7f2a4c8e1b5d9f3a7c2e6b0d4f8a1c5e9b3d7f2";
-        let device = "agit_rc_0b4d8f2a6c1e5b9d3f7a2c6e0b4d8f1a5c9e3b7d2f6a0c4e8b1d5f9a3c7e2b6d";
-        let code = "agit_su_Qk3vX9mT2pL7wR4nZ8cY1bH6sD0fJ5gE9aK2uM7tV3x";
+        let pat = "sqln_pat_6f3c9a1e8b2d4f70a5c1e9b3d7f2a4c8e1b5d9f3a7c2e6b0d4f8a1c5e9b3d7f2";
+        let device = "sqln_rc_0b4d8f2a6c1e5b9d3f7a2c6e0b4d8f1a5c9e3b7d2f6a0c4e8b1d5f9a3c7e2b6d";
+        let code = "sqln_su_Qk3vX9mT2pL7wR4nZ8cY1bH6sD0fJ5gE9aK2uM7tV3x";
         let bearer = "eW91LmNhbm5vdC5ndWVzcy50aGlzLjIwMjYtMTAtMjY.Zk9q3vR";
         let gitlab = "glpat-R7kQ2mXv9LpZ4tNc8WjF3bHy6sVd1aGe5uKr";
         let routable = "glpat-bzox79Of-M4BaT6acSh-VW86MQp1OmVxdzZoNWozYQ.01.0y1cvbr6x";
@@ -351,8 +351,8 @@ mod tests {
              Enter host password for user '{quoted}': \n \
              Password for 'https://{url_user}@github.com': \n \
              see sk-hyphenated-words-that-name-a-thing-at-length \n \
-             http_headers = {{ \"X-Agit\" = \"1\" }} \n Bearer {pat} \n \
-             AGIT_DEVICE_TOKEN={device}; sign-up link ?code={code}&next=/ \n \
+             http_headers = {{ \"X-Sqln\" = \"1\" }} \n Bearer {pat} \n \
+             SQLN_DEVICE_TOKEN={device}; sign-up link ?code={code}&next=/ \n \
              Authorization: Bearer {bearer} \n \
              Bearer AuthenticationMiddlewareConfiguration \n \
              Authorization: Bearer YOUR_PERSONAL_ACCESS_TOKEN_HERE \n \

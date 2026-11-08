@@ -12,9 +12,9 @@ use crate::{ExitCode, Result};
 use super::super::merge::archive::{self as core, TailDestination, TailOutcome};
 
 /// A launched runtime and a lease-supervised commit carry their exact native key, not a branch hint.
-pub(crate) const NATIVE_ENV: &str = "AGIT_SETTLEMENT_NATIVE";
-pub(crate) const ROLE_ENV: &str = "AGIT_SETTLEMENT_ARCHIVE_ROLE";
-pub(crate) const RC_PREFIX: &str = "AGIT_ARCHIVE_SETTLEMENT ";
+pub(crate) const NATIVE_ENV: &str = "SQLN_SETTLEMENT_NATIVE";
+pub(crate) const ROLE_ENV: &str = "SQLN_SETTLEMENT_ARCHIVE_ROLE";
+pub(crate) const RC_PREFIX: &str = "SQLN_ARCHIVE_SETTLEMENT ";
 /// Withheld exploration cannot acknowledge a pending commit from before the Archive opened.
 pub(crate) const WITHHELD_RESULT: &str = "archive-exploration-withheld";
 
@@ -232,7 +232,7 @@ pub(super) fn require_options(args: &super::Args, link: &Link) -> Result<()> {
                 "strict archive settlement generation changed after RC landing"
             );
             ensure!(
-                std::env::var("AGIT_SESSION").ok().as_deref() == Some(route.as_str()),
+                std::env::var("SQLN_SESSION").ok().as_deref() == Some(route.as_str()),
                 "strict archive settlement route differs from the supervisor identity"
             );
             ensure!(

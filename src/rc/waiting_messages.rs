@@ -10,7 +10,7 @@
 //! supervisor's `steer_queue`).
 //!
 //! Per conversation, one owner-only file in the running daemon's own state directory under the
-//! account's AGIT_HOME, outside every capture path, holds the conversation's waiting messages in
+//! account's SQLN_HOME, outside every capture path, holds the conversation's waiting messages in
 //! order: the words, the sender's
 //! account and name, the client message id and when it arrived. It is rewritten whole, through a
 //! temporary file and a rename, at every change, and removed once nothing waits. It is never
@@ -232,7 +232,7 @@ pub fn forget_all() {
                 forget_in(daemon, conversation)
             };
             if result.is_err() {
-                eprintln!("agit: waiting-message cleanup is incomplete");
+                eprintln!("sqln: waiting-message cleanup is incomplete");
             }
         }
     }
@@ -266,7 +266,7 @@ fn sweep_in(daemon: &str, runs: impl Fn(&str) -> bool, now_ms: i64) {
         } else if waiting.iter().any(|item| !item.attachments.is_empty())
             && super::input_attachments::recover_retired_waiting(daemon, conversation).is_err()
         {
-            eprintln!("agit: waiting-message revocation recovery is incomplete");
+            eprintln!("sqln: waiting-message revocation recovery is incomplete");
         }
     }
 }
@@ -300,7 +300,7 @@ mod tests {
     #[test]
     fn the_waiting_list_is_owner_only_kept_in_order_and_goes_with_its_account() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let now = 10 * MAX_AGE_MS;
             let list = [stored("first", now), stored("second", now - 1)];
             save(CONVERSATION, &list).unwrap();

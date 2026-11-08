@@ -278,7 +278,7 @@ mod tests {
     /// satisfy the visibility assertion.
     #[test]
     fn redirected_progress_is_visible_before_the_phase_finishes() {
-        const SIGNAL: &str = "AGIT_PROGRESS_TEST_RELEASE";
+        const SIGNAL: &str = "SQLN_PROGRESS_TEST_RELEASE";
         const LABEL: &str = "Checking synthetic publication";
         const LIMIT: Duration = Duration::from_secs(10);
         if let Some(release) = std::env::var_os(SIGNAL) {

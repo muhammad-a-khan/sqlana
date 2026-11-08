@@ -337,7 +337,7 @@ impl PrivacyEnvelope {
             "algorithm": self.private_payload.algorithm,
         });
         let digest = digest_json(&authenticated)?;
-        Ok(format!("agit-privacy-envelope-v{}\0{digest}", self.format_version).into_bytes())
+        Ok(format!("sqln-privacy-envelope-v{}\0{digest}", self.format_version).into_bytes())
     }
 
     pub fn public_digest(&self) -> Result<String> {
@@ -652,11 +652,11 @@ mod tests {
             ),
             (
                 "/session_binding/session_id",
-                Value::String(format!("agit-{}", "e".repeat(40))),
+                Value::String(format!("sqln-{}", "e".repeat(40))),
             ),
             (
                 "/session_binding/published_session_id",
-                Value::String(format!("agit-{}", "f".repeat(40))),
+                Value::String(format!("sqln-{}", "f".repeat(40))),
             ),
             (
                 "/session_binding/source_commit",

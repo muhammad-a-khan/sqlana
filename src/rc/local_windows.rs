@@ -377,7 +377,7 @@ mod tests {
 
     #[tokio::test]
     async fn bridge_input_eof_closes_the_pipe_with_stdout_still_open() {
-        let path = PathBuf::from(format!(r"\\.\pipe\agit-rpc-eof-{}", uuid::Uuid::new_v4()));
+        let path = PathBuf::from(format!(r"\\.\pipe\sqln-rpc-eof-{}", uuid::Uuid::new_v4()));
         let sid = security::current_sid().unwrap();
         let mut server = create(&path, &sid, true).unwrap();
         let client = connect_at(&path, Instant::now() + Duration::from_secs(5)).unwrap();
@@ -399,7 +399,7 @@ mod tests {
 
     #[tokio::test]
     async fn owner_rpc_pipe_preserves_frames_across_connections() {
-        let path = PathBuf::from(format!(r"\\.\pipe\agit-rpc-test-{}", uuid::Uuid::new_v4()));
+        let path = PathBuf::from(format!(r"\\.\pipe\sqln-rpc-test-{}", uuid::Uuid::new_v4()));
         let sid = security::current_sid().unwrap();
         let mut listener = Listener {
             pending: create(&path, &sid, true).unwrap(),

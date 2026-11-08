@@ -985,7 +985,7 @@ mod tests {
         let temporary = tempfile::tempdir().unwrap();
         let repo = Repo::init(temporary.path()).unwrap();
         let prefix = message("user", "same size");
-        let log = transcript::wrap_lines(&prefix, "codex", &format!("agit-{}", "a".repeat(40)));
+        let log = transcript::wrap_lines(&prefix, "codex", &format!("sqln-{}", "a".repeat(40)));
         let text = format!("\n{prefix}\n{}", message("assistant", "appended"));
         let records = records(&text, &claim()).unwrap();
         assert_eq!(

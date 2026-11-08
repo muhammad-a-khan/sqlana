@@ -1,4 +1,4 @@
-//! `agit rc start --here`: make this computer reachable through Cloud on the Hub the person
+//! `sqln rc start --here`: make this computer reachable through Cloud on the Hub the person
 //! signed in to, and say plainly when it is not. Once it is online, and after one question, it
 //! binds the folder as a project of this computer's workspace there, so the sessions started in it
 //! from then on upload to a new private repository of the person's. It uploads nothing that is
@@ -14,17 +14,17 @@ pub(super) const PRESENCE_WAIT: std::time::Duration = std::time::Duration::from_
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum HubChoice {
     Use(String),
-    /// `AGIT_HUB_URL` names another Hub than the one the person signed in to.
+    /// `SQLN_HUB_URL` names another Hub than the one the person signed in to.
     Mismatch {
         signed_in: String,
         environment: String,
     },
 }
 
-/// The Hub `--here` acts on: the one `agit login --hub` recorded in the config. An
-/// `AGIT_HUB_URL` that names another Hub is refused while the recorded one holds a sign-in, so
+/// The Hub `--here` acts on: the one `sqln login --hub` recorded in the config. An
+/// `SQLN_HUB_URL` that names another Hub is refused while the recorded one holds a sign-in, so
 /// Cloud access is never switched on for a Hub the person did not sign in to (#306). Without a
-/// sign-in on the recorded Hub, `AGIT_HUB_URL` is the only choice there is, and the sign-in that
+/// sign-in on the recorded Hub, `SQLN_HUB_URL` is the only choice there is, and the sign-in that
 /// follows is made there.
 pub(super) fn choose_hub(
     configured: &str,
@@ -48,7 +48,7 @@ pub(super) fn choose_hub(
 /// `hub` as the Cloud client names it (scheme and host lowercased, no trailing slash): the key
 /// the daemon reports its Cloud state under. A value the client cannot parse is only trimmed.
 pub(super) fn origin(hub: &str) -> String {
-    agit_peer::client::Client::new(hub.trim())
+    sqln_peer::client::Client::new(hub.trim())
         .map(|client| client.origin().to_owned())
         .unwrap_or_else(|_| hub.trim().trim_end_matches('/').to_owned())
 }
@@ -134,7 +134,7 @@ pub(super) fn wait(
 
 pub(super) fn outcome_line(hub: &str, outcome: &Outcome) -> String {
     let retry = format!(
-        "Check `agit rc cloud status --hub {hub}`, then `agit rc stop` and `agit rc start --here`."
+        "Check `sqln rc cloud status --hub {hub}`, then `sqln rc stop` and `sqln rc start --here`."
     );
     match outcome {
         Outcome::Online => format!("Online on {hub}."),
@@ -145,8 +145,8 @@ pub(super) fn outcome_line(hub: &str, outcome: &Outcome) -> String {
         ),
         Outcome::NotOnline { class, .. } => format!("Not online on {hub} ({class}). {retry}"),
         Outcome::Unknown => format!(
-            "Can't tell whether this computer is online on {hub}: the agit background service \
-             running now is older. Run `agit rc stop`, then `agit rc start --here`."
+            "Can't tell whether this computer is online on {hub}: the sqln background service \
+             running now is older. Run `sqln rc stop`, then `sqln rc start --here`."
         ),
     }
 }
@@ -187,7 +187,7 @@ pub(super) fn before_binding(
         return Some((
             format!(
                 "{folder} holds sessions of an earlier project on this computer, so --here binds \
-                 nothing. To upload them, run `agit save` in it; to add the folder as a project, \
+                 nothing. To upload them, run `sqln save` in it; to add the folder as a project, \
                  use {hub}/workspaces."
             ),
             true,
@@ -198,7 +198,7 @@ pub(super) fn before_binding(
             format!(
                 "Nothing was bound: --here asks one question first, and there was no terminal to \
                  ask it in. Add the folder as a project on {hub}/workspaces (private), or run \
-                 `agit rc start --here` in a terminal."
+                 `sqln rc start --here` in a terminal."
             ),
             false,
         ));
@@ -223,9 +223,9 @@ pub(super) fn question(hub: &str, folder: &Path, repository: &str) -> String {
     format!(
         "Sessions started from now on in {folder} from the web or the relay upload to {repository} \
          (new, {readers}); a terminal session does once you open it on the web.\n\
-         Sessions already in {folder} stay on this computer until you save them (`agit save`).\n\
-         To stop the uploads: `agit off {folder}`.\n\
-         Turning off Cloud access (`agit rc cloud inbound --hub {hub} --enabled false`) stops the \
+         Sessions already in {folder} stay on this computer until you save them (`sqln save`).\n\
+         To stop the uploads: `sqln off {folder}`.\n\
+         Turning off Cloud access (`sqln rc cloud inbound --hub {hub} --enabled false`) stops the \
          relay reaching this computer, not the uploads.\n\
          Add {folder} as a project?"
     )
@@ -297,12 +297,12 @@ fn absent<T>(lookup: Result<T>) -> Result<bool> {
 
 pub(super) fn mismatch_line(signed_in: &str, environment: &str) -> String {
     format!(
-        "Signed in to {signed_in}, but AGIT_HUB_URL points to {environment}: nothing was changed. \
-         Unset AGIT_HUB_URL, or sign in there with `agit login --hub {environment}`."
+        "Signed in to {signed_in}, but SQLN_HUB_URL points to {environment}: nothing was changed. \
+         Unset SQLN_HUB_URL, or sign in there with `sqln login --hub {environment}`."
     )
 }
 
-/// What plain `agit rc start` does about the Hub (#306). It keeps following `AGIT_HUB_URL`, which
+/// What plain `sqln rc start` does about the Hub (#306). It keeps following `SQLN_HUB_URL`, which
 /// self-hosted setups and scripts rely on, but says so when that names another Hub than the one
 /// the person signed in to. It turns Cloud access on only for a Hub with a stored sign-in.
 #[derive(Debug, PartialEq, Eq)]
@@ -322,8 +322,8 @@ pub(super) fn plain_start(
             signed_in,
             environment,
         } => Some(format!(
-            "AGIT_HUB_URL points to {environment}, so Cloud access goes there, not to {signed_in} \
-             where you signed in. To use {signed_in}, unset AGIT_HUB_URL and run `agit rc start` \
+            "SQLN_HUB_URL points to {environment}, so Cloud access goes there, not to {signed_in} \
+             where you signed in. To use {signed_in}, unset SQLN_HUB_URL and run `sqln rc start` \
              again."
         )),
         HubChoice::Use(_) => None,
@@ -336,13 +336,13 @@ pub(super) fn plain_start(
 
 pub(super) fn inbound_off_line(hub: &str) -> String {
     format!(
-        "Cloud access stays off for {hub} until you sign in there with `agit login --hub {hub}`; \
+        "Cloud access stays off for {hub} until you sign in there with `sqln login --hub {hub}`; \
          local and SSH access work now."
     )
 }
 
 pub(super) fn not_signed_in_line(hub: &str) -> String {
-    format!("Not signed in to {hub}: run `agit login --hub {hub}`, then `agit rc start --here`.")
+    format!("Not signed in to {hub}: run `sqln login --hub {hub}`, then `sqln rc start --here`.")
 }
 
 #[cfg(test)]
@@ -393,7 +393,7 @@ mod tests {
     }
 
     /// `--here` never switches Cloud access on for a Hub the person did not sign in to: signed in
-    /// to dev while `AGIT_HUB_URL` names prod, it refuses (#306).
+    /// to dev while `SQLN_HUB_URL` names prod, it refuses (#306).
     #[test]
     fn here_never_enables_inbound_on_a_hub_not_signed_in_to() {
         let signed_in = |hub: &str| hub == DEV;
@@ -413,7 +413,7 @@ mod tests {
         assert_eq!(
             choose_hub(PROD, Some(DEV), signed_in),
             HubChoice::Use(DEV.into()),
-            "without a sign-in on the recorded Hub, AGIT_HUB_URL is used and signed in to"
+            "without a sign-in on the recorded Hub, SQLN_HUB_URL is used and signed in to"
         );
     }
 
@@ -528,7 +528,7 @@ mod tests {
         assert!(matches!(outcome, Outcome::NotOnline { .. }), "{outcome:?}");
     }
 
-    /// Plain `rc start` (#306): an `AGIT_HUB_URL` that names another Hub than the signed-in one
+    /// Plain `rc start` (#306): an `SQLN_HUB_URL` that names another Hub than the signed-in one
     /// is warned about, not refused; Cloud access is turned on only for a Hub with a sign-in;
     /// a person signed in to the Hub they use sees nothing new.
     #[test]
@@ -567,7 +567,7 @@ mod tests {
                 warning: None,
                 enable_inbound: false
             },
-            "AGIT_HUB_URL alone, no sign-in anywhere: nothing to warn about, no Cloud access"
+            "SQLN_HUB_URL alone, no sign-in anywhere: nothing to warn about, no Cloud access"
         );
     }
 
@@ -732,8 +732,8 @@ mod tests {
                 "Sessions started from now on in /work/app from the web or the relay upload to",
                 "a terminal session does once you open it on the web",
                 "Sessions already in /work/app stay on this computer until you save them",
-                "To stop the uploads: `agit off /work/app`",
-                "`agit rc cloud inbound --hub https://hub.example --enabled false`",
+                "To stop the uploads: `sqln off /work/app`",
+                "`sqln rc cloud inbound --hub https://hub.example --enabled false`",
                 "not the uploads",
             ] {
                 assert!(asked.contains(expected), "{expected:?} in {asked}");
@@ -756,7 +756,7 @@ mod tests {
             let (line, refused) = before_binding(hub, folder, &state(false, false, false)).unwrap();
             assert!(!refused && line.starts_with("Nothing was bound"), "{line}");
             let (line, refused) = before_binding(hub, folder, &state(false, true, true)).unwrap();
-            assert!(refused && line.contains("`agit save`"), "{line}");
+            assert!(refused && line.contains("`sqln save`"), "{line}");
             let (line, refused) = before_binding(hub, folder, &state(true, false, true)).unwrap();
             assert!(!refused && line.contains("already a project"), "{line}");
         }

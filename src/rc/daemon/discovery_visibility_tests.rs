@@ -10,7 +10,7 @@ use std::path::Path;
 /// finding the program lists nothing and fails here.
 #[test]
 fn user_session_discovery_preserves_parents_across_native_stores() {
-    const CASE: &str = "AGIT_DISCOVERY_VISIBILITY_CASE";
+    const CASE: &str = "SQLN_DISCOVERY_VISIBILITY_CASE";
     let Ok(case) = std::env::var(CASE) else {
         for case in [
             "codex",
@@ -28,7 +28,7 @@ fn user_session_discovery_preserves_parents_across_native_stores() {
                 .args(["--exact", "rc::daemon::sessions::discovery_visibility_tests::user_session_discovery_preserves_parents_across_native_stores", "--nocapture"])
                 .env(CASE, case)
                 .env("HOME", root)
-                .env("AGIT_HOME", root.join("agit"))
+                .env("SQLN_HOME", root.join("sqln"))
                 .env("CODEX_HOME", root.join("codex"))
                 .env("XDG_DATA_HOME", root.join("data"))
                 .env("PATH", &bin)

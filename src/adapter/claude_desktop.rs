@@ -13,9 +13,9 @@
 //! # Why an install cannot resume directly
 //!
 //! The desktop application's session list is a derived index it maintains itself (the
-//! `claude-code-sessions/<account>/<org>/local_*.json` sidecars — metadata only, no body). agit
+//! `claude-code-sessions/<account>/<org>/local_*.json` sidecars — metadata only, no body). sqln
 //! does not write that index by hand (§3.2, the three reasons Road B is rejected): the path makes
-//! agit guess an identity assertion about the user's account/org; the format has no public
+//! sqln guess an identity assertion about the user's account/org; the format has no public
 //! documentation, the directory has been renamed once and is migrating into a VM disk image; and
 //! writing it by hand bypasses the application's own initialization path. Forging the sidecar
 //! means writing into a format nobody has promised.
@@ -26,7 +26,7 @@
 //! - `trigger`: the official (but undocumented) ingestion entry point,
 //!   `open 'claude://resume?session=<uuid>'` (§2.1). The application validates the UUID itself,
 //!   resolves account/org itself and builds the sidecar itself — success or failure shows up only
-//!   in its own UI and telemetry, where **agit cannot observe it**, and a 0 exit does not mean
+//!   in its own UI and telemetry, where **sqln cannot observe it**, and a 0 exit does not mean
 //!   the ingestion succeeded. It needs the application to be signed in.
 //! - `fallback`: `(cd <cwd> && claude --resume <uuid>)`. The transcript already sits in
 //!   `~/.claude/projects/`, and to the CLI it is no different from any other session — this one
@@ -39,7 +39,7 @@
 //! # The read side belongs to `claude-code`, not here
 //!
 //! Code tab sessions are listed, looked up and parsed by the Claude Code adapter already —
-//! `agit import` adopts them today; it just draws no distinction (§3.2: "already happening
+//! `sqln import` adopts them today; it just draws no distinction (§3.2: "already happening
 //! quietly"). This adapter's `resolve` / `sessions_for` / `all_sessions` uniformly return empty:
 //! if the same files were reported once under each of two runtimes, `import`'s lookup
 //! disambiguation and `status --check-missing`'s missed-capture list would report every Claude
@@ -72,7 +72,7 @@ impl Adapter for ClaudeDesktop {
     }
 
     /// Not import-only: it installs a real deliverable, but the last step (ingestion) happens in
-    /// an application process agit cannot observe, so success must not be claimed (§4.2).
+    /// an application process sqln cannot observe, so success must not be claimed (§4.2).
     fn capability(&self) -> Capability {
         Capability::ExportOnly
     }
@@ -151,13 +151,13 @@ impl Adapter for ClaudeDesktop {
 /// The hand-off instruction that follows an install ([`Next::HandOff`]).
 ///
 /// The two fields are presented apart because they differ in nature (§4.2): `trigger` can fail
-/// where agit cannot observe it (success or failure lives only in the application's own
+/// where sqln cannot observe it (success or failure lives only in the application's own
 /// UI/telemetry), while `fallback` is a path certain to work. Both must be **steps someone can
 /// follow** — a "you may need to import it by hand" that leaves no next step does not go here.
 fn handoff(new_id: &str, cwd: &Path) -> Next {
     Next::HandOff {
         // The official ingestion entry point (§2.1): the application validates the UUID itself,
-        // resolves account/org itself and builds the sidecar itself; agit writes not one byte
+        // resolves account/org itself and builds the sidecar itself; sqln writes not one byte
         // into its private storage.
         trigger: format!("open 'claude://resume?session={new_id}'"),
         // The path around the desktop application: the transcript already sits in

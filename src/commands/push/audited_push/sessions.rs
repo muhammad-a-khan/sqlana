@@ -84,7 +84,7 @@ pub(super) fn run(
         };
         if !enrolled {
             return Err(crate::commands::InteractionRequired(format!(
-                "automatic upload into the public repository {repository} {}; `agit config --repo {repository} push.auto true --yes` switches it on, or `agit push {repository}@<branch>` publishes this once",
+                "automatic upload into the public repository {repository} {}; `sqln config --repo {repository} push.auto true --yes` switches it on, or `sqln push {repository}@<branch>` publishes this once",
                 crate::commands::push::PUBLIC_NOT_SWITCHED_ON
             ))
             .into());
@@ -337,7 +337,7 @@ pub(super) fn run(
             use crate::ui::session::shell_arg as quote_arg;
             let target = quote_arg(&format!("{repository}@main"));
             ui::info(format_args!(
-                "main left as on the Hub; run `agit pull {target}` to update it"
+                "main left as on the Hub; run `sqln pull {target}` to update it"
             ));
             continue;
         }
@@ -603,7 +603,7 @@ pub(super) fn run(
                 use crate::ui::quote_powershell_argument as quote_arg;
                 #[cfg(not(windows))]
                 use crate::ui::session::shell_arg as quote_arg;
-                error.context(format!("fetch the accepted public history with `agit fetch {}` and retry `{retry_command}`; keep this checkout to preserve unpublished commits", quote_arg(&repository)))
+                error.context(format!("fetch the accepted public history with `sqln fetch {}` and retry `{retry_command}`; keep this checkout to preserve unpublished commits", quote_arg(&repository)))
             } else if another_upload(&error) {
                 error.context(format!("{}; run `{retry_command}` again once it finishes", crate::commands::push::UPLOAD_IN_PROGRESS))
             } else {
@@ -814,7 +814,7 @@ pub(super) fn run(
                     delivery_confirmed: delivery_answers,
                     automatic,
                     audit: args.audit,
-                    agit_yes: yes_answers,
+                    sqln_yes: yes_answers,
                     encrypted,
                     can_ask: ui::prompt::can_ask(),
                 };
@@ -938,7 +938,7 @@ pub(super) fn run(
             let first = selection.is_first();
             selection.bind(&repo, &destination.identity)?;
             // A first destination named for this folder's conversations becomes the folder's
-            // own; one the folder has already is changed only by `agit on --repo`.
+            // own; one the folder has already is changed only by `sqln on --repo`.
             if first
                 && let Some(line) = crate::rc::local_repository::publication::first_choice(
                     &repo,
@@ -1013,7 +1013,7 @@ pub(super) fn run(
         projected.confirm_acceptance(&report).map_err(|error| {
             inconsistent(
                 error,
-                format!("{target} may already be published on the Hub, but agit could not record which local commits it published"),
+                format!("{target} may already be published on the Hub, but sqln could not record which local commits it published"),
             )
         })?;
         show_publication(&report);
@@ -1038,7 +1038,7 @@ pub(super) fn run(
             crate::domain::privacy_git::release_refs(&repo, &identity, &accepted).map_err(|error| {
                 inconsistent(
                     error,
-                    format!("{target} is published on the Hub, but agit could not record that the Hub accepted the refs it had set aside as withdrawn"),
+                    format!("{target} is published on the Hub, but sqln could not record that the Hub accepted the refs it had set aside as withdrawn"),
                 )
             })?;
         }
@@ -1050,7 +1050,7 @@ pub(super) fn run(
                 .map_err(|error| {
                     inconsistent(
                         error,
-                        format!("{target} is published on the Hub, but agit could not record that the Hub accepted it, so automatic uploads may still leave it out"),
+                        format!("{target} is published on the Hub, but sqln could not record that the Hub accepted it, so automatic uploads may still leave it out"),
                     )
                 })?;
         }
@@ -1077,7 +1077,7 @@ pub(super) fn run(
                     .map_err(|error| {
                         inconsistent(
                             error,
-                            format!("the Hub refused {target} as larger than it accepts, but agit could not record it, so the next automatic push uploads it again"),
+                            format!("the Hub refused {target} as larger than it accepts, but sqln could not record it, so the next automatic push uploads it again"),
                         )
                     })?;
                 if in_parts {
@@ -1095,7 +1095,7 @@ pub(super) fn run(
                 #[cfg(not(windows))]
                 use crate::ui::session::shell_arg as quote_arg;
                 ui::hint(&format!(
-                    "it stays in this checkout and automatic uploads leave it out; `agit push {}` asks the Hub again",
+                    "it stays in this checkout and automatic uploads leave it out; `sqln push {}` asks the Hub again",
                     quote_arg(&format!("{slug}@{first}"))
                 ));
                 ui::error(&publication_recovery(&report, &retry_command, &repository));
@@ -1125,7 +1125,7 @@ pub(super) fn run(
             .map_err(|error| {
                 inconsistent(
                     error,
-                    format!("the Hub refused {target} for building on a withdrawn session, but agit could not record it, so the next automatic push uploads it again"),
+                    format!("the Hub refused {target} for building on a withdrawn session, but sqln could not record it, so the next automatic push uploads it again"),
                 )
             })?;
             if in_parts {
@@ -1142,7 +1142,7 @@ pub(super) fn run(
             #[cfg(not(windows))]
             use crate::ui::session::shell_arg as quote_arg;
             ui::hint(&format!(
-                "it stays in this checkout and automatic uploads leave it out; once that session is restored on the Hub, `agit push {}` publishes it",
+                "it stays in this checkout and automatic uploads leave it out; once that session is restored on the Hub, `sqln push {}` publishes it",
                 quote_arg(&format!("{slug}@{branch}"))
             ));
             ui::error(&publication_recovery(&report, &retry_command, &repository));
@@ -1157,7 +1157,7 @@ pub(super) fn run(
             crate::domain::privacy_git::withhold_refs(&repo, &identity, &withdrawn).map_err(|error| {
                 inconsistent(
                     error,
-                    format!("the Hub refused refs of {target} as withdrawn, but agit could not record them, so the next push asks the Hub about them again"),
+                    format!("the Hub refused refs of {target} as withdrawn, but sqln could not record them, so the next push asks the Hub about them again"),
                 )
             })?;
             if in_parts {
@@ -1178,7 +1178,7 @@ pub(super) fn run(
                 .find_map(|name| name.strip_prefix("refs/heads/"))
                 .map(|branch| {
                     format!(
-                        "`agit push {}` publishes it",
+                        "`sqln push {}` publishes it",
                         quote_arg(&format!("{slug}@{branch}"))
                     )
                 })
@@ -1491,7 +1491,7 @@ struct Answer {
     delivery_confirmed: bool,
     automatic: bool,
     audit: bool,
-    agit_yes: bool,
+    sqln_yes: bool,
     encrypted: bool,
     can_ask: bool,
 }
@@ -1505,7 +1505,7 @@ impl Answer {
             if self.automatic {
                 return Some(false);
             }
-            if self.agit_yes {
+            if self.sqln_yes {
                 return Some(true);
             }
             return (!self.can_ask).then_some(false);
@@ -1513,14 +1513,14 @@ impl Answer {
         (self.delivery_confirmed
             || self.automatic
             || (!self.audit
-                && (self.agit_yes || (!self.encrypted && !self.public && !self.can_ask))))
+                && (self.sqln_yes || (!self.encrypted && !self.public && !self.can_ask))))
             .then_some(true)
     }
 
     /// Whether `--yes` on this push would answer the question without asking.
     fn yes_would_answer(self) -> bool {
         Answer {
-            agit_yes: true,
+            sqln_yes: true,
             ..self
         }
         .without_asking()
@@ -1608,7 +1608,7 @@ mod answer_tests {
             delivery_confirmed: false,
             automatic: false,
             audit: false,
-            agit_yes: false,
+            sqln_yes: false,
             encrypted: false,
             can_ask: true,
         };
@@ -1636,8 +1636,8 @@ mod answer_tests {
     }
 
     /// A public repository written only through the base permission is answered by the person:
-    /// at a terminal, or by an explicit `--yes` (`AGIT_YES`) on a one-off push. An automatic upload,
-    /// even with `AGIT_YES`, and a terminal that cannot ask refuse it, while any other destination
+    /// at a terminal, or by an explicit `--yes` (`SQLN_YES`) on a one-off push. An automatic upload,
+    /// even with `SQLN_YES`, and a terminal that cannot ask refuse it, while any other destination
     /// keeps its unattended answers. A rule that let an automatic upload through for the member,
     /// ignored the member's `--yes`, or started asking everyone fails here.
     #[test]
@@ -1648,7 +1648,7 @@ mod answer_tests {
             delivery_confirmed: false,
             automatic: false,
             audit: false,
-            agit_yes: false,
+            sqln_yes: false,
             encrypted: false,
             can_ask: true,
         };
@@ -1661,7 +1661,7 @@ mod answer_tests {
         for (answer, expected) in [
             (
                 Answer {
-                    agit_yes: true,
+                    sqln_yes: true,
                     can_ask: false,
                     ..member
                 },
@@ -1670,7 +1670,7 @@ mod answer_tests {
             (
                 Answer {
                     automatic: true,
-                    agit_yes: true,
+                    sqln_yes: true,
                     ..member
                 },
                 Some(false),
@@ -1688,7 +1688,7 @@ mod answer_tests {
         assert_eq!(base.without_asking(), None);
         for unattended in [
             Answer {
-                agit_yes: true,
+                sqln_yes: true,
                 ..base
             },
             Answer {
@@ -1708,7 +1708,7 @@ mod answer_tests {
 /// Why an automatic upload of `slug@branch` was refused by the folder its conversation ran in.
 fn folder_refusal(slug: &str, branch: &str) -> String {
     format!(
-        "`{slug}@{branch}` {}; `agit push {slug}@{branch}` uploads it if you want it there",
+        "`{slug}@{branch}` {}; `sqln push {slug}@{branch}` uploads it if you want it there",
         crate::commands::push::FOLDER_KEEPS_IT
     )
 }

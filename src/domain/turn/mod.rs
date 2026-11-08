@@ -47,8 +47,8 @@
 //! a turn hash is never persisted, never used as a tag, never part of any numbering; where
 //! uniqueness is needed, the snapshot ID is what is used.
 //!
-//! Hence no `agit-` prefix here — that prefix marks a snapshot ID, and mixing the two suggests a
-//! turn hash could also be handed to `agit clone x/y:<hash>`.
+//! Hence no `sqln-` prefix here — that prefix marks a snapshot ID, and mixing the two suggests a
+//! turn hash could also be handed to `sqln clone x/y:<hash>`.
 //!
 //! # There is no "open turn"
 //!
@@ -125,7 +125,7 @@ pub struct Turn {
     /// Of those, the ones the IR cannot express and drops (encrypted reasoning, vendor-proprietary
     /// encodings).
     ///
-    /// Recorded to keep "lossy" visible: `agit log` can mark how much a turn dropped.
+    /// Recorded to keep "lossy" visible: `sqln log` can mark how much a turn dropped.
     pub dropped: usize,
 }
 
@@ -244,7 +244,7 @@ fn normalize(events: &[&Event]) -> String {
 ///
 /// # Why the split is exposed on its own
 ///
-/// [`chain_of`] answers only "what is each turn's hash", which is enough for `agit log`. A
+/// [`chain_of`] answers only "what is each turn's hash", which is enough for `sqln log`. A
 /// consumer that renders a session as "one card per turn" (the web transcript) also needs to know
 /// **which events belong to which turn**. Having it implement the splitting rule again gives the
 /// rule "a turn starts when a person speaks" two implementations — two implementations drift apart
@@ -592,7 +592,7 @@ mod tests {
 
     #[test]
     fn hash_has_no_version_prefix() {
-        // An `agit-` prefix suggests it could be handed to `agit clone x/y:<hash>`.
+        // An `sqln-` prefix suggests it could be handed to `sqln clone x/y:<hash>`.
         let h = turn_hash(None, "x");
         assert!(
             !h.starts_with(crate::domain::meta::ID_PREFIX),

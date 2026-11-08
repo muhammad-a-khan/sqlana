@@ -184,7 +184,7 @@ struct Prepared {
 pub(in crate::rc) async fn reconcile_owned(
     hub: String,
     credential_dir: PathBuf,
-    device: agit_peer::cloud::Device,
+    device: sqln_peer::cloud::Device,
     target: crate::hub::project_publication::Target,
 ) -> crate::Result<()> {
     let canceled = Cancel(Arc::new(AtomicBool::new(false)));
@@ -207,7 +207,7 @@ pub(in crate::rc) async fn reconcile_owned(
             local_check()?;
             let repository = local_repository::ensure_repository(&request.project_id, &directory)
                 .context(Stage::Repository)?;
-            let lineage = crate::rc::lineage::AgitSession::new(
+            let lineage = crate::rc::lineage::SqlnSession::new(
                 &repository.slug,
                 &repository.agent_id,
                 "main",
@@ -296,7 +296,7 @@ pub(in crate::rc) async fn reconcile_owned(
 
 fn check_owned_binding(
     credential_dir: &std::path::Path,
-    device: &agit_peer::cloud::Device,
+    device: &sqln_peer::cloud::Device,
     request: &ProjectPublicationBind,
     canceled: &AtomicBool,
 ) -> crate::Result<()> {
@@ -321,7 +321,7 @@ fn check_owned_binding(
     );
     ensure!(
         store::policy_in(credential_dir)?.access(&device.owner, None, None)
-            == agit_peer::access::Access::Admin,
+            == sqln_peer::access::Access::Admin,
         "project publication requires current owned-machine access"
     );
     let directory =
@@ -361,7 +361,7 @@ impl Prepared {
         }
         let destination = RemoteIdentity::new(&grant.target.owner.issuer, &request.repository_id)
             .map_err(|_| forbidden())?;
-        crate::rc::lineage::AgitSession::new(&request.repository, &destination.agent_id, "main")
+        crate::rc::lineage::SqlnSession::new(&request.repository, &destination.agent_id, "main")
             .map_err(|_| forbidden())?;
         Ok(Self {
             authority: frame.authority.clone(),
@@ -435,7 +435,7 @@ impl Prepared {
     fn current_device(
         &self,
         canceled: &AtomicBool,
-    ) -> crate::Result<agit_peer::cloud::ConnectionGrant> {
+    ) -> crate::Result<sqln_peer::cloud::ConnectionGrant> {
         ensure!(
             !canceled.load(Ordering::Acquire),
             "project publication was canceled"
@@ -461,7 +461,7 @@ impl Prepared {
             local_repository::ensure_repository(&self.request.project_id, &self.directory)
                 .context(Stage::Repository)?;
         let lineage =
-            crate::rc::lineage::AgitSession::new(&repository.slug, &repository.agent_id, "main")
+            crate::rc::lineage::SqlnSession::new(&repository.slug, &repository.agent_id, "main")
                 .context(Stage::Repository)?;
         let repo = local_repository::require(&lineage).context(Stage::Repository)?;
         let consent = prepare_project_publication_consent(
@@ -484,7 +484,7 @@ impl Prepared {
         .context(Stage::Destination)?;
         let (repository, repo) = project_repository(&self.request.project_id, &self.directory)?;
         let lineage =
-            crate::rc::lineage::AgitSession::new(&repository.slug, &repository.agent_id, "main")
+            crate::rc::lineage::SqlnSession::new(&repository.slug, &repository.agent_id, "main")
                 .context(Stage::Repository)?;
         let selection = local_repository::publication::Selection::prepare(
             &repo,
@@ -599,7 +599,7 @@ fn decide(
 /// folder's terminal policy is never touched. A binding reaches the device each time the owner
 /// opens the workspace page and on every plan pass, not only when they choose it, so moving the
 /// policy from here would move their terminal conversations, into a repository more people may
-/// read, with nothing asked. Where the terminal's conversations go changes only with `agit on` at
+/// read, with nothing asked. Where the terminal's conversations go changes only with `sqln on` at
 /// the terminal.
 fn choose_own_binding(
     key: &crate::rc::folder_destination::Key,
@@ -639,7 +639,7 @@ fn project_repository(
     let repository =
         local_repository::ensure_repository(project, directory).context(Stage::Repository)?;
     let lineage =
-        crate::rc::lineage::AgitSession::new(&repository.slug, &repository.agent_id, "main")
+        crate::rc::lineage::SqlnSession::new(&repository.slug, &repository.agent_id, "main")
             .context(Stage::Repository)?;
     let repo = local_repository::require(&lineage).context(Stage::Repository)?;
     Ok((repository, repo))
@@ -670,7 +670,7 @@ fn confirm_repository(
 
 struct Verified {
     repository: local_repository::Repository,
-    lineage: crate::rc::lineage::AgitSession,
+    lineage: crate::rc::lineage::SqlnSession,
     selection: local_repository::publication::Selection,
     consent: AutoConsent,
 }
@@ -719,7 +719,7 @@ fn auto_push_off() -> RpcError {
             ErrorCode::Forbidden,
             "automatic upload is turned off for this repository on the device",
         )
-        .with_hint("turn it on there with `agit config --repo OWNER/NAME push.auto true`"),
+        .with_hint("turn it on there with `sqln config --repo OWNER/NAME push.auto true`"),
         false,
         "auto_push_off_on_this_computer",
     )
@@ -877,15 +877,15 @@ mod tests {
         }
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path().join("agit"));
+            std::env::set_var("SQLN_HOME", home.path().join("sqln"));
         }
         crate::rc::select_local_authority();
-        let identity = agit_peer::Identity::generate().unwrap();
+        let identity = sqln_peer::Identity::generate().unwrap();
         let enrollment = store::Enrollment {
-            credential: agit_peer::cloud::DeviceCredential {
-                device: agit_peer::cloud::Device {
+            credential: sqln_peer::cloud::DeviceCredential {
+                device: sqln_peer::cloud::Device {
                     id: "device".into(),
-                    owner: agit_peer::access::Principal {
+                    owner: sqln_peer::access::Principal {
                         issuer: "https://cloud.example".into(),
                         account_id: "account".into(),
                     },
@@ -894,7 +894,7 @@ mod tests {
                     certificate: identity.certificate().clone(),
                     credential_epoch: 1,
                 },
-                token: agit_peer::cloud::Secret::new("fixture".into()),
+                token: sqln_peer::cloud::Secret::new("fixture".into()),
             },
             identity,
             inbound_enabled: true,
@@ -941,7 +941,7 @@ mod tests {
             .bind(crate::rc::endpoint::WORKSPACE, "project", &project)
             .unwrap();
         mirror.save().unwrap();
-        store::save_policy(&agit_peer::access::Policy::default()).unwrap();
+        store::save_policy(&sqln_peer::access::Policy::default()).unwrap();
         assert!(check_owned_binding(&directory, device, &request, &canceled).is_err());
     }
 
@@ -949,7 +949,7 @@ mod tests {
     /// never lifts automatic publication the person turned off for the destination repository on
     /// this computer, in its checkout or for every repository: it changes nothing and reports that
     /// instead. Repairing whatever the person chose would upload what they stopped; judging by the
-    /// device-local repository's own off, which is agit's until enrolment, would refuse every
+    /// device-local repository's own off, which is sqln's until enrolment, would refuse every
     /// repair.
     #[test]
     fn project_reconciliation_repairs_delivery_and_preserves_destination_identity() {
@@ -960,14 +960,14 @@ mod tests {
         }
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path().join("agit"));
+            std::env::set_var("SQLN_HOME", home.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let directory = home.path().join("project");
         std::fs::create_dir(&directory).unwrap();
         let repository = local_repository::ensure_repository("project", &directory).unwrap();
         let lineage =
-            crate::rc::lineage::AgitSession::new(&repository.slug, &repository.agent_id, "main")
+            crate::rc::lineage::SqlnSession::new(&repository.slug, &repository.agent_id, "main")
                 .unwrap();
         let repo = local_repository::require(&lineage).unwrap();
         let destination = RemoteIdentity::new(
@@ -1002,7 +1002,7 @@ mod tests {
         let consent_file = repo
             .common_dir()
             .unwrap()
-            .join("agit/privacy-auto-consent.json");
+            .join("sqln/privacy-auto-consent.json");
         repo.set_auto_push(Some(false)).unwrap();
         std::fs::remove_file(&consent_file).unwrap();
         confirm(&destination).unwrap();
@@ -1028,7 +1028,7 @@ mod tests {
         repo.turn_uploads_off(true).unwrap();
         assert!(
             confirm(&destination).unwrap_err().is::<AutoPushOff>(),
-            "a folder turned off with `agit off` stays off"
+            "a folder turned off with `sqln off` stays off"
         );
         assert_eq!(repo.auto_push_override().unwrap(), Some(false));
         repo.turn_uploads_off(false).unwrap();
@@ -1081,8 +1081,8 @@ mod tests {
     fn fixture(account: &str) -> Folder {
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path().join("agit"));
-            std::env::set_var("AGIT_HUB_URL", HUB);
+            std::env::set_var("SQLN_HOME", home.path().join("sqln"));
+            std::env::set_var("SQLN_HUB_URL", HUB);
         }
         crate::rc::select_local_authority();
         sign_in(account);
@@ -1099,7 +1099,7 @@ mod tests {
 
     fn open(repository: &local_repository::Repository) -> crate::domain::repo::Repo {
         local_repository::require(
-            &crate::rc::lineage::AgitSession::new(&repository.slug, &repository.agent_id, "main")
+            &crate::rc::lineage::SqlnSession::new(&repository.slug, &repository.agent_id, "main")
                 .unwrap(),
         )
         .unwrap()
@@ -1124,7 +1124,7 @@ mod tests {
                 .insert(branch.to_owned(), repository);
         }
 
-        /// Saves `repository` as the destination of `p`'s repository, as a first `agit push --to`
+        /// Saves `repository` as the destination of `p`'s repository, as a first `sqln push --to`
         /// does, and returns the line it says.
         fn push_to(&self, repository: &str, id: &str) -> Option<String> {
             let repo = open(&self.repository());
@@ -1161,7 +1161,7 @@ mod tests {
             serde_json::from_value(entry).unwrap()
         }
 
-        /// The folder's terminal policy as `agit on` left it: its repository and whether it
+        /// The folder's terminal policy as `sqln on` left it: its repository and whether it
         /// uploads.
         fn terminal(&self) -> Option<(String, Option<bool>)> {
             crate::commands::project::own_policy(&self.directory).map(|(repository, _)| {
@@ -1213,7 +1213,7 @@ mod tests {
         /// Where the conversation on `branch` uploads at its next settle, `None` when it holds.
         fn uploads(&self, branch: &str) -> Option<String> {
             let repository = self.conversations.borrow()[branch].clone();
-            let lineage = crate::rc::lineage::AgitSession::new(
+            let lineage = crate::rc::lineage::SqlnSession::new(
                 &repository.slug,
                 &repository.agent_id,
                 branch,
@@ -1230,7 +1230,7 @@ mod tests {
         /// Where archive recovery sends the conversation on `branch`, `None` when it waits.
         fn recovers(&self, branch: &str) -> Option<String> {
             let repository = self.conversations.borrow()[branch].clone();
-            let lineage = crate::rc::lineage::AgitSession::new(
+            let lineage = crate::rc::lineage::SqlnSession::new(
                 &repository.slug,
                 &repository.agent_id,
                 branch,
@@ -1251,7 +1251,7 @@ mod tests {
         /// stand, `None` when it waits.
         fn recovers_as_set(&self, branch: &str) -> Option<String> {
             let repository = self.conversations.borrow()[branch].clone();
-            let lineage = crate::rc::lineage::AgitSession::new(
+            let lineage = crate::rc::lineage::SqlnSession::new(
                 &repository.slug,
                 &repository.agent_id,
                 branch,
@@ -1664,7 +1664,7 @@ mod tests {
     /// web-started conversation of the project whose binding names the other holds, and none
     /// ever goes to the other project's repository. A binding already applied isn't applied
     /// again, so a later terminal choice stays. Her terminal policy is never moved by a binding,
-    /// on or off: a reconcile that ran `agit on` would carry her terminal conversations, unasked,
+    /// on or off: a reconcile that ran `sqln on` would carry her terminal conversations, unasked,
     /// to wherever the binding points, an organization's repository included.
     #[test]
     fn a_folder_has_one_destination_the_latest_own_choice_and_nothing_crosses() {
@@ -1701,7 +1701,7 @@ mod tests {
         );
         assert_eq!(terminal_first.chosen("account-lin"), "lin/lumen");
 
-        // Her terminal choice turned off with `agit off`: the web binding is the folder's, and the
+        // Her terminal choice turned off with `sqln off`: the web binding is the folder's, and the
         // terminal policy stays off and where it was.
         let turned_off = fixture("account-lin");
         crate::commands::project::save_policy_for_test(
@@ -1744,7 +1744,7 @@ mod tests {
             Some(false)
         );
 
-        // Her web binding first, then `agit on --repo` for the organization: the folder is the
+        // Her web binding first, then `sqln on --repo` for the organization: the folder is the
         // organization's, and the personal project's new conversations hold, even after the next
         // reconcile.
         let web_first = fixture("account-lin");
@@ -1973,7 +1973,7 @@ mod tests {
         crate::hub::identity::pin(&checkout, &org).unwrap();
         checkout.set_auto_push(Some(true)).unwrap();
         let claim =
-            crate::rc::lineage::AgitSession::new("simco/lumen-agents", ORG, "lumen-terminal")
+            crate::rc::lineage::SqlnSession::new("simco/lumen-agents", ORG, "lumen-terminal")
                 .unwrap();
         let personal = folder.target(
             "lin/lumen",
@@ -2046,7 +2046,7 @@ mod tests {
         );
     }
 
-    /// `agit off` turns off every repository holding the folder's conversations, one a project no
+    /// `sqln off` turns off every repository holding the folder's conversations, one a project no
     /// longer starts conversations in included, and a folder turned off stays off in the repository
     /// a later binding gives its new conversations, so a binding from the web never turns it back
     /// on.

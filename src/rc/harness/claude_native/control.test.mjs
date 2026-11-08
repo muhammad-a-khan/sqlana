@@ -535,7 +535,7 @@ test("a prompt typed while the terminal must wait is neither sent nor lost, and 
   // this plugin carries included; slash commands run in the terminal itself.
   await f.fire("prompt.submit", { text: "/compact", command: { name: "compact", args: "" },
     origin: { kind: "composer" } }, downstream);
-  for (const origin of [{ kind: "plugin", name: "agit-native-control" }, { kind: "unclassified" },
+  for (const origin of [{ kind: "plugin", name: "sqln-native-control" }, { kind: "unclassified" },
     { kind: "plugin", name: "another" }, undefined]) {
     assert.deepEqual(await f.fire("prompt.submit", { text: "held", origin }, downstream),
       { drop: releasing });
@@ -572,7 +572,7 @@ test("a prompt typed before the daemon first answers waits for that answer", asy
 
 // The rule: only a definite answer holds a prompt. However the daemon check fails to answer, what
 // the person typed goes ahead: it must never be lost to an answer nobody has.
-test("an answer agit could not get never holds a prompt", async () => {
+test("an answer sqln could not get never holds a prompt", async () => {
   const events = { exitCode: 0, stdout: JSON.stringify({ events: [] }) };
   const unknown = { exitCode: 0, stdout: JSON.stringify({ lease: { known: false } }) };
   const failures = {
@@ -622,7 +622,7 @@ test("a cd in the terminal is not a new conversation", async () => {
   const { sent, downstream } = typing();
   await later(5001, () => f.fire("prompt.submit", typed, downstream));
   assert.deepEqual(sent, ["my question"]);
-  assert.deepEqual(statuses(f).filter(status => /Checking with agit/.test(status ?? "")), []);
+  assert.deepEqual(statuses(f).filter(status => /Checking with sqln/.test(status ?? "")), []);
 
   f.setSession("b");
   await later(10000, () => f.poll());
@@ -684,7 +684,7 @@ test("on an older branch, only the same message submitted again at the prompt go
   assert.deepEqual(sent, ["my final question"], "sent exactly as typed");
   await f.fire("prompt.submit", typed, downstream);
   assert.deepEqual(sent, ["my final question", "my question"], "the person chose this branch");
-  assert.deepEqual(f.calls.filter(c => c[0] === "prompt"), [], "agit submits nothing itself");
+  assert.deepEqual(f.calls.filter(c => c[0] === "prompt"), [], "sqln submits nothing itself");
   assert.equal(statuses(f).at(-1), undefined);
 });
 
@@ -730,7 +730,7 @@ test("a terminal names its branch by record id, and the headless writer reports 
     reported = writer.hookArgs.find(argv => argv[2] === "native-lease");
     return {};
   });
-  assert.deepEqual(reported, ["agit", "hooks", "native-lease", "--session", "a", "--leaf", last]);
+  assert.deepEqual(reported, ["sqln", "hooks", "native-lease", "--session", "a", "--leaf", last]);
 });
 
 // Claude Code records a slash command's run and its text on the conversation's message chain and
@@ -754,9 +754,9 @@ test("the plugin registers no slash command", async () => {
 });
 
 // After a stale hold, the person reloads: a new terminal process. If the daemon is unreachable
-// then, nothing says this terminal is behind, so nothing holds it. agit puts nothing on the conversation's message chain on the way: it
+// then, nothing says this terminal is behind, so nothing holds it. sqln puts nothing on the conversation's message chain on the way: it
 // registers no command and submits no prompt of its own; a held prompt is only refused.
-test("a reload with the daemon unreachable stays writable, says so, and agit adds nothing to the conversation", async () => {
+test("a reload with the daemon unreachable stays writable, says so, and sqln adds nothing to the conversation", async () => {
   const f = await fixture();
   const registered = [];
   f.api.command = { register: async value => { registered.push(value); return {}; } };
@@ -768,16 +768,16 @@ test("a reload with the daemon unreachable stays writable, says so, and agit add
   await later(40000, () => f.poll());
   assert.match(statuses(f).at(-1), /couldn't check/);
 
-  assert.deepEqual(registered, [], "agit registers no slash command");
-  assert.ok(!f.hooks.has("command.run"), "agit answers no slash command");
-  assert.deepEqual(f.calls.filter(c => c[0] === "prompt"), [], "agit submits no prompt of its own");
+  assert.deepEqual(registered, [], "sqln registers no slash command");
+  assert.ok(!f.hooks.has("command.run"), "sqln answers no slash command");
+  assert.deepEqual(f.calls.filter(c => c[0] === "prompt"), [], "sqln submits no prompt of its own");
 });
 
-test("a release agit could not confirm holds the terminal with the way out, and no timer ends it", async () => {
+test("a release sqln could not confirm holds the terminal with the way out, and no timer ends it", async () => {
   const f = await fixture();
-  const failed = "agit could not confirm that the web's process for this conversation has stopped, "
+  const failed = "sqln could not confirm that the web's process for this conversation has stopped, "
     + "so this terminal cannot take over yet. Make sure no `claude -p` for it is still running, then "
-    + "restart agit's background service (`agit rc stop`, then `agit rc start`), exit and run "
+    + "restart sqln's background service (`sqln rc stop`, then `sqln rc start`), exit and run "
     + "`claude --resume a` before typing here.";
   f.setLease({ known: true, state: "release_failed", notice: failed });
   await f.fire("session.start");
@@ -813,11 +813,11 @@ test("a lease query that fails keeps the hold, surfaced and bounded, never stuck
   assert.deepEqual(sent, ["my question"]);
 });
 
-// While the daemon's headless writer still runs the conversation, agit refuses this terminal's
+// While the daemon's headless writer still runs the conversation, sqln refuses this terminal's
 // registration with a definite answer. That is not an outage: the terminal holds its input, with
 // the reason shown, for as long as the refusal lasts, and no timer ends it. A plugin that treated
 // the refusal like an unreachable daemon let typed input out after 30 s, beside the headless turn.
-test("a terminal agit refuses as writer holds its input past the release window until it is granted", async () => {
+test("a terminal sqln refuses as writer holds its input past the release window until it is granted", async () => {
   const f = await fixture();
   f.setRefused(true);
   await f.fire("session.start");
@@ -844,16 +844,16 @@ test("a terminal agit refuses as writer holds its input past the release window 
 });
 
 // A refused registration is also the daemon's word on what this terminal waits for, since the
-// refusal announces the terminal: the web turn still running, with when agit stops it at the
-// latest, or agit's own idle process stopping now. Only without such a word is another Claude Code
+// refusal announces the terminal: the web turn still running, with when sqln stops it at the
+// latest, or sqln's own idle process stopping now. Only without such a word is another Claude Code
 // the reason. A plugin that kept its own line would tell a person waiting on the web's turn to
 // close a process they never opened.
 test("a refused terminal shows the daemon's reason for the wait", async () => {
   const running = `${releasing} This terminal takes over when it ends, at 16:40 at the latest, `
-    + "when agit stops that turn; your message stays here until then.";
+    + "when sqln stops that turn; your message stays here until then.";
   for (const [answer, shown] of [
     [{ known: true, state: "releasing", notice: running }, running],
-    [{ known: true, state: "releasing", notice: null }, /agit is stopping its own process/],
+    [{ known: true, state: "releasing", notice: null }, /sqln is stopping its own process/],
     [{ known: true, state: null, notice: null }, /another Claude Code is still open/],
     [{ known: false }, /another Claude Code is still open/],
   ]) {
@@ -876,7 +876,7 @@ test("a refused terminal shows the daemon's reason for the wait", async () => {
 test("the daemon's own headless writer never holds its input, a refused terminal still does", async () => {
   const writer = await fixture();
   writer.setRefused(true);
-  writer.setEnv("AGIT_RC_SUPERVISED_HOOK", "1");
+  writer.setEnv("SQLN_RC_SUPERVISED_HOOK", "1");
   await writer.fire("session.start", { isInteractive: false });
   await writer.poll();
   const passed = typing();
@@ -888,7 +888,7 @@ test("the daemon's own headless writer never holds its input, a refused terminal
   for (const [env, input] of [[null, { isInteractive: false }], ["1", {}]]) {
     const other = await fixture();
     other.setRefused(true);
-    if (env) other.setEnv("AGIT_RC_SUPERVISED_HOOK", env);
+    if (env) other.setEnv("SQLN_RC_SUPERVISED_HOOK", env);
     await other.fire("session.start", input);
     await other.poll();
     const held = typing();

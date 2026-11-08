@@ -125,14 +125,14 @@ pub struct Session {
 }
 
 impl Session {
-    /// The opening prompt, shortened. `agit log` leans on it so the user recognizes "that was
+    /// The opening prompt, shortened. `sqln log` leans on it so the user recognizes "that was
     /// the payments-module one".
     ///
     /// **Only a real `UserPrompt` counts; compact boundaries are skipped.** A compact summary
     /// looks like a user message in both runtimes (Claude Code's `type` and `role` are both
     /// `"user"`), so taking the first user message makes a resumed session show
     /// "This session is being continued from a previous conversation…" instead of the first
-    /// thing the user actually typed — which destroys exactly what `agit log` is for.
+    /// thing the user actually typed — which destroys exactly what `sqln log` is for.
     ///
     /// Truncation counts `chars()`, not bytes — transcripts are full of CJK text, and a cut on a
     /// byte boundary produces mojibake.
@@ -584,7 +584,7 @@ pub struct OpenCall {
     pub name: String,
 }
 
-/// How far agit can go with a target runtime.
+/// How far sqln can go with a target runtime.
 ///
 /// Deliberately one enum rather than several bools: a combination of bools produces meaningless
 /// states (installable but not parseable), while `match` forces every consumer to handle each
@@ -606,7 +606,7 @@ pub enum Capability {
     LocalResume,
 
     /// It can produce a real deliverable (a file plus one hand-off instruction), but the last
-    /// step happens in a process agit cannot observe, so **agit cannot claim success**.
+    /// step happens in a process sqln cannot observe, so **sqln cannot claim success**.
     ///
     /// Example: Claude Desktop — the transcript goes into `~/.claude/projects/`, and pickup is
     /// handed to the app itself through `claude://resume?session=<uuid>`.
@@ -638,7 +638,7 @@ impl Capability {
             Capability::ImportOnly => "importable, but not a resume target",
             Capability::LocalResume => "continue the original conversation on this computer",
             Capability::ExportOnly => {
-                "after installing, the target app picks it up itself — agit cannot observe the result"
+                "after installing, the target app picks it up itself — sqln cannot observe the result"
             }
             // Not used in a doctor row; it is here only so every arm of the match has settled
             // wording.
@@ -719,7 +719,7 @@ pub trait Adapter {
         None
     }
 
-    /// Return a shell-safe native command; the caller adds cwd and AgentGit identity.
+    /// Return a shell-safe native command; the caller adds cwd and Sqlana identity.
     fn resume_command(
         &self,
         _id: &str,
@@ -1023,8 +1023,8 @@ pub struct Installed {
 pub enum Next {
     /// Run this command to resume, directly.
     Resume(String),
-    /// agit stops here. The two fields differ in nature and must be presented apart: `trigger`
-    /// can fail where agit cannot observe it, while `fallback` is certain to work. Both must be
+    /// sqln stops here. The two fields differ in nature and must be presented apart: `trigger`
+    /// can fail where sqln cannot observe it, while `fallback` is certain to work. Both must be
     /// **steps someone can follow**, never a "you may need to import it by hand" that leaves no
     /// next step.
     HandOff { trigger: String, fallback: String },

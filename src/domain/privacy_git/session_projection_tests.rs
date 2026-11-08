@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::{Value, json};
 
-const SESSION: &str = "agit-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+const SESSION: &str = "sqln-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 
 fn line(source: &str, content: Value) -> String {
     storage::envelope_line(&Envelope {
@@ -218,7 +218,7 @@ fn assert_equivalent(
 #[test]
 fn every_snapshot_is_projected_as_its_whole_transcript_is() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(
+    crate::rc::with_sqln_home(
         home.path(),
         every_snapshot_is_projected_as_its_whole_transcript_is_in,
     );

@@ -12,7 +12,7 @@ use super::mandatory;
 /// Current on-disk policy schema.
 pub const POLICY_VERSION: u32 = 1;
 /// Conservative file classes that are useful for review while excluding local state by default.
-/// Users can add precise patterns through the policy file or `agit privacy policy`.
+/// Users can add precise patterns through the policy file or `sqln privacy policy`.
 pub const DEFAULT_INCLUDE_PATTERNS: &[&str] = &[
     "src/**",
     "tests/**",
@@ -32,7 +32,7 @@ pub const DEFAULT_INCLUDE_PATTERNS: &[&str] = &[
     "build.rs",
     "setup.sh",
 ];
-const POLICY_DIRECTORY: &str = "agit";
+const POLICY_DIRECTORY: &str = "sqln";
 const POLICY_FILE: &str = "privacy-policy.json";
 
 /// A device-local publication policy. Absolute paths and replacement values are intentionally

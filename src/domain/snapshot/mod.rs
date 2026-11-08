@@ -1,4 +1,4 @@
-//! Snapshot: what `agit commit` produces, and the version ID itself.
+//! Snapshot: what `sqln commit` produces, and the version ID itself.
 //!
 //! # A version comes from an act of the author, not from session structure
 //!
@@ -12,14 +12,14 @@
 //!
 //! # id = git commit hash
 //!
-//! A snapshot id is the SHA-1 of the git commit, with an `agit-` prefix. A git commit hash is
+//! A snapshot id is the SHA-1 of the git commit, with an `sqln-` prefix. A git commit hash is
 //! already a content address: it covers the whole parent → tree → blobs tree, and one changed
 //! byte changes it. No second layer of hashing is needed.
 //!
-//! The `agit-` prefix serves two purposes: a version ID is distinguishable from a git SHA at a
-//! glance, and in `agit clone x/y:Z` a `Z` that starts with it is a version, anything else a
-//! branch name. The separator is a hyphen and not an underscore — `agit_` + 64 hex matches the
-//! backend secret rule `\bagit_[0-9a-f]{64}\b`, so a version ID written into a commit message is
+//! The `sqln-` prefix serves two purposes: a version ID is distinguishable from a git SHA at a
+//! glance, and in `sqln clone x/y:Z` a `Z` that starts with it is a version, anything else a
+//! branch name. The separator is a hyphen and not an underscore — `sqln_` + 64 hex matches the
+//! backend secret rule `\bsqln_[0-9a-f]{64}\b`, so a version ID written into a commit message is
 //! rejected as a leaked token (observed).
 //!
 //! # Session identity = the root snapshot id of this branch
@@ -51,7 +51,7 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 /// Prefix of a snapshot id.
-pub const ID_PREFIX: &str = "agit-";
+pub const ID_PREFIX: &str = "sqln-";
 
 /// Hex length of an id. 20 bytes = 160 bits, the same magnitude as git's SHA-1.
 pub const ID_HEX_LEN: usize = 40;
@@ -104,7 +104,7 @@ fn short_hash(h: &str) -> String {
     h.chars().take(ID_PREFIX.len() + 8).collect()
 }
 
-/// `agit-` plus exactly 40 lowercase hex characters.
+/// `sqln-` plus exactly 40 lowercase hex characters.
 pub fn is_bare_id(s: &str) -> bool {
     match s.strip_prefix(ID_PREFIX) {
         Some(hex) => {
@@ -140,11 +140,11 @@ pub enum Kind {
     /// The settlement of one user turn.
     #[default]
     Turn,
-    /// The two-parent commit of `agit merge`.
+    /// The two-parent commit of `sqln merge`.
     Merge,
-    /// `agit cherry-pick` / `agit revert`: changes the VIEW only.
+    /// `sqln cherry-pick` / `sqln revert`: changes the VIEW only.
     View,
-    /// `agit commit -m`: changes the shared files only (memory/skills/AGENTS.md).
+    /// `sqln commit -m`: changes the shared files only (memory/skills/AGENTS.md).
     File,
 }
 
@@ -163,7 +163,7 @@ pub enum Completeness {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Snapshot {
     /// The session identity of this branch: **the value claimed by its root snapshot**
-    /// (`agit-` + 40 hex).
+    /// (`sqln-` + 40 hex).
     ///
     /// The root snapshot claims `hash(cwd + transcript bytes)` (a commit SHA does not exist yet at
     /// that point); later snapshots inherit from the tip.
@@ -283,7 +283,7 @@ mod tests {
     fn id_from_sha_and_back() {
         let sha = "0123456789abcdef0123456789abcdef01234567";
         let id = id_from_sha(sha);
-        assert_eq!(id, "agit-0123456789abcdef0123456789abcdef01234567");
+        assert_eq!(id, "sqln-0123456789abcdef0123456789abcdef01234567");
         assert_eq!(sha_from_id(&id), Some(sha));
         assert_eq!(sha_from_id("no-prefix"), None);
     }
@@ -312,6 +312,6 @@ mod tests {
     #[test]
     fn short_trims_to_prefix_plus_8() {
         let id = format!("{ID_PREFIX}{}", "3f9c8a12".repeat(5));
-        assert_eq!(short(&id), "agit-3f9c8a12");
+        assert_eq!(short(&id), "sqln-3f9c8a12");
     }
 }

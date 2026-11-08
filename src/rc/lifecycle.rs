@@ -190,7 +190,7 @@ pub fn recovery_command() -> crate::Result<String> {
 }
 
 pub fn recovery_command_for(exe: &Path) -> crate::Result<String> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     local_command(&home, exe, "restart --if-idle")
 }
 
@@ -198,7 +198,7 @@ fn local_command(home: &Path, exe: &Path, action: &str) -> crate::Result<String>
     #[cfg(unix)]
     {
         Ok(format!(
-            "AGIT_HOME={} {} rc local {action}",
+            "SQLN_HOME={} {} rc local {action}",
             shlex::try_quote(&home.to_string_lossy())?,
             shlex::try_quote(&exe.to_string_lossy())?
         ))
@@ -206,7 +206,7 @@ fn local_command(home: &Path, exe: &Path, action: &str) -> crate::Result<String>
     #[cfg(windows)]
     {
         Ok(format!(
-            "$env:AGIT_HOME = '{}'; & '{}' rc local {action}",
+            "$env:SQLN_HOME = '{}'; & '{}' rc local {action}",
             home.display().to_string().replace('\'', "''"),
             exe.display().to_string().replace('\'', "''")
         ))
@@ -236,11 +236,11 @@ fn deferred(message: impl Into<String>) -> crate::Result<Outcome> {
 }
 
 fn legacy_deferred(reason: &str) -> crate::Result<Outcome> {
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     #[cfg(unix)]
     let message = format!(
         "{reason}; finish user work, explicitly stop this local daemon, then independently confirm \
-         all daemons and starters using this AGIT_HOME's local namespace have exited before running {} and retrying startup",
+         all daemons and starters using this SQLN_HOME's local namespace have exited before running {} and retrying startup",
         stopped_recovery_command(&home)?
     );
     #[cfg(windows)]
@@ -332,7 +332,7 @@ fn socket_wait(present: bool, exited: Option<String>, waited: Duration) -> Optio
 
 fn inspect(dir: &Path) -> String {
     format!(
-        "inspect agitd-*.log (startup output) and diagnostics-*.jsonl (what it did) in {}",
+        "inspect sqlnd-*.log (startup output) and diagnostics-*.jsonl (what it did) in {}",
         dir.display()
     )
 }
@@ -679,7 +679,7 @@ pub fn after_upgrade(target: UpgradeTarget) -> crate::Result<Outcome> {
         };
     }
     if target.allow_other_installation
-        && crate::commands::upgrade::is_older_than(env!("CARGO_PKG_VERSION"), &status.agit_version)
+        && crate::commands::upgrade::is_older_than(env!("CARGO_PKG_VERSION"), &status.sqln_version)
             != Some(false)
     {
         return Ok(Outcome::Unchanged);
@@ -774,7 +774,7 @@ pub fn watch_upgrade(mut target: UpgradeTarget) -> crate::Result<()> {
                 .is_some_and(|identity| identity.build_id == BUILD_ID)
                 || crate::commands::upgrade::is_older_than(
                     env!("CARGO_PKG_VERSION"),
-                    &current.agit_version,
+                    &current.sqln_version,
                 ) != Some(false)
             {
                 return Ok(());
@@ -834,7 +834,7 @@ fn detached_reconciler(exe: &Path) -> crate::Result<std::process::Command> {
     let log = log_options.open(super::rc_dir()?.join("upgrade-watch.log"))?;
     let mut command = crate::infra::background::command(exe);
     command
-        .env("AGIT_TELEMETRY_DEFER", "1")
+        .env("SQLN_TELEMETRY_DEFER", "1")
         .env(crate::commands::upgrade::RESTART_ENV, "1")
         .stdin(std::process::Stdio::null())
         .stdout(log.try_clone()?)
@@ -1012,7 +1012,7 @@ pub(crate) fn watch_installation(executable: PathBuf) -> std::io::Result<()> {
                     Err(error) => format!("{error:#}"),
                 };
                 eprintln!(
-                    "agitd: {} was replaced, but its build could not take over yet: {failure}",
+                    "sqlnd: {} was replaced, but its build could not take over yet: {failure}",
                     executable.display()
                 );
                 Err(())
@@ -1117,7 +1117,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let earlier = dir.path().join("diagnostics-earlier.jsonl");
         std::fs::write(&earlier, "{\"event\":\"earlier daemon\"}\n").unwrap();
-        let log = dir.path().join("agitd-test.log");
+        let log = dir.path().join("sqlnd-test.log");
         let lines: Vec<String> = (0..SHOWN_LINES + 5)
             .map(|n| format!("startup line {n}"))
             .collect();
@@ -1149,7 +1149,7 @@ mod tests {
         };
         let message = not_ready("summary".into(), dir.path(), Some(&started), at).to_string();
         assert!(
-            message.starts_with("summary\nstartup output (agitd-test.log), last lines:"),
+            message.starts_with("summary\nstartup output (sqlnd-test.log), last lines:"),
             "{message}"
         );
         assert!(message.contains(" last words"), "{message}");
@@ -1181,12 +1181,12 @@ mod tests {
     #[test]
     fn a_pending_upgrade_is_named_only_while_its_watcher_holds_the_watch_lock() {
         let home = tempfile::tempdir().unwrap();
-        super::super::with_agit_home(home.path(), || {
+        super::super::with_sqln_home(home.path(), || {
             let dir = super::super::rc_dir().unwrap();
             let pending = PendingUpgrade {
                 version: "9.9.9".into(),
                 since: 1,
-                waiting_for: "supervised work cannot be detached safely: agit-a".into(),
+                waiting_for: "supervised work cannot be detached safely: sqln-a".into(),
                 by_hand: false,
             };
             let record = PendingRecord;
@@ -1218,7 +1218,7 @@ mod tests {
     #[test]
     fn a_daemon_too_old_to_hand_over_is_told_as_needing_a_restart_by_hand() {
         let home = tempfile::tempdir().unwrap();
-        super::super::with_agit_home(home.path(), || {
+        super::super::with_sqln_home(home.path(), || {
             for reason in [PREDATES_SAFE_RESTART, LACKS_SAFE_RESTART] {
                 let Outcome::Deferred { message, .. } = legacy_deferred(reason).unwrap() else {
                     panic!("a legacy daemon's refusal is a deferral");
@@ -1227,21 +1227,21 @@ mod tests {
             }
         });
         assert!(!needs_restart_by_hand(
-            "supervised work cannot be detached safely: agit-a"
+            "supervised work cannot be detached safely: sqln-a"
         ));
     }
 
     #[cfg(unix)]
     #[test]
     fn recovery_uses_the_saved_installation_path_after_replacement() {
-        let executable = Path::new("/tmp/installed cli/agit");
+        let executable = Path::new("/tmp/installed cli/sqln");
         let command = recovery_command_for(executable).unwrap();
         let words = shlex::split(&command).unwrap();
-        assert!(words[0].starts_with("AGIT_HOME="));
+        assert!(words[0].starts_with("SQLN_HOME="));
         assert_eq!(
             &words[1..],
             &[
-                "/tmp/installed cli/agit",
+                "/tmp/installed cli/sqln",
                 "rc",
                 "local",
                 "restart",
@@ -1397,7 +1397,7 @@ mod tests {
     fn attachment_distinguishes_capability_compatibility_from_build_replacement() {
         let legacy: Reply = serde_json::from_value(serde_json::json!({
             "reply":"status", "pid":1, "hub":"local-owner", "online":true,
-            "uptime_secs":1, "agit_version":env!("CARGO_PKG_VERSION"), "sessions":[]
+            "uptime_secs":1, "sqln_version":env!("CARGO_PKG_VERSION"), "sessions":[]
         }))
         .unwrap();
         let Reply::Status(mut status) = legacy else {

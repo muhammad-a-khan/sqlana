@@ -56,13 +56,13 @@ const HELP_ANSWER_LIMIT: std::time::Duration = std::time::Duration::from_secs(5)
 /// How much of `codex --help` is read for the flag.
 const HELP_BYTES: u64 = 1 << 20;
 
-/// What an agit launch of Codex adds to its command: [`NO_DAEMON`] when the installed Codex has
+/// What an sqln launch of Codex adds to its command: [`NO_DAEMON`] when the installed Codex has
 /// it. A Codex with a shared background server runs each conversation there, hooks and tools
 /// included, with the environment of whatever started the server. Launched into it, a
 /// conversation carries none of the launch's variables to its session-start hook, so it neither
-/// claims its branch nor receives the team memory; and a server that agit's own launch starts
+/// claims its branch nor receives the team memory; and a server that sqln's own launch starts
 /// keeps that launch's variables for every later conversation. With the flag, the conversation
-/// runs in the process agit started, with that launch's variables only.
+/// runs in the process sqln started, with that launch's variables only.
 fn outside_shared_server() -> &'static str {
     static FLAG: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     FLAG.get_or_init(|| {
@@ -104,10 +104,10 @@ pub(crate) fn records_execution_starts(text: &str) -> bool {
     })
 }
 
-/// Whether a Codex hook comes from a side conversation, which agit leaves to Codex.
+/// Whether a Codex hook comes from a side conversation, which sqln leaves to Codex.
 ///
 /// Codex keeps a temporary side conversation in memory only and reports no transcript for it, so
-/// there is nothing agit could save; claiming it would announce an upload that never happens. A
+/// there is nothing sqln could save; claiming it would announce an upload that never happens. A
 /// persistent side conversation is recorded as attached to the conversation it was opened from;
 /// saving it on its own would publish that conversation's history again as a separate one. A fork
 /// opened as a conversation of its own carries no attachment and stays an ordinary session.
@@ -129,7 +129,7 @@ pub(crate) fn side_conversation(transcript: Option<&Path>) -> bool {
 /// resumed agent what is missing here instead of passing an empty string off as "the command
 /// produced no output".
 pub const CROSS_RUNTIME_OUTPUT_PLACEHOLDER: &str =
-    "[agit] this tool call was replayed from another runtime; its output was not carried over.";
+    "[sqln] this tool call was replayed from another runtime; its output was not carried over.";
 
 fn codex_home_from(configured: Option<&OsStr>, home: Option<&OsStr>) -> Option<PathBuf> {
     configured
@@ -287,7 +287,7 @@ fn rollout_header(
     }) {
         return Err(SplitFailure::Unrecognized);
     }
-    // AgentGit restores a captured paginated transcript as a self-contained legacy rollout while
+    // Sqlana restores a captured paginated transcript as a self-contained legacy rollout while
     // preserving unknown metadata. Its old pointer is documentary at that point, not a request to
     // splice the parent into the already-complete copy again.
     let history_base = (payload.get("history_mode").and_then(|value| value.as_str())
@@ -1267,7 +1267,7 @@ impl Adapter for Codex {
                 "id": new_id,
                 "timestamp": now,
                 "cwd": cwd_s,
-                "originator": "agit",
+                "originator": "sqln",
                 "cli_version": env!("CARGO_PKG_VERSION"),
                 "source": "cli",
                 "model_provider": "openai",
@@ -1384,7 +1384,7 @@ impl Adapter for Codex {
                     // empty and the output is the placeholder — whose wording says what is
                     // missing, so it is not taken for a real output.
                     minted += 1;
-                    let call_id = format!("agit-call-{minted}");
+                    let call_id = format!("sqln-call-{minted}");
                     let arguments = d
                         .and_then(|d| d.input.as_ref())
                         .map(|v| match v {
@@ -2003,7 +2003,7 @@ fn is_only_attachments(s: &str) -> bool {
 /// Match on a **known prefix**, not on a generalization like "anything starting with `<`" — a
 /// user can perfectly well send a message that starts with `<` (pasted HTML, a pasted XML
 /// fragment). Better to miss a new form of injection (that only nudges a count high) than to
-/// classify real user input as synthetic (that leaves `agit log` unable to tell what this stretch
+/// classify real user input as synthetic (that leaves `sqln log` unable to tell what this stretch
 /// of work was).
 ///
 /// # Why these entries
@@ -2037,7 +2037,7 @@ fn is_only_attachments(s: &str) -> bool {
 ///
 /// These others **look** like tags but were pasted in by a human, and are exactly why a
 /// generalization does not work: `<Trial 352671793 executor_1> ...` (5, a pasted log),
-/// `[Einsia][bridge] WS send ...` (4, a pasted log), `[Image #1] ... take a look at ...` (2, an
+/// `[muhammad-a-khan][bridge] WS send ...` (4, a pasted log), `[Image #1] ... take a look at ...` (2, an
 /// image followed by human words).
 fn is_synthetic_user_text(text: &str) -> bool {
     const INJECTED: &[&str] = &[
@@ -2179,7 +2179,7 @@ mod tests {
         assert_eq!(Sha256::digest(&exported), expected_digest);
         drop(exported);
         #[cfg(feature = "rc")]
-        crate::rc::with_agit_home(&cwd.join("agit"), || {
+        crate::rc::with_sqln_home(&cwd.join("sqln"), || {
             use crate::domain::link::{Link, NativeBinding};
             let db = rusqlite::Connection::open(home.join("state_1.sqlite")).unwrap();
             db.execute_batch("CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT, cwd TEXT, first_user_message TEXT, thread_source TEXT, updated_at_ms INTEGER, archived INTEGER)").unwrap();
@@ -3266,7 +3266,7 @@ mod tests {
 
     /// A cross-runtime round trip: the prompt and reply counts are conserved.
     ///
-    /// This is the core correctness guarantee of cross-runtime resume — `agit resume --as` rests
+    /// This is the core correctness guarantee of cross-runtime resume — `sqln resume --as` rests
     /// on it.
     #[test]
     fn roundtrip_preserves_prompts_and_replies() {
@@ -3442,7 +3442,7 @@ mod tests {
             "\n",
             r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"prompt"}]}}"#,
             "\n",
-            r#"{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"c1","name":"exec_command","input":"agit commit"}}"#,
+            r#"{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"c1","name":"exec_command","input":"sqln commit"}}"#,
             "\n",
         );
         let s = Codex.parse(text).unwrap();
@@ -3786,7 +3786,7 @@ mod tests {
     #[test]
     fn user_authored_angle_bracket_text_is_still_a_prompt() {
         // A user can perfectly well paste an HTML/XML fragment. Classifying it as synthetic
-        // leaves agit log unable to tell what this stretch of work was — far worse than a count
+        // leaves sqln log unable to tell what this stretch of work was — far worse than a count
         // running high.
         assert!(is_synthetic_user_text("<environment_context>\n x"));
         assert!(is_synthetic_user_text(
@@ -3840,7 +3840,7 @@ mod tests {
             "<ide_opened_file>The user opened the file /x in the IDE.</ide_opened_file>\n\nHi",
             // A log the user pasted, not a tag.
             "<Trial 352671793 executor_1> wrapped-autoresearch [agent/trial]",
-            "[Einsia][bridge] WS send 69270c43 5:90001+::",
+            "[muhammad-a-khan][bridge] WS send 69270c43 5:90001+::",
             // An image followed by real words.
             "[Image #1] [Image #2] show me every command that pushes onto the message queue",
             // Goes down the peeling path; the whole message must not be called an injection.

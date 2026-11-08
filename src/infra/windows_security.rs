@@ -276,7 +276,7 @@ fn validate_acl(handle: HANDLE, expected: &str, private: bool, ancestor: bool) -
         };
         if private && allowed.Mask != 0 || allowed.Mask & write_mask != 0 {
             return Err(denied(
-                "Private state grants access to another Windows user; use a private AGIT_HOME",
+                "Private state grants access to another Windows user; use a private SQLN_HOME",
             ));
         }
     }

@@ -1,4 +1,4 @@
-//! The zero-argument `agit init` wizard.
+//! The zero-argument `sqln init` wizard.
 //!
 //! A directory name is a suggestion only. The user must type a repository name, then decides
 //! whether to bind this directory and whether to inspect adoptable project assets. Asset choices
@@ -334,7 +334,7 @@ fn draw_form(
         frame,
         panes.status,
         &widgets::Status {
-            title: "agit init".into(),
+            title: "sqln init".into(),
             identity: crate::infra::credentials::current_user()
                 .map(|user| format!("{user} @ {}", crate::infra::config::hub_url())),
             rc_online: None,
@@ -456,8 +456,8 @@ fn field_detail(form: &Form, asset_count: usize) -> String {
     match form.field {
         Field::Name => "Creates an Agent repo for conversation history and shared instructions. This does not create or rename the project's code repo. The folder name is only a suggestion; type the repo name you want.".into(),
         Field::Bind if form.bind => "Links this folder to the Agent repo as the destination for new sessions. Existing sessions still need an explicit target. Files in the folder are not changed.".into(),
-        Field::Bind => "Does not link this folder. You will need to name the Agent repo explicitly in later agit commands.".into(),
-        Field::Seed if asset_count == 0 => "No importable files were found here. agit checks AGENTS.md, CLAUDE.md, and .claude/skills/<name>/SKILL.md inside this folder.".into(),
+        Field::Bind => "Does not link this folder. You will need to name the Agent repo explicitly in later sqln commands.".into(),
+        Field::Seed if asset_count == 0 => "No importable files were found here. sqln checks AGENTS.md, CLAUDE.md, and .claude/skills/<name>/SKILL.md inside this folder.".into(),
         Field::Seed if form.seed => "After Create, review the found instructions and skills one by one. Only the files you select will be copied into the Agent repo.".into(),
         Field::Seed => "Enable this to review instructions and skills from this folder before copying selected files into the Agent repo.".into(),
         Field::AutoPush => "Choose whether settled turns are pushed automatically or kept local. Inherit uses your user preference. Automatic push requires signing in and still checks content before publishing.".into(),
@@ -476,7 +476,7 @@ fn draw_assets(
         frame,
         panes.status,
         &widgets::Status {
-            title: "agit init · import files".into(),
+            title: "sqln init · import files".into(),
             identity: crate::infra::credentials::current_user()
                 .map(|user| format!("{user} @ {}", crate::infra::config::hub_url())),
             rc_online: None,
@@ -524,7 +524,7 @@ mod tests {
     fn the_suggestion_is_not_a_name_and_invalid_names_stay_invalid() {
         assert!(validate_name("").is_err());
         assert!(validate_name("bad/name").is_err());
-        assert!(validate_name("agent-git").is_ok());
+        assert!(validate_name("sqlana").is_ok());
     }
 
     #[test]
@@ -545,7 +545,7 @@ mod tests {
     #[test]
     fn the_frame_explains_the_repo_folder_link_and_file_import_choices() {
         use ratatui::backend::TestBackend;
-        let cwd = Path::new("/Projects/agent-git");
+        let cwd = Path::new("/Projects/sqlana");
         let form = Form {
             name: "work-memory".into(),
             seed: true,
@@ -554,7 +554,7 @@ mod tests {
         };
         let mut terminal = Terminal::new(TestBackend::new(160, 16)).unwrap();
         terminal
-            .draw(|frame| draw_form(frame, &form, "agent-git", "nana", cwd, 3))
+            .draw(|frame| draw_form(frame, &form, "sqlana", "nana", cwd, 3))
             .unwrap();
         let buffer = terminal.backend().buffer();
         let text = (0..buffer.area.height)
@@ -566,11 +566,11 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n");
         for expected in [
-            "agit init",
+            "sqln init",
             "Review these choices before creating the repo.",
             "work-memory",
             "nana/work-memory",
-            "/Projects/agent-git",
+            "/Projects/sqlana",
             "link folder",
             "import files",
             "review 3 instructions/skills",
@@ -586,7 +586,7 @@ mod tests {
     #[test]
     fn the_summary_says_when_the_directory_will_not_be_bound() {
         use ratatui::backend::TestBackend;
-        let cwd = Path::new("/Projects/agent-git");
+        let cwd = Path::new("/Projects/sqlana");
         let form = Form {
             name: "work-memory".into(),
             bind: false,
@@ -595,7 +595,7 @@ mod tests {
         };
         let mut terminal = Terminal::new(TestBackend::new(110, 14)).unwrap();
         terminal
-            .draw(|frame| draw_form(frame, &form, "agent-git", "nana", cwd, 0))
+            .draw(|frame| draw_form(frame, &form, "sqlana", "nana", cwd, 0))
             .unwrap();
         let buffer = terminal.backend().buffer();
         let text = (0..buffer.area.height)
@@ -679,7 +679,7 @@ mod tests {
             })
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(text.contains("agit init · import files"));
+        assert!(text.contains("sqln init · import files"));
         assert!(text.contains("instructions and skills · none selected by default"));
     }
 }

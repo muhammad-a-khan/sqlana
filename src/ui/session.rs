@@ -7,7 +7,7 @@ pub fn runtime_label(runtime: &str) -> &'static str {
     crate::adapter::runtime_label(runtime)
 }
 
-/// Print the guard notice for `agit new`; the caller then refuses to continue.
+/// Print the guard notice for `sqln new`; the caller then refuses to continue.
 pub fn warn_new(current: &Current, target: &str, branch: &str) {
     let turns = current
         .completed_turns
@@ -22,14 +22,14 @@ pub fn warn_new(current: &Current, target: &str, branch: &str) {
         runtime_label(current.runtime),
         turns
     ));
-    eprintln!("\n`agit new` starts an empty session and will not include this conversation.\n");
+    eprintln!("\n`sqln new` starts an empty session and will not include this conversation.\n");
     eprintln!("To adopt the current conversation:");
     eprintln!(
-        "  agit import {session_arg} --from {} --into {destination}\n",
+        "  sqln import {session_arg} --from {} --into {destination}\n",
         current.runtime
     );
     eprintln!("To intentionally start fresh:");
-    eprintln!("  agit new {target_arg} -b {branch_arg} --fresh");
+    eprintln!("  sqln new {target_arg} -b {branch_arg} --fresh");
 }
 
 /// Turn user input in a notice into one argument that is safe to copy into a shell.

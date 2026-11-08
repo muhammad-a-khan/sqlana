@@ -35,12 +35,12 @@ const PUSH_RECHECK: Duration = Duration::from_secs(60);
 /// conversation; past this the stage is aborted anyway, inside the daemon's own exit bound.
 pub(super) const STOP_GRACE: Duration = Duration::from_secs(10);
 
-/// `delay`, or, in a debug build whose `AGIT_TEST_ARCHIVE_RETRY_MS` names a shorter one, that:
+/// `delay`, or, in a debug build whose `SQLN_TEST_ARCHIVE_RETRY_MS` names a shorter one, that:
 /// a test that runs the daemon waits for a retry in milliseconds rather than in the minutes a
 /// slow machine can otherwise run into. A release build ignores the variable.
 pub(super) fn retry_delay(delay: Duration) -> Duration {
     #[cfg(debug_assertions)]
-    if let Some(millis) = std::env::var("AGIT_TEST_ARCHIVE_RETRY_MS")
+    if let Some(millis) = std::env::var("SQLN_TEST_ARCHIVE_RETRY_MS")
         .ok()
         .and_then(|value| value.parse().ok())
     {
@@ -171,7 +171,7 @@ async fn recover(
                 // An unreadable queue stays unreadable until someone repairs it.
                 let error = format!("{result:?}");
                 if unreadable.as_ref() != Some(&error) {
-                    eprintln!("agitd: pending archives could not be read: {error}");
+                    eprintln!("sqlnd: pending archives could not be read: {error}");
                     unreadable = Some(error);
                 }
                 continue;
@@ -616,7 +616,7 @@ impl Schedule {
         let until = match class {
             Class::Permanent => {
                 eprintln!(
-                    "agitd: completed turn archive cannot settle and waits for its claim to change ({}, turn {}): {error:#}",
+                    "sqlnd: completed turn archive cannot settle and waits for its claim to change ({}, turn {}): {error:#}",
                     job.logical, job.turn_id
                 );
                 Some(Park {
@@ -628,7 +628,7 @@ impl Schedule {
                 let tries = self.quick.entry(job.capture_key()).or_default();
                 *tries += 1;
                 eprintln!(
-                    "agitd: completed turn archive waits for the privacy worker ({}, turn {}); quick try {tries} of {QUICK_TRIES} in {}s",
+                    "sqlnd: completed turn archive waits for the privacy worker ({}, turn {}); quick try {tries} of {QUICK_TRIES} in {}s",
                     job.logical,
                     job.turn_id,
                     QUICK_DELAY.as_secs()
@@ -649,7 +649,7 @@ impl Schedule {
                     *tries = QUICK_TRIES + 1;
                 }
                 eprintln!(
-                    "agitd: completed turn archive waits for the privacy check ({}, turn {}); `agit status` names the reason",
+                    "sqlnd: completed turn archive waits for the privacy check ({}, turn {}); `sqln status` names the reason",
                     job.logical, job.turn_id
                 );
                 let waits = self.transient_parks.entry(job.capture_key()).or_default();
@@ -659,7 +659,7 @@ impl Schedule {
             }
             Class::Waits(Waiting::PushDisabled) => {
                 eprintln!(
-                    "agitd: completed turn archive is committed locally and waits for automatic publication to be turned on ({}, turn {})",
+                    "sqlnd: completed turn archive is committed locally and waits for automatic publication to be turned on ({}, turn {})",
                     job.logical, job.turn_id
                 );
                 Some(Park {
@@ -670,7 +670,7 @@ impl Schedule {
             // Rechecked like a wait for automatic publication: saving the conversation ends it.
             Class::Waits(Waiting::HeldBack) => {
                 eprintln!(
-                    "agitd: completed turn archive is committed locally and stays on this computer until it is saved ({}, turn {})",
+                    "sqlnd: completed turn archive is committed locally and stays on this computer until it is saved ({}, turn {})",
                     job.logical, job.turn_id
                 );
                 Some(Park {
@@ -682,7 +682,7 @@ impl Schedule {
             // destination here ends it.
             Class::Waits(Waiting::Unconfirmed) => {
                 eprintln!(
-                    "agitd: completed turn archive is committed locally and waits for its project's destination to be confirmed on this computer ({}, turn {})",
+                    "sqlnd: completed turn archive is committed locally and waits for its project's destination to be confirmed on this computer ({}, turn {})",
                     job.logical, job.turn_id
                 );
                 Some(Park {
@@ -711,7 +711,7 @@ impl Schedule {
         retry.at = now + delay;
         if class != Class::Yielded {
             eprintln!(
-                "agitd: completed turn archive remains pending ({}); next attempt in {}s: {error:#}",
+                "sqlnd: completed turn archive remains pending ({}); next attempt in {}s: {error:#}",
                 job.logical,
                 delay.as_secs()
             );
@@ -766,7 +766,7 @@ impl Daemon {
                 job.native_source.as_ref(),
             )
             || (row.thread_id != job.native && !row.prior_threads.contains(&job.native))
-            || row.agit_session.as_deref() != Some(job.lineage.as_str())
+            || row.sqln_session.as_deref() != Some(job.lineage.as_str())
             || row.expected_agent_id.as_deref() != Some(job.repository_id.as_str())
             || self.roster.captures.get(&job.logical) != job.capture.as_ref()
         {
@@ -915,7 +915,7 @@ mod tests {
                 cwd: job.cwd.to_string_lossy().into_owned(),
                 workspace_id: crate::rc::endpoint::WORKSPACE.into(),
                 project_id: None,
-                agit_session: Some(job.lineage.clone()),
+                sqln_session: Some(job.lineage.clone()),
                 expected_agent_id: Some(job.repository_id.clone()),
                 permission_mode: None,
                 guard_attempts: Default::default(),
@@ -939,7 +939,7 @@ mod tests {
         let spec = crate::rc::harness::LaunchSpec {
             cwd: job.cwd.clone(),
             resume_from: Some(job.native.clone()),
-            agit_session: Some(job.session().unwrap()),
+            sqln_session: Some(job.session().unwrap()),
             effort: None,
             model: None,
             dangerous: false,
@@ -976,7 +976,7 @@ mod tests {
                 cwd: job.cwd.to_string_lossy().into_owned(),
                 workspace_id: crate::rc::endpoint::WORKSPACE.into(),
                 project_id: None,
-                agit_session: Some(job.lineage.clone()),
+                sqln_session: Some(job.lineage.clone()),
                 expected_agent_id: Some(job.repository_id.clone()),
                 permission_mode: None,
                 guard_attempts: Default::default(),

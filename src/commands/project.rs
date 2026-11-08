@@ -53,7 +53,7 @@ pub enum Action {
         /// Move a directory routed to another repository, replacing its binding and project policy.
         #[arg(long)]
         rebind: bool,
-        /// The person's consent, given in agit's menu bar, to upload automatically into this
+        /// The person's consent, given in sqln's menu bar, to upload automatically into this
         /// public repository. It must name the `--repo` repository; from inside an agent session
         /// it is an unattended answer, like `--yes`.
         #[arg(long, value_name = "OWNER/REPO", requires = "auto_upload", hide = true)]
@@ -79,7 +79,7 @@ pub enum Action {
         #[arg(value_name = "OWNER/REPO@BRANCH")]
         target: Option<String>,
     },
-    /// Undo `agit project drop` of a branch: the conversation records into it again.
+    /// Undo `sqln project drop` of a branch: the conversation records into it again.
     Undrop {
         /// The branch that was dropped.
         #[arg(value_name = "OWNER/REPO@BRANCH")]
@@ -124,12 +124,12 @@ struct Project {
     enabled: bool,
     auto_upload: bool,
     history: History,
-    /// Sessions the person stopped uploading (`agit project drop`). A policy written before
+    /// Sessions the person stopped uploading (`sqln project drop`). A policy written before
     /// `earlier` existed also kept its earlier sessions here, and the two cannot be told apart, so
     /// every entry counts as dropped: only a save that names the session lets it back in.
     excluded: BTreeSet<String>,
     /// Sessions that ran here before the folder was bound without earlier history. A save that
-    /// asks for earlier sessions (`agit save --all`, `--today`) lets them in.
+    /// asks for earlier sessions (`sqln save --all`, `--today`) lets them in.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     earlier: BTreeSet<String>,
     /// Whether `earlier` holds the OpenCode conversations that ran here before the binding. A
@@ -138,11 +138,11 @@ struct Project {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     earlier_opencode: bool,
     /// Whether `earlier` holds the Pi conversations that ran here before the binding. A policy
-    /// bound before agit captured Pi never recorded them, so every Pi conversation there counts as
-    /// earlier until an explicit `agit on` or `agit save` records them ([`look_for_earlier_pi`]).
+    /// bound before sqln captured Pi never recorded them, so every Pi conversation there counts as
+    /// earlier until an explicit `sqln on` or `sqln save` records them ([`look_for_earlier_pi`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     earlier_pi: bool,
-    /// The newest upload's result. A refusal an agit that still attempted uploads with `push.auto`
+    /// The newest upload's result. A refusal an sqln that still attempted uploads with `push.auto`
     /// off saved here is not read back: nothing failed.
     #[serde(default, deserialize_with = "last_result_without_refusal")]
     last_result: Option<serde_json::Value>,
@@ -217,7 +217,7 @@ fn auto_push_holders(project: &Project) -> Result<Vec<Project>> {
 fn enable_auto_push(project: &mut Project, repo: &Repo) -> Result<()> {
     // An off the person recorded for this destination before its checkout existed holds: a
     // folder bind is not their choice to upload into it. Only their own `push.auto true`, or
-    // naming it with `agit on --repo`, lifts it.
+    // naming it with `sqln on --repo`, lifts it.
     // A recorded off also outranks a setting the checkout holds, as the checkout's own reads do,
     // so a bind over a refused command's leftover setting says why it stays off.
     let (owner, name) = super::parse_slug(&project.repository)?;
@@ -226,7 +226,7 @@ fn enable_auto_push(project: &mut Project, repo: &Repo) -> Result<()> {
         || (repo.auto_push_override()?.is_none() && recorded.holds_off())
     {
         let switch = if on_switches_back(&project.repository) {
-            "; `agit on` in this folder switches it back on"
+            "; `sqln on` in this folder switches it back on"
         } else {
             ""
         };
@@ -315,7 +315,7 @@ fn hash(value: &str) -> String {
     hex::encode(Sha256::digest(value.as_bytes()))[..24].into()
 }
 fn home() -> Result<PathBuf> {
-    Ok(config::agit_home()?.join("projects"))
+    Ok(config::sqln_home()?.join("projects"))
 }
 fn state_path(root: &Path) -> Result<PathBuf> {
     Ok(home()?.join(format!("{}.json", hash(&root.to_string_lossy()))))
@@ -392,7 +392,7 @@ fn members_read(client: &crate::hub::Client, owner: &str) -> Option<bool> {
 /// shows its visibility. A command, not the Hub page, since some of these lines are hook output,
 /// which can land in a transcript that is published.
 pub(crate) fn visibility_pointer(repository: &str) -> String {
-    format!("`agit repo info {repository}` shows its visibility")
+    format!("`sqln repo info {repository}` shows its visibility")
 }
 
 /// Who can read `repository`, as the Hub said; `None` when it has not said its visibility. An
@@ -501,7 +501,7 @@ fn nearest(path: &Path) -> Result<Option<Project>> {
     Ok(None)
 }
 
-/// Whether `path` lies in an agit project folder or a bound workspace, where what is written can
+/// Whether `path` lies in an sqln project folder or a bound workspace, where what is written can
 /// be captured by automatic upload.
 pub(crate) fn covers(path: &Path) -> Result<bool> {
     for ancestor in path.ancestors() {
@@ -619,7 +619,7 @@ fn policy_root(folder: &Path) -> PathBuf {
 
 /// What the person dropped for conversations in `folder` while another policy decided for it: the
 /// folder above it, or the main checkout of the git worktree it is. A folder that gets a policy of
-/// its own keeps them, so a drop survives `agit off` and `agit on` there and `agit save --all`.
+/// its own keeps them, so a drop survives `sqln off` and `sqln on` there and `sqln save --all`.
 /// The whole set comes along; keys of sessions that ran elsewhere never match one that runs here.
 fn inherited_drops(folder: &Path) -> Result<BTreeSet<String>> {
     Ok(match governing(folder)? {
@@ -630,7 +630,7 @@ fn inherited_drops(folder: &Path) -> Result<BTreeSet<String>> {
 
 /// What a new binding of `folder` keeps of what the person dropped there (#266): the drops of the
 /// policy it replaces (another repository's, on `--rebind`), of the policy a move to another
-/// repository released (`agit on --repo`), and of the policy that covered it until now.
+/// repository released (`sqln on --repo`), and of the policy that covered it until now.
 fn kept_drops(folder: &Path) -> Result<BTreeSet<String>> {
     let mut drops = inherited_drops(folder)?;
     if let Some(replaced) = read(folder)? {
@@ -666,7 +666,7 @@ fn moved_drops(root: &Path) -> Result<BTreeSet<String>> {
 }
 
 /// The linked git worktrees a policy at `root` would cover if the folder were turned on now: the
-/// ones `agit on` there names as also covered.
+/// ones `sqln on` there names as also covered.
 pub(crate) fn worktrees_covered_from(root: &Path) -> Vec<PathBuf> {
     crate::domain::worktree::of(root)
         .into_iter()
@@ -726,7 +726,7 @@ fn update_covered<T>(
     Ok(result)
 }
 
-/// Where AgentGit records, in `record`, that a runtime ran agit's hooks for `session`; `None` for
+/// Where Sqlana records, in `record`, that a runtime ran sqln's hooks for `session`; `None` for
 /// an id that is not a plain file name, so an id cannot name a path outside the record directory.
 fn hooked_path(record: &str, session: &str) -> Option<PathBuf> {
     let plain = !session.is_empty()
@@ -734,16 +734,16 @@ fn hooked_path(record: &str, session: &str) -> Option<PathBuf> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'));
     plain
-        .then(|| config::agit_home().ok())?
+        .then(|| config::sqln_home().ok())?
         .map(|home| home.join("hooks-seen").join(record).join(session))
 }
 
-/// Where AgentGit records that Codex ran its hooks for `session`.
+/// Where Sqlana records that Codex ran its hooks for `session`.
 fn codex_hooked_path(session: &str) -> Option<PathBuf> {
     hooked_path("codex-sessions", session)
 }
 
-/// Records, as a Codex hook (SessionStart or Stop) runs for `session`, that Codex runs AgentGit's
+/// Records, as a Codex hook (SessionStart or Stop) runs for `session`, that Codex runs Sqlana's
 /// hooks for that conversation.
 pub(crate) fn codex_hooks_seen(session: &str) {
     if let Some(path) = codex_hooked_path(session)
@@ -756,7 +756,7 @@ pub(crate) fn codex_hooks_seen(session: &str) {
 }
 
 /// Whether Codex's `session` may be saved without the person naming it and without its own hook
-/// running: AgentGit has seen a hook of that very conversation. `agit on` tells the person nothing
+/// running: Sqlana has seen a hook of that very conversation. `sqln on` tells the person nothing
 /// from Codex is saved until Codex runs the hooks, and a person who stops trusting them makes that
 /// true again, so a folder where they once ran is not enough. A catch-up
 /// then only completes an upload the hooks already started. `root`, the bound folder, is kept for
@@ -765,12 +765,12 @@ pub(crate) fn codex_capture_allowed(_root: &Path, session: &str) -> bool {
     codex_hooked_path(session).is_some_and(|path| path.exists())
 }
 
-/// Where AgentGit records that OpenCode ran agit's plugin for `session`.
+/// Where Sqlana records that OpenCode ran sqln's plugin for `session`.
 fn opencode_hooked_path(session: &str) -> Option<PathBuf> {
     hooked_path("opencode-sessions", session)
 }
 
-/// Records, as agit's OpenCode plugin settles `session` in a folder a project covers, that
+/// Records, as sqln's OpenCode plugin settles `session` in a folder a project covers, that
 /// OpenCode runs the plugin for that conversation. Called only there: a plugin running in a
 /// folder no project covers leaves nothing behind.
 pub(crate) fn opencode_hooks_seen(session: &str) {
@@ -783,9 +783,9 @@ pub(crate) fn opencode_hooks_seen(session: &str) {
     }
 }
 
-/// Whether OpenCode's `session` uploads by itself at the end of a turn: agit's plugin ran for that
+/// Whether OpenCode's `session` uploads by itself at the end of a turn: sqln's plugin ran for that
 /// very conversation, and no other conversation started it. Without the plugin OpenCode tells
-/// agit nothing when a turn ends, so a computer without it keeps uploading OpenCode conversations
+/// sqln nothing when a turn ends, so a computer without it keeps uploading OpenCode conversations
 /// only when someone saves them. A sub-agent's conversation, or one whose start cannot be read,
 /// does not upload by itself.
 pub(crate) fn opencode_capture_allowed(session: &str) -> bool {
@@ -793,7 +793,7 @@ pub(crate) fn opencode_capture_allowed(session: &str) -> bool {
         && adapter::opencode::started_by_another(session) == Some(false)
 }
 
-/// Records, as agit's Pi extension settles `session` in a folder a project covers, that Pi runs the
+/// Records, as sqln's Pi extension settles `session` in a folder a project covers, that Pi runs the
 /// extension for that conversation. Called only there: an extension settling in a folder no project
 /// covers leaves nothing behind.
 pub(crate) fn pi_hooks_seen(session: &str) {
@@ -806,17 +806,17 @@ pub(crate) fn pi_hooks_seen(session: &str) {
     }
 }
 
-/// Whether Pi's `session` uploads by itself when Pi settles: agit's extension ran for that very
-/// conversation. Without the extension Pi tells agit nothing when a run ends, so a computer without
+/// Whether Pi's `session` uploads by itself when Pi settles: sqln's extension ran for that very
+/// conversation. Without the extension Pi tells sqln nothing when a run ends, so a computer without
 /// it uploads Pi conversations only when someone saves them.
 pub(crate) fn pi_capture_allowed(session: &str) -> bool {
     hooked_path("pi-sessions", session).is_some_and(|path| path.exists())
 }
 
-/// Whether some OpenCode conversation in the folder at `root` ran agit's plugin, so its turns
+/// Whether some OpenCode conversation in the folder at `root` ran sqln's plugin, so its turns
 /// there upload as they end.
 fn opencode_plugin_ran_in(root: &Path) -> bool {
-    let (Ok(home), Ok(Some(project))) = (config::agit_home(), read(root)) else {
+    let (Ok(home), Ok(Some(project))) = (config::sqln_home(), read(root)) else {
         return false;
     };
     let seen = home.join("hooks-seen").join("opencode-sessions");
@@ -969,12 +969,12 @@ pub(crate) fn kept_back_uploads() -> Result<Vec<KeptBackUpload>> {
     Ok(found.into_values().collect())
 }
 
-/// The kept-back uploads `agit status` has not shown yet, in the repositories `covers` names,
+/// The kept-back uploads `sqln status` has not shown yet, in the repositories `covers` names,
 /// recorded as shown: each is told once, and one status leaves out is told by a later one.
 pub(crate) fn kept_back_uploads_to_tell(
     covers: impl Fn(&str) -> bool,
 ) -> Result<Vec<KeptBackUpload>> {
-    let path = config::agit_home()?.join("kept-back-uploads-told.json");
+    let path = config::sqln_home()?.join("kept-back-uploads-told.json");
     let mut told: BTreeSet<String> = match fs::read(&path) {
         Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeSet::new(),
@@ -991,14 +991,14 @@ pub(crate) fn kept_back_uploads_to_tell(
                 .iter()
                 .map(|upload| format!("{}@{}", upload.repository, upload.branch)),
         );
-        config::create_state_dir(&config::agit_home()?)?;
+        config::create_state_dir(&config::sqln_home()?)?;
         fs::write(&path, serde_json::to_vec(&told)?)?;
     }
     Ok(fresh)
 }
 
-/// Writes the policy of the folder `root` as `agit on` would, with `dropped` sessions left out as
-/// `agit project drop` would leave them.
+/// Writes the policy of the folder `root` as `sqln on` would, with `dropped` sessions left out as
+/// `sqln project drop` would leave them.
 #[cfg(test)]
 pub(crate) fn policy_for_test(
     root: &Path,
@@ -1033,7 +1033,7 @@ pub(crate) fn policy_for_test(
 }
 
 /// Whether the project keeps `candidate` because it is a Codex session that did not run with
-/// AgentGit's hooks in the folder (see [`codex_capture_allowed`]).
+/// Sqlana's hooks in the folder (see [`codex_capture_allowed`]).
 /// Whether `candidate` is a conversation of a runtime whose own hook has to run before it uploads
 /// by itself, and that hook has not run for it.
 fn unhooked(project: &Project, candidate: &Candidate) -> bool {
@@ -1086,7 +1086,7 @@ fn claimed_here(project: &Project, runtime: &str, session_id: &str) -> bool {
 
 /// Whether `candidate` ran in a git worktree the project covers and began before the project
 /// covered that worktree. Such a conversation is what a folder's earlier sessions are when it is
-/// turned on without its history: it never uploads by itself, and only `agit save --all` or a save
+/// turned on without its history: it never uploads by itself, and only `sqln save --all` or a save
 /// that names it uploads it. Once claimed in the project's repository it is the project's like any
 /// other. A conversation that has recorded nothing yet is only now starting; one whose start
 /// cannot be read counts as earlier. `adopt` records a worktree seen for the first time as covered
@@ -1175,8 +1175,8 @@ fn candidates(project: &Project) -> Result<Vec<Candidate>> {
 }
 
 /// The OpenCode conversations of the project, found the way [`candidates`] finds the others, from
-/// a complete reading of OpenCode's store. A project uploads one by itself only once agit's plugin
-/// ran for it ([`opencode_capture_allowed`]); the rest only `agit save` takes, and bind records
+/// a complete reading of OpenCode's store. A project uploads one by itself only once sqln's plugin
+/// ran for it ([`opencode_capture_allowed`]); the rest only `sqln save` takes, and bind records
 /// them only to keep its earlier ones out of a plain save.
 fn saved_only_candidates(project: &Project) -> Result<Vec<Candidate>> {
     let worktrees = crate::domain::worktree::of(&project.root);
@@ -1310,9 +1310,9 @@ fn record_earlier_at_bind(
     Ok(())
 }
 
-/// Brings a policy bound before agit captured Pi forward, once: the Pi conversations of the folder
-/// now count as earlier, so one started after this is the folder's own. Only an explicit `agit on`
-/// or `agit save` calls it; a run's end meets an unmarked policy and keeps failing closed
+/// Brings a policy bound before sqln captured Pi forward, once: the Pi conversations of the folder
+/// now count as earlier, so one started after this is the folder's own. Only an explicit `sqln on`
+/// or `sqln save` calls it; a run's end meets an unmarked policy and keeps failing closed
 /// ([`pi_earlier`]). A reading of Pi's folders that couldn't read every session marks nothing.
 /// Returns how many it recorded.
 pub(crate) fn look_for_earlier_pi(folder: &Path) -> Result<usize> {
@@ -1357,7 +1357,7 @@ pub(crate) struct OpencodeLook {
 
 /// Brings a policy bound without OpenCode's earlier record forward, once: what OpenCode holds for
 /// the folder now counts as earlier, so a conversation started after this is the folder's own,
-/// as Claude Code's and Codex's are. Only an explicit `agit save` or `agit on` calls it; a turn
+/// as Claude Code's and Codex's are. Only an explicit `sqln save` or `sqln on` calls it; a turn
 /// end or a catch-up meets an unmarked policy and keeps failing closed ([`opencode_earlier`]). A
 /// store it can't read in full marks nothing. `None` when nothing was marked.
 pub(crate) fn look_for_earlier_opencode(folder: &Path) -> Result<Option<OpencodeLook>> {
@@ -1423,7 +1423,7 @@ impl OpencodeLook {
             ),
         };
         Some(format!(
-            "{count} here from before now {verb} as earlier{saved}; `agit save <id>` saves one"
+            "{count} here from before now {verb} as earlier{saved}; `sqln save <id>` saves one"
         ))
     }
 }
@@ -1520,14 +1520,14 @@ fn run_child(
 ) -> Result<serde_json::Value> {
     command
         .current_dir(cwd)
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_YES")
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_YES")
         .stdin(Stdio::null());
     // Starting it in a folder that no longer exists fails with the system's bare "No such file
     // or directory", which names neither the folder nor the step.
     let output = command.output().with_context(|| {
         format!(
-            "couldn't run `agit {}` in {}",
+            "couldn't run `sqln {}` in {}",
             arguments.first().map_or("command", String::as_str),
             cwd.display()
         )
@@ -1541,12 +1541,12 @@ fn run_child(
             .flatten()
             .filter(|d| d["level"] == "error")
             .filter_map(|d| d["message"].as_str())
-            // Git's own summary of a refused push names only the URL; agit's line says why.
+            // Git's own summary of a refused push names only the URL; sqln's line says why.
             .filter(|message| !message.starts_with("failed to push some refs"))
             .collect();
         let said = if messages.is_empty() {
             format!(
-                "`agit {}` failed",
+                "`sqln {}` failed",
                 arguments.first().map_or("command", String::as_str)
             )
         } else {
@@ -1610,7 +1610,7 @@ pub(crate) enum UploadFailure {
     RulesChanged,
     /// The folder the conversation ran in doesn't upload it by itself, or left it out.
     FolderOff,
-    /// Another agit process kept one of agit's state locks for the whole wait.
+    /// Another sqln process kept one of sqln's state locks for the whole wait.
     LocalBusy,
     /// Another upload of the same repository was still preparing for the whole wait.
     AnotherUpload,
@@ -1619,12 +1619,12 @@ pub(crate) enum UploadFailure {
     /// the upload relied on left the Hub. Nothing of it moved a ref, and the same upload goes
     /// through once the other write is done.
     AnotherWriter,
-    /// agit could not write its own state on this computer.
+    /// sqln could not write its own state on this computer.
     LocalUnwritable,
     Other,
 }
 
-/// Who reads a class's line: the person, or an agent reading `agit status`, for whom a step that
+/// Who reads a class's line: the person, or an agent reading `sqln status`, for whom a step that
 /// publishes is the user's to ask for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reader {
@@ -1690,7 +1690,7 @@ impl UploadFailure {
     }
 
     /// A policy exit is told as a privacy wait only when one is recorded for the conversation
-    /// (`session`) or its branch (`target`): that is what `agit status` shows, and a line that
+    /// (`session`) or its branch (`target`): that is what `sqln status` shows, and a line that
     /// sends the person there for a wait it does not list leaves them nowhere. Every other policy
     /// exit, such as a refusal this class has no name for, is told as [`Self::Other`].
     pub(crate) fn waiting_on(self, session: Option<&str>, target: Option<&str>) -> Self {
@@ -1705,7 +1705,7 @@ impl UploadFailure {
         if capture || upload { self } else { Self::Other }
     }
 
-    /// The class of a failed `agit push` child, from its exit status and the error it reported.
+    /// The class of a failed `sqln push` child, from its exit status and the error it reported.
     pub(crate) fn reported(exit_code: Option<i32>, message: &str) -> Self {
         // Refused again on every turn until the person chooses how to bring the two lines together.
         if message.contains(crate::domain::privacy_git::sessions::DIVERGED) {
@@ -1784,10 +1784,10 @@ impl UploadFailure {
 
     pub(crate) fn describe(self) -> &'static str {
         match self {
-            Self::SignedOut => "agit is signed out; run `agit login` and the next turn uploads it",
+            Self::SignedOut => "sqln is signed out; run `sqln login` and the next turn uploads it",
             Self::Hub => "the Hub didn't answer; the next turn tries again",
             Self::PrivacyIncomplete => {
-                "its privacy check did not complete, so nothing was sent; `agit status` says why and what ends the wait"
+                "its privacy check did not complete, so nothing was sent; `sqln status` says why and what ends the wait"
             }
             Self::TooLarge => {
                 "the session is larger than the Hub accepts, so later turns of it stay on this computer; pushing it yourself asks the Hub again"
@@ -1796,33 +1796,33 @@ impl UploadFailure {
                 "the session builds on one withdrawn on the Hub, so later turns of it stay on this computer; once that session is restored, pushing it yourself publishes it"
             }
             Self::PublicNeedsConsent => {
-                "its repository is public, and automatic upload into a public repository waits until you switch it on with `agit on`"
+                "its repository is public, and automatic upload into a public repository waits until you switch it on with `sqln on`"
             }
-            Self::Refused => "it can't be uploaded as it is, and `agit` in this folder shows why",
+            Self::Refused => "it can't be uploaded as it is, and `sqln` in this folder shows why",
             Self::Diverged => {
-                "this conversation also continued on another computer, so the Hub has turns this computer doesn't; turns here stay on this computer, and `agit push` for this branch shows how to keep both or merge them"
+                "this conversation also continued on another computer, so the Hub has turns this computer doesn't; turns here stay on this computer, and `sqln push` for this branch shows how to keep both or merge them"
             }
             Self::Behind => {
-                "this conversation also continued on another computer, so the Hub has turns this computer doesn't, and this computer has nothing new to upload; `agit push` for this branch shows how to go on"
+                "this conversation also continued on another computer, so the Hub has turns this computer doesn't, and this computer has nothing new to upload; `sqln push` for this branch shows how to go on"
             }
             Self::Withheld => {
                 "this computer keeps the conversation from uploading, so no later turn sends it either; pushing its branch yourself says why and what to do"
             }
             Self::RulesChanged => {
-                "the rules for publishing to this repository changed while it was uploading, so the upload didn't finish; the turn stays saved here, and the next turn or `agit save` uploads what's left"
+                "the rules for publishing to this repository changed while it was uploading, so the upload didn't finish; the turn stays saved here, and the next turn or `sqln save` uploads what's left"
             }
             Self::FolderOff => "the folder it ran in doesn't upload it by itself",
             Self::LocalBusy => {
-                "another agit process kept one of agit's locks too long; the next turn tries again"
+                "another sqln process kept one of sqln's locks too long; the next turn tries again"
             }
             Self::LocalUnwritable => {
-                "agit couldn't write its own files on this computer; `agit doctor` says where"
+                "sqln couldn't write its own files on this computer; `sqln doctor` says where"
             }
             Self::AnotherUpload => {
                 "another upload of this repository was still preparing; the next turn tries again"
             }
             Self::AnotherWriter => {
-                "someone else was writing to this repository at the same time; agit tries again by itself"
+                "someone else was writing to this repository at the same time; sqln tries again by itself"
             }
             // Nothing is known of a refusal without a name of its own, so no retry is promised.
             Self::Other => "it could not be completed on this computer",
@@ -1830,8 +1830,8 @@ impl UploadFailure {
     }
 
     /// The class in its own words for `target` (`<owner/repo>@<branch>`), with the command that
-    /// goes on from it named in full: once the runtime has exited, a bare `agit push` has no
-    /// session to act on. `said` is the first line the push reported, which only `agit status`
+    /// goes on from it named in full: once the runtime has exited, a bare `sqln push` has no
+    /// session to act on. `said` is the first line the push reported, which only `sqln status`
     /// passes: every other line that tells a class goes into the conversation's transcript, which
     /// is published.
     pub(crate) fn describe_for(self, target: &str, reader: Reader, said: Option<&str>) -> String {
@@ -1839,7 +1839,7 @@ impl UploadFailure {
         use crate::ui::quote_powershell_argument as quote_arg;
         #[cfg(not(windows))]
         use crate::ui::session::shell_arg as quote_arg;
-        let push = format!("agit push {}", quote_arg(target));
+        let push = format!("sqln push {}", quote_arg(target));
         match self {
             Self::TooLarge => format!(
                 "the session is larger than the Hub accepts, so later turns of it stay on this computer; `{push}` asks the Hub again"
@@ -1874,7 +1874,7 @@ impl UploadFailure {
                     "it could not be completed on this computer: {said}; `{push} --dry-run` checks it without sending anything"
                 ),
                 None => format!(
-                    "it could not be completed on this computer; `agit status` shows why, and `{push} --dry-run` checks it without sending anything"
+                    "it could not be completed on this computer; `sqln status` shows why, and `{push} --dry-run` checks it without sending anything"
                 ),
             },
             _ => self.describe().to_owned(),
@@ -2371,7 +2371,7 @@ fn sync(project: &mut Project) -> CmdResult {
 }
 
 fn confirm(message: &str) -> Result<()> {
-    if std::env::var_os("AGIT_YES").is_some() {
+    if std::env::var_os("SQLN_YES").is_some() {
         return Ok(());
     }
     let answer = if ui::prompt::may_prompt() {
@@ -2450,7 +2450,7 @@ pub fn run(args: Args) -> CmdResult {
                 return Ok(ExitCode::Ok);
             }
             ui::info(format_args!(
-                "queued saves were processed; `agit status` shows their state"
+                "queued saves were processed; `sqln status` shows their state"
             ));
             Ok(ExitCode::Ok)
         }
@@ -2552,7 +2552,7 @@ fn assignable(
         args.push("--rebind");
         // The fix carries the request's own confirmation; without one, running it for real asks
         // again, so it needs someone to answer.
-        if std::env::var_os("AGIT_YES").is_some() {
+        if std::env::var_os("SQLN_YES").is_some() {
             args.insert(0, "--yes");
         }
         let requires_interaction = !args.contains(&"--dry-run") && !args.contains(&"--yes");
@@ -2661,7 +2661,7 @@ fn bind(
     }
     assignable(&root, repository, rebind, &again)?;
     if dry_run {
-        // Whoever asks the person first (agit's menu bar) learns here whether the destination is
+        // Whoever asks the person first (sqln's menu bar) learns here whether the destination is
         // public, so it can say so in its question. It is read, never changed; an unreadable
         // audience is null, and the bind itself checks it again.
         let visibility = super::require_login().ok().and_then(|client| {
@@ -2741,7 +2741,7 @@ fn bind(
         Some(super::push::answer_public_switch_on(
             repository,
             &format!(
-                "agit project bind {} --repo {repository} --history {} --auto-upload",
+                "sqln project bind {} --repo {repository} --history {} --auto-upload",
                 root.display(),
                 if history == History::All {
                     "all"
@@ -2804,8 +2804,8 @@ fn bind(
     if automatic {
         let runtimes = super::setup::project_hook_runtimes()?;
         if super::config::get("commit.auto").as_deref() == Some("false") {
-            // Automatic upload uploads the turns agit saves, and saving turns is switched off.
-            let text = "saving turns by themselves (commit.auto) is off, so nothing here would upload; `agit config commit.auto true` turns it on";
+            // Automatic upload uploads the turns sqln saves, and saving turns is switched off.
+            let text = "saving turns by themselves (commit.auto) is off, so nothing here would upload; `sqln config commit.auto true` turns it on";
             super::fix::refuse("commit_auto_off", text, serde_json::json!({}));
             super::fix::register(|| {
                 super::fix::FixCommand::current(&["config", "commit.auto", "true"], false)
@@ -3096,7 +3096,7 @@ fn changed_after(runtime: &str, path: &Path, modified: u64, length: Option<u64>)
     )
 }
 
-/// Whether the project policy deciding for the folder at `root` was turned off (`agit off`,
+/// Whether the project policy deciding for the folder at `root` was turned off (`sqln off`,
 /// `project unbind`).
 /// Whether no project has ever governed `root`: it has no policy of its own and no folder above
 /// it, or main checkout of a git worktree it is, decides for it. A paused or turned-off folder
@@ -3138,10 +3138,10 @@ pub(crate) fn claim_automatic_upload_offer(root: &Path) -> Result<bool> {
     Ok(true)
 }
 
-/// The one line, said once, that agit isn't saving the conversations of the folder `cwd` is in:
+/// The one line, said once, that sqln isn't saving the conversations of the folder `cwd` is in:
 /// a folder never bound and never offered. It takes the same one chance as a push's suggestion
 /// ([`claim_automatic_upload_offer`]), so a folder turned off, or one the person declined, stays
-/// quiet. Quiet too inside agit's own home, under a folder whose policy covers it, and everywhere
+/// quiet. Quiet too inside sqln's own home, under a folder whose policy covers it, and everywhere
 /// once `notice.unsaved` is false. The line is the person's; it never reaches the agent, which
 /// would turn uploads on by running the command it names.
 pub(crate) fn unsaved_folder_line(cwd: &Path) -> Option<String> {
@@ -3149,7 +3149,7 @@ pub(crate) fn unsaved_folder_line(cwd: &Path) -> Option<String> {
         return None;
     }
     let cwd = cwd.canonicalize().ok()?;
-    let home = config::agit_home().ok()?;
+    let home = config::sqln_home().ok()?;
     if cwd.starts_with(home.canonicalize().unwrap_or(home)) {
         return None;
     }
@@ -3163,13 +3163,13 @@ pub(crate) fn unsaved_folder_line(cwd: &Path) -> Option<String> {
         return None;
     }
     Some(
-        "agit isn't saving this folder's conversations; `agit on` here saves them from now on. Said once per folder; `agit config notice.unsaved false` stops it everywhere."
+        "sqln isn't saving this folder's conversations; `sqln on` here saves them from now on. Said once per folder; `sqln config notice.unsaved false` stops it everywhere."
             .to_owned(),
     )
 }
 
 /// Takes the one chance to tell a conversation starting in `root`, a folder set up for a
-/// repository without saving conversations by itself, that agit isn't saving it: `true` only for
+/// repository without saving conversations by itself, that sqln isn't saving it: `true` only for
 /// the caller that records it. It is the chance [`unsaved_folder_line`] takes for a folder never
 /// bound, kept in the same record, so a folder the person declined, or one already told by either
 /// line, stays quiet.
@@ -3224,7 +3224,7 @@ pub(crate) fn turned_off(root: &Path) -> bool {
 }
 
 /// Whether the session, in `cwd`, is one the folder's binding left out until the person lets it
-/// in with `agit save --all`: from before the folder was turned on without its history, or a
+/// in with `sqln save --all`: from before the folder was turned on without its history, or a
 /// session of a covered git worktree from before the worktree was covered.
 pub(crate) fn left_out(folder: &Path, runtime: &str, session_id: &str, cwd: &Path) -> bool {
     let Some(project) = read(&policy_root(folder)).ok().flatten() else {
@@ -3257,7 +3257,7 @@ fn earlier_history(project: &Project, candidate: &Candidate, adopt: bool) -> boo
 }
 
 /// Whether the person stopped uploading this session from the folder at `root`, or from the main
-/// checkout whose policy covers it as a git worktree (`agit project drop`). Only a save that names
+/// checkout whose policy covers it as a git worktree (`sqln project drop`). Only a save that names
 /// it lets it back in.
 pub(crate) fn is_dropped(root: &Path, runtime: &str, session_id: &str) -> bool {
     read(&policy_root(root))
@@ -3286,7 +3286,7 @@ pub(crate) fn folder_choice(folder: &Path) -> Option<(String, RemoteIdentity, St
     }
 }
 
-/// Gives `folder` a terminal policy uploading to `repository` for `account`, as `agit on` would.
+/// Gives `folder` a terminal policy uploading to `repository` for `account`, as `sqln on` would.
 #[cfg(test)]
 pub(crate) fn save_policy_for_test(
     folder: &Path,
@@ -3313,7 +3313,7 @@ pub(crate) fn save_policy_for_test(
     .unwrap();
 }
 
-/// Turns `folder`'s own policy off as `agit off` does, keeping where it uploads.
+/// Turns `folder`'s own policy off as `sqln off` does, keeping where it uploads.
 #[cfg(test)]
 pub(crate) fn turn_policy_off_for_test(folder: &Path) {
     let mut project = read(&folder.canonicalize().unwrap()).unwrap().unwrap();
@@ -3348,7 +3348,7 @@ pub(crate) fn worktree_notice(path: &Path) -> Option<String> {
     if !(project.enabled && project.auto_upload) {
         return None;
     }
-    // Said as `agit status`'s automatic-upload line says it: with automatic upload off for the
+    // Said as `sqln status`'s automatic-upload line says it: with automatic upload off for the
     // repository, the folder saves new sessions there and a push publishes them.
     let publishes = super::parse_slug(&project.repository)
         .ok()
@@ -3358,14 +3358,14 @@ pub(crate) fn worktree_notice(path: &Path) -> Option<String> {
         });
     Some(if publishes {
         format!(
-            "{} is a git worktree of {}, which uploads new sessions to {}; to stop here: `agit off`",
+            "{} is a git worktree of {}, which uploads new sessions to {}; to stop here: `sqln off`",
             ui::tilde(&worktree),
             ui::tilde(&project.root),
             project.repository
         )
     } else {
         format!(
-            "{} is a git worktree of {}, which saves new sessions to {}; automatic upload is off for it: `agit push {}` publishes them; to stop here: `agit off`",
+            "{} is a git worktree of {}, which saves new sessions to {}; automatic upload is off for it: `sqln push {}` publishes them; to stop here: `sqln off`",
             ui::tilde(&worktree),
             ui::tilde(&project.root),
             project.repository,
@@ -3435,8 +3435,8 @@ pub(crate) fn earlier_count(root: &Path) -> usize {
 }
 
 /// Whether a project captures this conversation by itself: Claude Code's and Codex's, whose hooks
-/// call [`capture_stop`], OpenCode's once agit's plugin ran for it ([`opencode_capture_allowed`]), and
-/// Pi's once agit's extension ran for it ([`pi_capture_allowed`]).
+/// call [`capture_stop`], OpenCode's once sqln's plugin ran for it ([`opencode_capture_allowed`]), and
+/// Pi's once sqln's extension ran for it ([`pi_capture_allowed`]).
 /// Any other conversation is saved only when someone imports it, so telling its agent the project
 /// saves it would leave it unsaved.
 fn captured_runtime(runtime: &str, session: &str) -> bool {
@@ -3509,7 +3509,7 @@ fn capture_inner(
     };
     if withholds(&project, &candidate, true) {
         // Pausing the project stops passive capture only. A session claimed on another branch
-        // (`agit run`, `resume --as`, an import) is settled from its link; a paused project
+        // (`sqln run`, `resume --as`, an import) is settled from its link; a paused project
         // still blocks its automatic push. A session no project has claimed has nothing to settle.
         return Ok(
             if branch.is_none_or(|branch| branch == capture_branch(runtime, session)) {
@@ -3536,7 +3536,7 @@ fn capture_inner(
 
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "automatic saving is waiting because its worker could not start; run `agit project recover .` in this folder"
+    "automatic saving is waiting because its worker could not start; run `sqln project recover .` in this folder"
 )]
 pub(crate) struct CaptureRecoveryRequired;
 
@@ -3836,7 +3836,7 @@ fn sole_binding(cwd: &Path, spelled: &Path) -> Result<Option<Project>> {
     read(root)
 }
 
-/// The repository agit uploads `runtime`'s `session` in `cwd` to when that is certain: one
+/// The repository sqln uploads `runtime`'s `session` in `cwd` to when that is certain: one
 /// folder binding covers it ([`sole_binding`]), its policy uploads the session now
 /// ([`capture_state`]), and the repository passes the check an upload makes ([`verify`]).
 /// It comes with the id of the account the binding uploads as, if the policy records one.
@@ -3870,8 +3870,8 @@ fn spawn_capture(root: &Path) -> Result<()> {
 
 fn save_request_crash_point(point: &str) {
     #[cfg(debug_assertions)]
-    if std::env::var("AGIT_TEST_SAVE_REQUEST_CRASH").as_deref() == Ok(point) {
-        if let Some(path) = std::env::var_os("AGIT_TEST_SAVE_REQUEST_CRASH_MARKER") {
+    if std::env::var("SQLN_TEST_SAVE_REQUEST_CRASH").as_deref() == Ok(point) {
+        if let Some(path) = std::env::var_os("SQLN_TEST_SAVE_REQUEST_CRASH_MARKER") {
             let _ = fs::write(path, point.as_bytes());
         }
         std::process::exit(86);
@@ -3882,7 +3882,7 @@ fn save_request_crash_point(point: &str) {
 
 fn spawn_capture_mode(root: &Path, wait: bool) -> Result<()> {
     #[cfg(debug_assertions)]
-    if std::env::var("AGIT_TEST_CAPTURE_SPAWN_FAIL").as_deref() == Ok("1") {
+    if std::env::var("SQLN_TEST_CAPTURE_SPAWN_FAIL").as_deref() == Ok("1") {
         anyhow::bail!("synthetic capture worker launch failure");
     }
     let mut command = crate::infra::background::command(std::env::current_exe()?);
@@ -3890,8 +3890,8 @@ fn spawn_capture_mode(root: &Path, wait: bool) -> Result<()> {
         .args(["--quiet", "project", "capture"])
         .arg(root)
         .current_dir(root)
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_YES")
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_YES")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -4170,7 +4170,7 @@ fn capture_recovery(root: &Path) -> Result<serde_json::Value> {
     };
     Ok(serde_json::json!({
         "state": state,
-        "command": {"program": "agit", "args": ["project", "recover", root]},
+        "command": {"program": "sqln", "args": ["project", "recover", root]},
     }))
 }
 
@@ -4560,7 +4560,7 @@ fn wait_until(at: i64) {
             return;
         }
         // A test's clock moves when the test moves it, so it is read often.
-        let step = if cfg!(debug_assertions) && std::env::var_os("AGIT_TEST_CLOCK_FILE").is_some() {
+        let step = if cfg!(debug_assertions) && std::env::var_os("SQLN_TEST_CLOCK_FILE").is_some() {
             std::time::Duration::from_millis(50)
         } else {
             std::time::Duration::from_secs(left.clamp(1, 60) as u64)
@@ -4731,7 +4731,7 @@ impl Saved {
                 // hold `;` or `$(`.
                 return Self::Rewritten {
                     keep_both: format!(
-                        "agit import --from {} --into {} --independent -- {}",
+                        "sqln import --from {} --into {} --independent -- {}",
                         super::import::selection_arg(&candidate.runtime),
                         super::import::selection_arg(&format!("{}@{free}", project.repository)),
                         super::import::selection_arg(&candidate.session_id)
@@ -4893,13 +4893,13 @@ fn save_selected(
     let session_key = key(&candidate.runtime, &candidate.session_id);
     if !named && project.excluded.contains(&session_key) {
         return Ok(Saved::Refused(format!(
-            "you stopped uploading it from this folder (`agit project drop`); to upload it anyway, name it: `agit save {}`",
+            "you stopped uploading it from this folder (`sqln project drop`); to upload it anyway, name it: `sqln save {}`",
             candidate.session_id
         )));
     }
     if earlier && !named && automatic_upload_off(&project)? {
         return Ok(Saved::Refused(format!(
-            "automatic upload is off for {}; to upload this one, name it: `agit save {}`",
+            "automatic upload is off for {}; to upload this one, name it: `sqln save {}`",
             project.repository, candidate.session_id
         )));
     }
@@ -4944,7 +4944,7 @@ fn bound_apart(project: &Project, candidate: &Candidate) -> Result<Option<String
     }
     let folder = bound_root(&candidate.cwd).unwrap_or_else(|| candidate.cwd.clone());
     Ok(Some(format!(
-        "it ran in {}, which is set up on its own; run `agit save` there",
+        "it ran in {}, which is set up on its own; run `sqln save` there",
         ui::tilde(&folder)
     )))
 }
@@ -4992,7 +4992,7 @@ fn save_one(
             Placement::Claim(current) if current == named => {}
             Placement::Claim(current) => {
                 return Ok(Saved::Refused(format!(
-                    "it already saves to {current}; to give that branch this name: `agit branch rename {current} {named} --repo {}`",
+                    "it already saves to {current}; to give that branch this name: `sqln branch rename {current} {named} --repo {}`",
                     project.repository
                 )));
             }
@@ -5192,7 +5192,7 @@ impl Withholding {
         match self {
             Self::StartedOutside => "the conversation started outside the project folder",
             Self::UnknownStart => {
-                "agit can't find where this conversation started, so it doesn't upload it automatically"
+                "sqln can't find where this conversation started, so it doesn't upload it automatically"
             }
             Self::Excluded => "the conversation is excluded from the project",
             Self::Dropped => "the conversation was dropped from the project",
@@ -5424,7 +5424,7 @@ fn judge(
 
 /// Where the person continued, on this computer, a conversation whose opener has no claim here,
 /// as when it began on another one: the folder of a claim recording into the branch that the
-/// person materialized from that branch's own history (`agit resume`, the only thing that records
+/// person materialized from that branch's own history (`sqln resume`, the only thing that records
 /// `materialized_from`), when that folder is in a project that is on and saves to the repository.
 /// Its turns from here are then the person's own, continued in that folder. A claim without that
 /// record, one materialized from a commit outside the branch's history, or one continued outside
@@ -5471,7 +5471,7 @@ fn opener_among(links: &[link::Link], slug: &str, branch: &str) -> Result<bool> 
 /// has no claim here: the line that says how to release it, by continuing it in a folder that
 /// uploads to the repository, and that command. Other targets, whose way on their refused push
 /// names, have no entry. The claims are read once and each repository's branches are judged
-/// together, since `agit project list` and `agit status` ask this on every poll of the menu bar.
+/// together, since `sqln project list` and `sqln status` ask this on every poll of the menu bar.
 pub(crate) fn continue_steps_for(
     targets: &[(String, String)],
 ) -> BTreeMap<(String, String), (String, String)> {
@@ -5502,7 +5502,7 @@ pub(crate) fn continue_steps_for(
             let quoted = crate::ui::quote_powershell_argument(&target);
             #[cfg(not(windows))]
             let quoted = crate::ui::session::shell_arg(&target);
-            let command = format!("agit resume {quoted}");
+            let command = format!("sqln resume {quoted}");
             let line = format!(
                 "to upload it, continue it in a folder that uploads to {slug}: `{command}`"
             );
@@ -5513,7 +5513,7 @@ pub(crate) fn continue_steps_for(
 }
 
 /// [`continue_steps_for`] the branches the claims made in `folder` record into in its repository,
-/// so `agit project list` can name the step under the folder's row.
+/// so `sqln project list` can name the step under the folder's row.
 fn continue_steps(folder: &Project) -> Vec<serde_json::Value> {
     let Ok((owner, agent)) = super::parse_slug(&folder.repository) else {
         return Vec::new();
@@ -5668,7 +5668,7 @@ pub(crate) fn withheld_all(slug: &str, branches: &[String]) -> Result<Vec<Option
 /// it in where naming it does.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Exclusion {
-    /// The session ran in `folder` before agit was on there.
+    /// The session ran in `folder` before sqln was on there.
     Earlier { folder: PathBuf, session: String },
     /// The person stopped uploading the session from `folder`.
     Dropped { folder: PathBuf, session: String },
@@ -5894,7 +5894,7 @@ fn announce_dropped() -> Result<()> {
             .map(|r| {
                 r.announced = true;
                 format!(
-                    "{}@{}: {}; its history: `agit log {}@{}`",
+                    "{}@{}: {}; its history: `sqln log {}@{}`",
                     r.repository,
                     r.branch,
                     r.reason.describe(),
@@ -6080,7 +6080,7 @@ fn drop_command(target: Option<&str>) -> CmdResult {
     println!("{target} will not be uploaded from this computer; its local history stays.");
     say_moved(&moved, repository);
     ui::hint(&format!(
-        "`agit project undrop {target}` brings the conversation back to this branch; a copy already pushed to the Hub stays there until you remove it on the Hub"
+        "`sqln project undrop {target}` brings the conversation back to this branch; a copy already pushed to the Hub stays there until you remove it on the Hub"
     ));
     Ok(ExitCode::Ok)
 }
@@ -6315,7 +6315,7 @@ fn write_drop_record(record: &DropRecord) -> Result<()> {
     Ok(())
 }
 
-/// Puts back what `agit project drop` of the branch changed, and only that, when nothing since
+/// Puts back what `sqln project drop` of the branch changed, and only that, when nothing since
 /// has taken its place: the claims as they were, the folders' exclusions it added, and its
 /// Dropped record. Under the locks a drop takes, so a settlement or import of the branch is
 /// before or after it. A rerun after an interruption finishes from the claims it already wrote.
@@ -6343,7 +6343,7 @@ fn undrop_command(target: &str) -> CmdResult {
         .into_iter()
         .find(|r| r.repository == repository && r.branch == branch);
     let Some(record) = record else {
-        // Dropped before agit kept what an undo needs.
+        // Dropped before sqln kept what an undo needs.
         return Ok(match withheld {
             None => {
                 println!("{target} wasn't dropped on this computer; nothing changed.");
@@ -6371,11 +6371,11 @@ fn undrop_command(target: &str) -> CmdResult {
             }
             Some(withheld) => {
                 ui::error(&format!(
-                    "{target} was dropped before agit kept what it needs to bring the conversation back; nothing changed"
+                    "{target} was dropped before sqln kept what it needs to bring the conversation back; nothing changed"
                 ));
                 if let Some((_, id)) = withheld.session.as_deref().and_then(|s| s.split_once(':')) {
                     ui::hint(&format!(
-                        "`agit save {id}` in its folder saves the conversation again, into a new branch"
+                        "`sqln save {id}` in its folder saves the conversation again, into a new branch"
                     ));
                 }
                 ExitCode::Precondition
@@ -6521,7 +6521,7 @@ fn say_what_holds_it(
     session: &str,
     origin: Option<String>,
 ) {
-    let push = format!("`agit push {target}` publishes it");
+    let push = format!("`sqln push {target}` publishes it");
     // Another reason the branch is held back stays, and push refuses it as before.
     if let Some(held) = withheld_records().ok().and_then(|records| {
         records
@@ -6539,23 +6539,23 @@ fn say_what_holds_it(
         .and_then(|origin| automatic_capture(runtime, session, Path::new(origin)))
         .filter(|save| save.repository == repository);
     // The sign-in reads as the start notice reads it: a project signed out uploads nothing until
-    // `agit login`, whatever its automatic upload says.
+    // `sqln login`, whatever its automatic upload says.
     match saving.map(|save| (save.sign_in, save.upload_off)) {
         Some((SignIn::Current, true)) => println!(
             "Automatic upload is off for {repository} on this computer, so its turns are saved here; {push}."
         ),
         Some((SignIn::Current, false)) => println!("Its turns upload by themselves again."),
         Some((SignIn::Expired, false)) => println!(
-            "agit is signed out: its turns are saved on this computer, and after `agit login` they upload to {repository} by themselves again."
+            "sqln is signed out: its turns are saved on this computer, and after `sqln login` they upload to {repository} by themselves again."
         ),
         Some((SignIn::Expired, true)) => println!(
-            "agit is signed out, and automatic upload is off for {repository} on this computer: its turns are saved here; after `agit login`, {push}."
+            "sqln is signed out, and automatic upload is off for {repository} on this computer: its turns are saved here; after `sqln login`, {push}."
         ),
         Some((SignIn::Absent, false)) => println!(
-            "agit isn't signed in: after `agit login` its turns are saved and upload to {repository} by themselves again."
+            "sqln isn't signed in: after `sqln login` its turns are saved and upload to {repository} by themselves again."
         ),
         Some((SignIn::Absent, true)) => println!(
-            "agit isn't signed in: after `agit login` its turns are saved on this computer, and automatic upload is off for {repository} here, so {push}."
+            "sqln isn't signed in: after `sqln login` its turns are saved on this computer, and automatic upload is off for {repository} here, so {push}."
         ),
         None => {
             let key = key(runtime, session);
@@ -6588,7 +6588,7 @@ pub(crate) struct AutomaticUpload {
     pub(crate) members_read: Option<bool>,
     pub(crate) sign_in: SignIn,
     /// Automatic upload is off for the repository on this computer: the turns are saved here, and
-    /// only `agit push` publishes them.
+    /// only `sqln push` publishes them.
     pub(crate) upload_off: bool,
     /// The git worktree the conversation started in and the main checkout whose setting uploads
     /// it, when it started in one.
@@ -6612,10 +6612,10 @@ pub(crate) enum SignIn {
     /// Signed in as the project's account, and the sign-in can still be renewed.
     Current,
     /// Signed in as the project's account, but the sign-in can no longer be renewed: turns are
-    /// still saved on this device, and their upload waits for `agit login`.
+    /// still saved on this device, and their upload waits for `sqln login`.
     Expired,
     /// Not signed in as the project's account on its Hub: the project neither saves nor uploads
-    /// until `agit login`.
+    /// until `sqln login`.
     Absent,
 }
 
@@ -7604,7 +7604,7 @@ fn standing(
 /// head is it, or `holds` finds the Hub's head is its published form or, with no head of the Hub
 /// fetched, that the Hub acknowledged publishing it ([`crate::domain::privacy_git::hub_holds_head`]),
 /// which a push records without fetching. `waiting` when the Hub has an older head; `not_uploaded` when it has none this
-/// checkout knows of. `agit status` answers with this too, from its own bounded reads.
+/// checkout knows of. `sqln status` answers with this too, from its own bounded reads.
 pub(crate) fn hub_standing(
     head: Option<&str>,
     remote: Option<&str>,
@@ -7676,7 +7676,7 @@ impl Held {
     }
 }
 
-/// What a folder does with a conversation that starts in it, judged from local state. `agit on`,
+/// What a folder does with a conversation that starts in it, judged from local state. `sqln on`,
 /// the overview and a conversation's start all say what this says, so none of them says a
 /// conversation uploads while its upload is held, or saves where nothing saves.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -7696,12 +7696,12 @@ pub(crate) enum Saving {
 }
 
 /// How `folder`, a directory a conversation runs in or a folder's root, treats an OpenCode
-/// conversation when it uploads by itself: without agit's plugin, OpenCode tells agit nothing when
-/// a turn ends, so one of its conversations goes up when its agent runs `agit commit` or the
-/// person runs `agit save`, never at the end of each turn. `None` unless OpenCode is installed
+/// conversation when it uploads by itself: without sqln's plugin, OpenCode tells sqln nothing when
+/// a turn ends, so one of its conversations goes up when its agent runs `sqln commit` or the
+/// person runs `sqln save`, never at the end of each turn. `None` unless OpenCode is installed
 /// here and [`saving`] says [`Saving::Uploads`]: in a folder that is off, only bound, never set
-/// up, or on with its uploads held, an agent's `agit commit` uploads nothing, so the sentence
-/// would promise uploads that never happen. Also `None` once the plugin is this agit's and an
+/// up, or on with its uploads held, an agent's `sqln commit` uploads nothing, so the sentence
+/// would promise uploads that never happen. Also `None` once the plugin is this sqln's and an
 /// OpenCode conversation of the folder ran it: a plugin file alone may be one OpenCode never
 /// loaded. Every surface asks this one function, so none of them says it where another stays
 /// silent.
@@ -7717,31 +7717,31 @@ pub(crate) fn opencode_not_captured(folder: &Path) -> Option<String> {
     })
 }
 
-/// What makes OpenCode tell agit when a turn ends, for [`opencode_not_captured`]: `agit on`
-/// installs agit's plugin where it is missing or another agit's, and an OpenCode started before
-/// the plugin was there loads it once restarted. A file agit did not write where the plugin goes
-/// is named by `agit doctor`, and `agit on` leaves it as it is.
+/// What makes OpenCode tell sqln when a turn ends, for [`opencode_not_captured`]: `sqln on`
+/// installs sqln's plugin where it is missing or another sqln's, and an OpenCode started before
+/// the plugin was there loads it once restarted. A file sqln did not write where the plugin goes
+/// is named by `sqln doctor`, and `sqln on` leaves it as it is.
 fn opencode_next_step(reader: Reader) -> &'static str {
     use super::setup::native::{OpencodePlugin, opencode_plugin_path, opencode_plugin_state};
     let state =
         opencode_plugin_path().map(|path| opencode_plugin_state(&path, &super::setup::exe_str()));
     match (state, reader) {
         (Some(OpencodePlugin::Current), _) => {
-            "agit's plugin is installed, so restarting OpenCode loads it and its turns go up as each ends"
+            "sqln's plugin is installed, so restarting OpenCode loads it and its turns go up as each ends"
         }
         (Some(OpencodePlugin::Foreign), _) => {
-            "a file agit did not write is where agit's OpenCode plugin goes; `agit doctor` says where"
+            "a file sqln did not write is where sqln's OpenCode plugin goes; `sqln doctor` says where"
         }
         (_, Reader::Person) => {
-            "`agit on` here installs agit's plugin, so its turns go up as each ends"
+            "`sqln on` here installs sqln's plugin, so its turns go up as each ends"
         }
         (_, Reader::Agent) => {
-            "the user installs agit's plugin with `agit on` here, so its turns go up as each ends"
+            "the user installs sqln's plugin with `sqln on` here, so its turns go up as each ends"
         }
     }
 }
 
-/// Whether OpenCode tells this agit when a turn ends in `folder`: the plugin is this agit's, and
+/// Whether OpenCode tells this sqln when a turn ends in `folder`: the plugin is this sqln's, and
 /// an OpenCode conversation of the folder ran it.
 fn opencode_plugin_runs(folder: &Path) -> bool {
     use super::setup::native::{OpencodePlugin, opencode_plugin_path, opencode_plugin_state};
@@ -7753,7 +7753,7 @@ fn opencode_plugin_runs(folder: &Path) -> bool {
 /// How `folder` treats a new Pi conversation while its policy, bound without earlier history,
 /// has not recorded which Pi conversations came before it: every unsaved Pi conversation counts
 /// as earlier and stays out ([`pi_earlier`]) until a complete reading records them,
-/// which `agit on` and `agit save` try. `None` unless Pi is installed here, [`saving`] says
+/// which `sqln on` and `sqln save` try. `None` unless Pi is installed here, [`saving`] says
 /// [`Saving::Uploads`], and the policy is still unmarked. Every surface asks this one function.
 pub(crate) fn pi_earlier_unread(folder: &Path) -> Option<&'static str> {
     let unmarked = governing(folder)
@@ -7767,17 +7767,17 @@ pub(crate) fn pi_earlier_unread(folder: &Path) -> Option<&'static str> {
 }
 
 /// The sentence every surface uses for [`pi_earlier_unread`].
-pub(crate) const PI_EARLIER_UNREAD: &str = "New Pi conversations here upload by themselves only once agit has read all of Pi's sessions on this computer, so it can tell the earlier ones apart; run `agit on` again";
+pub(crate) const PI_EARLIER_UNREAD: &str = "New Pi conversations here upload by themselves only once sqln has read all of Pi's sessions on this computer, so it can tell the earlier ones apart; run `sqln on` again";
 
 /// The sentence every surface uses for [`opencode_not_captured`].
-pub(crate) const OPENCODE_NOT_CAPTURED: &str = "OpenCode doesn't tell agit when a turn ends, so its conversations here go up when its agent runs `agit commit` or you run `agit save`, not at the end of each turn";
+pub(crate) const OPENCODE_NOT_CAPTURED: &str = "OpenCode doesn't tell sqln when a turn ends, so its conversations here go up when its agent runs `sqln commit` or you run `sqln save`, not at the end of each turn";
 
 /// [`Saving`] for `folder`, a directory a conversation runs in or a folder's root.
-/// Whether `agit on` in a folder that is on switches `repository`'s automatic upload back on from
+/// Whether `sqln on` in a folder that is on switches `repository`'s automatic upload back on from
 /// being off on this computer. It writes the destination checkout's own setting and drops the off
 /// recorded for the destination, so the one off it can't end is the person's default for
 /// repositories without a setting while there is no checkout here to hold one. A surface names
-/// `agit on` for switching back on only when this holds, so it never names a command that would
+/// `sqln on` for switching back on only when this holds, so it never names a command that would
 /// change nothing.
 pub(crate) fn on_switches_back(repository: &str) -> bool {
     let Ok((owner, name)) = super::parse_slug(repository) else {
@@ -7882,7 +7882,7 @@ fn held(
         return Some(Held {
             code: "other_account",
             text: format!(
-                "this folder uploads as {} on {}, and agit is signed in {}",
+                "this folder uploads as {} on {}, and sqln is signed in {}",
                 project.account,
                 project.identity.hub,
                 if other_hub {
@@ -7907,7 +7907,7 @@ fn held(
         return Some(Held {
             code: "signed_out",
             text: format!(
-                "agit isn't signed in as {} on {}",
+                "sqln isn't signed in as {} on {}",
                 project.account, project.identity.hub
             ),
             under: None,
@@ -8007,7 +8007,7 @@ fn codex_system_config() -> Option<PathBuf> {
 }
 
 fn codex_answers_path() -> Result<PathBuf> {
-    Ok(config::agit_home()?.join("codex-hooks-answers.json"))
+    Ok(config::sqln_home()?.join("codex-hooks-answers.json"))
 }
 
 /// The answers kept from earlier listings. One that can't be read is as good as none: Codex is
@@ -8130,7 +8130,7 @@ impl Asking {
         }
         let write = || -> Result<()> {
             let path = codex_answers_path()?;
-            let directory = path.parent().context("agit's home has no parent")?;
+            let directory = path.parent().context("sqln's home has no parent")?;
             config::create_state_dir(directory)?;
             let mut file = tempfile::NamedTempFile::new_in(directory)?;
             serde_json::to_writer(&mut file, &*self.answers.borrow())?;
@@ -8143,7 +8143,7 @@ impl Asking {
 
 /// What the runtimes installed here say about one folder.
 struct Runtimes {
-    /// `None` when Claude Code isn't installed; otherwise whether its settings carry AgentGit's
+    /// `None` when Claude Code isn't installed; otherwise whether its settings carry Sqlana's
     /// capture hooks, `None` inside when they can't be read.
     claude_code: Option<Option<bool>>,
     /// `None` when Codex isn't installed; otherwise whether its hooks feature is on, `None` inside
@@ -8152,7 +8152,7 @@ struct Runtimes {
 }
 
 /// Whether each runtime installed here saves this folder's conversations by itself. Codex does
-/// once its hooks feature is on and the person trusted AgentGit's hooks, which shows as a hook
+/// once its hooks feature is on and the person trusted Sqlana's hooks, which shows as a hook
 /// seen for the folder's newest Codex conversation. A Codex that can't be asked in time reads
 /// as unknown, never as a failed listing. A `fix` tells a person the step; an agent is told whose
 /// step it is, since installing hooks or trusting them in Codex is the person's to decide.
@@ -8170,10 +8170,10 @@ fn capture_json(folder: &Listed, runtimes: &Runtimes, reader: Reader) -> Vec<ser
     if let Some(hooks) = runtimes.claude_code {
         let fix = (hooks == Some(false)).then_some(match reader {
             Reader::Person => {
-                "Install AgentGit's Claude Code hooks: `agit setup --runtime claude-code --hooks`"
+                "Install Sqlana's Claude Code hooks: `sqln setup --runtime claude-code --hooks`"
             }
             Reader::Agent => {
-                "When the user asks, install AgentGit's Claude Code hooks: `agit setup --runtime claude-code --hooks`"
+                "When the user asks, install Sqlana's Claude Code hooks: `sqln setup --runtime claude-code --hooks`"
             }
         });
         rows.push(serde_json::json!({
@@ -8194,10 +8194,10 @@ fn capture_json(folder: &Listed, runtimes: &Runtimes, reader: Reader) -> Vec<ser
                 Some(false),
                 Some(match reader {
                     Reader::Person => {
-                        "Turn on Codex's hooks feature, then open /hooks in Codex and trust AgentGit's hooks"
+                        "Turn on Codex's hooks feature, then open /hooks in Codex and trust Sqlana's hooks"
                     }
                     Reader::Agent => {
-                        "The user turns on Codex's hooks feature, then opens /hooks in Codex and trusts AgentGit's hooks"
+                        "The user turns on Codex's hooks feature, then opens /hooks in Codex and trusts Sqlana's hooks"
                     }
                 }),
             ),
@@ -8208,9 +8208,9 @@ fn capture_json(folder: &Listed, runtimes: &Runtimes, reader: Reader) -> Vec<ser
                 (
                     Some(false),
                     Some(match reader {
-                        Reader::Person => "Open /hooks in Codex and trust AgentGit's hooks",
+                        Reader::Person => "Open /hooks in Codex and trust Sqlana's hooks",
                         Reader::Agent => {
-                            "The user opens /hooks in Codex and trusts AgentGit's hooks"
+                            "The user opens /hooks in Codex and trusts Sqlana's hooks"
                         }
                     }),
                 )
@@ -8331,7 +8331,7 @@ fn folder_json(
 }
 
 /// Reads local state only and changes none of it. It takes no lock a capture worker waits on; the
-/// upload records are read as `agit status` reads them, which looks at a running upload's lock for
+/// upload records are read as `sqln status` reads them, which looks at a running upload's lock for
 /// an instant, so an upload starting meanwhile waits that instant and is never turned away.
 fn listing(ask_codex: bool) -> Result<serde_json::Value> {
     let (mut folders, mut unreadable) = listed()?;
@@ -8370,7 +8370,7 @@ fn list() -> CmdResult {
     }
     let folders = value["folders"].as_array().map_or(&[][..], Vec::as_slice);
     if folders.is_empty() {
-        println!("No folder is enrolled or bound yet; enroll one with `agit project bind`.");
+        println!("No folder is enrolled or bound yet; enroll one with `sqln project bind`.");
     }
     for folder in folders {
         let state = match folder["state"].as_str() {
@@ -8394,9 +8394,9 @@ fn list() -> CmdResult {
                 String::new()
             } else {
                 match Reader::of_this_process() {
-                    Reader::Person => format!("; `agit on {place}` switches it back on"),
+                    Reader::Person => format!("; `sqln on {place}` switches it back on"),
                     Reader::Agent => {
-                        format!("; the user switches it back on with `agit on {place}`")
+                        format!("; the user switches it back on with `sqln on {place}`")
                     }
                 }
             };
@@ -8418,7 +8418,7 @@ fn list() -> CmdResult {
         }
         for step in folder["continue"].as_array().map_or(&[][..], Vec::as_slice) {
             println!(
-                "  {} agit can't find where this conversation started; {}",
+                "  {} sqln can't find where this conversation started; {}",
                 ui::warn_text(&format!(
                     "{} isn't uploading:",
                     step["branch"].as_str().unwrap_or_default()
@@ -8468,7 +8468,7 @@ mod tests {
 
     /// A step that can't start in a conversation's folder says which folder and which step. The
     /// system's own error for a folder that no longer exists is a bare "No such file or directory",
-    /// and `agit save` shows a failed step's error as the conversation's.
+    /// and `sqln save` shows a failed step's error as the conversation's.
     #[test]
     fn a_step_that_cannot_start_names_its_folder() {
         let gone = tempfile::tempdir().unwrap().path().join("deleted");
@@ -8480,14 +8480,14 @@ mod tests {
         .unwrap_err();
         assert!(
             format!("{error:#}")
-                .starts_with(&format!("couldn't run `agit import` in {}", gone.display())),
+                .starts_with(&format!("couldn't run `sqln import` in {}", gone.display())),
             "{error:#}"
         );
     }
     use crate::domain::meta::{self, Meta};
 
     fn isolated(name: &str) -> bool {
-        const CHILD: &str = "AGIT_PROJECT_TEST_CHILD";
+        const CHILD: &str = "SQLN_PROJECT_TEST_CHILD";
         if std::env::var_os(CHILD).is_some() {
             return true;
         }
@@ -8499,7 +8499,7 @@ mod tests {
                 "--nocapture",
             ])
             .env(CHILD, "1")
-            .env("AGIT_HOME", home.path())
+            .env("SQLN_HOME", home.path())
             // Candidate discovery never reads the developer's own transcripts.
             .env("CLAUDE_CONFIG_DIR", home.path().join("claude"))
             .env("CODEX_HOME", home.path().join("codex"))
@@ -8580,7 +8580,7 @@ mod tests {
             &policy,
             &candidate,
             format!(
-                "`agit import` failed: {}",
+                "`sqln import` failed: {}",
                 super::super::commit::NOT_CONTINUED
             ),
         );
@@ -8591,7 +8591,7 @@ mod tests {
         assert_eq!(
             shlex::split(&keep_both).unwrap(),
             [
-                "agit",
+                "sqln",
                 "import",
                 "--from",
                 "claude-code",
@@ -8692,7 +8692,7 @@ mod tests {
         fs::write(native.join(format!("{id}.jsonl")), format!("{record}\n")).unwrap();
     }
 
-    /// The menu bar runs agit with no terminal, and shows its lines to the person, so outside an
+    /// The menu bar runs sqln with no terminal, and shows its lines to the person, so outside an
     /// agent session it gets the person's words; the same marker inside one is an agent's command,
     /// which leaves a push to the user. Worded for an agent, the menu bar would ask the person
     /// whether "the user" wants to keep both.
@@ -8964,7 +8964,7 @@ mod tests {
         adopt(&fresh, "claude-code", OPENER);
         assert!(claude(OPENER, &fresh).is_some());
         assert!(claude(SIBLING, &fresh).is_none());
-        // Turned off (`agit off`, as after a no once a save turned the folder on), the folder
+        // Turned off (`sqln off`, as after a no once a save turned the folder on), the folder
         // stops its worktrees with it: a conversation there is neither announced, captured,
         // caught up nor reported, the worktree reads as off, and a save there is refused as for
         // the folder. A check that covered a worktree whatever the folder's state would go on
@@ -8989,10 +8989,10 @@ mod tests {
         );
         policy.enabled = true;
         save(&policy).unwrap();
-        // What the person dropped in the worktree is in the folder's set. `agit off` in the
+        // What the person dropped in the worktree is in the folder's set. `sqln off` in the
         // worktree gives it a policy of its own, and a folder bound on its own (a worktree or a
         // folder below) starts from the drops of the policy that covered it, so the drop survives
-        // `agit off`, `agit on` and `agit save --all` there: it is not captured, announced or let
+        // `sqln off`, `sqln on` and `sqln save --all` there: it is not captured, announced or let
         // in by a save that asks for earlier sessions, and only a save that names it lets it back.
         // A policy of its own that started empty would upload it again.
         assert_eq!(inherited_drops(&tree).unwrap(), policy.excluded);
@@ -9014,7 +9014,7 @@ mod tests {
         let session = |id: &str| ("claude-code".to_string(), id.to_string(), tree.clone());
         let saved = save_now(&tree, &[session(AFTER)], true, false, None).unwrap();
         assert!(
-            matches!(&saved[..], [Saved::Refused(why)] if why.contains("agit project drop")),
+            matches!(&saved[..], [Saved::Refused(why)] if why.contains("sqln project drop")),
             "a dropped session was let in"
         );
         let _ = save_now(&tree, &[session(AFTER)], false, true, None).unwrap();
@@ -9052,7 +9052,7 @@ mod tests {
     }
 
     /// An OpenCode conversation uploads by itself, at turn end and in every path that judges
-    /// automatic upload, only when agit's plugin ran for that very conversation, no other
+    /// automatic upload, only when sqln's plugin ran for that very conversation, no other
     /// conversation started it, and it is not earlier history of the folder by OpenCode's own
     /// record. A gate that took the plugin running anywhere, that let a sub-agent's conversation
     /// through, or that judged OpenCode's earlier history by the record Claude Code and Codex use
@@ -9079,7 +9079,7 @@ mod tests {
                 [folder.to_str().unwrap()],
             )
             .unwrap();
-        // Turned on without its history; agit has not yet looked at OpenCode's store.
+        // Turned on without its history; sqln has not yet looked at OpenCode's store.
         let mut policy = project(&folder);
         policy.history = History::None;
         save(&policy).unwrap();
@@ -9091,7 +9091,7 @@ mod tests {
         for session in ["ses_before", "ses_after", "ses_subagent"] {
             plugin_ran(session);
         }
-        // Until agit looks, every OpenCode conversation in the folder counts as earlier, plugin
+        // Until sqln looks, every OpenCode conversation in the folder counts as earlier, plugin
         // or no plugin.
         assert!(!uploads("ses_before"));
         assert!(!uploads("ses_after"));
@@ -9125,7 +9125,7 @@ mod tests {
         opencode_hooks_seen("../escape");
         assert!(!opencode_capture_allowed("../escape"));
         assert!(
-            !config::agit_home()
+            !config::sqln_home()
                 .unwrap()
                 .join("hooks-seen")
                 .join("escape")
@@ -9172,10 +9172,10 @@ mod tests {
         assert!(in_tree("ses_tree_after"));
     }
 
-    /// A Pi conversation uploads by itself only once agit's extension ran for it, and never while it
-    /// is earlier history of the folder. A policy bound before agit captured Pi recorded none of
-    /// Pi's conversations, so every one there counts as earlier until an explicit `agit on` or
-    /// `agit save` records what is there, from a reading of Pi's folders that read every session,
+    /// A Pi conversation uploads by itself only once sqln's extension ran for it, and never while it
+    /// is earlier history of the folder. A policy bound before sqln captured Pi recorded none of
+    /// Pi's conversations, so every one there counts as earlier until an explicit `sqln on` or
+    /// `sqln save` records what is there, from a reading of Pi's folders that read every session,
     /// one whose folder is gone for now included; one started after that is the folder's. A look
     /// that marked the policy from a reading that skipped a session would upload that session as
     /// new once it, or its folder, reads again. A gate that let
@@ -9228,7 +9228,7 @@ mod tests {
         // SAFETY: `isolated` runs this test alone in its own process.
         unsafe {
             std::env::set_var("PATH", path);
-            std::env::set_var("AGIT_HUB_URL", &policy.identity.hub);
+            std::env::set_var("SQLN_HUB_URL", &policy.identity.hub);
         }
         credentials::save(
             &policy.identity.hub,
@@ -9404,13 +9404,13 @@ mod tests {
         assert_eq!(
             look(1, 0).as_deref(),
             Some(
-                "1 OpenCode conversation here from before now counts as earlier; `agit save <id>` saves one"
+                "1 OpenCode conversation here from before now counts as earlier; `sqln save <id>` saves one"
             )
         );
         assert_eq!(
             look(3, 2).as_deref(),
             Some(
-                "3 OpenCode conversations here from before now count as earlier (2 more are already saved into me/notes); `agit save <id>` saves one"
+                "3 OpenCode conversations here from before now count as earlier (2 more are already saved into me/notes); `sqln save <id>` saves one"
             )
         );
     }
@@ -9499,7 +9499,7 @@ mod tests {
         fs::create_dir_all(&mem).unwrap();
         fs::write(mem.join("personal.md"), "before the start\n").unwrap();
         let starts = || -> Vec<PathBuf> {
-            fs::read_dir(repo.common_dir().unwrap().join("agit-memory-start"))
+            fs::read_dir(repo.common_dir().unwrap().join("sqln-memory-start"))
                 .map(|dir| dir.map(|entry| entry.unwrap().path()).collect())
                 .unwrap_or_default()
         };
@@ -9518,10 +9518,10 @@ mod tests {
     }
 
     /// What the person dropped in a folder stays dropped when the folder moves to another
-    /// repository (`agit on --repo`, #266) or is bound to one with `--rebind`: the binding that
+    /// repository (`sqln on --repo`, #266) or is bound to one with `--rebind`: the binding that
     /// completes the move starts from the drops of the policy it replaces. A move that is undone
     /// puts the policy back, drops included, and leaves no record behind. A move that forgot them
-    /// would count a dropped conversation as an earlier session, and `agit save --all` would upload
+    /// would count a dropped conversation as an earlier session, and `sqln save --all` would upload
     /// it to the new repository.
     #[test]
     fn a_move_to_another_repository_keeps_what_the_person_dropped() {
@@ -9578,7 +9578,7 @@ mod tests {
         };
         let saved = save_now(&policy.root, &[session()], true, false, None).unwrap();
         assert!(
-            matches!(&saved[..], [Saved::Refused(why)] if why.contains("agit project drop")),
+            matches!(&saved[..], [Saved::Refused(why)] if why.contains("sqln project drop")),
             "a dropped session was let in after the move"
         );
         let _ = save_now(&policy.root, &[session()], false, true, None).unwrap();
@@ -9877,7 +9877,7 @@ mod tests {
         repo.git(&["checkout", "-b", "child-0"]).unwrap();
         let child_path = native.join(format!("rollout-2026-11-01T00-00-00-{child}.jsonl"));
         let raw = fs::read_to_string(&child_path).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = crate::domain::transcript::wrap_lines(&raw, "codex", &session);
         crate::domain::storage::write_snapshot(repo.root(), &log, &log).unwrap();
         meta::write(
@@ -10092,9 +10092,9 @@ mod tests {
         // answer the confirmation it asks again.
         let fix_of = |yes: bool| {
             if yes {
-                unsafe { std::env::set_var("AGIT_YES", "1") };
+                unsafe { std::env::set_var("SQLN_YES", "1") };
             } else {
-                unsafe { std::env::remove_var("AGIT_YES") };
+                unsafe { std::env::remove_var("SQLN_YES") };
             }
             let scope = super::super::fix::Scope::enter();
             let _ = bind(
@@ -10114,7 +10114,7 @@ mod tests {
         let confirmed = fix_of(true);
         assert_eq!(confirmed["argv"][1], "--yes", "{confirmed}");
         assert_eq!(confirmed["requires_interaction"], false, "{confirmed}");
-        unsafe { std::env::remove_var("AGIT_YES") };
+        unsafe { std::env::remove_var("SQLN_YES") };
         assert!(
             bind(
                 bound.path(),
@@ -10629,7 +10629,7 @@ mod tests {
     }
 
     /// A Codex conversation is saved by itself only once Codex's hooks are on and the person
-    /// trusted AgentGit's, which the folder's newest Codex conversation shows. A Codex that can't
+    /// trusted Sqlana's, which the folder's newest Codex conversation shows. A Codex that can't
     /// be asked is unknown rather than ready or broken, so a listing never claims either. A
     /// runtime is used here when any of the folder's conversations is one of its, so a Codex
     /// conversation older than the listed recent ones still counts; a listing that looked only at
@@ -10716,7 +10716,7 @@ mod tests {
             Reader::Person,
         );
         assert!(none.is_empty());
-        // Claude Code is ready only when its settings carry AgentGit's capture hooks.
+        // Claude Code is ready only when its settings carry Sqlana's capture hooks.
         let claude = |hooks: Option<bool>| {
             capture_json(
                 &folder,
@@ -10734,7 +10734,7 @@ mod tests {
             unhooked["fix"]
                 .as_str()
                 .unwrap()
-                .contains("agit setup --runtime claude-code --hooks"),
+                .contains("sqln setup --runtime claude-code --hooks"),
             "{unhooked}"
         );
         assert_eq!(claude(Some(true))["fix"], serde_json::Value::Null);
@@ -10873,7 +10873,7 @@ mod tests {
     /// A paused, upload-off or excluding project swallows only passive capture: the Stop hook
     /// treats the session as handled. A session claimed on its own branch is not handled there,
     /// so the hook settles it from its link; a capture that also swallowed it would drop the
-    /// turns of a session `agit run` launched in the folder.
+    /// turns of a session `sqln run` launched in the folder.
     #[test]
     fn paused_project_leaves_explicitly_claimed_sessions_to_settlement() {
         if !isolated("paused_project_leaves_explicitly_claimed_sessions_to_settlement") {
@@ -11069,7 +11069,7 @@ mod tests {
     /// report of a session there may rest on. The one binding over a folder is found; a nested
     /// binding, a workspace binding above it, a spelling through a symlink, an unreadable policy
     /// or an unreadable workspace binding leaves the folder with none, never the nearest one.
-    /// And a folder with one binding uploads nowhere unless agit would upload from it now: this
+    /// And a folder with one binding uploads nowhere unless sqln would upload from it now: this
     /// policy's Hub is not the one the CLI is configured for.
     #[cfg(unix)]
     #[test]
@@ -11335,7 +11335,7 @@ mod tests {
         assert!(link::get(&store, "claude-code", id).is_none());
     }
 
-    /// `agit project drop` is the person stopping one conversation, while `--all` and `--today` ask
+    /// `sqln project drop` is the person stopping one conversation, while `--all` and `--today` ask
     /// for the sessions from before the folder was on. A save asking for earlier sessions lets
     /// those in and refuses a dropped one, which stays withheld from automatic upload; only a save
     /// that names it lets it back. A policy written before the two sets were apart has every entry
@@ -11373,8 +11373,8 @@ mod tests {
         let Saved::Refused(why) = &saved[0] else {
             panic!("a dropped session was saved");
         };
-        assert!(why.contains("agit project drop"), "{why}");
-        assert!(why.contains(&format!("agit save {dropped}")), "{why}");
+        assert!(why.contains("sqln project drop"), "{why}");
+        assert!(why.contains(&format!("sqln save {dropped}")), "{why}");
         let after = read(&policy.root).unwrap().unwrap();
         assert!(after.excluded.contains(&key("claude-code", dropped)));
         assert!(!after.earlier.contains(&key("claude-code", before)));
@@ -11422,7 +11422,7 @@ mod tests {
 
     /// A session uploaded and then continued while its Stop hook did not run (an untrusted hook,
     /// a crash) still has the branch it pushed, so a check of the branch alone calls it uploaded
-    /// and a folder's `agit save` skips the new turns. Its transcript changed after the recorded
+    /// and a folder's `sqln save` skips the new turns. Its transcript changed after the recorded
     /// upload, so it is waiting. A session uploaded before any record counts by its branch, and
     /// the summary the runtime writes after its Stop hook uploaded the turn changes nothing.
     #[test]
@@ -11518,7 +11518,7 @@ mod tests {
             repo.commit("snapshot").unwrap();
         };
         let mut metadata = Meta::new(
-            format!("agit-{}", "e".repeat(40)),
+            format!("sqln-{}", "e".repeat(40)),
             "codex".into(),
             policy.root.to_string_lossy().into_owned(),
         );
@@ -11595,7 +11595,7 @@ mod tests {
         let repo = Repo::init(&temp.path().join("repo")).unwrap();
         repo.git(&["checkout", "-b", "work"]).unwrap();
         let mut metadata = Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             "codex".into(),
             project.root.to_string_lossy().into_owned(),
         );
@@ -11657,7 +11657,7 @@ mod tests {
 
         // One event: `events/` then holds its four fan-out directories and the event itself.
         let session = Meta::new(
-            format!("agit-{}", "b".repeat(40)),
+            format!("sqln-{}", "b".repeat(40)),
             "claude-code".into(),
             temp.path().to_string_lossy().into_owned(),
         );
@@ -11884,7 +11884,7 @@ mod tests {
 
     /// A capture named by its request is known by the conversation its line records as opening
     /// it, so the capture rule holds when this machine's list of captures is gone (a new machine,
-    /// a wiped AGIT_HOME): a conversation started outside the folder is withheld, and so is one
+    /// a wiped SQLN_HOME): a conversation started outside the folder is withheld, and so is one
     /// whose opener this machine cannot find, and so is one whose opener the user excluded after
     /// a resume moved the claim to a new session id, while the project's own conversation and a
     /// branch the user named pass. A gate that knew captures only by their legacy name, or only by
@@ -11953,7 +11953,7 @@ mod tests {
         let line = |branch: &str, session: &str, capture: bool| {
             repo.git(&["checkout", "-q", "-B", branch]).unwrap();
             let mut metadata = Meta::new(
-                format!("agit-{}", "a".repeat(40)),
+                format!("sqln-{}", "a".repeat(40)),
                 "claude-code".into(),
                 project.root.to_string_lossy().into_owned(),
             );
@@ -11992,7 +11992,7 @@ mod tests {
     }
 
     /// A conversation that began on another computer, whose opener has no claim here, is judged by
-    /// where the person continued it here: a claim recording into its branch that `agit resume`
+    /// where the person continued it here: a claim recording into its branch that `sqln resume`
     /// materialized from that branch's own history, in a folder that is on and saves to the
     /// repository, passes. Each other row breaks one of those and leaves the branch withheld for
     /// its unknown start. A gate that let any claim recording into the branch stand in for the
@@ -12011,7 +12011,7 @@ mod tests {
         let branch = "in-the-scheduler-core-77fc";
         let record = |cwd: &str, title: &str| -> String {
             let mut metadata = Meta::new(
-                format!("agit-{}", "a".repeat(40)),
+                format!("sqln-{}", "a".repeat(40)),
                 "claude-code".into(),
                 cwd.into(),
             );
@@ -12090,7 +12090,7 @@ mod tests {
                     .map(|(_, command)| command),
                 expected
                     .is_some()
-                    .then(|| format!("agit resume alice/app@{branch}")),
+                    .then(|| format!("sqln resume alice/app@{branch}")),
                 "{case}"
             );
             // Automatic upload goes to this very branch, and only when it is not withheld.
@@ -12148,9 +12148,9 @@ mod tests {
         );
     }
 
-    /// `agit on` says nothing from Codex is saved until Codex runs AgentGit's hooks, and a person who
-    /// stops trusting them makes that true again. A catch-up, a sync and a folder's `agit save`
-    /// take a Codex session only when AgentGit saw a hook of that very session: hooks run for A,
+    /// `sqln on` says nothing from Codex is saved until Codex runs Sqlana's hooks, and a person who
+    /// stops trusting them makes that true again. A catch-up, a sync and a folder's `sqln save`
+    /// take a Codex session only when Sqlana saw a hook of that very session: hooks run for A,
     /// then are untrusted, and B runs; A is taken and B stays out until the person names it.
     /// `--all` and `--today` never let in a session the person dropped, hooks or not. A gate on
     /// the folder having seen hooks once takes B.
@@ -12213,7 +12213,7 @@ mod tests {
         let [Saved::Refused(why)] = saved.as_slice() else {
             panic!("a dropped Codex session was saved");
         };
-        assert!(why.contains("agit project drop"), "{why}");
+        assert!(why.contains("sqln project drop"), "{why}");
         assert!(
             read(&root)
                 .unwrap()
@@ -12224,7 +12224,7 @@ mod tests {
     }
 
     /// A push suggests turning a folder on once, only where no project ever governed it, never
-    /// for agit's own automatic push or under --quiet, and never again after the person's no. The
+    /// for sqln's own automatic push or under --quiet, and never again after the person's no. The
     /// no changes nothing but its record: a paused folder keeps its binding and local saving, and
     /// a folder's drops and earlier sessions stay as they were, so turning it on later keeps them
     /// out. An offer due from the automatic entry would put the question to nobody who asked.
@@ -12237,7 +12237,7 @@ mod tests {
         let fresh = tempfile::tempdir().unwrap();
         let fresh = fresh.path().canonicalize().unwrap();
         assert!(never_bound(&fresh));
-        // A main checkout names the linked worktree `agit on` there would also cover.
+        // A main checkout names the linked worktree `sqln on` there would also cover.
         let checkout = tempfile::tempdir().unwrap();
         let main = checkout.path().join("main");
         git_checkout(&main);
@@ -12418,7 +12418,7 @@ mod tests {
             let said = format!("{twice:#}");
             assert!(
                 said.contains("changed while it was uploading, so the upload didn't finish")
-                    && said.contains("the next turn or `agit save` uploads what's left"),
+                    && said.contains("the next turn or `sqln save` uploads what's left"),
                 "{said}"
             );
             assert!(!said.contains("nothing was sent"), "{said}");
@@ -12464,7 +12464,7 @@ mod tests {
 
     /// A policy exit from the child is told by what it was. A Hub refusal is told as one, and a
     /// save offers no retry for it; a branch the folder keeps back is told as kept back; and only a
-    /// privacy check that left a wait `agit status` lists is told as a privacy wait, since that
+    /// privacy check that left a wait `sqln status` lists is told as a privacy wait, since that
     /// line sends the person to status. A class read from the exit code alone tells a kept-back
     /// branch as a privacy wait that status never shows.
     #[test]
@@ -12494,7 +12494,7 @@ mod tests {
             UploadFailure::Refused
         );
         let kept_back = format!(
-            "`alice/app@talk` {}: agit can't find where this conversation started, so it doesn't upload it automatically",
+            "`alice/app@talk` {}: sqln can't find where this conversation started, so it doesn't upload it automatically",
             super::super::push::WITHHELD_HERE
         );
         assert_eq!(
@@ -12522,8 +12522,8 @@ mod tests {
         ));
     }
 
-    /// A failed upload that agit's own state stopped is named by what stopped it, from the error
-    /// its child reports: another agit holding a lock for the whole wait, or agit's own files
+    /// A failed upload that sqln's own state stopped is named by what stopped it, from the error
+    /// its child reports: another sqln holding a lock for the whole wait, or sqln's own files
     /// unwritable. Each says what comes next, and any other failure stays unnamed. A classifier
     /// that kept these as one "could not be completed" would leave the person with no reason; one
     /// that matched too loosely would name a Hub failure as a local one.
@@ -12539,8 +12539,8 @@ mod tests {
             UploadFailure::LocalBusy
         );
         let unwritable = crate::infra::local_state::LocalStateError::NotWritable {
-            home: Some("/home/a/.agit".into()),
-            path: "/home/a/.agit/x".into(),
+            home: Some("/home/a/.sqln".into()),
+            path: "/home/a/.sqln/x".into(),
             source: std::io::Error::other("read-only file system"),
         };
         assert_eq!(
@@ -12563,7 +12563,7 @@ mod tests {
         assert!(
             UploadFailure::LocalUnwritable
                 .describe()
-                .contains("`agit doctor`")
+                .contains("`sqln doctor`")
         );
     }
 
@@ -12582,7 +12582,7 @@ mod tests {
             (
                 network,
                 format!(
-                    "publication did not complete: {}; rerunning `agit push alice/app@work` sends it",
+                    "publication did not complete: {}; rerunning `sqln push alice/app@work` sends it",
                     super::super::push::ANOTHER_WRITER
                 ),
             ),

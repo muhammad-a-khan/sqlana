@@ -14,7 +14,7 @@ pub(crate) enum Source {
     Transaction,
     /// The repository the current folder saves to; only read-only listings choose by it.
     Folder,
-    /// The one agent conversation the runtime's own variables name, as `agit status` reads it.
+    /// The one agent conversation the runtime's own variables name, as `sqln status` reads it.
     ThisConversation,
 }
 
@@ -22,8 +22,8 @@ impl Source {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Explicit => "explicit arguments",
-            Self::Environment => "AGIT_SESSION",
-            Self::Mixed => "explicit arguments + AGIT_SESSION",
+            Self::Environment => "SQLN_SESSION",
+            Self::Mixed => "explicit arguments + SQLN_SESSION",
             Self::Interactive => "interactive selection",
             Self::Transaction => "merge transaction",
             Self::Folder => "this folder",
@@ -90,16 +90,16 @@ pub struct Invocation {
 
 impl Invocation {
     pub fn enter(command: &Commands, json: bool) -> Self {
-        let protocol_child = std::env::var_os("AGIT_PROTOCOL_CHILD").is_some();
+        let protocol_child = std::env::var_os("SQLN_PROTOCOL_CHILD").is_some();
         let enabled = !json
             && !protocol_child
-            && std::env::var_os("AGIT_QUIET").is_none()
+            && std::env::var_os("SQLN_QUIET").is_none()
             && human_output(command);
         let active = Some(Active {
             command: super::command_name(command),
             emitted: false,
             enabled,
-            legacy: json || protocol_child || std::env::var_os("AGIT_QUIET").is_some(),
+            legacy: json || protocol_child || std::env::var_os("SQLN_QUIET").is_some(),
         });
         Self {
             previous: ACTIVE.with(|current| current.replace(active)),

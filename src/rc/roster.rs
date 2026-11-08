@@ -1,13 +1,13 @@
 //! Persistent map: logical session id → how to reach that conversation again.
 //!
-//! The web addresses a session by its logical `agit-…` id for the rest of its
+//! The web addresses a session by its logical `sqln-…` id for the rest of its
 //! life, but the daemon's in-memory registry dies with the daemon. Without this
 //! file a daemon restart makes every session row on the web page dead: a click
-//! sends `session.resume(agit-…)` and the daemon, knowing only harness-native
+//! sends `session.resume(sqln-…)` and the daemon, knowing only harness-native
 //! ids, answers "no local session under this workspace's folders" — a wrong and
 //! misleading error. The roster is the durable half of that mapping.
 //!
-//! `~/.agit/rc/sessions.json`. Small, append-mostly, rewritten atomically.
+//! `~/.sqln/rc/sessions.json`. Small, append-mostly, rewritten atomically.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -59,8 +59,8 @@ pub struct Entry {
     pub project_id: Option<String>,
     /// `owner/name@branch` — where this session settles.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agit_session: Option<String>,
-    /// Immutable identity paired with `agit_session`. Legacy rows have no ID
+    pub sqln_session: Option<String>,
+    /// Immutable identity paired with `sqln_session`. Legacy rows have no ID
     /// and therefore cannot be silently adopted for RC settlement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_agent_id: Option<String>,
@@ -138,7 +138,7 @@ pub struct StartSpec {
     pub runtime: String,
     pub cwd: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agit_session: Option<String>,
+    pub sqln_session: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_agent_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -160,7 +160,7 @@ impl StartSpec {
             && self.project_id == other.project_id
             && self.runtime == other.runtime
             && self.cwd == other.cwd
-            && self.agit_session == other.agit_session
+            && self.sqln_session == other.sqln_session
             && self.expected_agent_id == other.expected_agent_id
             && self.prompt == other.prompt
             && self.permission_mode == other.permission_mode
@@ -220,7 +220,7 @@ pub struct Roster {
     /// Turns running on runtimes the daemon started, by logical id. See [`OpenTurn`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) open_turns: BTreeMap<String, OpenTurn>,
-    /// Conversations whose last turn was cut by agit stopping, by logical id, until they run
+    /// Conversations whose last turn was cut by sqln stopping, by logical id, until they run
     /// again. Kept on this computer; only the interruption itself is shown to the web.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) interrupted: BTreeMap<String, crate::protocol::Interruption>,
@@ -274,7 +274,7 @@ pub struct Roster {
     /// Claude Code's slow-path recovery swaps in a new id at `system/init`, and
     /// the transcript file changes with it. At that moment the ledger still
     /// holds the old id, while the new transcript — carrying the whole context
-    /// of this unchecked run — is already on disk. If agitd crashes before
+    /// of this unchecked run — is already on disk. If sqlnd crashes before
     /// `SessionNote::Bound` persists, or that `save()` itself fails, nothing on
     /// disk points at the new id any more — and one `session.resume` on it
     /// later, `logical_for_thread` finds nothing and mints a clean identity with
@@ -476,7 +476,7 @@ impl Roster {
         match Self::try_load() {
             Ok(roster) => roster,
             Err(error) => {
-                eprintln!("agitd: refusing unsafe roster recovery: {error:#}");
+                eprintln!("sqlnd: refusing unsafe roster recovery: {error:#}");
                 Self::unusable()
             }
         }
@@ -914,7 +914,7 @@ mod tests {
     #[test]
     fn the_nth_primary_save_is_the_only_one_that_fails() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let r = Roster::default();
             super::fail_primary_save_number(2);
             r.save().expect("the first save succeeds normally");
@@ -938,7 +938,7 @@ mod tests {
             cwd: "/srv/app".into(),
             workspace_id: "ws-a".into(),
             project_id: None,
-            agit_session: None,
+            sqln_session: None,
             expected_agent_id: None,
             permission_mode: None,
             guard_attempts: Default::default(),
@@ -946,9 +946,9 @@ mod tests {
             project_share: true,
             prior_threads: vec![],
         };
-        r.record("agit-share", shared.clone()).unwrap();
+        r.record("sqln-share", shared.clone()).unwrap();
         r.record(
-            "agit-share",
+            "sqln-share",
             Entry {
                 thread_id: "t2".into(),
                 project_share: false,
@@ -956,17 +956,17 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(r.get("agit-share").unwrap().project_share);
+        assert!(r.get("sqln-share").unwrap().project_share);
 
         let restarted: Roster = serde_json::from_value(serde_json::to_value(&r).unwrap()).unwrap();
-        assert!(restarted.get("agit-share").unwrap().project_share);
+        assert!(restarted.get("sqln-share").unwrap().project_share);
 
         let older: Roster = serde_json::from_value(serde_json::json!({
-            "sessions":{"agit-old":{"runtime":"claude-code", "thread_id":"t3", "cwd":"/srv/app",
+            "sessions":{"sqln-old":{"runtime":"claude-code", "thread_id":"t3", "cwd":"/srv/app",
                 "workspace_id":"ws-a"}}
         }))
         .unwrap();
-        assert!(!older.get("agit-old").unwrap().project_share);
+        assert!(!older.get("sqln-old").unwrap().project_share);
     }
 
     /// When two workspaces each bind the same folder, each resolves to its own
@@ -989,7 +989,7 @@ mod tests {
             cwd: "/srv/app".into(),
             workspace_id: "ws-a".into(),
             project_id: None,
-            agit_session: None,
+            sqln_session: None,
             expected_agent_id: None,
             permission_mode: None,
             guard_attempts: Default::default(),
@@ -997,10 +997,10 @@ mod tests {
             project_share: false,
             prior_threads: vec![],
         };
-        // `agit-a` sorts first by key, so without the workspace test it is always found first.
-        r.record("agit-a", base.clone()).unwrap();
+        // `sqln-a` sorts first by key, so without the workspace test it is always found first.
+        r.record("sqln-a", base.clone()).unwrap();
         r.record(
-            "agit-b",
+            "sqln-b",
             Entry {
                 workspace_id: "ws-b".into(),
                 // B's row has been dangerous — exactly the bit that must not be washed out.
@@ -1012,14 +1012,14 @@ mod tests {
 
         assert_eq!(
             r.logical_for_thread("claude-code", "t1", "ws-a").as_deref(),
-            Some("agit-a")
+            Some("sqln-a")
         );
         assert_eq!(
             r.logical_for_thread("claude-code", "t1", "ws-b").as_deref(),
-            Some("agit-b"),
+            Some("sqln-b"),
             "B resolving to A's row (then dropping it) washes B's own danger bit out"
         );
-        assert!(r.ever_dangerous("agit-b"));
+        assert!(r.ever_dangerous("sqln-b"));
     }
 
     /// A dangerous row with an empty `thread_id` (a dangerous start that crashed
@@ -1036,7 +1036,7 @@ mod tests {
             cwd: "/srv/app".into(),
             workspace_id: "ws-a".into(),
             project_id: None,
-            agit_session: None,
+            sqln_session: None,
             expected_agent_id: None,
             permission_mode: None,
             guard_attempts: Default::default(),
@@ -1044,11 +1044,11 @@ mod tests {
             project_share: false,
             prior_threads: vec![],
         };
-        r.record("agit-crashed", unbound.clone()).unwrap();
+        r.record("sqln-crashed", unbound.clone()).unwrap();
         // A clean unbound row poisons nothing: only a danger bit in play is worth narrowing
         // adoption to owner-only.
         r.record(
-            "agit-clean",
+            "sqln-clean",
             Entry {
                 workspace_id: "ws-b".into(),
                 ever_dangerous: false,
@@ -1071,7 +1071,7 @@ mod tests {
         // Once `Bound` fills in the real id, the session is accounted for by thread id on its
         // own row, and the "unbound dangerous" state disappears.
         r.record(
-            "agit-crashed",
+            "sqln-crashed",
             Entry {
                 thread_id: "native-9".into(),
                 ..unbound
@@ -1079,7 +1079,7 @@ mod tests {
         )
         .unwrap();
         assert!(!r.dangerous_start_unaccounted("codex", None, "ws-a", "/srv/app"));
-        assert!(r.ever_dangerous("agit-crashed"));
+        assert!(r.ever_dangerous("sqln-crashed"));
     }
 
     /// A dangerous transcript that is **fully accounted for** (real thread id,
@@ -1102,7 +1102,7 @@ mod tests {
     fn a_confirmed_dangerous_thread_is_still_dangerous_from_a_second_workspace_on_its_cwd() {
         let mut r = Roster::default();
         r.record(
-            "agit-a",
+            "sqln-a",
             Entry {
                 native_source: None,
                 runtime: "claude-code".into(),
@@ -1110,7 +1110,7 @@ mod tests {
                 cwd: "/srv/app".into(),
                 workspace_id: "ws-a".into(),
                 project_id: None,
-                agit_session: None,
+                sqln_session: None,
                 expected_agent_id: None,
                 permission_mode: Some(crate::protocol::PermissionMode::Bypass),
                 guard_attempts: Default::default(),
@@ -1152,7 +1152,7 @@ mod tests {
     fn an_unconfirmed_binding_poisons_until_bound_is_durable() {
         let mut r = Roster::default();
         r.record(
-            "agit-x",
+            "sqln-x",
             Entry {
                 native_source: None,
                 runtime: "claude-code".into(),
@@ -1161,7 +1161,7 @@ mod tests {
                 cwd: "/srv/app".into(),
                 workspace_id: "ws-a".into(),
                 project_id: None,
-                agit_session: None,
+                sqln_session: None,
                 expected_agent_id: None,
                 permission_mode: None,
                 guard_attempts: Default::default(),
@@ -1176,9 +1176,9 @@ mod tests {
             "a confirmed binding poisons no one: the ledger knows every id it has"
         );
 
-        assert!(r.arm_unconfirmed_binding("agit-x"));
+        assert!(r.arm_unconfirmed_binding("sqln-x"));
         assert!(
-            !r.arm_unconfirmed_binding("agit-x"),
+            !r.arm_unconfirmed_binding("sqln-x"),
             "re-arming is not a new record"
         );
         assert!(
@@ -1186,10 +1186,10 @@ mod tests {
             "t-old may already be rotated away and the ledger does not know the new one"
         );
         // The old id itself is judged normally: it is right there on this row.
-        assert!(r.ever_dangerous("agit-x"));
+        assert!(r.ever_dangerous("sqln-x"));
 
-        assert!(r.confirm_binding("agit-x"));
-        assert!(!r.confirm_binding("agit-x"));
+        assert!(r.confirm_binding("sqln-x"));
+        assert!(!r.confirm_binding("sqln-x"));
         assert!(!r.dangerous_start_unaccounted("claude-code", None, "ws-a", "/srv/app"));
     }
 
@@ -1201,7 +1201,7 @@ mod tests {
     fn an_unconfirmed_binding_survives_a_reload() {
         let mut r = Roster::default();
         r.record(
-            "agit-x",
+            "sqln-x",
             Entry {
                 native_source: None,
                 runtime: "claude-code".into(),
@@ -1209,7 +1209,7 @@ mod tests {
                 cwd: "/srv/app".into(),
                 workspace_id: "ws-a".into(),
                 project_id: None,
-                agit_session: None,
+                sqln_session: None,
                 expected_agent_id: None,
                 permission_mode: None,
                 guard_attempts: Default::default(),
@@ -1219,7 +1219,7 @@ mod tests {
             },
         )
         .unwrap();
-        r.arm_unconfirmed_binding("agit-x");
+        r.arm_unconfirmed_binding("sqln-x");
         let reloaded: Roster = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
         assert!(reloaded.dangerous_start_unaccounted("claude-code", None, "ws-a", "/srv/app"));
     }
@@ -1234,8 +1234,8 @@ mod tests {
     /// under a clean identity.
     #[test]
     fn a_lost_history_survives_the_next_write_and_the_next_start() {
-        let home = tempfile::tempdir().expect("temp AGIT_HOME");
-        super::super::with_agit_home(home.path(), || {
+        let home = tempfile::tempdir().expect("temp SQLN_HOME");
+        super::super::with_sqln_home(home.path(), || {
             let path = super::super::rc_dir().unwrap().join(FILE);
             std::fs::write(&path, "{ this roster was torn").expect("write corrupt roster");
 
@@ -1258,7 +1258,7 @@ mod tests {
                         cwd: "/tmp".into(),
                         workspace_id: "ws-1".into(),
                         project_id: None,
-                        agit_session: None,
+                        sqln_session: None,
                         expected_agent_id: None,
                         permission_mode: None,
                         guard_attempts: Default::default(),
@@ -1288,8 +1288,8 @@ mod tests {
 
     #[test]
     fn fail_closed_recovery_must_promote_and_durably_remove_before_launch() {
-        let home = tempfile::tempdir().expect("temp AGIT_HOME");
-        super::super::with_agit_home(home.path(), || {
+        let home = tempfile::tempdir().expect("temp SQLN_HOME");
+        super::super::with_sqln_home(home.path(), || {
             let fallback = super::super::rc_dir().unwrap().join(FAIL_CLOSED_FILE);
             let snapshot = Roster {
                 history_lost: true,
@@ -1330,8 +1330,8 @@ mod tests {
 
     #[test]
     fn an_active_fallback_is_refreshed_before_any_later_primary_save() {
-        let home = tempfile::tempdir().expect("temp AGIT_HOME");
-        super::super::with_agit_home(home.path(), || {
+        let home = tempfile::tempdir().expect("temp SQLN_HOME");
+        super::super::with_sqln_home(home.path(), || {
             let mut roster = Roster::default();
             fail_next_saves(1, 0);
             roster
@@ -1359,8 +1359,8 @@ mod tests {
 
     #[test]
     fn corrupt_or_unreadable_fail_closed_snapshot_refuses_launch() {
-        let home = tempfile::tempdir().expect("temp AGIT_HOME");
-        super::super::with_agit_home(home.path(), || {
+        let home = tempfile::tempdir().expect("temp SQLN_HOME");
+        super::super::with_sqln_home(home.path(), || {
             let fallback = super::super::rc_dir().unwrap().join(FAIL_CLOSED_FILE);
             std::fs::write(&fallback, b"{ torn fail-closed roster")
                 .expect("write corrupt fallback");
@@ -1388,8 +1388,8 @@ mod tests {
     #[test]
     fn a_history_read_never_rolls_back_a_roster_the_daemon_saves_while_it_reads() {
         use std::io::Write;
-        let home = tempfile::tempdir().expect("temp AGIT_HOME");
-        super::super::with_agit_home(home.path(), || {
+        let home = tempfile::tempdir().expect("temp SQLN_HOME");
+        super::super::with_sqln_home(home.path(), || {
             let dir = super::super::rc_dir().unwrap();
             let (primary, fallback) = (dir.join(FILE), dir.join(FAIL_CLOSED_FILE));
             let older = Roster {
@@ -1453,7 +1453,7 @@ mod tests {
     fn a_thread_maps_back_to_its_logical_id() {
         let mut r = Roster::default();
         r.record(
-            "agit-abc",
+            "sqln-abc",
             Entry {
                 native_source: None,
                 runtime: "claude-code".into(),
@@ -1461,7 +1461,7 @@ mod tests {
                 cwd: "/w".into(),
                 workspace_id: "ws1".into(),
                 project_id: None,
-                agit_session: Some("alice/payments@s-1".into()),
+                sqln_session: Some("alice/payments@s-1".into()),
                 expected_agent_id: Some("00000000-0000-0000-0000-000000000001".into()),
                 permission_mode: None,
                 guard_attempts: Default::default(),
@@ -1474,10 +1474,10 @@ mod tests {
         assert_eq!(
             r.logical_for_thread("claude-code", "0192-uuid", "ws1")
                 .as_deref(),
-            Some("agit-abc")
+            Some("sqln-abc")
         );
         assert!(r.logical_for_thread("codex", "0192-uuid", "ws1").is_none());
-        assert_eq!(r.get("agit-abc").unwrap().cwd, "/w");
+        assert_eq!(r.get("sqln-abc").unwrap().cwd, "/w");
     }
 
     #[test]
@@ -1490,7 +1490,7 @@ mod tests {
             cwd: "/w".into(),
             workspace_id: "ws-1".into(),
             project_id: Some("project-1".into()),
-            agit_session: None,
+            sqln_session: None,
             expected_agent_id: None,
             permission_mode: None,
             guard_attempts: Default::default(),
@@ -1498,20 +1498,20 @@ mod tests {
             project_share: false,
             prior_threads: vec![],
         };
-        r.record("agit-1", unclaimed.clone()).unwrap();
+        r.record("sqln-1", unclaimed.clone()).unwrap();
         r.record(
-            "agit-1",
+            "sqln-1",
             Entry {
-                agit_session: Some("alice/payments@s/1".into()),
+                sqln_session: Some("alice/payments@s/1".into()),
                 expected_agent_id: Some("00000000-0000-0000-0000-000000000001".into()),
                 ..unclaimed
             },
         )
         .unwrap();
 
-        let saved = r.get("agit-1").unwrap();
+        let saved = r.get("sqln-1").unwrap();
         assert_eq!(saved.thread_id, "thread-1");
-        assert_eq!(saved.agit_session.as_deref(), Some("alice/payments@s/1"));
+        assert_eq!(saved.sqln_session.as_deref(), Some("alice/payments@s/1"));
         assert_eq!(
             saved.expected_agent_id.as_deref(),
             Some("00000000-0000-0000-0000-000000000001")
@@ -1536,7 +1536,7 @@ mod tests {
             cwd: "/srv/app".into(),
             workspace_id: "ws-a".into(),
             project_id: None,
-            agit_session: None,
+            sqln_session: None,
             expected_agent_id: None,
             permission_mode: None,
             guard_attempts: Default::default(),
@@ -1544,10 +1544,10 @@ mod tests {
             project_share: false,
             prior_threads: vec![],
         };
-        r.record("agit-X", base.clone()).unwrap();
+        r.record("sqln-X", base.clone()).unwrap();
         // Claude Code rotated the id.
         r.record(
-            "agit-X",
+            "sqln-X",
             Entry {
                 thread_id: "t2".into(),
                 // On a re-record the caller passes the value as of now, which may
@@ -1560,15 +1560,15 @@ mod tests {
 
         assert_eq!(
             r.logical_for_thread("claude-code", "t2", "ws-a").as_deref(),
-            Some("agit-X")
+            Some("sqln-X")
         );
         assert_eq!(
             r.logical_for_thread("claude-code", "t1", "ws-a").as_deref(),
-            Some("agit-X"),
+            Some("sqln-X"),
             "an old id must still resolve to the same conversation, not a clean new identity"
         );
         assert!(
-            r.get("agit-X").unwrap().ever_dangerous,
+            r.get("sqln-X").unwrap().ever_dangerous,
             "a re-record must not clear the monotonic bit"
         );
     }
@@ -1580,7 +1580,7 @@ mod tests {
             paused: None,
             lease: None,
             publication: None,
-            session_id: "agit-started".into(),
+            session_id: "sqln-started".into(),
             native_source: None,
             runtime_session_id: None,
             workspace_id: "ws-1".into(),
@@ -1608,7 +1608,7 @@ mod tests {
             project_id: "project-1".into(),
             runtime: "codex".into(),
             cwd: "/srv/payments".into(),
-            agit_session: Some("alice/payments@s/one".into()),
+            sqln_session: Some("alice/payments@s/one".into()),
             expected_agent_id: Some("00000000-0000-0000-0000-000000000001".into()),
             prompt: Some("fix it".into()),
             by: Some("alice".into()),
@@ -1626,7 +1626,7 @@ mod tests {
             StartClaim::Reserved
         );
         let mut duplicate_candidate = start_info();
-        duplicate_candidate.session_id = "agit-must-not-launch".into();
+        duplicate_candidate.session_id = "sqln-must-not-launch".into();
         assert_eq!(
             roster.claim_start(id, start_spec(), duplicate_candidate.clone()),
             StartClaim::Pending(start_info()),
@@ -1641,7 +1641,7 @@ mod tests {
         );
 
         let home = tempfile::tempdir().unwrap();
-        let mut restarted = crate::rc::with_agit_home(home.path(), || {
+        let mut restarted = crate::rc::with_sqln_home(home.path(), || {
             roster.save().unwrap();
             Roster::load()
         });
@@ -1661,7 +1661,7 @@ mod tests {
             StartClaim::Completed(result.clone())
         );
 
-        let mut completed = crate::rc::with_agit_home(home.path(), || {
+        let mut completed = crate::rc::with_sqln_home(home.path(), || {
             restarted.save().unwrap();
             Roster::load()
         });
@@ -1713,7 +1713,7 @@ mod tests {
         changed.cwd = "/srv/other".into();
         changes.push(("cwd", changed));
         let mut changed = original.clone();
-        changed.agit_session = Some("alice/payments@s/two".into());
+        changed.sqln_session = Some("alice/payments@s/two".into());
         changes.push(("lineage", changed));
         let mut changed = original.clone();
         changed.expected_agent_id = Some("00000000-0000-0000-0000-000000000002".into());
@@ -1789,7 +1789,7 @@ mod tests {
             cwd: "/tmp/project".into(),
             workspace_id: "ws-1".into(),
             project_id: None,
-            agit_session: None,
+            sqln_session: None,
             expected_agent_id: None,
             permission_mode: Some(crate::protocol::PermissionMode::Bypass),
             guard_attempts: BTreeMap::from([
@@ -1840,7 +1840,7 @@ mod tests {
             cwd: "/tmp/project".into(),
             workspace_id: "ws-1".into(),
             project_id: None,
-            agit_session: None,
+            sqln_session: None,
             expected_agent_id: None,
             permission_mode: Some(crate::protocol::PermissionMode::Bypass),
             guard_attempts: BTreeMap::from([(

@@ -61,7 +61,7 @@ pub(crate) struct SourceChanged(pub(crate) &'static str);
 
 /// This device's catalog database cannot be opened or prepared (a damaged file or companion file,
 /// a file not private to this account, or a schema this build does not know) and this process
-/// has already spent its one rebuild. Nothing in the catalog can be read until `agit rc` restarts.
+/// has already spent its one rebuild. Nothing in the catalog can be read until `sqln rc` restarts.
 #[derive(Debug, thiserror::Error)]
 #[error("the runtime catalog cannot be opened")]
 pub(crate) struct Unreadable;
@@ -234,7 +234,7 @@ impl Catalog {
     pub fn open() -> crate::Result<Self> {
         Self::open_in(
             Registry::open()?,
-            &crate::infra::config::agit_home()?,
+            &crate::infra::config::sqln_home()?,
             &REBUILT,
         )
     }
@@ -269,7 +269,7 @@ impl Catalog {
             return Err(error.context(rename).context(Unreadable));
         }
         eprintln!(
-            "agitd: warning: the runtime catalog could not be opened ({error:#}); moved it aside to {} and rebuilding it from the runtimes' own records",
+            "sqlnd: warning: the runtime catalog could not be opened ({error:#}); moved it aside to {} and rebuilding it from the runtimes' own records",
             aside.display()
         );
         prune_unreadable(home, moved);
@@ -820,7 +820,7 @@ impl Catalog {
 /// source id. The catalog is read as it is, never created or rebuilt: a listing must not touch it.
 pub(crate) fn sweep_states()
 -> crate::Result<std::collections::BTreeMap<String, (String, Option<String>)>> {
-    let database = crate::infra::config::agit_home()?
+    let database = crate::infra::config::sqln_home()?
         .join("runtime-catalog")
         .join("catalog.sqlite");
     if !database.exists() {

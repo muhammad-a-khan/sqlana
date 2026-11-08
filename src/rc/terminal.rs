@@ -420,10 +420,10 @@ impl Terminal {
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".into());
         let mut cmd = CommandBuilder::new(&shell);
         cmd.cwd(cwd);
-        // Tell the shell it is inside a terminal, and mark it as opened by agit — a user who
+        // Tell the shell it is inside a terminal, and mark it as opened by sqln — a user who
         // wants to tell the difference in their own rc file has something to test.
         cmd.env("TERM", "xterm-256color");
-        cmd.env("AGIT_RC_TERMINAL", "1");
+        cmd.env("SQLN_RC_TERMINAL", "1");
 
         // All fallible master handle setup happens **before** spawn. Otherwise, when resource
         // exhaustion makes take/clone fail, the shell is already alive with no Terminal/Drop to

@@ -8,7 +8,7 @@
 //! Ending the runtime starts with SIGTERM, and a runtime that handles it answers its own running
 //! call (Claude Code records the tool's kill exit) before it exits. That call is closed already,
 //! so [`INTERRUPTED_OUTPUT`] is written only for a call the runtime left without a result: one
-//! whose writer was already gone, ignored the signal, or was cut mid-record. Writing agit's line
+//! whose writer was already gone, ignored the signal, or was cut mid-record. Writing sqln's line
 //! after the runtime's own result would give one call two results.
 
 use super::*;
@@ -20,7 +20,7 @@ use std::path::Path;
 /// The result written for a tool call the transcript left open, and only for one: a call the
 /// runtime answered itself keeps that answer. It names no person and no computer: the resumed
 /// runtime reads it, and the archive keeps it.
-pub(crate) const INTERRUPTED_OUTPUT: &str = "[agit] interrupted: agit stopped on this computer while this tool was running; its output is not recorded.";
+pub(crate) const INTERRUPTED_OUTPUT: &str = "[sqln] interrupted: sqln stopped on this computer while this tool was running; its output is not recorded.";
 
 /// How long the runtime a dead daemon left behind gets to exit after each signal.
 const ORPHAN_EXIT_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
@@ -87,7 +87,7 @@ impl Daemon {
             _ => false,
         };
         if changed && let Err(error) = self.roster.save() {
-            eprintln!("agitd: the open turn could not be recorded: {error:#}");
+            eprintln!("sqlnd: the open turn could not be recorded: {error:#}");
         }
     }
 
@@ -116,11 +116,11 @@ impl Daemon {
                 let entry = self.roster.get(logical)?.clone();
                 // A conversation that settles nowhere is still closed; it only has no archive.
                 let lineage = entry
-                    .agit_session
+                    .sqln_session
                     .as_deref()
                     .zip(entry.expected_agent_id.as_deref())
                     .and_then(|(lineage, id)| {
-                        crate::rc::lineage::AgitSession::parse(lineage, id).ok()
+                        crate::rc::lineage::SqlnSession::parse(lineage, id).ok()
                     })
                     .map(|mut lineage| {
                         lineage.capture = self.roster.captures.get(logical).cloned();
@@ -194,7 +194,7 @@ impl Daemon {
             self.roster.open_turns.remove(&logical);
         }
         if let Err(error) = self.roster.save() {
-            eprintln!("agitd: recovered turns could not be recorded: {error:#}");
+            eprintln!("sqlnd: recovered turns could not be recorded: {error:#}");
         }
     }
 }
@@ -206,7 +206,7 @@ fn recover(
     logical: &str,
     entry: &roster::Entry,
     turn: &OpenTurn,
-    lineage: Option<&crate::rc::lineage::AgitSession>,
+    lineage: Option<&crate::rc::lineage::SqlnSession>,
 ) -> crate::Result<Recovery> {
     if turn.runtime != "claude-code" {
         // Only Claude Code's transcript is closed here; the others keep today's resume path.
@@ -447,7 +447,7 @@ mod tests {
         // which a thread's own home override doesn't reach.
         unsafe {
             std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
-            std::env::set_var("AGIT_HOME", home.path().join("agit"));
+            std::env::set_var("SQLN_HOME", home.path().join("sqln"));
         }
         let line = |value: serde_json::Value| format!("{value}\n");
         // The call is made from a folder the agent moved to, as Claude Code records it.
@@ -496,18 +496,18 @@ mod tests {
         };
         let cases = [
             (
-                "agit-reused",
+                "sqln-reused",
                 "thread-reused",
                 Some((reused.id(), started(reused.id()) + 1)),
             ),
             (
-                "agit-orphan",
+                "sqln-orphan",
                 "thread-orphan",
                 Some((orphan.id(), started(orphan.id()))),
             ),
-            ("agit-moved", "thread-moved", None),
-            ("agit-before-call", "thread-before-call", None),
-            ("agit-after-result", "thread-after-result", None),
+            ("sqln-moved", "thread-moved", None),
+            ("sqln-before-call", "thread-before-call", None),
+            ("sqln-after-result", "thread-after-result", None),
         ];
         let mut roster = Roster::default();
         let mut paths = std::collections::BTreeMap::new();
@@ -516,19 +516,19 @@ mod tests {
             std::fs::create_dir_all(&cwd).unwrap();
             let cwd = cwd.canonicalize().unwrap();
             // The moved conversation's file now holds another conversation's records.
-            let named = if logical == "agit-moved" {
+            let named = if logical == "sqln-moved" {
                 "someone-else"
             } else {
                 thread
             };
             let half = match logical {
-                "agit-orphan" => "{\"type\":\"assist",
-                "agit-before-call" => "before-call",
-                "agit-after-result" => "after-result",
+                "sqln-orphan" => "{\"type\":\"assist",
+                "sqln-before-call" => "before-call",
+                "sqln-after-result" => "after-result",
                 _ => "",
             };
             let path = transcript(named, &cwd, half);
-            let path = if logical == "agit-moved" {
+            let path = if logical == "sqln-moved" {
                 let moved = crate::adapter::claude_code::session_path(thread, &cwd).unwrap();
                 std::fs::rename(&path, &moved).unwrap();
                 moved
@@ -559,7 +559,7 @@ mod tests {
         // The process a dead daemon left behind belongs to init, which reaps it as it exits; here
         // the test is its parent and stands in for init.
         let reaper = std::thread::spawn(move || orphan.wait());
-        crate::rc::with_agit_home(&home.path().join("agit"), || {
+        crate::rc::with_sqln_home(&home.path().join("sqln"), || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -576,19 +576,19 @@ mod tests {
                     assert_eq!(
                         kept,
                         [
-                            "agit-after-result",
-                            "agit-before-call",
-                            "agit-orphan",
-                            "agit-reused"
+                            "sqln-after-result",
+                            "sqln-before-call",
+                            "sqln-orphan",
+                            "sqln-reused"
                         ]
                     );
-                    let first: Vec<_> = ["agit-orphan", "agit-reused"]
+                    let first: Vec<_> = ["sqln-orphan", "sqln-reused"]
                         .map(|logical| std::fs::read(&paths[logical].0).unwrap())
                         .into();
                     std::fs::remove_file(&released).unwrap();
                     state.recover_open_turns().await;
                     assert_eq!(
-                        ["agit-orphan", "agit-reused"]
+                        ["sqln-orphan", "sqln-reused"]
                             .map(|logical| std::fs::read(&paths[logical].0).unwrap())
                             .to_vec(),
                         first,
@@ -610,13 +610,13 @@ mod tests {
                     assert_eq!(
                         interrupted,
                         [
-                            "agit-after-result",
-                            "agit-before-call",
-                            "agit-orphan",
-                            "agit-reused"
+                            "sqln-after-result",
+                            "sqln-before-call",
+                            "sqln-orphan",
+                            "sqln-reused"
                         ]
                     );
-                    for logical in ["agit-after-result", "agit-before-call"] {
+                    for logical in ["sqln-after-result", "sqln-before-call"] {
                         let (path, before) = &paths[logical];
                         assert_eq!(&std::fs::read(path).unwrap(), before, "nothing to close");
                         assert_eq!(
@@ -624,7 +624,7 @@ mod tests {
                             crate::protocol::InterruptionCause::Crashed
                         );
                     }
-                    for logical in ["agit-orphan", "agit-reused"] {
+                    for logical in ["sqln-orphan", "sqln-reused"] {
                         assert_eq!(
                             saved.interrupted[logical].cause,
                             crate::protocol::InterruptionCause::Crashed
@@ -643,13 +643,13 @@ mod tests {
                         );
                         assert!(text.contains(INTERRUPTED_OUTPUT), "{logical}");
                     }
-                    let (moved, before) = &paths["agit-moved"];
+                    let (moved, before) = &paths["sqln-moved"];
                     assert_eq!(&std::fs::read(moved).unwrap(), before, "nothing is written");
 
                     let (frames, _) = mpsc::channel(1);
                     let mut subscribe = Frame::request(
                         method::SESSION_SUBSCRIBE,
-                        serde_json::json!({"session_id": "agit-orphan"}),
+                        serde_json::json!({"session_id": "sqln-orphan"}),
                     );
                     subscribe.caller = Some(super::super::tests::claim("viewer", "ws-a"));
                     let data = state

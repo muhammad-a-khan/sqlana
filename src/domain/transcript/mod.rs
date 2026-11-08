@@ -7,7 +7,7 @@
 //!    envelope:
 //!
 //!    ```json
-//!    {"_source":"claude-code","_session_id":"agit-...","_object_hash":"...","content":{...raw line...}}
+//!    {"_source":"claude-code","_session_id":"sqln-...","_object_hash":"...","content":{...raw line...}}
 //!    ```
 //!
 //!    Field declaration order is byte order (serde serializes in declaration order);
@@ -18,7 +18,7 @@
 //!    aligns with the **parseable lines** of the live text, not with physical line numbers.
 //!
 //! 3. `_session_id` is the **branch session declaration**: the `session` field from
-//!    `session/meta.json` (of the form `agit-` + 40 hex). It is carried into the envelope
+//!    `session/meta.json` (of the form `sqln-` + 40 hex). It is carried into the envelope
 //!    unchanged and **never recomputed from content** — the `sessionId` inside content belongs
 //!    to that recording, which is a different thing from the branch identity.
 //!
@@ -311,7 +311,7 @@ mod tests {
     use serde_json::{Map, Value, json};
 
     const SRC: &str = "claude-code";
-    const SID: &str = "agit-0123456789abcdef0123456789abcdef01234567";
+    const SID: &str = "sqln-0123456789abcdef0123456789abcdef01234567";
 
     // ── object_hash tripwires ──────────────────────────────────────────
 

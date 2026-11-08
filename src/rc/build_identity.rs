@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-pub const BUILD_ID: &str = env!("AGIT_BUILD_ID");
+pub const BUILD_ID: &str = env!("SQLN_BUILD_ID");
 pub const RPC_FEATURES: &[&str] = &[
     "peer-control-v1",
     "terminal-open-idempotency-v1",
@@ -22,7 +22,7 @@ pub const RPC_FEATURES: &[&str] = &[
     "session-start-effort-v1",
     "session-start-lookup-v1",
     "session-permission-capabilities-v1",
-    agit_peer::personal_rc::FEATURE,
+    sqln_peer::personal_rc::FEATURE,
     "session-approvals-v1",
     "steer-stop-first-v1",
     #[cfg(unix)]

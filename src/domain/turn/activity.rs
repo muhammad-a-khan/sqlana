@@ -453,7 +453,7 @@ mod tests {
 
     fn native(source: &str, records: &[serde_json::Value]) -> String {
         let raw: String = records.iter().map(|r| format!("{r}\n")).collect();
-        transcript::wrap_lines(&raw, source, &format!("agit-{}", "a".repeat(40)))
+        transcript::wrap_lines(&raw, source, &format!("sqln-{}", "a".repeat(40)))
     }
 
     fn claude() -> String {
@@ -488,7 +488,7 @@ mod tests {
 
     fn commit(repo: &Repo, log: &str, turn: u32, layout: LayoutVersion) {
         let mut m = meta::Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             "codex".into(),
             "/fixture".into(),
         );
@@ -875,13 +875,13 @@ mod tests {
             &[
                 open_message("boundary", "user", None),
                 open_compaction("boundary"),
-                open_message("agit-log-context-gap-0", "assistant", None),
+                open_message("sqln-log-context-gap-0", "assistant", None),
                 open_message("summary", "assistant", Some("compaction")),
             ],
             &[
                 open_tool("boundary-call", "boundary"),
                 open_tool("summary-call", "summary"),
-                open_tool("orphan", "agit-log-context-gap-1"),
+                open_tool("orphan", "sqln-log-context-gap-1"),
             ],
         );
         assert_eq!(
@@ -1150,7 +1150,7 @@ mod tests {
             transcript::wrap_lines(
                 &open_tool("foreign-logical", "shared").to_string(),
                 "opencode",
-                &format!("agit-{}", "b".repeat(40))
+                &format!("sqln-{}", "b".repeat(40))
             )
         );
         commit(&repo, &second, 2, LayoutVersion::V1);

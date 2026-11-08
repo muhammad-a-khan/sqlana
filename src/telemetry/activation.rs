@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn a_milestone_is_counted_once_per_installation_and_carries_no_content() {
-        const CHILD: &str = "AGIT_ACTIVATION_TEST_CHILD";
+        const CHILD: &str = "SQLN_ACTIVATION_TEST_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let home = tempfile::tempdir().unwrap();
             let mut child = std::process::Command::new(std::env::current_exe().unwrap());
@@ -120,15 +120,15 @@ mod tests {
                     "--nocapture",
                 ])
                 .env(CHILD, "1")
-                .env("AGIT_HOME", home.path().join("agit"))
-                .env("AGIT_HUB_URL", HUB)
-                .env("AGIT_TELEMETRY_HOST", "http://127.0.0.1:9")
-                .env("AGIT_TELEMETRY_KEY", "synthetic_project");
+                .env("SQLN_HOME", home.path().join("sqln"))
+                .env("SQLN_HUB_URL", HUB)
+                .env("SQLN_TELEMETRY_HOST", "http://127.0.0.1:9")
+                .env("SQLN_TELEMETRY_KEY", "synthetic_project");
             for name in [
-                "AGIT_TELEMETRY_DISABLED",
+                "SQLN_TELEMETRY_DISABLED",
                 "DO_NOT_TRACK",
-                "AGIT_TELEMETRY_DEFER",
-                "AGIT_TELEMETRY_DEBUG",
+                "SQLN_TELEMETRY_DEFER",
+                "SQLN_TELEMETRY_DEBUG",
             ] {
                 child.env_remove(name);
             }

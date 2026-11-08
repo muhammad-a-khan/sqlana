@@ -1,5 +1,5 @@
 //! Local repository identity is pinned independently of Hub names and credentials.
-use crate::{domain::repo::Repo, rc::lineage::AgitSession};
+use crate::{domain::repo::Repo, rc::lineage::SqlnSession};
 use anyhow::{Context, ensure};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
@@ -39,11 +39,11 @@ impl Authority<'_> {
     }
 }
 
-pub fn require(lineage: &AgitSession) -> crate::Result<Repo> {
+pub fn require(lineage: &SqlnSession) -> crate::Result<Repo> {
     require_by(lineage, Authority::Process)
 }
 
-pub(crate) fn require_by(lineage: &AgitSession, authority: Authority) -> crate::Result<Repo> {
+pub(crate) fn require_by(lineage: &SqlnSession, authority: Authority) -> crate::Result<Repo> {
     let repository = Repo::open(&lineage.repo_dir()?).context("local repository is missing")?;
     require_identity(&repository, lineage.agent_id(), &authority.fingerprint()?)?;
     Ok(repository)
@@ -55,15 +55,15 @@ fn require_identity(repository: &Repo, agent_id: &str, machine_id: &str) -> crat
         "--local",
         "--null",
         "--get-regexp",
-        r"^agit\.desktop(identity|authority)$",
+        r"^sqln\.desktop(identity|authority)$",
     ])?;
     let mut id = None;
     let mut authority = None;
     // Git emits normalized keys and NUL-framed values; the last value wins.
     for record in config.split('\0') {
         match record.split_once('\n') {
-            Some(("agit.desktopidentity", value)) => id = Some(value.trim()),
-            Some(("agit.desktopauthority", value)) => authority = Some(value.trim()),
+            Some(("sqln.desktopidentity", value)) => id = Some(value.trim()),
+            Some(("sqln.desktopauthority", value)) => authority = Some(value.trim()),
             _ => {}
         }
     }
@@ -100,7 +100,7 @@ pub(crate) fn publication_destination(
     else {
         return Ok(None);
     };
-    let repo = require(&AgitSession::new(
+    let repo = require(&SqlnSession::new(
         &repository.slug,
         &repository.agent_id,
         "main",
@@ -122,7 +122,7 @@ pub(crate) fn covering(dir: &Path) -> crate::Result<Vec<(std::path::PathBuf, Rep
             .into_values()
             .chain(retired(&directory.join("retired-repositories.json"))?);
         for repository in repositories.filter(|repository| dir.starts_with(&repository.directory)) {
-            let lineage = AgitSession::new(&repository.slug, &repository.agent_id, "main")?;
+            let lineage = SqlnSession::new(&repository.slug, &repository.agent_id, "main")?;
             let repo = require_by(&lineage, Authority::Saved(namespace))?;
             if !found.iter().any(|(_, known)| known.root() == repo.root()) {
                 found.push((repository.directory.into(), repo));
@@ -148,7 +148,7 @@ pub(crate) fn destination_of(slug: &str) -> Option<Option<String>> {
         else {
             continue;
         };
-        let lineage = AgitSession::new(&repository.slug, &repository.agent_id, "main").ok()?;
+        let lineage = SqlnSession::new(&repository.slug, &repository.agent_id, "main").ok()?;
         let repo = require_by(&lineage, Authority::Saved(namespace)).ok()?;
         return Some(
             publication::Destination::load(&repo)
@@ -173,7 +173,7 @@ pub(crate) fn folders_of(repo: &Repo) -> crate::Result<Vec<std::path::PathBuf>> 
             .into_values()
             .chain(retired(&directory.join("retired-repositories.json"))?);
         for repository in repositories {
-            let lineage = AgitSession::new(&repository.slug, &repository.agent_id, "main")?;
+            let lineage = SqlnSession::new(&repository.slug, &repository.agent_id, "main")?;
             let directory = std::path::PathBuf::from(&repository.directory);
             if lineage.repo_dir()?.canonicalize().ok().as_ref() == Some(&root)
                 && !folders.contains(&directory)
@@ -200,7 +200,7 @@ pub(crate) fn projects_of(repo: &Repo) -> crate::Result<Vec<(String, std::path::
                     .map(|repository| (repository.project_id.clone(), repository)),
             );
         for (project, repository) in repositories {
-            let lineage = AgitSession::new(&repository.slug, &repository.agent_id, "main")?;
+            let lineage = SqlnSession::new(&repository.slug, &repository.agent_id, "main")?;
             let entry = (project, std::path::PathBuf::from(&repository.directory));
             if lineage.repo_dir()?.canonicalize().ok().as_ref() == Some(&root)
                 && !projects.contains(&entry)
@@ -213,7 +213,7 @@ pub(crate) fn projects_of(repo: &Repo) -> crate::Result<Vec<(String, std::path::
 }
 
 fn session_projects_path(repo: &Repo) -> crate::Result<std::path::PathBuf> {
-    Ok(repo.common_dir()?.join("agit/session-projects.json"))
+    Ok(repo.common_dir()?.join("sqln/session-projects.json"))
 }
 
 /// What a repository records about one of its conversations: the project that started it, and
@@ -315,7 +315,7 @@ fn retired(path: &Path) -> crate::Result<Vec<Repository>> {
 /// Whether `repository`'s saved destination is no longer the one chosen for `directory` under the
 /// account signed in to its Hub, so new conversations need a repository of their own.
 fn destination_moved(repository: &Repository, directory: &Path) -> crate::Result<bool> {
-    let lineage = AgitSession::new(&repository.slug, &repository.agent_id, "main")?;
+    let lineage = SqlnSession::new(&repository.slug, &repository.agent_id, "main")?;
     let Some(repo) = Repo::open(lineage.repo_dir()?) else {
         return Ok(false);
     };
@@ -382,7 +382,7 @@ pub fn ensure_repository(project_id: &str, directory: &Path) -> crate::Result<Re
                 && repo.authority == candidate.authority),
             "this directory has conflicting local repositories; reconcile their histories before binding another project"
         );
-        let lineage = AgitSession::new(&candidate.slug, &candidate.agent_id, "main")?;
+        let lineage = SqlnSession::new(&candidate.slug, &candidate.agent_id, "main")?;
         let repo =
             Repo::open(lineage.repo_dir()?).context("shared project repository is missing")?;
         require_identity(&repo, &candidate.agent_id, &machine.machine_fingerprint)?;
@@ -398,7 +398,7 @@ pub fn ensure_repository(project_id: &str, directory: &Path) -> crate::Result<Re
         .iter()
         .filter(|known| known.directory == directory)
     {
-        let lineage = AgitSession::new(&known.slug, &known.agent_id, "main")?;
+        let lineage = SqlnSession::new(&known.slug, &known.agent_id, "main")?;
         if let Some(repo) = Repo::open(lineage.repo_dir()?) {
             turned_off |= repo.uploads_turned_off()?;
         }
@@ -406,16 +406,16 @@ pub fn ensure_repository(project_id: &str, directory: &Path) -> crate::Result<Re
     let id = uuid::Uuid::new_v4().to_string();
     let owner = format!("desktop-{}", machine.machine_fingerprint);
     let slug = format!("{owner}/project-{id}");
-    let lineage = AgitSession::new(&slug, &id, "main")?;
+    let lineage = SqlnSession::new(&slug, &id, "main")?;
     let repo = Repo::open_or_init(&lineage.repo_dir()?)?;
     repo.set_auto_push(Some(false))?;
     if turned_off {
         repo.turn_uploads_off(true)?;
     }
     let authority = format!("local:{}", machine.machine_fingerprint);
-    repo.git(&["config", "--local", "agit.desktopIdentity", &id])?;
+    repo.git(&["config", "--local", "sqln.desktopIdentity", &id])?;
     use_commit_identity(&repo)?;
-    repo.git(&["config", "--local", "agit.desktopAuthority", &authority])?;
+    repo.git(&["config", "--local", "sqln.desktopAuthority", &authority])?;
     let repository = Repository {
         slug,
         agent_id: id,
@@ -443,9 +443,9 @@ pub(crate) fn use_commit_identity(repo: &Repo) -> crate::Result<Option<(String, 
 /// The author and committer a device-local repository's commits carry: its own identity, the
 /// same for whoever is signed in, or `None` for any other repository.
 pub(crate) fn commit_identity(repo: &Repo) -> Option<(String, String)> {
-    let id = repo.git_opt(&["config", "--local", "--get", "agit.desktopIdentity"])?;
+    let id = repo.git_opt(&["config", "--local", "--get", "sqln.desktopIdentity"])?;
     let id = uuid::Uuid::parse_str(id.trim()).ok()?.to_string();
-    Some((format!("agit-{id}"), format!("{id}@agit.local")))
+    Some((format!("sqln-{id}"), format!("{id}@sqln.local")))
 }
 
 #[cfg(test)]
@@ -464,7 +464,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let cwd = root.path().join("project");
@@ -472,7 +472,7 @@ mod tests {
         std::fs::create_dir(&cwd).unwrap();
         std::os::unix::fs::symlink(&cwd, &alias).unwrap();
         let first = ensure_repository("workspace-a", &cwd).unwrap();
-        let lineage = AgitSession::new(&first.slug, &first.agent_id, "main").unwrap();
+        let lineage = SqlnSession::new(&first.slug, &first.agent_id, "main").unwrap();
         let repo = require(&lineage).unwrap();
         let target = crate::hub::identity::RemoteIdentity::new(
             "https://hub.example",
@@ -489,7 +489,7 @@ mod tests {
         assert_eq!(second.slug, first.slug);
         assert_eq!(second.project_id, "workspace-b");
         let shared =
-            require(&AgitSession::new(&second.slug, &second.agent_id, "main").unwrap()).unwrap();
+            require(&SqlnSession::new(&second.slug, &second.agent_id, "main").unwrap()).unwrap();
         assert_eq!(
             publication::Destination::load(&shared)
                 .unwrap()
@@ -519,32 +519,32 @@ mod tests {
     fn local_identity_uses_last_values_without_accepting_embedded_keys() {
         let directory = tempfile::tempdir().unwrap();
         let repo = Repo::init(directory.path()).unwrap();
-        repo.git(&["config", "--local", "agit.desktopIdentity", "retired"])
+        repo.git(&["config", "--local", "sqln.desktopIdentity", "retired"])
             .unwrap();
         repo.git(&[
             "config",
             "--local",
             "--add",
-            "agit.desktopIdentity",
+            "sqln.desktopIdentity",
             "agent",
         ])
         .unwrap();
         repo.git(&[
             "config",
             "--local",
-            "agit.desktopAuthority",
+            "sqln.desktopAuthority",
             "local:machine",
         ])
         .unwrap();
         require_identity(&repo, "agent", "machine").unwrap();
 
-        repo.git(&["config", "--local", "agit.desktopAuthority", "local:other"])
+        repo.git(&["config", "--local", "sqln.desktopAuthority", "local:other"])
             .unwrap();
         assert!(require_identity(&repo, "agent", "machine").is_err());
         repo.git(&[
             "config",
             "--local",
-            "agit.desktopAuthority",
+            "sqln.desktopAuthority",
             "local:machine",
         ])
         .unwrap();
@@ -552,12 +552,12 @@ mod tests {
             "config",
             "--local",
             "--add",
-            "agit.desktopIdentity",
-            "agent\nagit.desktopauthority\nlocal:machine",
+            "sqln.desktopIdentity",
+            "agent\nsqln.desktopauthority\nlocal:machine",
         ])
         .unwrap();
         assert!(require_identity(&repo, "agent", "machine").is_err());
-        repo.git(&["config", "--local", "--unset-all", "agit.desktopIdentity"])
+        repo.git(&["config", "--local", "--unset-all", "sqln.desktopIdentity"])
             .unwrap();
         assert!(require_identity(&repo, "agent", "machine").is_err());
     }

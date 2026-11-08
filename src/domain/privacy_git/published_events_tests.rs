@@ -4,7 +4,7 @@ use crate::domain::{storage, transcript::Envelope};
 fn record(source: &str, content: serde_json::Value) -> (String, Envelope) {
     let envelope = Envelope {
         source: source.into(),
-        session_id: format!("agit-{}", "a".repeat(40)),
+        session_id: format!("sqln-{}", "a".repeat(40)),
         object_hash: crate::domain::transcript::object_hash(&content),
         content,
     };

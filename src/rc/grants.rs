@@ -20,7 +20,7 @@
 //! This is a decision **the owner of this machine** makes about **this machine**. Going through
 //! the hub means three new RPC verbs, a permission model, hub-side storage and a screen of UI,
 //! and every one of them has to answer "is this request really from the owner?" again — exactly
-//! the question this feature avoids. Whoever types `agit rc grant` is already in this machine's
+//! the question this feature avoids. Whoever types `sqln rc grant` is already in this machine's
 //! shell, and there is no stronger proof than that.
 //!
 //! # Why this does not go in `Mirror`
@@ -33,7 +33,7 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// `~/.agit/rc/grants.json`
+/// `~/.sqln/rc/grants.json`
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Grants {
     /// workspace_id → the command names the operator can answer on their own.

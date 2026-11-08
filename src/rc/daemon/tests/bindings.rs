@@ -1,5 +1,5 @@
 use super::*;
-use agit_peer::access::{Access, Principal, Resource, Rule};
+use sqln_peer::access::{Access, Principal, Resource, Rule};
 
 /// The device's own rules for a project id outlive the folder's binding: unbinding the project and
 /// binding the same folder again under the same id leaves a member denied it as before, while a
@@ -9,7 +9,7 @@ use agit_peer::access::{Access, Principal, Resource, Rule};
 #[test]
 fn unbinding_a_project_leaves_the_devices_rules_for_it() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

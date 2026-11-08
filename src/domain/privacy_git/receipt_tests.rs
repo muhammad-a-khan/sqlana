@@ -3,15 +3,15 @@ use crate::domain::privacy_receipt::{
     PublicationReceipt, SupervisorPushRequest,
     outbox::{Capture, Entry},
 };
-use agit_peer::{access::Principal, publication::Executor};
+use sqln_peer::{access::Principal, publication::Executor};
 
 /// Reclamation keeps pending work, distinct coverage and the current source's completion evidence.
 /// It answers however long the source history between two records grows: a set of every ancestor
 /// is refused past the publication history bound, and with it every reclaim of a long session.
 #[test]
 fn receipt_reclamation_requires_both_raw_histories_and_preserves_retry_evidence() {
-    use agit_peer::publication::Receipt;
-    const CHILD: &str = "AGIT_RECEIPT_RECLAMATION_FIXTURE";
+    use sqln_peer::publication::Receipt;
+    const CHILD: &str = "SQLN_RECEIPT_RECLAMATION_FIXTURE";
     if std::env::var_os(CHILD).is_none() {
         // Concurrent test forks can temporarily inherit a publication lock before exec closes it.
         let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -41,7 +41,7 @@ fn receipt_reclamation_requires_both_raw_histories_and_preserves_retry_evidence(
     let parent = source
         .common_dir()
         .unwrap()
-        .join("agit/privacy-publication");
+        .join("sqln/privacy-publication");
     fs::create_dir_all(&parent).unwrap();
     fs::File::create(parent.join("lock")).unwrap();
     let url = "https://hub.invalid/owner/project.git";
@@ -69,8 +69,8 @@ fn receipt_reclamation_requires_both_raw_histories_and_preserves_retry_evidence(
     let prepare = |source_commit: &str, parents: &[String]| {
         let binding = crate::domain::session_privacy::SessionSnapshotBinding {
             repository_id: identity.agent_id.clone(),
-            session_id: format!("agit-{}", "b".repeat(40)),
-            published_session_id: format!("agit-{}", "a".repeat(40)),
+            session_id: format!("sqln-{}", "b".repeat(40)),
+            published_session_id: format!("sqln-{}", "a".repeat(40)),
             owner_key: owner_key.clone(),
             committer: crate::domain::session_privacy::CommitterAttribution::Account {
                 account_id: "writer".into(),

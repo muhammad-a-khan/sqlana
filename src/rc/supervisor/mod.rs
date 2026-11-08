@@ -9,7 +9,7 @@
 //! |---|---|---|
 //! | token deltas | yes | no |
 //! | approvals, interrupt, turn results | yes | no |
-//! | exactly what `agit commit` will store | **no** | **yes** |
+//! | exactly what `sqln commit` will store | **no** | **yes** |
 //!
 //! So we use both, for different purposes, and never let them compete:
 //!
@@ -17,11 +17,11 @@
 //!   `turn.started/completed`, `approval.request`. None of it is persisted.
 //! * the file drives **`item.completed`**, the only event the hub stores and the
 //!   web renders permanently. Each new line is parsed with the very same
-//!   `adapter::parse` that `agit show` uses, and carries its
+//!   `adapter::parse` that `sqln show` uses, and carries its
 //!   `transcript::object_hash` — the identical hash the committed envelope will
 //!   have. That is what lets the hub reconcile its live projection against the
 //!   pushed history line by line, and why "we talked about it on the web but
-//!   `agit log` doesn't have it" is structurally impossible.
+//!   `sqln log` doesn't have it" is structurally impossible.
 //!
 //! # Nothing on this path is held back
 //!
@@ -29,7 +29,7 @@
 //! in their workspace, so its transcript records, streamed deltas and approval
 //! cards go out as the harness produced them (see
 //! `Redactor::for_device_control`). What is kept where others can read it
-//! leaves through `agit save`, turn-end settlement or push, each of which runs
+//! leaves through `sqln save`, turn-end settlement or push, each of which runs
 //! the full privacy check of its own.
 
 pub(crate) mod archive_recovery;
@@ -306,7 +306,7 @@ fn unacked_settlement_path(repo_dir: &std::path::Path, branch: &str) -> PathBuf 
     let key = hex::encode(sha2::Sha256::digest(branch.as_bytes()));
     repo_dir
         .join(".git")
-        .join("agit-rc-unacked")
+        .join("sqln-rc-unacked")
         .join(&key[..32])
 }
 
@@ -339,10 +339,10 @@ fn read_unacked_settlement(path: &std::path::Path) -> Option<String> {
 ///
 /// In production the executable is `current_exe()` (the daemon itself: `commit
 /// --from-supervisor`, `push` and `rc land` are private subcommands of the same binary), and the
-/// repo directory is computed by lineage from `$AGIT_HOME`. A unit test can reach neither —
-/// `current_exe()` is libtest, and `$AGIT_HOME` is **process-wide**: the real one writes into
-/// the user's own `~/.agit`, and pointing it at a temporary directory upends the other tests
-/// running in parallel (see the comment on `rc::with_agit_home`).
+/// repo directory is computed by lineage from `$SQLN_HOME`. A unit test can reach neither —
+/// `current_exe()` is libtest, and `$SQLN_HOME` is **process-wide**: the real one writes into
+/// the user's own `~/.sqln`, and pointing it at a temporary directory upends the other tests
+/// running in parallel (see the comment on `rc::with_sqln_home`).
 ///
 /// Without this seam, not one line of the chain "the subprocess really wrote the result file,
 /// and `commit.settled` really left `self.out` carrying that sha" is covered. And when that
@@ -450,7 +450,7 @@ pub(in crate::rc) async fn guarded_output_noting(
             // The process was born suspended, so assignment failure cannot leave
             // an already-running remote helper outside the Job. Cover both cases:
             // TerminateJobObject for an assigned process, direct kill otherwise.
-            eprintln!("agitd: could not fence a settlement process tree: {error}");
+            eprintln!("sqlnd: could not fence a settlement process tree: {error}");
             let _ = job.terminate();
             let _ = child.start_kill();
             let _ = child.wait().await;
@@ -522,7 +522,7 @@ pub(in crate::rc) async fn guarded_output_noting(
                             Ok(0) => break,
                             Ok(_) => {}
                             Err(error) => {
-                                eprintln!("agitd: could not verify settlement process-tree exit: {error}");
+                                eprintln!("sqlnd: could not verify settlement process-tree exit: {error}");
                                 let _ = job.terminate();
                                 let _ = job.wait_empty().await;
                                 return None;
@@ -740,7 +740,7 @@ async fn unpushed_local_head(
 fn settlement_failure_detail(reason: &str, stderr: &str) -> String {
     if stderr.contains("index.lock") {
         return format!(
-            "{reason}: a stale checkout lock on this computer keeps this conversation's archive from finishing; `agit doctor` names the file"
+            "{reason}: a stale checkout lock on this computer keeps this conversation's archive from finishing; `sqln doctor` names the file"
         );
     }
     format!("{reason}: {}", stderr.trim())
@@ -824,7 +824,7 @@ impl Drop for ProcessGroupGuard {
 /// How often to poll the transcript file. The harness appends every few hundred
 /// ms at most, so a poll this short is imperceptible and, unlike inotify,
 /// behaves the same on every platform and when the file is *replaced* (which
-/// `agit resume`'s slow path does).
+/// `sqln resume`'s slow path does).
 pub const TAIL_POLL_MS: u64 = 120;
 const ROLLOVER_CHECK: std::time::Duration = std::time::Duration::from_secs(2);
 /// How long a stop waits for the turn it interrupted to end. It sits inside the daemon's own exit
@@ -1156,10 +1156,10 @@ pub struct Session {
     resuming: bool,
     /// Where this session settles: `owner/name@branch`, filled in by the hub at
     /// `session.start` / `session.resume`; without it there is nowhere to push. **A parsed
-    /// form** — it becomes a local repo path, is injected into the harness as `AGIT_SESSION`,
+    /// form** — it becomes a local repo path, is injected into the harness as `SQLN_SESSION`,
     /// and is written into the roster, all of it coming from the hub. The test sits at the
     /// construction site, see [`crate::rc::lineage`].
-    agit_session: Option<crate::rc::lineage::AgitSession>,
+    sqln_session: Option<crate::rc::lineage::SqlnSession>,
     /// Whether the local lineage (repo / main file line / branch / store link) is in place.
     ///
     /// It cannot all be done at launch: codex's thread id exists only after `thread/started`,
@@ -1181,7 +1181,7 @@ pub struct Session {
     /// this id never reaches the wire (viewers address only the logical id), but the daemon
     /// needs it for the double-writer guard and the roster.
     notes: mpsc::Sender<SessionNote>,
-    /// The project directory. `agit commit` / `agit push` run here.
+    /// The project directory. `sqln commit` / `sqln push` run here.
     cwd: PathBuf,
     /// Which generation of the same logical id this session is. Reported back with `Ended` on
     /// exit so the daemon removes only its own generation.
@@ -1220,7 +1220,7 @@ pub struct Session {
     /// How long that wait may last: [`STOP_TURN_GRACE`] outside tests.
     stop_turn_grace: std::time::Duration,
     /// Nobody chose to stop the running turn ([`Command::ShutdownUnattended`]), and no person's
-    /// interrupt was already on its way: the turn ends where agit stops it and is archived.
+    /// interrupt was already on its way: the turn ends where sqln stops it and is archived.
     stop_unattended: bool,
     completed_boundary: Option<Arc<std::sync::atomic::AtomicU64>>,
     /// See [`SettlementChild`]: test-only, always `None` in production.
@@ -1235,10 +1235,10 @@ pub struct Session {
     /// Steers headless Claude Code took for the running turn's next tool step, oldest first, with
     /// the native id their echo is named by: see [`Session::name_absorbed_steers`].
     absorbing_steers: std::collections::VecDeque<AbsorbingSteer>,
-    /// How many turns agit has started on headless Claude Code: each one's number, which a
+    /// How many turns sqln has started on headless Claude Code: each one's number, which a
     /// waiting steer keeps for the turn it was written in.
     turns_started: u64,
-    /// The ids agit gave the prompts of the most recent turns it started, with each turn's number,
+    /// The ids sqln gave the prompts of the most recent turns it started, with each turn's number,
     /// oldest first: a prompt read with a number past a steer's comes after that steer.
     started_prompts: std::collections::VecDeque<(String, u64)>,
     /// Messages for a running native Claude Code turn, held for its next tool step or waiting for
@@ -1393,8 +1393,8 @@ pub enum SessionNote {
         /// after a restart.
         cwd: String,
         /// `owner/name@branch`, or None when no project is bound.
-        agit_session: Option<String>,
-        /// Immutable ID paired with `agit_session`; both or neither.
+        sqln_session: Option<String>,
+        /// Immutable ID paired with `sqln_session`; both or neither.
         expected_agent_id: Option<String>,
         /// The harness process writing the conversation, by pid and start time, when known: a
         /// lease waiting on this writer judges by it whether the writer is gone.
@@ -1524,7 +1524,7 @@ pub enum Command {
     DaemonExiting,
     /// Stop at a person's request: a turn it cuts is held like their own interrupt.
     Shutdown,
-    /// Stop that nobody chose for the running turn: it ends where agit stops it.
+    /// Stop that nobody chose for the running turn: it ends where sqln stops it.
     ShutdownUnattended,
 }
 
@@ -1704,7 +1704,7 @@ impl Session {
     ) -> Result<Session, crate::rc::harness::proc::LaunchError> {
         super::local_history::initial::retire(&info.session_id);
         let new_history = spec.resume_from.is_none() && !spec.attach_only;
-        let agit_session = spec.agit_session.clone();
+        let sqln_session = spec.sqln_session.clone();
         let cwd = spec.cwd.clone();
         // The session is the owner's own, shown live to them or to colleagues in their
         // workspace: nothing it shows is checked (see `Redactor::for_device_control`).
@@ -1809,7 +1809,7 @@ impl Session {
             Default::default()
         };
         let mut s = Session {
-            agit_session,
+            sqln_session,
             cwd,
             info,
             driver,
@@ -1874,8 +1874,8 @@ impl Session {
             generation: self.generation,
             runtime_thread_id: thread_id,
             cwd: self.cwd.to_string_lossy().into_owned(),
-            agit_session: self.agit_session.as_ref().map(|l| l.to_string()),
-            expected_agent_id: self.agit_session.as_ref().map(|l| l.agent_id().to_string()),
+            sqln_session: self.sqln_session.as_ref().map(|l| l.to_string()),
+            expected_agent_id: self.sqln_session.as_ref().map(|l| l.agent_id().to_string()),
             writer: self.writer_process(),
         })
     }
@@ -1939,16 +1939,16 @@ impl Session {
     /// This session's repo directory on this machine. See [`SettlementChild`].
     fn settlement_repo_dir(
         &self,
-        agit_session: &crate::rc::lineage::AgitSession,
+        sqln_session: &crate::rc::lineage::SqlnSession,
     ) -> Option<PathBuf> {
         match &self.settlement_child {
             Some(child) => Some(child.repo_dir.clone()),
-            None => agit_session.repo_dir().ok(),
+            None => sqln_session.repo_dir().ok(),
         }
     }
 
     /// Where the record of an automatic upload of `slug@branch` is kept. A settlement child a test
-    /// supplied keeps it beside its repository, for the reason the child exists: the agit home is
+    /// supplied keeps it beside its repository, for the reason the child exists: the sqln home is
     /// process-wide.
     fn upload_place(
         &self,
@@ -1957,7 +1957,7 @@ impl Session {
     ) -> crate::Result<crate::commands::upload_outcome::Place> {
         #[cfg(test)]
         if let Some(child) = &self.settlement_child {
-            let records = child.repo_dir.join(".git").join("agit-test-uploads");
+            let records = child.repo_dir.join(".git").join("sqln-test-uploads");
             return Ok(crate::commands::upload_outcome::Place::at(
                 &records, &records,
             ));
@@ -3446,7 +3446,7 @@ impl Session {
                 self.initial_history
                     .bind(Some(runtime_thread_id.clone()), transcript_path.clone());
                 // The native id stays here. Viewers address the session by its
-                // logical agit id, which is what makes "continue on another
+                // logical sqln id, which is what makes "continue on another
                 // machine" and "continue in another harness" invisible to them.
                 tracing_note(&format!(
                     "session {} bound to {} thread {runtime_thread_id}",
@@ -3485,7 +3485,7 @@ impl Session {
                 self.drain_transcript().await;
                 // Adopting native history creates a capture branch before it contains any
                 // turns. Queue settlement even if this attachment never receives new input.
-                self.settlement_due |= self.resuming && self.agit_session.is_some();
+                self.settlement_due |= self.resuming && self.sqln_session.is_some();
                 self.flush_initial_turn_if_ready().await;
             }
             HarnessEvent::InterruptResolved(result) => {
@@ -3623,7 +3623,7 @@ impl Session {
                         match outcome {
                             TurnOutcome::Ok => archive_recovery::TurnEnding::Completed,
                             TurnOutcome::Interrupted if self.stop_unattended => {
-                                archive_recovery::TurnEnding::StoppedByAgit
+                                archive_recovery::TurnEnding::StoppedBySqln
                             }
                             TurnOutcome::Interrupted => archive_recovery::TurnEnding::Interrupted,
                             TurnOutcome::Error => archive_recovery::TurnEnding::Stopped,
@@ -3729,7 +3729,7 @@ impl Session {
                     &req.tool,
                     &req.input,
                     &conf.roots,
-                    // A relative path resolves against **this session's** cwd: agitd is a
+                    // A relative path resolves against **this session's** cwd: sqlnd is a
                     // daemon, its own process cwd has nothing to do with the session, and a
                     // comparison computed from that base is wrong.
                     &self.cwd,
@@ -3915,7 +3915,7 @@ impl Session {
         // that may never come. A turn cut off by a person's stop is held like their interrupt; one
         // a stop nobody chose cut ends where it stopped.
         let ending = if self.stop_unattended {
-            archive_recovery::TurnEnding::StoppedByAgit
+            archive_recovery::TurnEnding::StoppedBySqln
         } else {
             archive_recovery::TurnEnding::Stopped
         };
@@ -4052,21 +4052,21 @@ impl Session {
         if self.landed_thread.as_deref() != Some(thread_id.as_str())
             || !settlement_lease_is_current(&self.settlement, lease)
         {
-            if self.agit_session.is_some() {
+            if self.sqln_session.is_some() {
                 self.publication_retry.failed();
             }
             return deferred_command;
         }
-        let Some(agit_session) = self.agit_session.clone() else {
+        let Some(sqln_session) = self.sqln_session.clone() else {
             return deferred_command; // this session is unmanaged (no project bound), so there is nowhere to push
         };
-        let slug = agit_session.slug();
-        let branch = agit_session.branch().to_string();
-        let expected_agent_id = agit_session.agent_id().to_string();
+        let slug = sqln_session.slug();
+        let branch = sqln_session.branch().to_string();
+        let expected_agent_id = sqln_session.agent_id().to_string();
         // Lineage computes the repo path itself. Doing `slug.split('/')` here and feeding
         // `repo_dir` is the vine that climbs out of the repo root with `../..`, three files away
         // from the point that validates it.
-        let Some(repo_dir) = self.settlement_repo_dir(&agit_session) else {
+        let Some(repo_dir) = self.settlement_repo_dir(&sqln_session) else {
             return deferred_command;
         };
         // The durable watermark on the notification side. See [`unacked_settlement_path`]: it
@@ -4077,16 +4077,16 @@ impl Session {
             return deferred_command;
         };
         let cwd = self.cwd.clone();
-        let agit_session_env = agit_session.to_string();
+        let sqln_session_env = sqln_session.to_string();
         let command = |args: &[&str]| {
             let mut command = exe.command();
             command
                 .args(args)
                 .current_dir(&cwd)
-                // These three values are one capability. `AGIT_SESSION` gives
+                // These three values are one capability. `SQLN_SESSION` gives
                 // the route; the immutable ID fences the checkout and every
                 // HTTP/Git mutation; the supervisor alone owns RC settlement.
-                .env("AGIT_SESSION", &agit_session_env)
+                .env("SQLN_SESSION", &sqln_session_env)
                 .env(
                     crate::hub::identity::EXPECTED_AGENT_ID_ENV,
                     &expected_agent_id,
@@ -4098,8 +4098,8 @@ impl Session {
             if lease.local_owner {
                 command
                     .env_remove(crate::hub::identity::EXPECTED_AGENT_ID_ENV)
-                    .env("AGIT_LOCAL_AGENT_ID", &expected_agent_id);
-                if let Some(kind) = &agit_session.capture {
+                    .env("SQLN_LOCAL_AGENT_ID", &expected_agent_id);
+                if let Some(kind) = &sqln_session.capture {
                     command.env(
                         crate::rc::capture::CAPTURE_ENV,
                         serde_json::to_string(kind).expect("capture kind serializes"),
@@ -4163,7 +4163,7 @@ impl Session {
             prepared_file,
         };
         let mut push = command(&[]);
-        crate::commands::auto_push::automatic_push(push.as_std_mut(), &agit_session_env);
+        crate::commands::auto_push::automatic_push(push.as_std_mut(), &sqln_session_env);
         let context = settlement_io::LocalSettlementContext {
             lease,
             receipt_path,
@@ -4533,7 +4533,7 @@ impl Session {
         });
     }
 
-    /// agit started a turn on headless Claude Code with this prompt id: the turn takes the next
+    /// sqln started a turn on headless Claude Code with this prompt id: the turn takes the next
     /// number. Only the most recent ids are kept. Forgetting the oldest loses only prompts that
     /// come right after a steer's turn, never the steer's own number, and the newer prompts kept
     /// are later still, so a waiting steer is let go by whichever of them is read.
@@ -4548,10 +4548,10 @@ impl Session {
         self.started_prompts.push_back((prompt, self.turns_started));
     }
 
-    /// Whether the prompt record `read` is of a turn agit started after `steer` was written:
+    /// Whether the prompt record `read` is of a turn sqln started after `steer` was written:
     /// such a turn's prompt comes after the steer's copy in the transcript, so the copy can no
     /// longer come. A prompt of the steer's own turn or an earlier one, however late it is read,
-    /// says nothing; nor does one agit didn't write, or one too old to be kept.
+    /// says nothing; nor does one sqln didn't write, or one too old to be kept.
     fn starts_a_later_turn(&self, steer: &AbsorbingSteer, read: &str) -> bool {
         self.started_prompts
             .iter()
@@ -4569,8 +4569,8 @@ impl Session {
     /// here. Steers are matched in the order they were written, by their exact words.
     ///
     /// Claude Code appends a turn's records in order, and a steer's copy belongs to the turn it
-    /// was written in, so it comes before the prompt record of any turn agit started after it.
-    /// A steer is forgotten unnamed only once such a prompt is read, known by the id agit gave
+    /// was written in, so it comes before the prompt record of any turn sqln started after it.
+    /// A steer is forgotten unnamed only once such a prompt is read, known by the id sqln gave
     /// it; prompts of its own turn or earlier ones, however late they are read, don't count.
     /// Nothing here depends on when a turn ended or how long a read took. If the transcript never
     /// yields those records, the steers waiting here go when the session ends, and the limit
@@ -4624,7 +4624,7 @@ impl Session {
 struct AbsorbingSteer {
     native_prompt_id: String,
     message: String,
-    /// The number of the turn agit had last started when it was written, which its copy belongs
+    /// The number of the turn sqln had last started when it was written, which its copy belongs
     /// to; 0 if it had started none.
     written_in: u64,
 }
@@ -4752,7 +4752,7 @@ fn cap_raw(v: serde_json::Value) -> (serde_json::Value, bool) {
 /// The daemon logs to stderr; this crate has no tracing dependency and the CLI's
 /// `ui` module is behind the `cli` feature, so keep it plain.
 fn tracing_note(msg: &str) {
-    eprintln!("agitd: {msg}");
+    eprintln!("sqlnd: {msg}");
 }
 
 fn trace_phase(session_id: &str, phase: &str, started: std::time::Instant) {

@@ -20,7 +20,7 @@ fn insert_blob(
 
 fn session_meta() -> meta::Meta {
     let mut snapshot = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         "/fixture".into(),
     );
@@ -31,7 +31,7 @@ fn session_meta() -> meta::Meta {
 fn envelope(content: Value) -> crate::domain::transcript::Envelope {
     crate::domain::transcript::Envelope {
         source: "claude-code".into(),
-        session_id: format!("agit-{}", "a".repeat(40)),
+        session_id: format!("sqln-{}", "a".repeat(40)),
         object_hash: crate::domain::transcript::object_hash(&content),
         content,
     }
@@ -219,7 +219,7 @@ fn metadata_controls_file_line_birth_and_legacy_session_classification() {
 #[test]
 fn wrapper_has_detached_identity_and_no_live_source_configuration() {
     let directory = tempfile::tempdir().unwrap();
-    let git = directory.path().join("agit-home/repos/audit/source/.git");
+    let git = directory.path().join("sqln-home/repos/audit/source/.git");
     let objects = directory.path().join("captured-objects");
     let lfs = directory.path().join("captured-lfs");
     std::fs::create_dir(&objects).unwrap();
@@ -243,7 +243,7 @@ fn fixture_workspace() -> AuditWorkspace {
     write_owned(
         &directory
             .path()
-            .join("agit-home/repos/audit/source/.git/config"),
+            .join("sqln-home/repos/audit/source/.git/config"),
         b"[core]\nbare = false\n",
     )
     .unwrap();
@@ -257,7 +257,7 @@ fn fixture_workspace() -> AuditWorkspace {
     )
     .unwrap();
     inventory(
-        &directory.path().join("agit-home"),
+        &directory.path().join("sqln-home"),
         &mut inputs,
         None,
         &mut remaining,
@@ -288,7 +288,7 @@ fn verification_allows_caller_siblings_but_rejects_input_and_wrapper_changes() {
     write_owned(
         &workspace
             .path()
-            .join("agit-home/repos/audit/source/.git/refs/heads/injected"),
+            .join("sqln-home/repos/audit/source/.git/refs/heads/injected"),
         b"unreviewed",
     )
     .unwrap();
@@ -468,7 +468,7 @@ fn readable_image_shaped_text_and_malformed_containers_cannot_skip_review() {
 fn wrapper_git_paths_use_windows_transport_spelling() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
-    let git = root.join("agit-home/repos/audit/source/.git");
+    let git = root.join("sqln-home/repos/audit/source/.git");
     let objects = Path::new(r"\\?\C:\captured objects");
     let lfs = Path::new(r"\\?\UNC\host\share\captured-lfs");
     write_wrapper(&git, &"a".repeat(40), objects, lfs).unwrap();

@@ -553,7 +553,7 @@ enum Depth<'a> {
 /// at `remote_main` (`None` when it has none, or wasn't asked) and this checkout's at
 /// `local_main`. One that names main, or every branch, does. A session push carries main only
 /// when it fast-forwards the Hub's: it cannot reconcile a shared-file line that advanced on its
-/// own, and leaves main as on the Hub instead. `agit scan` asks the same question, so it checks
+/// own, and leaves main as on the Hub instead. `sqln scan` asks the same question, so it checks
 /// what the push would send.
 pub(crate) fn carries_main(
     repo: &Repo,
@@ -571,7 +571,7 @@ pub(crate) fn carries_main(
     }
 }
 
-/// The branches a person's `agit push` of `branches` sends, where the Hub's refs are `remote` (by
+/// The branches a person's `sqln push` of `branches` sends, where the Hub's refs are `remote` (by
 /// name; empty when the Hub wasn't asked): the plan's heads as [`PublicationPlan::freeze_tips`]
 /// selects them, with `main` as [`carries_main`] decides. A branch the Hub refused before is
 /// asked for again when the person names it, so it is sent.
@@ -933,7 +933,7 @@ impl Reader {
         Self {
             repo: repo.clone().local_objects_only(),
             // Repo already selects the root with -C. These paths must stay relative to that
-            // root so a relative AGIT_HOME cannot be applied twice or discover a parent repo.
+            // root so a relative SQLN_HOME cannot be applied twice or discover a parent repo.
             prefix: vec![
                 "--git-dir".into(),
                 ".git".into(),
@@ -1003,7 +1003,7 @@ impl Reader {
                 ensure!(
                     commits.len() < MAX_COMMITS,
                     "this branch has more history than one publication can carry ({MAX_COMMITS} \
-                     commits); it cannot be published until agit lifts this limit"
+                     commits); it cannot be published until sqln lifts this limit"
                 );
             } else {
                 ensure!(
@@ -1296,7 +1296,7 @@ impl Reader {
 /// Whether `name` is a retained lightweight version tag: it is named by the
 /// object it points at. An annotated tag, or one moved to another object, is not one.
 fn version_tag(name: &str, oid: &str) -> bool {
-    name.strip_prefix("refs/tags/agit-") == Some(oid)
+    name.strip_prefix("refs/tags/sqln-") == Some(oid)
 }
 
 fn valid_oid(oid: &str) -> bool {
@@ -1531,10 +1531,10 @@ mod tests {
             ],
             &turns,
         );
-        let mut tags = format!("create refs/tags/agit-{base} {base}\n");
+        let mut tags = format!("create refs/tags/sqln-{base} {base}\n");
         for line in std::fs::read_to_string(&marks).unwrap().lines() {
             let oid = line.split(' ').nth(1).unwrap();
-            tags.push_str(&format!("create refs/tags/agit-{oid} {oid}\n"));
+            tags.push_str(&format!("create refs/tags/sqln-{oid} {oid}\n"));
         }
         git_with_input(root, &["update-ref", "--stdin"], &tags);
         git(root, &["update-ref", "-d", "refs/imported/turns"]);
@@ -1545,7 +1545,7 @@ mod tests {
                 .iter()
                 .map(|tag| tag.name.as_str())
                 .collect::<Vec<_>>(),
-            [format!("refs/tags/agit-{base}")]
+            [format!("refs/tags/sqln-{base}")]
         );
 
         let releases: String = (0..MAX_REFS)
@@ -1564,7 +1564,7 @@ mod tests {
     fn relative_repository_root_keeps_exact_git_carrier() {
         let cwd = std::env::current_dir().unwrap();
         let directory = tempfile::Builder::new()
-            .prefix("agit-audit-relative-")
+            .prefix("sqln-audit-relative-")
             .tempdir_in(&cwd)
             .unwrap();
         let base = initialize(directory.path());
@@ -1662,10 +1662,10 @@ mod tests {
         assert_eq!(plan.tags[0].refspec(), format!("{tag}:refs/tags/reviewed"));
         plan.verify(&repo, &branches).unwrap();
         let custom_only = plan.clone().without_version_tags();
-        git(root, &["tag", &format!("agit-{base}"), &base]);
+        git(root, &["tag", &format!("sqln-{base}"), &base]);
         custom_only.verify(&repo, &branches).unwrap();
         assert!(plan.verify(&repo, &branches).is_err());
-        git(root, &["tag", "-d", &format!("agit-{base}")]);
+        git(root, &["tag", "-d", &format!("sqln-{base}")]);
         let next = git(root, &["rev-parse", "HEAD"]);
         git(root, &["update-ref", "refs/heads/main", &next, &base]);
         selected.verify(&repo, &branches).unwrap();

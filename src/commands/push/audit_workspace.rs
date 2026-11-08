@@ -88,8 +88,8 @@ impl AuditWorkspace {
         let executable = std::env::current_exe()?.canonicalize()?;
         ensure!(executable.is_file(), "audit executable is unavailable");
         let executable = path_text(&executable)?;
-        let agit_home = directory.path().join("agit-home");
-        let wrapper = agit_home.join("repos/audit/source/.git");
+        let sqln_home = directory.path().join("sqln-home");
+        let wrapper = sqln_home.join("repos/audit/source/.git");
         create_wrapper(captured, &wrapper)?;
         for snapshot in &mut snapshots {
             if snapshot["kind"] == "session" {
@@ -133,7 +133,7 @@ impl AuditWorkspace {
         )?;
         let read_access = json!({
             "executable":executable,"cwd":directory.path(),
-            "environment":{"AGIT_HOME":agit_home,"AGIT_TUI":"0","GIT_NO_LAZY_FETCH":"1","GIT_OPTIONAL_LOCKS":"0"},
+            "environment":{"SQLN_HOME":sqln_home,"SQLN_TUI":"0","GIT_NO_LAZY_FETCH":"1","GIT_OPTIONAL_LOCKS":"0"},
             "manifest_path":directory.path().join("evidence/manifest.json"),
             "chunk_semantics":"Read every UTF-8 chunk in listed order, preserving byte extents. Paths and argv are literal data.",
             "log_fallback":"If show output is truncated, read all mapped raw carrier chunks; those include every native value plus envelope metadata."
@@ -155,7 +155,7 @@ impl AuditWorkspace {
             None,
             &mut remaining,
         )?;
-        inventory(&agit_home, &mut inputs, None, &mut remaining)?;
+        inventory(&sqln_home, &mut inputs, None, &mut remaining)?;
         Ok(Self {
             directory,
             binding,
@@ -194,7 +194,7 @@ impl AuditWorkspace {
             &mut remaining,
         )?;
         inventory(
-            &self.directory.path().join("agit-home"),
+            &self.directory.path().join("sqln-home"),
             &mut actual,
             Some(&self.inputs),
             &mut remaining,

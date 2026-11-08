@@ -19,7 +19,7 @@ fn engine() -> (tempfile::TempDir, OpenCodeEngine) {
         spec: LaunchSpec {
             cwd,
             resume_from: None,
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,
@@ -518,11 +518,11 @@ async fn native_permission_overrides_prevent_remote_resume() {
 #[tokio::test]
 #[ignore = "Requires an isolated native OpenCode installation and synthetic provider"]
 async fn native_exit_captures_durable_incomplete_turns() {
-    let fail = std::env::var("AGIT_OPENCODE_SMOKE_FAILURE").as_deref() == Ok("1");
+    let fail = std::env::var("SQLN_OPENCODE_SMOKE_FAILURE").as_deref() == Ok("1");
     let mut driver = OpenCodeDriver::launch(LaunchSpec {
-        cwd: PathBuf::from(std::env::var("AGIT_OPENCODE_SMOKE_PROJECT").unwrap()),
+        cwd: PathBuf::from(std::env::var("SQLN_OPENCODE_SMOKE_PROJECT").unwrap()),
         resume_from: None,
-        agit_session: None,
+        sqln_session: None,
         effort: None,
         model: None,
         dangerous: false,
@@ -595,9 +595,9 @@ async fn native_exit_captures_durable_incomplete_turns() {
 #[ignore = "Requires an isolated native OpenCode installation and synthetic provider"]
 async fn native_cancelled_approval_does_not_block_the_next_turn() {
     let mut driver = OpenCodeDriver::launch(LaunchSpec {
-        cwd: PathBuf::from(std::env::var("AGIT_OPENCODE_SMOKE_PROJECT").unwrap()),
+        cwd: PathBuf::from(std::env::var("SQLN_OPENCODE_SMOKE_PROJECT").unwrap()),
         resume_from: None,
-        agit_session: None,
+        sqln_session: None,
         effort: None,
         model: None,
         dangerous: false,
@@ -672,14 +672,14 @@ async fn native_cancelled_approval_does_not_block_the_next_turn() {
 #[ignore = "Requires an isolated native OpenCode installation and synthetic provider"]
 async fn native_opencode_smoke() {
     let cwd = PathBuf::from(
-        std::env::var("AGIT_OPENCODE_SMOKE_PROJECT").expect("isolated smoke project"),
+        std::env::var("SQLN_OPENCODE_SMOKE_PROJECT").expect("isolated smoke project"),
     );
     let mut resume = None;
     for recovering in [false, true] {
         let mut driver = OpenCodeDriver::launch(LaunchSpec {
             cwd: cwd.clone(),
             resume_from: resume.clone(),
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,
@@ -723,13 +723,13 @@ async fn native_opencode_smoke() {
                     accepted = true
                 }
                 HarnessEvent::Approval(card) => {
-                    if std::env::var("AGIT_OPENCODE_SMOKE_CANCEL").as_deref() == Ok("1") {
+                    if std::env::var("SQLN_OPENCODE_SMOKE_CANCEL").as_deref() == Ok("1") {
                         driver.interrupt().await.unwrap();
                         interrupted = true;
                         continue;
                     }
                     let decision =
-                        if std::env::var("AGIT_OPENCODE_SMOKE_ALLOW").as_deref() == Ok("1") {
+                        if std::env::var("SQLN_OPENCODE_SMOKE_ALLOW").as_deref() == Ok("1") {
                             ApprovalDecision::Allow
                         } else {
                             ApprovalDecision::Deny
@@ -796,15 +796,15 @@ fn an_rc_opencode_session_cannot_schedule_work_after_the_turn() {
             "experimental": {"schedules": true},
             "permission": {"schedule_create": "allow", "schedule_resume": "allow", "subagent": "allow"},
         }),
-        "agit-rc-test",
+        "sqln-rc-test",
     )
     .unwrap();
-    assert_eq!(config["default_agent"], "agit-rc-test");
+    assert_eq!(config["default_agent"], "sqln-rc-test");
     assert_eq!(
         config["experimental"]["schedules"], true,
         "the person's config is kept"
     );
-    let rules = config["agent"]["agit-rc-test"]["permission"]
+    let rules = config["agent"]["sqln-rc-test"]["permission"]
         .as_object()
         .unwrap();
     for tool in ["schedule_create", "schedule_resume", "task", "subagent"] {

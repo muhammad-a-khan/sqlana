@@ -124,7 +124,7 @@ pub(super) fn collect(repo: &Repo, targets: &[RefSpec]) -> Result<Vec<Scope>> {
             let envelope: Value = serde_json::from_str(canonical)?;
             let marker = envelope["content"]["subtype"]
                 .as_str()
-                .is_some_and(|kind| kind.starts_with("agit:"));
+                .is_some_and(|kind| kind.starts_with("sqln:"));
             let Some((turn, event)) = coordinates[position].filter(|_| !marker) else {
                 scope.unlocated_events += 1;
                 continue;
@@ -728,7 +728,7 @@ mod tests {
     }
 
     fn claim(character: char) -> String {
-        format!("agit-{}", character.to_string().repeat(40))
+        format!("sqln-{}", character.to_string().repeat(40))
     }
 
     fn event(text: &str, source: &str, session: char) -> String {

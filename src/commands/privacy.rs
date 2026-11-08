@@ -1,6 +1,6 @@
 //! The privacy command manages device-local publication policy.
 //!
-//! The policy file is outside the tracked AgentGit tree. The file action prints its location for
+//! The policy file is outside the tracked Sqlana tree. The file action prints its location for
 //! direct edits, while the other policy actions validate and save the same JSON through the CLI.
 //! Preview evaluates only paths named by the caller; it never walks a directory implicitly.
 
@@ -72,7 +72,7 @@ pub enum Action {
     },
     /// Preview explicitly selected file and memory candidates.
     Preview {
-        /// owner/repo; omitted uses the explicit AGIT_SESSION target.
+        /// owner/repo; omitted uses the explicit SQLN_SESSION target.
         #[arg(long, value_name = "OWNER/REPO")]
         repo: Option<String>,
         /// Branch-specific restrictions to apply.
@@ -189,7 +189,7 @@ pub enum PolicyAction {
         repo: Option<String>,
     },
     /// Replace text in encrypted views, privacy exports and shares; plain push does not apply
-    /// this setting. A value that must never be published is a secret: `agit secrets add <label>`.
+    /// this setting. A value that must never be published is a secret: `sqln secrets add <label>`.
     Replace {
         pattern: String,
         replacement: String,
@@ -381,7 +381,7 @@ fn run_policy(command: PolicyAction) -> CmdResult {
             "replacement rule added for encrypted views, privacy exports and shares; plain push does not apply it",
         )
         .inspect(|_| {
-            ui::hint("for a value that must never be published, register it as a secret instead: `agit secrets add <label>`")
+            ui::hint("for a value that must never be published, register it as a secret instead: `sqln secrets add <label>`")
         }),
     }
     .map(|_| ExitCode::Ok)
@@ -475,8 +475,8 @@ fn emit_preview(repository: &str, report: PreviewReport) -> Result<()> {
     Ok(())
 }
 
-/// Adds a memory allowlist pattern and says what it covers now: the memory files agit tracks here
-/// that it admits, by name only. Each is collected as it stands, by the next `agit memory sync` or
+/// Adds a memory allowlist pattern and says what it covers now: the memory files sqln tracks here
+/// that it admits, by name only. Each is collected as it stands, by the next `sqln memory sync` or
 /// turn end, through the same secret scan as any change.
 fn allow_memory(repo: &Repo, slug: &str, pattern: String) -> Result<()> {
     let mut policy = PrivacyPolicy::load_local(repo)?;
@@ -503,10 +503,10 @@ fn allow_memory(repo: &Repo, slug: &str, pattern: String) -> Result<()> {
     }
     ui::success("memory allowlist pattern added");
     if covered.is_empty() {
-        println!("it matches no memory file agit tracks here yet");
+        println!("it matches no memory file sqln tracks here yet");
     } else {
         println!(
-            "it covers {}; each goes into {slug}'s memory as it stands at the next `agit memory sync` or turn end",
+            "it covers {}; each goes into {slug}'s memory as it stands at the next `sqln memory sync` or turn end",
             covered.join(", ")
         );
     }

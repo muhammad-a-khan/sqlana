@@ -2,8 +2,8 @@
 //!
 //! Claude Code keeps MCP servers in its global configuration file: user scope under the
 //! top-level `mcpServers`, local scope under `projects.<folder>.mcpServers`. A local entry is
-//! visible only in its own folder and takes precedence over the user entry there. agit registers
-//! at user scope, because a local-only registration leaves every other folder without the agit
+//! visible only in its own folder and takes precedence over the user entry there. sqln registers
+//! at user scope, because a local-only registration leaves every other folder without the sqln
 //! tools.
 //!
 //! The file is only read here; every change goes through the `claude mcp` commands, which own the
@@ -14,16 +14,16 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const NAME: &str = "agit";
+const NAME: &str = "sqln";
 
-/// The `agit` entries of one Claude Code configuration file.
+/// The `sqln` entries of one Claude Code configuration file.
 #[derive(Debug, Default)]
 struct Registrations {
     user: Option<Value>,
     local: Vec<(PathBuf, Value)>,
 }
 
-/// What Claude Code loads as the agit MCP server.
+/// What Claude Code loads as the sqln MCP server.
 pub(crate) enum Health {
     /// Registered at user scope. `overridden` lists existing folders whose own, different local
     /// entry wins there.
@@ -135,7 +135,7 @@ fn replaced_by_user(folder: &Path, entry: &Value, user: &Value) -> bool {
     same_server(entry, user) && addresses_itself(folder) && !project_scope_defines(folder)
 }
 
-/// Child notices follow agit's own informational output, so a completion script printed on
+/// Child notices follow sqln's own informational output, so a completion script printed on
 /// stdout stays clean.
 fn claude(args: &[&str], folder: Option<&Path>) -> bool {
     let mut command = Command::new("claude");
@@ -151,7 +151,7 @@ fn claude(args: &[&str], folder: Option<&Path>) -> bool {
 }
 
 /// Run in a folder whose local entry overrides the user one, this leaves the user entry in force.
-pub(crate) const REMOVE_LOCAL: &str = "claude mcp remove agit --scope local";
+pub(crate) const REMOVE_LOCAL: &str = "claude mcp remove sqln --scope local";
 
 /// Register at user scope unless an entry is already there, then retire the local copies that
 /// entry replaces. A failed `claude` leaves guidance instead of a failure: Claude Code may simply
@@ -255,20 +255,20 @@ mod tests {
         std::fs::write(worktree.join(".git"), "gitdir: elsewhere\n").unwrap();
         std::fs::write(
             team.join(".mcp.json"),
-            r#"{"mcpServers":{"agit":{"command":"team-agit"}}}"#,
+            r#"{"mcpServers":{"sqln":{"command":"team-sqln"}}}"#,
         )
         .unwrap();
 
-        let user = json!({"type": "stdio", "command": "/bin/agit", "args": ["mcp"], "env": {}});
-        let copy = json!({"command": "/bin/agit", "args": ["mcp"]});
+        let user = json!({"type": "stdio", "command": "/bin/sqln", "args": ["mcp"], "env": {}});
+        let copy = json!({"command": "/bin/sqln", "args": ["mcp"]});
         assert!(replaced_by_user(&plain, &copy, &user));
         assert!(replaced_by_user(&repository, &copy, &user));
         for folder in [&worktree, &nested, &team] {
             assert!(!replaced_by_user(folder, &copy, &user), "{folder:?}");
         }
         for own in [
-            json!({"command": "/elsewhere/agit", "args": ["mcp"]}),
-            json!({"command": "/bin/agit", "args": ["mcp"], "env": {"AGIT_HOME": "/x"}}),
+            json!({"command": "/elsewhere/sqln", "args": ["mcp"]}),
+            json!({"command": "/bin/sqln", "args": ["mcp"], "env": {"SQLN_HOME": "/x"}}),
             json!({"type": "http", "url": "http://127.0.0.1:1"}),
             json!("not an object"),
         ] {

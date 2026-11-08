@@ -120,7 +120,7 @@ impl SavedMutation {
 }
 
 /// What `privacy access grant` answers now that encrypted publication is retired.
-const GRANT_RETIRED: &str = "Granting access to originals is retired: sessions publish only the redacted view, and the originals stay on this computer. People you already gave access keep it for earlier snapshots; `agit privacy access show` lists them and `agit privacy access revoke` ends it. Nothing was changed.";
+const GRANT_RETIRED: &str = "Granting access to originals is retired: sessions publish only the redacted view, and the originals stay on this computer. People you already gave access keep it for earlier snapshots; `sqln privacy access show` lists them and `sqln privacy access revoke` ends it. Nothing was changed.";
 
 pub(super) fn run(command: Action) -> CmdResult {
     if matches!(command, Action::Grant { .. }) {
@@ -592,7 +592,7 @@ impl SavedRequest {
         for member in &self.members {
             eprintln!("  {} ({})", member.username, member.account_id);
         }
-        if std::env::var_os("AGIT_YES").is_some() {
+        if std::env::var_os("SQLN_YES").is_some() {
             return Ok(true);
         }
         ui::prompt::answer(&format!("{operation}?"), false)?.ok_or_else(|| {
@@ -642,7 +642,7 @@ impl SavedRequest {
                 }
             }
             error.context(format!(
-                "request {} is retained; retry it with `agit privacy access retry {} {}`",
+                "request {} is retained; retry it with `sqln privacy access retry {} {}`",
                 self.request.id(),
                 checkout,
                 self.request.id()
@@ -719,7 +719,7 @@ fn request_path(repo: &Repo, id: &str) -> Result<PathBuf> {
     );
     Ok(repo
         .common_dir()?
-        .join("agit/privacy-access")
+        .join("sqln/privacy-access")
         .join(format!("{id}.json")))
 }
 

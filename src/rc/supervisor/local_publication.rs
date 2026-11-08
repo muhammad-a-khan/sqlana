@@ -35,7 +35,7 @@ impl Session {
         let prepared = (|| -> crate::Result<_> {
             let repo = Repo::at(std::path::Path::new(repository));
             let lineage = self
-                .agit_session
+                .sqln_session
                 .as_ref()
                 .context("capture binding is missing")?;
             let (destination, held) = match crate::rc::capture::confirmed_destination(
@@ -136,12 +136,12 @@ impl Session {
         let (repo, request, result) = match prepared {
             Ok(Some(prepared)) => prepared,
             Ok(None) => {
-                // Recorded like a refused push, so the turn's end and `agit status` say why the
+                // Recorded like a refused push, so the turn's end and `sqln status` say why the
                 // turn stays on this computer.
                 if let Some(refusal) = signed_out {
                     use crate::commands::upload_outcome::{Refusal, recorded_async};
                     let record = self
-                        .agit_session
+                        .sqln_session
                         .as_ref()
                         .context("capture binding is missing")
                         .and_then(|lineage| self.upload_place(&lineage.slug(), branch));
@@ -180,7 +180,7 @@ impl Session {
         let out = self.out.clone();
         let logical = self.info.session_id.clone();
         let record = self
-            .agit_session
+            .sqln_session
             .as_ref()
             .context("capture binding is missing")
             .and_then(|lineage| self.upload_place(&lineage.slug(), branch));

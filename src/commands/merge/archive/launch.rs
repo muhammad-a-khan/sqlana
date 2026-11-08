@@ -52,7 +52,7 @@ pub(in crate::commands::merge) fn start(
     if binding.file_target.is_some() {
         println!("exploration session: {slug}@{}", binding.role.branch);
         crate::ui::hint(&format!(
-            "publish exploration explicitly with `agit push {slug} -b {}` or `--all`; pushing only {} keeps this exploration local",
+            "publish exploration explicitly with `sqln push {slug} -b {}` or `--all`; pushing only {} keeps this exploration local",
             binding.role.branch,
             binding.target_branch(),
         ));
@@ -234,7 +234,7 @@ mod tests {
     use crate::domain::{install, meta, storage, transcript};
     use sha2::{Digest, Sha256};
 
-    const SESSION: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const SESSION: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const VISIBLE: &str = "{\"type\":\"user\",\"text\":\"SYNTHETIC-ARCHIVE-VIEW\"}\n";
 
     struct Fixture {
@@ -387,21 +387,21 @@ mod tests {
 
     #[test]
     fn spawn_probe_child() {
-        if let Some(path) = std::env::var_os("AGIT_ARCHIVE_SPAWN_PROBE") {
+        if let Some(path) = std::env::var_os("SQLN_ARCHIVE_SPAWN_PROBE") {
             std::fs::write(path, b"started").unwrap();
         }
     }
 
     #[test]
     fn file_launch_checks_both_frozen_refs_and_keeps_failed_spawn_cancellable() {
-        const CHILD: &str = "AGIT_FILE_ARCHIVE_LAUNCH_TEST_CHILD";
+        const CHILD: &str = "SQLN_FILE_ARCHIVE_LAUNCH_TEST_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let home = tempfile::tempdir().unwrap();
             let mut command = Command::new(std::env::current_exe().unwrap());
             command.args(["--exact", "commands::merge::archive::launch::tests::file_launch_checks_both_frozen_refs_and_keeps_failed_spawn_cancellable", "--nocapture"])
                 .env(CHILD, "1").env("HOME", home.path()).env("USERPROFILE", home.path())
-                .env("CODEX_HOME", home.path().join(".codex")).env("AGIT_HOME", home.path().join("agit"))
-                .env("AGIT_SECRETS_KEYSTORE", if cfg!(windows) { "os" } else { "file" });
+                .env("CODEX_HOME", home.path().join(".codex")).env("SQLN_HOME", home.path().join("sqln"))
+                .env("SQLN_SECRETS_KEYSTORE", if cfg!(windows) { "os" } else { "file" });
             for name in archive_history::GIT_ROUTING_ENV {
                 command.env_remove(name);
             }
@@ -430,7 +430,7 @@ mod tests {
                     "--exact",
                     "commands::merge::archive::launch::tests::spawn_probe_child",
                 ])
-                .env("AGIT_ARCHIVE_SPAWN_PROBE", &marker);
+                .env("SQLN_ARCHIVE_SPAWN_PROBE", &marker);
             let result = spawn_verified(
                 &fixture.repo,
                 &fixture.repo,
@@ -505,14 +505,14 @@ mod tests {
 
     #[test]
     fn launch_rechecks_retained_authority_and_leaves_failures_cancellable() {
-        const CHILD: &str = "AGIT_ARCHIVE_LAUNCH_TEST_CHILD";
+        const CHILD: &str = "SQLN_ARCHIVE_LAUNCH_TEST_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let home = tempfile::tempdir().unwrap();
             let mut command = Command::new(std::env::current_exe().unwrap());
             command.args(["--exact", "commands::merge::archive::launch::tests::launch_rechecks_retained_authority_and_leaves_failures_cancellable", "--nocapture"])
                 .env(CHILD, "1").env("HOME", home.path()).env("USERPROFILE", home.path())
-                .env("CODEX_HOME", home.path().join(".codex")).env("AGIT_HOME", home.path().join("agit"))
-                .env("AGIT_SECRETS_KEYSTORE", if cfg!(windows) { "os" } else { "file" });
+                .env("CODEX_HOME", home.path().join(".codex")).env("SQLN_HOME", home.path().join("sqln"))
+                .env("SQLN_SECRETS_KEYSTORE", if cfg!(windows) { "os" } else { "file" });
             for name in archive_history::GIT_ROUTING_ENV {
                 command.env_remove(name);
             }
@@ -548,7 +548,7 @@ mod tests {
                     "--exact",
                     "commands::merge::archive::launch::tests::spawn_probe_child",
                 ])
-                .env("AGIT_ARCHIVE_SPAWN_PROBE", &marker);
+                .env("SQLN_ARCHIVE_SPAWN_PROBE", &marker);
             let installed = read_native(&fixture.native().link).unwrap();
             assert!(
                 std::str::from_utf8(&installed)

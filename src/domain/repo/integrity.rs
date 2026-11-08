@@ -16,10 +16,10 @@ use std::collections::BTreeSet;
 use std::io::Write as _;
 
 /// The damaged objects a repair recorded, under the repository's common Git directory.
-const RECORD: &str = "agit/damaged-objects";
+const RECORD: &str = "sqln/damaged-objects";
 /// Where a repair keeps a branch whose history stays unreadable. These refs reach damage on
 /// purpose, so walks that judge the repository's health leave them out.
-pub const SET_ASIDE: &str = "refs/agit/damaged/";
+pub const SET_ASIDE: &str = "refs/sqln/damaged/";
 
 /// The damaged objects of one repository and the local branches whose history reaches them.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -215,7 +215,7 @@ pub fn other_refs_reaching(repo: &Repo, objects: &[String]) -> Vec<String> {
     listed
         .lines()
         .filter_map(|line| line.split_once(' '))
-        .filter(|(oid, name)| name.strip_prefix("refs/tags/agit-") != Some(*oid))
+        .filter(|(oid, name)| name.strip_prefix("refs/tags/sqln-") != Some(*oid))
         .map(|(_, name)| name)
         .filter(|name| reaches(repo, name, objects))
         .map(str::to_owned)
@@ -344,12 +344,12 @@ pub fn damaged_store_message(repo: &Repo) -> String {
         .unwrap_or_else(|| " OWNER/REPO".into());
     format!(
         "this repository's local Git objects are damaged (a hard stop or crash can leave loose \
-         objects empty); run `agit doctor --repair-objects{target}` to restore what the Hub \
+         objects empty); run `sqln doctor --repair-objects{target}` to restore what the Hub \
          has and to see what only this machine had"
     )
 }
 
-/// `owner/name` of a repository under agit's home, from its location.
+/// `owner/name` of a repository under sqln's home, from its location.
 fn repository_slug(repo: &Repo) -> Option<String> {
     let name = repo.root().file_name()?.to_str()?;
     let owner = repo.root().parent()?.file_name()?.to_str()?;

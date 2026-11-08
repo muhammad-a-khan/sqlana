@@ -26,7 +26,7 @@ async fn busy_settlement_executable_retries_only_under_its_current_lease() {
     let marker = dir.path().join("started");
     std::fs::write(
         &exe,
-        "#!/bin/sh\nprintf 'settled\\n'\nif [ -n \"$AGIT_BUSY_TEST_MARKER\" ]; then touch \"$AGIT_BUSY_TEST_MARKER\"; fi\n",
+        "#!/bin/sh\nprintf 'settled\\n'\nif [ -n \"$SQLN_BUSY_TEST_MARKER\" ]; then touch \"$SQLN_BUSY_TEST_MARKER\"; fi\n",
     )
     .unwrap();
     std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -41,7 +41,7 @@ async fn busy_settlement_executable_retries_only_under_its_current_lease() {
     };
     let (state_tx, mut state) = tokio::sync::watch::channel(lease);
     let mut command = tokio::process::Command::new(&exe);
-    command.env_remove("AGIT_BUSY_TEST_MARKER");
+    command.env_remove("SQLN_BUSY_TEST_MARKER");
     let mut running = Box::pin(guarded_output(&mut state, lease, command));
     assert!(
         tokio::time::timeout(std::time::Duration::from_millis(30), &mut running)
@@ -56,7 +56,7 @@ async fn busy_settlement_executable_retries_only_under_its_current_lease() {
 
     let writer = std::fs::OpenOptions::new().write(true).open(&exe).unwrap();
     let mut command = tokio::process::Command::new(&exe);
-    command.env("AGIT_BUSY_TEST_MARKER", &marker);
+    command.env("SQLN_BUSY_TEST_MARKER", &marker);
     let mut running = Box::pin(guarded_output(&mut state, lease, command));
     assert!(
         tokio::time::timeout(std::time::Duration::from_millis(30), &mut running)
@@ -74,10 +74,10 @@ async fn busy_settlement_executable_retries_only_under_its_current_lease() {
 /// kind keeps what the command said.
 #[test]
 fn a_stale_lock_is_reported_without_its_path() {
-    let path = "/home/person/.agit/repos/acme/secret-project/.git/worktrees/fix-payroll/index.lock";
+    let path = "/home/person/.sqln/repos/acme/secret-project/.git/worktrees/fix-payroll/index.lock";
     let detail = settlement_failure_detail(
         "strict commit failed",
-        &format!("error {path} was left when agit was stopped while it updated a checkout"),
+        &format!("error {path} was left when sqln was stopped while it updated a checkout"),
     );
     assert!(detail.contains("stale checkout lock"), "{detail}");
     assert!(
@@ -341,7 +341,7 @@ async fn settlement_watermarks_follow_the_session_branch_and_lease() {
     let before = watermark.read(&mut rx, lease).await.unwrap().unwrap();
     assert_eq!(before.len(), 40);
 
-    // Stands in for the step where `agit commit --from-supervisor` produces a new commit.
+    // Stands in for the step where `sqln commit --from-supervisor` produces a new commit.
     let commit = guarded_output(
         &mut rx,
         lease,
@@ -435,7 +435,7 @@ async fn session_end_runs_a_final_settlement_for_the_pending_push() {
 /// a stopped turn left to wait for a later completion, ends past every cut a commit makes and stays
 /// queued. A job capped at the last completion lets an earlier reply acknowledge a prompt that is
 /// still open. An interrupt, or a stop the daemon was asked for, that gets its own cut publishes
-/// what the person may have stopped in order to withhold. The interrupt agit sent for a stop
+/// what the person may have stopped in order to withhold. The interrupt sqln sent for a stop
 /// nobody chose ends its turn, unless a person's interrupt came first in that hold; holding it
 /// keeps back a turn nobody stopped, and receipting past a person's interrupt publishes it.
 #[cfg(unix)]
@@ -448,7 +448,7 @@ fn archived_turns_end_where_the_completed_only_cut_ends() {
     }
     let home = tempfile::tempdir().unwrap();
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path());
+        std::env::set_var("SQLN_HOME", home.path());
     }
     crate::rc::select_local_authority();
     let line = |value: serde_json::Value| format!("{value}\n");
@@ -525,8 +525,8 @@ fn archived_turns_end_where_the_completed_only_cut_ends() {
         session_start_idempotency_v1: false,
     });
     session.settlement = settlement;
-    session.agit_session = Some(
-        crate::rc::lineage::AgitSession::new(
+    session.sqln_session = Some(
+        crate::rc::lineage::SqlnSession::new(
             "alice/photo",
             "6f35cd22-85ae-4ed5-a106-2d9069d6b346",
             "s/settlement",
@@ -576,7 +576,7 @@ fn archived_turns_end_where_the_completed_only_cut_ends() {
             .unwrap()
     };
     use super::archive_recovery::TurnEnding;
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         read(&mut session, &bookkept);
         retain(&session, TurnEnding::Completed);
         assert_eq!(queued(), finished.len() as u64);
@@ -619,21 +619,21 @@ fn archived_turns_end_where_the_completed_only_cut_ends() {
         assert_eq!(queued(), reopened.len() as u64);
         assert_eq!(cut(&reopened), stopped.len() as u64);
 
-        // Claude marks agit's interrupt the way it marks a person's; the stop that sent it says
+        // Claude marks sqln's interrupt the way it marks a person's; the stop that sent it says
         // whose it was.
-        let by_agit = reopened.clone()
+        let by_sqln = reopened.clone()
             + &tool_call("toolu_4")
             + &denial(
                 "toolu_4",
                 "interrupted",
                 "[Request interrupted by user for tool use]",
             );
-        read(&mut session, &by_agit);
-        retain(&session, TurnEnding::StoppedByAgit);
-        assert_eq!(queued(), by_agit.len() as u64);
-        assert_eq!(cut(&by_agit), by_agit.len() as u64);
+        read(&mut session, &by_sqln);
+        retain(&session, TurnEnding::StoppedBySqln);
+        assert_eq!(queued(), by_sqln.len() as u64);
+        assert_eq!(cut(&by_sqln), by_sqln.len() as u64);
 
-        let person_first = by_agit.clone()
+        let person_first = by_sqln.clone()
             + &prompt("fifth")
             + &tool_call("toolu_5")
             + &denial(
@@ -649,13 +649,13 @@ fn archived_turns_end_where_the_completed_only_cut_ends() {
                 "[Request interrupted by user for tool use]",
             );
         read(&mut session, &person_first);
-        retain(&session, TurnEnding::StoppedByAgit);
+        retain(&session, TurnEnding::StoppedBySqln);
         assert_eq!(
             queued(),
-            by_agit.len() as u64,
-            "a person's interrupt before agit's keeps the hold"
+            by_sqln.len() as u64,
+            "a person's interrupt before sqln's keeps the hold"
         );
-        assert_eq!(cut(&person_first), by_agit.len() as u64);
+        assert_eq!(cut(&person_first), by_sqln.len() as u64);
     });
 }
 
@@ -672,7 +672,7 @@ fn a_turn_in_a_conversation_its_folder_left_out_is_not_saved() {
     }
     let home = tempfile::tempdir().unwrap();
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path());
+        std::env::set_var("SQLN_HOME", home.path());
     }
     crate::rc::select_local_authority();
     let folder = home.path().join("folder");
@@ -706,8 +706,8 @@ fn a_turn_in_a_conversation_its_folder_left_out_is_not_saved() {
         session_start_idempotency_v1: false,
     });
     session.settlement = settlement;
-    session.agit_session = Some(
-        crate::rc::lineage::AgitSession::new(
+    session.sqln_session = Some(
+        crate::rc::lineage::SqlnSession::new(
             "alice/photo",
             "6f35cd22-85ae-4ed5-a106-2d9069d6b346",
             "s/settlement",
@@ -721,7 +721,7 @@ fn a_turn_in_a_conversation_its_folder_left_out_is_not_saved() {
     session.cwd = folder.clone();
     session.tailer = Some(Tailer::new(&transcript, false));
     let thread = session.driver.runtime_thread_id().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         // The RC workspace binds the folder too; the folder's own word decides.
         let mut mirror = crate::rc::mirror::Mirror::load();
         mirror.bind("workspace", "project", &folder).unwrap();
@@ -957,7 +957,7 @@ async fn identity_ack_is_a_dynamic_kill_switch_for_commit_and_push() {
     );
 }
 
-/// The settlement child can itself be `agit`, with git/remote-helper
+/// The settlement child can itself be `sqln`, with git/remote-helper
 /// descendants below it. On Windows a direct-child kill leaves those
 /// descendants running, so this recursive test process schedules a delayed
 /// write in its grandchild and proves ACK loss tears down the whole Job.
@@ -965,9 +965,9 @@ async fn identity_ack_is_a_dynamic_kill_switch_for_commit_and_push() {
 #[tokio::test]
 async fn windows_job_kills_a_settlement_grandchild_before_guard_release() {
     const TEST: &str = "rc::supervisor::settle_tests::windows_job_kills_a_settlement_grandchild_before_guard_release";
-    const MODE: &str = "AGIT_WINDOWS_JOB_TEST_MODE";
-    const READY: &str = "AGIT_WINDOWS_JOB_TEST_READY";
-    const MARKER: &str = "AGIT_WINDOWS_JOB_TEST_MARKER";
+    const MODE: &str = "SQLN_WINDOWS_JOB_TEST_MODE";
+    const READY: &str = "SQLN_WINDOWS_JOB_TEST_READY";
+    const MARKER: &str = "SQLN_WINDOWS_JOB_TEST_MARKER";
 
     match std::env::var(MODE).as_deref() {
         Ok("grandchild") => {
@@ -1065,9 +1065,9 @@ fn the_settle_window_is_several_poll_intervals_wide() {
 /// One **real** settlement: a real git repo, a real bare remote, a real subprocess, real
 /// remote-tracking refs.
 ///
-/// The subprocess is not `agit` itself — `cargo test --lib` does not build that binary at all,
+/// The subprocess is not `sqln` itself — `cargo test --lib` does not build that binary at all,
 /// so a test pointing at it must fail under the project's standard test command. It is a script
-/// that really runs `git commit` / `git push`: the half where `agit commit --from-supervisor`
+/// that really runs `git commit` / `git push`: the half where `sqln commit --from-supervisor`
 /// obeys the result-file contract is pinned separately by `tests/rc_supervised_settlement.rs`
 /// with the real binary; what is pinned here is the other half — the supervisor's own wiring
 /// (the temporary file under `.git` → `SUPERVISOR_RESULT_ENV` → read back → the predicate →
@@ -1136,7 +1136,7 @@ impl SettlementFixture {
                 branch: branch.clone(),
                 source: source.clone(),
                 published: source,
-                projected_session_id: Some(format!("agit-{}", "e".repeat(40))),
+                projected_session_id: Some(format!("sqln-{}", "e".repeat(40))),
                 destination: crate::hub::identity::RemoteIdentity::new(
                     &crate::infra::config::hub_url(),
                     "6f35cd22-85ae-4ed5-a106-2d9069d6b346",
@@ -1148,7 +1148,7 @@ impl SettlementFixture {
             });
         crate::hub::identity::pin(&domain_repo, &publication.destination).unwrap();
         publication.save(&domain_repo).unwrap();
-        let publication_path = std::fs::read_dir(repo.join(".git/agit/privacy-published"))
+        let publication_path = std::fs::read_dir(repo.join(".git/sqln/privacy-published"))
             .unwrap()
             .next()
             .unwrap()
@@ -1162,7 +1162,7 @@ impl SettlementFixture {
         snapshot.published_commit = "__PUBLISHED__".into();
         let publication_json = serde_json::to_string(&publication).unwrap();
         let push_body = format!(
-            "    test \"$AGIT_AUTO_PUSH\" = 1\n    test -z \"${{AGIT_YES+x}}\"\n    test \"$2\" = \"$AGIT_SESSION\"\n\
+            "    test \"$SQLN_AUTO_PUSH\" = 1\n    test -z \"${{SQLN_YES+x}}\"\n    test \"$2\" = \"$SQLN_SESSION\"\n\
              source=$(git {safe} -C {repo} rev-parse HEAD)\n    published=$source\n\
              if [ -f {repo}/.git/publication-tip ]; then published=$(cat {repo}/.git/publication-tip); fi\n\
              git {safe} -C {repo} push -q origin \"$published:refs/heads/{branch}\"\n\
@@ -1186,7 +1186,7 @@ impl SettlementFixture {
                 result = crate::commands::commit::SUPERVISOR_RESULT_ENV,
             )
         } else {
-            // No new transcript: the real `agit commit --from-supervisor` exits successfully
+            // No new transcript: the real `sqln commit --from-supervisor` exits successfully
             // and **does not write** the result file here, leaving the predicate only pending
             // to go on.
             "    :\n".to_string()
@@ -1253,7 +1253,7 @@ impl SettlementFixture {
     /// What the record of the settlement's upload says, kept where [`Session::upload_place`]
     /// keeps it for a settlement child a test supplied.
     fn upload_record(&self) -> Option<String> {
-        let records = self.repo.join(".git").join("agit-test-uploads");
+        let records = self.repo.join(".git").join("sqln-test-uploads");
         crate::commands::upload_outcome::Place::at(&records, &records).state()
     }
 
@@ -1297,8 +1297,8 @@ impl SettlementFixture {
         };
         let (tx, rx) = tokio::sync::watch::channel(lease);
         session.settlement = rx;
-        session.agit_session = Some(
-            crate::rc::lineage::AgitSession::new(
+        session.sqln_session = Some(
+            crate::rc::lineage::SqlnSession::new(
                 "alice/photo",
                 "6f35cd22-85ae-4ed5-a106-2d9069d6b346",
                 &self.branch,
@@ -1439,7 +1439,7 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
     }
     let home = tempfile::tempdir().unwrap();
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path());
+        std::env::set_var("SQLN_HOME", home.path());
     }
     crate::rc::select_local_authority();
     sign_in(&crate::infra::config::hub_url());
@@ -1452,7 +1452,7 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
         .replace(fixture.repo.to_str().unwrap(), selected.to_str().unwrap());
     std::fs::write(&fixture.exe, script).unwrap();
     fixture.repo = selected;
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         let local_id = "00000000-0000-0000-0000-000000000002";
         let remote_id = "6f35cd22-85ae-4ed5-a106-2d9069d6b346";
         let repo = crate::domain::repo::Repo::at(&fixture.repo);
@@ -1465,13 +1465,13 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
             .to_string(),
         )
         .unwrap();
-        repo.git(&["config", "agit.desktopIdentity", local_id])
+        repo.git(&["config", "sqln.desktopIdentity", local_id])
             .unwrap();
-        repo.git(&["config", "agit.desktopAuthority", "local:fixture"])
+        repo.git(&["config", "sqln.desktopAuthority", "local:fixture"])
             .unwrap();
         repo.git(&[
             "config",
-            "agit.desktopPublication",
+            "sqln.desktopPublication",
             &serde_json::json!({
                 "version":1, "local_agent_id":local_id, "repository":"alice/photo",
                 "identity": crate::hub::identity::read(&repo).unwrap().unwrap(),
@@ -1481,7 +1481,7 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
         .unwrap();
         repo.set_auto_push(Some(true)).unwrap();
         let script = std::fs::read_to_string(&fixture.exe).unwrap().replace("push)\n", &format!(
-            "push)\n    test \"$AGIT_EXPECTED_AGENT_ID\" = {remote_id}\n    test \"$AGIT_LOCAL_AGENT_ID\" = {local_id}\n    printf x >> {}/.git/push-calls\n",
+            "push)\n    test \"$SQLN_EXPECTED_AGENT_ID\" = {remote_id}\n    test \"$SQLN_LOCAL_AGENT_ID\" = {local_id}\n    printf x >> {}/.git/push-calls\n",
             fixture.repo.display(),
         ));
         std::fs::write(&fixture.exe, &script).unwrap();
@@ -1502,8 +1502,8 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
             .unwrap();
         runtime.block_on(async {
             let (mut session, mut out, _notes, authority, _) = fixture.session();
-            session.agit_session = Some(
-                crate::rc::lineage::AgitSession::new(
+            session.sqln_session = Some(
+                crate::rc::lineage::SqlnSession::new(
                     "desktop-fixture/project",
                     local_id,
                     &fixture.branch,
@@ -1570,7 +1570,7 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
                 );
             }
             assert_eq!(
-                crate::rc::capture::upload_target(session.agit_session.as_ref().unwrap())
+                crate::rc::capture::upload_target(session.sqln_session.as_ref().unwrap())
                     .map(|target| serde_json::to_value(target).unwrap()),
                 Some(target)
             );
@@ -1600,7 +1600,7 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
             settle_draining(&mut session, &mut out, SettlementBoundary::Turn).await;
             assert_ne!(fixture.head(), first_source);
             let read_entries = || -> Vec<crate::domain::privacy_receipt::outbox::Entry> {
-                std::fs::read_dir(repo.common_dir().unwrap().join("agit/rc-publications"))
+                std::fs::read_dir(repo.common_dir().unwrap().join("sqln/rc-publications"))
                     .unwrap()
                     .map(Result::unwrap)
                     .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
@@ -1645,8 +1645,8 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
             std::fs::write(&fixture.exe, &retry_script).unwrap();
             drop(session);
             let (mut resumed, mut out, _notes, authority, _) = fixture.session();
-            resumed.agit_session = Some(
-                crate::rc::lineage::AgitSession::new(
+            resumed.sqln_session = Some(
+                crate::rc::lineage::SqlnSession::new(
                     "desktop-fixture/project",
                     local_id,
                     &fixture.branch,
@@ -1709,12 +1709,12 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
             // Project binding can finish after native settlement; idle recovery must publish
             // the retained source without another user turn or bypassing disabled auto-push.
             let destination = repo
-                .git(&["config", "--get", "agit.desktopPublication"])
+                .git(&["config", "--get", "sqln.desktopPublication"])
                 .unwrap();
-            repo.git(&["config", "--unset", "agit.desktopPublication"])
+            repo.git(&["config", "--unset", "sqln.desktopPublication"])
                 .unwrap();
             assert_eq!(
-                crate::rc::capture::upload_target(resumed.agit_session.as_ref().unwrap()),
+                crate::rc::capture::upload_target(resumed.sqln_session.as_ref().unwrap()),
                 None,
                 "no destination, no target"
             );
@@ -1729,7 +1729,7 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
             tokio::time::sleep_until(deadline).await;
             assert!(resumed.idle_settlement_ready());
             std::fs::write(&fixture.exe, &retry_script).unwrap();
-            repo.git(&["config", "agit.desktopPublication", destination.trim()])
+            repo.git(&["config", "sqln.desktopPublication", destination.trim()])
                 .unwrap();
             // With automatic upload off, nothing about this upload reaches the Hub: no push, and
             // no word of a publication that needs setting up.
@@ -1786,7 +1786,7 @@ fn local_settlement_publishes_confirmed_target_and_retains_each_source() {
     });
 }
 
-/// Saves a sign-in for `hub` in the selected home, as `agit login` leaves one.
+/// Saves a sign-in for `hub` in the selected home, as `sqln login` leaves one.
 #[cfg(unix)]
 fn sign_in(hub: &str) {
     crate::infra::credentials::save(
@@ -1809,7 +1809,7 @@ fn sign_in(hub: &str) {
 /// to no other, whichever of the two the daemon defaults to; a destination on a Hub this computer
 /// holds no sign-in for is refused with the one line that names that Hub, and nothing is sent to
 /// either. Each fake Hub is a bare repository git reaches at that Hub's address. The child stands
-/// in for `agit __push-automatic`: it records which Hub its environment names, sends its one
+/// in for `sqln __push-automatic`: it records which Hub its environment names, sends its one
 /// request there, and its receipt names that Hub, as every Hub request of the real child follows
 /// [`crate::infra::config::HUB_URL_ENV`]. A supervisor that leaves the child on the daemon's
 /// default Hub sends the dev turn to the default Hub; one that compares the destination with the
@@ -1829,7 +1829,7 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
     let home = tempfile::tempdir().unwrap();
     // Process isolation keeps this home and default Hub away from every other test.
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path());
+        std::env::set_var("SQLN_HOME", home.path());
         std::env::set_var(crate::infra::config::HUB_URL_ENV, DEFAULT);
     }
     crate::rc::select_local_authority();
@@ -1857,14 +1857,14 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
     rewrite(
         "__push-automatic|push)\n",
         &format!(
-            "__push-automatic|push)\n    printf '%s\\n' \"$AGIT_HUB_URL\" >> '{}'\n",
+            "__push-automatic|push)\n    printf '%s\\n' \"$SQLN_HUB_URL\" >> '{}'\n",
             calls.display()
         ),
     );
     rewrite(
         " push -q origin ",
         &format!(
-            " -c url.{}.insteadOf={DEV}/alice/photo.git -c url.{}.insteadOf={DEFAULT}/alice/photo.git push -q \"$AGIT_HUB_URL/alice/photo.git\" ",
+            " -c url.{}.insteadOf={DEV}/alice/photo.git -c url.{}.insteadOf={DEFAULT}/alice/photo.git push -q \"$SQLN_HUB_URL/alice/photo.git\" ",
             dev_hub.display(),
             default_hub.display(),
         ),
@@ -1872,7 +1872,7 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
     rewrite(&format!("\"hub\":\"{DEFAULT}\""), "\"hub\":\"__HUB__\"");
     rewrite(
         "s/__PUBLISHED__/$published/g\"",
-        "s/__PUBLISHED__/$published/g; s|__HUB__|$AGIT_HUB_URL|g\"",
+        "s/__PUBLISHED__/$published/g; s|__HUB__|$SQLN_HUB_URL|g\"",
     );
     std::fs::write(&fixture.exe, script).unwrap();
     let received = |hub: &std::path::Path| {
@@ -1895,7 +1895,7 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
             .unwrap()["publication"]
             .clone()
     };
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         let local_id = "00000000-0000-0000-0000-000000000002";
         let remote_id = "6f35cd22-85ae-4ed5-a106-2d9069d6b346";
         let repo = crate::domain::repo::Repo::at(&fixture.repo);
@@ -1908,12 +1908,12 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
             .to_string(),
         )
         .unwrap();
-        repo.git(&["config", "agit.desktopIdentity", local_id])
+        repo.git(&["config", "sqln.desktopIdentity", local_id])
             .unwrap();
-        repo.git(&["config", "agit.desktopAuthority", "local:fixture"])
+        repo.git(&["config", "sqln.desktopAuthority", "local:fixture"])
             .unwrap();
         repo.set_auto_push(Some(true)).unwrap();
-        let lineage = crate::rc::lineage::AgitSession::new(
+        let lineage = crate::rc::lineage::SqlnSession::new(
             "desktop-fixture/project",
             local_id,
             &fixture.branch,
@@ -1926,7 +1926,7 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
             crate::hub::identity::rebind(&repo, &pinned, &identity).unwrap();
             repo.git(&[
                 "config",
-                "agit.desktopPublication",
+                "sqln.desktopPublication",
                 &serde_json::json!({
                     "version":1, "local_agent_id":local_id, "repository":"alice/photo",
                     "identity":identity,
@@ -1941,7 +1941,7 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
             .unwrap();
         runtime.block_on(async {
             let (mut session, mut out, _notes, authority, _) = fixture.session();
-            session.agit_session = Some(lineage.clone());
+            session.sqln_session = Some(lineage.clone());
             authority.send_modify(|state| {
                 state.local_owner = true;
                 state.agent_identity_v1 = false;
@@ -1990,7 +1990,7 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
                 session.publication_retry.next.is_some(),
                 "the turn is tried again once this computer can sign in"
             );
-            // The refusal is recorded, so the turn's end and `agit status` tell it, and the
+            // The refusal is recorded, so the turn's end and `sqln status` tell it, and the
             // earlier turn's upload record doesn't stand in for this one.
             assert_eq!(fixture.upload_record().as_deref(), Some("failed"));
             let refusal = crate::rc::capture::destination(&repo, &lineage)
@@ -2001,7 +2001,7 @@ fn a_turn_uploads_only_to_the_hub_its_destination_records() {
             assert_eq!(
                 format!("{refusal:#}"),
                 format!(
-                    "not uploaded: this computer isn't signed in to {UNSIGNED}; `AGIT_HUB_URL={UNSIGNED} agit login` signs in without changing the default Hub"
+                    "not uploaded: this computer isn't signed in to {UNSIGNED}; `SQLN_HUB_URL={UNSIGNED} sqln login` signs in without changing the default Hub"
                 )
             );
         });
@@ -2107,7 +2107,7 @@ async fn projected_publication_reports_the_remote_commit_across_restarts() {
 
 /// Success exit status and even a well-formed receipt cannot acknowledge a different request, and
 /// the upload's record says it failed: a record judged by the exit status alone would call an
-/// unconfirmed publication uploaded, and `agit status` would never list it.
+/// unconfirmed publication uploaded, and `sqln status` would never list it.
 #[cfg(unix)]
 #[tokio::test]
 async fn unconfirmed_publication_keeps_the_source_pending_without_notification() {
@@ -2316,7 +2316,7 @@ async fn repeated_archive_landing_retains_expectations_before_any_strict_child()
                 slug: "alice/photo".into(),
                 branch: fixture.branch.clone(),
                 origin_head: fixture.head(),
-                logical_session: "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+                logical_session: "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
             },
         };
         handoff.role.validate(40).unwrap();
@@ -2835,7 +2835,7 @@ async fn incoming_control_preserves_an_owned_git_reference_transaction() {
         &fixture.exe,
         script.replace(
             "commit)\n",
-            "commit)\nprintf 'prepared\\n' > \"$AGIT_RC_SUPERVISOR_PREPARED\"\n",
+            "commit)\nprintf 'prepared\\n' > \"$SQLN_RC_SUPERVISOR_PREPARED\"\n",
         ),
     )
     .unwrap();
@@ -3068,7 +3068,7 @@ async fn idle_publication_retry_pushes_the_pending_source_and_respects_live_auth
         &fixture.exe,
         script.replace(
             "commit)\n",
-            "commit)\nprintf 'prepared\\n' > \"$AGIT_RC_SUPERVISOR_PREPARED\"\nsleep 30\n",
+            "commit)\nprintf 'prepared\\n' > \"$SQLN_RC_SUPERVISOR_PREPARED\"\nsleep 30\n",
         ),
     )
     .unwrap();
@@ -3165,7 +3165,7 @@ async fn idle_settlement_retries_a_failed_archive_before_publishing() {
 #[cfg(unix)]
 #[test]
 fn a_turn_whose_settlement_waited_for_the_privacy_check_lands_while_idle() {
-    const CHILD: &str = "AGIT_RC_PRIVACY_WAIT_SETTLE_TEST_CHILD";
+    const CHILD: &str = "SQLN_RC_PRIVACY_WAIT_SETTLE_TEST_CHILD";
     if std::env::var_os(CHILD).is_none() {
         let home = tempfile::tempdir().unwrap();
         let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -3175,7 +3175,7 @@ fn a_turn_whose_settlement_waited_for_the_privacy_check_lands_while_idle() {
                 "--nocapture",
             ])
             .env(CHILD, "1")
-            .env("AGIT_HOME", home.path())
+            .env("SQLN_HOME", home.path())
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");
@@ -3190,13 +3190,13 @@ fn a_turn_whose_settlement_waited_for_the_privacy_check_lands_while_idle() {
             use crate::domain::privacy::pending;
             let fixture = SettlementFixture::new(true);
             let script = std::fs::read_to_string(&fixture.exe).unwrap();
-            let home = crate::infra::config::agit_home().unwrap();
+            let home = crate::infra::config::sqln_home().unwrap();
             let waits = home.join("privacy-pending.json");
             let commits = fixture.repo.join(".git/commit-count");
             let pushes = fixture.repo.join(".git/push-count");
             // The second and fourth commits are the ones whose privacy check missed its deadline:
             // each records the wait under the conversation's claim and settles nothing, as the
-            // real `agit commit --from-supervisor` does. The first push fails, so the first turn
+            // real `sqln commit --from-supervisor` does. The first push fails, so the first turn
             // still waits for its upload when the second settlement runs.
             let commit_step = format!(
                 "commit)\n    n=$(cat '{commits}' 2>/dev/null || echo 0); n=$((n + 1)); echo $n > '{commits}'\n    \
@@ -3279,7 +3279,7 @@ async fn idle_retry_comes_due(session: &mut Session) {
 }
 
 /// A stop nobody chose (a service manager's SIGTERM, an upgrade restart) archives the turn it
-/// interrupts, through the interrupt Claude writes for it, while a person's stop (`agit rc stop`)
+/// interrupts, through the interrupt Claude writes for it, while a person's stop (`sqln rc stop`)
 /// holds the same turn like their own interrupt and queues nothing. A stop that holds both keeps
 /// back turns nobody stopped; one that archives both publishes what a person may have stopped to
 /// withhold.
@@ -3311,7 +3311,7 @@ fn an_unattended_stop_archives_the_turn_it_interrupts_and_a_persons_stop_holds_i
     ] {
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         crate::rc::select_local_authority();
         let transcript = home.path().join("native.jsonl");
@@ -3345,8 +3345,8 @@ fn an_unattended_stop_archives_the_turn_it_interrupts_and_a_persons_stop_holds_i
             session_start_idempotency_v1: false,
         });
         session.settlement = settlement;
-        session.agit_session = Some(
-            crate::rc::lineage::AgitSession::new(
+        session.sqln_session = Some(
+            crate::rc::lineage::SqlnSession::new(
                 "alice/photo",
                 "6f35cd22-85ae-4ed5-a106-2d9069d6b346",
                 "s/settlement",
@@ -3359,7 +3359,7 @@ fn an_unattended_stop_archives_the_turn_it_interrupts_and_a_persons_stop_holds_i
         });
         session.tailer = Some(Tailer::new(&transcript, false));
         session.stop_turn_grace = std::time::Duration::from_secs(60);
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             runtime.block_on(async {
                 let (commands, mut command_rx) = mpsc::channel(4);
                 commands.send(stop).await.unwrap();
@@ -3404,7 +3404,7 @@ async fn a_saving_step_that_cannot_start_is_reported_as_such() {
     let (state_tx, mut state) = tokio::sync::watch::channel(lease);
     let missing = tempfile::tempdir().unwrap();
     let mut unstartable = false;
-    let command = tokio::process::Command::new(missing.path().join("agit"));
+    let command = tokio::process::Command::new(missing.path().join("sqln"));
     assert!(
         guarded_output_noting(&mut state, lease, command, &mut unstartable)
             .await
@@ -3438,7 +3438,7 @@ async fn a_saving_step_that_cannot_start_is_reported_as_such() {
     );
 
     state_tx.send_modify(|state| state.epoch += 1);
-    let command = tokio::process::Command::new(missing.path().join("agit"));
+    let command = tokio::process::Command::new(missing.path().join("sqln"));
     assert!(
         guarded_output_noting(&mut state, lease, command, &mut unstartable)
             .await
@@ -3448,7 +3448,7 @@ async fn a_saving_step_that_cannot_start_is_reported_as_such() {
 }
 
 /// A session whose saving step couldn't start says so where the person and the daemon read it:
-/// `agit status` lists the conversation as waiting to be saved, with when it began, and the
+/// `sqln status` lists the conversation as waiting to be saved, with when it began, and the
 /// daemon hears that this session's turns wait. Once a save runs, the wait is gone.
 #[tokio::test]
 async fn a_session_that_cannot_save_says_so_until_a_save_runs() {
@@ -3460,7 +3460,7 @@ async fn a_session_that_cannot_save_says_so_until_a_save_runs() {
         SessionStatus::Idle,
     )
     .0;
-    let (note, recorded) = crate::rc::with_agit_home(home.path(), || {
+    let (note, recorded) = crate::rc::with_sqln_home(home.path(), || {
         assert!(crate::rc::settle_blocked::load().is_empty());
         let note = session.note_settlement_unstartable("alice/notes", "talk");
         (note, crate::rc::settle_blocked::load())
@@ -3472,7 +3472,7 @@ async fn a_session_that_cannot_save_says_so_until_a_save_runs() {
         }
         _ => panic!("the daemon is told this session's turns wait"),
     }
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         crate::rc::settle_blocked::clear(&settlement_io::settle_target("alice/notes", "talk"));
         assert!(crate::rc::settle_blocked::load().is_empty());
     });
@@ -3485,7 +3485,7 @@ async fn a_session_that_cannot_save_says_so_until_a_save_runs() {
 #[test]
 fn a_turns_own_landing_that_cannot_start_says_the_turns_wait() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         let fixture = SettlementFixture::new(false);
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()

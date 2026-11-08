@@ -76,7 +76,7 @@ pub fn pick(cwd: &std::path::Path) -> crate::Result<Option<crate::commands::shar
 fn pick_telemetry_inner(
     cwd: &std::path::Path,
 ) -> crate::Result<Option<crate::commands::share::Args>> {
-    let Some(session) = super::history::pick(cwd, "agit share")? else {
+    let Some(session) = super::history::pick(cwd, "sqln share")? else {
         return Ok(None);
     };
     let target = session.target();
@@ -119,7 +119,7 @@ fn draw(frame: &mut Frame, target: &str, draft: &Draft, state: &mut ListState) {
         frame,
         panes.status,
         &widgets::Status {
-            title: "agit share".into(),
+            title: "sqln share".into(),
             identity: crate::infra::credentials::current_user(),
             ..Default::default()
         },

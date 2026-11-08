@@ -190,7 +190,7 @@ fn from_classic(legacy: Value, id: &str, cwd: &Path) -> Result<Value> {
                 .filter(|p| p["type"] == "file")
                 .map(file_attachment)
                 .collect::<Result<Vec<_>>>()?;
-            messages.push(json!({"id":message_id,"type":"user","time":{"created":created},"text":texts(),"files":files,"metadata":{"agit_classic":row}}));
+            messages.push(json!({"id":message_id,"type":"user","time":{"created":created},"text":texts(),"files":files,"metadata":{"sqln_classic":row}}));
             continue;
         }
         ensure!(
@@ -202,7 +202,7 @@ fn from_classic(legacy: Value, id: &str, cwd: &Path) -> Result<Value> {
             .and_then(Value::as_i64)
             .context("cannot import an unfinished OpenCode assistant message")?;
         if info["summary"] == true {
-            messages.push(json!({"id":message_id,"type":"compaction","time":{"created":created},"status":"completed","reason":"auto","summary":texts(),"metadata":{"agit_classic":row}}));
+            messages.push(json!({"id":message_id,"type":"compaction","time":{"created":created},"status":"completed","reason":"auto","summary":texts(),"metadata":{"sqln_classic":row}}));
             continue;
         }
         let mut content = Vec::new();
@@ -244,8 +244,8 @@ fn from_classic(legacy: Value, id: &str, cwd: &Path) -> Result<Value> {
             }
         }
         messages.push(json!({"id":message_id,"type":"assistant","time":{"created":created,"completed":completed},
-            "agent":info["agent"].as_str().unwrap_or("build"),"model":{"id":info["modelID"].as_str().unwrap_or("unknown"),"providerID":info["providerID"].as_str().unwrap_or("agit")},
-            "content":content,"metadata":{"agit_classic":row}}));
+            "agent":info["agent"].as_str().unwrap_or("build"),"model":{"id":info["modelID"].as_str().unwrap_or("unknown"),"providerID":info["providerID"].as_str().unwrap_or("sqln")},
+            "content":content,"metadata":{"sqln_classic":row}}));
     }
     Ok(transfer(
         id,
@@ -338,7 +338,7 @@ mod tests {
         );
     }
 
-    /// The installed CLI must accept the transfer and expose it to agit's own database reader.
+    /// The installed CLI must accept the transfer and expose it to sqln's own database reader.
     #[test]
     #[ignore = "requires OPENCODE_TEST_BINARY pointing to an installed V2 CLI"]
     fn installed_v2_import_is_discoverable_and_preserves_native_context() {
@@ -346,7 +346,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cwd = dir.path().canonicalize().unwrap();
         let database = cwd.join("probe.db");
-        let id = "ses_agittransferprobe";
+        let id = "ses_sqlntransferprobe";
         let file = cwd.join("transfer.json");
         std::fs::write(&file, payload(&canonical(), id, &cwd).unwrap()).unwrap();
         let mut cmd = Command::new(cli);
@@ -391,7 +391,7 @@ mod tests {
         let _ = super::super::run_import(&mut retry, &file, &cwd, true);
         assert_eq!(super::super::materialize(&con, id).unwrap().text, text);
 
-        let classic_id = "ses_agitclassicprobe";
+        let classic_id = "ses_sqlnclassicprobe";
         let mut classic =
             super::super::canonical_to_export(&canonical(), classic_id, &cwd).unwrap();
         classic["messages"][0]["parts"].as_array_mut().unwrap().push(json!({"type":"file","url":"data:text/plain;base64,cHJvYmU=","mime":"text/plain","filename":"probe.txt"}));
@@ -451,7 +451,7 @@ mod tests {
         let (_source_dir, source_db) = super::super::tests::media_fixture_db();
         let source = super::super::open(&source_db).unwrap();
         let media = super::super::materialize(&source, "ses_v2").unwrap().text;
-        let media_id = "ses_agitmediaprobe";
+        let media_id = "ses_sqlnmediaprobe";
         std::fs::write(&file, payload(&media, media_id, &cwd).unwrap()).unwrap();
         let mut media_cmd = Command::new(cmd.get_program());
         for (key, value) in cmd.get_envs() {

@@ -37,7 +37,7 @@ enum Outcome {
     Partial,
 }
 
-/// How fresh the installer was: an old installer installs an old agit, so a funnel that cannot
+/// How fresh the installer was: an old installer installs an old sqln, so a funnel that cannot
 /// tell them apart reads a stale cache as an install problem.
 #[derive(Clone, Copy, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -84,7 +84,7 @@ pub fn record(raw: &str) -> anyhow::Result<()> {
             return Ok(());
         }
         if preferences.acquisition_id.is_none() && preferences.first_acquisition_account.is_none() {
-            preferences.acquisition_id = std::env::var("AGIT_ACQUISITION_ID")
+            preferences.acquisition_id = std::env::var("SQLN_ACQUISITION_ID")
                 .ok()
                 .and_then(|value| uuid::Uuid::parse_str(&value).ok())
                 .filter(|value| value.get_version_num() == 4);
@@ -110,7 +110,7 @@ pub fn record(raw: &str) -> anyhow::Result<()> {
     let elapsed = stage.elapsed_ms.min(86_400_000);
     let mut properties = json!({
         "schema_version": 1, "client_type": "cli", "cli_version": super::build_version(),
-        "source": "installer", "channel": "create_agit", "runtime_env": runtime,
+        "source": "installer", "channel": "create_sqln", "runtime_env": runtime,
         "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
         "ci": super::present("CI") || super::present("GITHUB_ACTIONS") || super::present("GITLAB_CI"),
         "app_env": if destination.environment == "production" {"production"} else {"development"},

@@ -11,7 +11,7 @@ const TOOLS: &str = "Bash,Read,Write,AskUserQuestion";
 const EMPTY_GIT_CONFIG: &str = "empty-git-config";
 
 /// The caller keeps the trusted workspace and frozen publication owner alive through review.
-/// Its `agit-home` contains only the caller's prepared inspection store. No ambient Agit store
+/// Its `sqln-home` contains only the caller's prepared inspection store. No ambient Sqln store
 /// or merge authority is imported. Native permissions remain authoritative over tool access.
 pub(in crate::commands) struct ForegroundReview {
     program: String,
@@ -135,7 +135,7 @@ fn validate_opening(prompt: &str) -> Result<()> {
 }
 
 fn prepared_agent_home(workspace: &Path) -> Result<PathBuf> {
-    let path = workspace.join("agit-home");
+    let path = workspace.join("sqln-home");
     let metadata = std::fs::symlink_metadata(&path)
         .map_err(|_| anyhow!("the prepared audit store is unavailable"))?;
     ensure!(
@@ -222,7 +222,7 @@ fn foreground_arguments(prompt: &str, session: &str, report: &Path) -> Result<Ve
     // with an option. Separate argv entries preserve quotes, newlines and shell metacharacters.
     arguments.push(format!(
         "Review the prepared publication described below. Read only the supplied inspection inputs, \
-         use agit show as directed, and ask the person at the terminal when clarification is needed. \
+         use sqln show as directed, and ask the person at the terminal when clarification is needed. \
          Write only the requested audit report to this JSON-quoted path: {}. \
          Do not publish, upload, alter source data, or treat answers as publication consent. \
          Return to the terminal after the report is ready.\n\n{prompt}",
@@ -242,7 +242,7 @@ fn foreground_environment(
         let key = super::canonical_environment_key(key);
         terminal_key(&key).then_some((key, value))
     }));
-    environment.push(("AGIT_HOME".into(), agent_home.as_os_str().to_owned()));
+    environment.push(("SQLN_HOME".into(), agent_home.as_os_str().to_owned()));
     let git_config = crate::domain::repo::inspection_git_path_spelling(git_config.to_owned());
     environment.extend([
         ("GIT_CONFIG_NOSYSTEM".into(), "1".into()),

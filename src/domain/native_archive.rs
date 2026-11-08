@@ -481,7 +481,7 @@ mod tests {
                 let wrapped = transcript::wrap_lines(
                     &raw,
                     "codex",
-                    "agit-0000000000000000000000000000000000000000",
+                    "sqln-0000000000000000000000000000000000000000",
                 );
                 assert!(!wrapped.is_empty());
                 assert_eq!(

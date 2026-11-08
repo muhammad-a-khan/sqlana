@@ -7,7 +7,7 @@
 //! stable, greppable plain text. Every rendering function splits on `is_tty()`, so callers do
 //! not have to care.
 //!
-//! This degradation is not polish — it decides whether agit can be consumed by a script.
+//! This degradation is not polish — it decides whether sqln can be consumed by a script.
 
 pub(crate) mod privacy_preview;
 pub mod prompt;
@@ -69,7 +69,7 @@ colorize!(err_text, red);
 
 colorize!(transient, bright_magenta);
 
-/// Errors go to stderr — there they stay visible while `agit log > out.txt` redirects stdout.
+/// Errors go to stderr — there they stay visible while `sqln log > out.txt` redirects stdout.
 pub fn error(msg: &str) {
     ERRORS.with(|errors| {
         if let Some(errors) = errors.borrow_mut().as_mut() {
@@ -143,14 +143,14 @@ pub(crate) fn login_hint(hub: &str) -> String {
     #[cfg(windows)]
     {
         format!(
-            "log in from PowerShell with `& {{ $agitLoginHubBefore = $env:AGIT_HUB_URL; try {{ $env:AGIT_HUB_URL = {}; agit login }} finally {{ $env:AGIT_HUB_URL = $agitLoginHubBefore }} }}`",
+            "log in from PowerShell with `& {{ $sqlnLoginHubBefore = $env:SQLN_HUB_URL; try {{ $env:SQLN_HUB_URL = {}; sqln login }} finally {{ $env:SQLN_HUB_URL = $sqlnLoginHubBefore }} }}`",
             quote_powershell_argument(hub)
         )
     }
     #[cfg(not(windows))]
     {
         format!(
-            "log in with `agit login --hub {}`",
+            "log in with `sqln login --hub {}`",
             quote_posix_argument(hub)
         )
     }
@@ -158,7 +158,7 @@ pub(crate) fn login_hint(hub: &str) -> String {
 
 /// Quiet changes routine presentation, never command authorization or exit status.
 pub(crate) fn quiet() -> bool {
-    std::env::var_os("AGIT_QUIET").is_some() && !crate::commands::json::is_capturing()
+    std::env::var_os("SQLN_QUIET").is_some() && !crate::commands::json::is_capturing()
 }
 
 thread_local! {

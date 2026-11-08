@@ -1,18 +1,18 @@
 ---
-name: agit-push
+name: sqln-push
 description: Publish saved history using registered session privacy settings and immutable destination authority.
 ---
 
-# agit push
+# sqln push
 
 Session pushes may include local `main` when the Hub has no `main` or its current tip is an
 ancestor of local `main`. If implicit `main` cannot fast-forward the Hub, push leaves it as on
-the Hub, prints `agit pull <owner/repo>@main`, and publishes the selected session branches.
+the Hub, prints `sqln pull <owner/repo>@main`, and publishes the selected session branches.
 Explicit `@main`, `--branch main` and `--all` keep `main` selected and require synchronization
 when it is behind or divergent.
 
 If the destination branch has advanced beyond the local accepted history, push keeps local
-unpublished commits and prints `agit pull <owner/repo>@<branch>` to synchronize first. A remote
+unpublished commits and prints `sqln pull <owner/repo>@<branch>` to synchronize first. A remote
 advance is different from a missing or inconsistent local privacy mapping. Preserve the checkout
 containing unpublished work when recovering a genuinely damaged mapping.
 
@@ -35,7 +35,7 @@ to be normalized. Encrypted sessions publish a sanitized projection and
 originals encrypted to the session owner's account key. Accepted ancestry remains unchanged, so
 a repository can contain both modes. Use `new`, `fork` or `import` to create a session.
 
-New sessions publish plain by default. To enable encryption, run `agit privacy mode owner/repo@branch encrypted`
+New sessions publish plain by default. To enable encryption, run `sqln privacy mode owner/repo@branch encrypted`
 before its first registration. This selects the logical session's mode across its branches;
 `--public` and `--private` only select repository visibility. Registered modes cannot change.
 
@@ -46,12 +46,12 @@ unless the person confirmed publishing it publicly in this conversation.
 ## Synopsis
 
 ```bash
-agit push [owner/repo@branch] [options]
+sqln push [owner/repo@branch] [options]
 ```
 
 | Option | Meaning |
 |---|---|
-| `[owner/repo@branch]` | Explicit saved branch; a bare repo with `-b` is also accepted. An omitted target requires `AGIT_SESSION` outside the terminal picker |
+| `[owner/repo@branch]` | Explicit saved branch; a bare repo with `-b` is also accepted. An omitted target requires `SQLN_SESSION` outside the terminal picker |
 | `-b, --branch <branch>` | Branches to publish; repeatable. Name every branch of one repository in one push rather than pushing them one at a time |
 | `--all` | Publish all settled local branches |
 | `--keep-going` | With several branches, publish each on its own when publishing them together fails |
@@ -64,8 +64,8 @@ agit push [owner/repo@branch] [options]
 | `--show-preview` | Expand readable snapshots and captured plain file/LFS text; summarize binary bytes |
 | `-y/--yes`, `-q/--quiet`, `-C/--directory`, `--no-color` | Common options; global `--json` emits the unified CLI JSON envelope |
 
-A bare `agit push` in a human terminal selects a saved session in the TUI. The choice applies only
-to this invocation. Agents and scripts use an explicit target or `AGIT_SESSION`. `--yes` confirms
+A bare `sqln push` in a human terminal selects a saved session in the TUI. The choice applies only
+to this invocation. Agents and scripts use an explicit target or `SQLN_SESSION`. `--yes` confirms
 publication but does not select a missing target or complete an audit review.
 
 ## Agent publication workflow
@@ -76,7 +76,7 @@ the user's visibility instruction; if none is given, use `--private`.
 For an authorized ordinary publication, push with confirmation supplied by `--yes`:
 
 ```bash
-agit push <owner/repo>@<branch> --private --yes
+sqln push <owner/repo>@<branch> --private --yes
 ```
 
 Push prints the destination, visibility and snapshot summary as it uploads (the complete
@@ -105,7 +105,7 @@ stops with:
 session SESSION must be registered before a dry-run publication
 ```
 
-`SESSION` is the saved session's AgentGit ID. This diagnostic is emitted only after the
+`SESSION` is the saved session's Sqlana ID. This diagnostic is emitted only after the
 Hub explicitly identifies that session as unregistered; a failed lookup is not equivalent.
 
 Either diagnostic permits continuing the authorized publication with `push --yes` without
@@ -120,16 +120,16 @@ at the terminal, and `--yes` cannot replace its review or final confirmation.
 
 ## Session authority and first publication
 
-For a local Codex branch, `agit project diagnose-source owner/repo@branch` reports only a source verdict and reason. `parent_policy_denied` identifies a confirmed parent restriction; `unverified` means local evidence could not establish the source. A finding of no parent block is not permission to publish. The diagnostic does not prepare a push or change policy.
+For a local Codex branch, `sqln project diagnose-source owner/repo@branch` reports only a source verdict and reason. `parent_policy_denied` identifies a confirmed parent restriction; `unverified` means local evidence could not establish the source. A finding of no parent block is not permission to publish. The diagnostic does not prepare a push or change policy.
 
 If push cannot verify a Codex conversation's upload permissions, restore readable original
 conversation records, any required parent conversations, and local project settings on the
-computer that holds them, then retry the same explicit `agit push owner/repo@branch`.
+computer that holds them, then retry the same explicit `sqln push owner/repo@branch`.
 An incomplete export cannot supply missing source facts, and there is no command to override
 this refusal. Do not invent origin markers or delete claims to get past it.
 
 When the original native conversation is available but needs a new import, inspect its choices
-with `agit import <native-id> --from codex --into owner/repo@<new-branch> --propose-lineage --json`.
+with `sqln import <native-id> --from codex --into owner/repo@<new-branch> --propose-lineage --json`.
 Run this on the computer holding verifiable original records, with an explicit destination branch.
 Follow the actual returned lineage choice; use `--independent` only for an independent history.
 Then push the imported branch. Import still preserves source ownership, and publication rechecks
@@ -138,18 +138,18 @@ parent permissions. A new branch or independent import is not an override for a 
 For a confirmed delegated conversation, the refusal names the parent's restriction and the
 applicable next step:
 
-- A dropped parent branch can be restored with `agit project undrop owner/repo@parent-branch`
+- A dropped parent branch can be restored with `sqln project undrop owner/repo@parent-branch`
   when the user wants its recording and uploads restored. Undo refuses if the original claim or
   branch can no longer be restored safely; it does not manufacture a replacement parent.
-- An off parent folder can be enabled with `agit on <parent-folder>` only when the user wants
+- An off parent folder can be enabled with `sqln on <parent-folder>` only when the user wants
   automatic saving and uploading for that folder. Earlier parent history can remain excluded.
-- To include excluded parent history, run `agit save <parent-native-id>` in its folder only if
+- To include excluded parent history, run `sqln save <parent-native-id>` in its folder only if
   the user also wants that parent's conversation uploaded. This can save it into a new branch.
 - A parent belonging to another repository or outside the allowed folder scope cannot authorize
   this branch's current destination. Use the parent's permitted repository and explicitly chosen
   folder scope. The refusal provides a status or import-inspection entry; neither changes policy.
 - A different recorded parent hold must be resolved according to the parent's own refusal,
-  visible through `agit push owner/repo@parent-branch --dry-run`.
+  visible through `sqln push owner/repo@parent-branch --dry-run`.
 
 After resolving the parent's restriction, retry the child's explicit push. Other source, privacy
 and destination checks still apply. There is no child-only override of a parent's restriction.
@@ -167,7 +167,7 @@ The snapshot's owner and mapped committer receive default original access subjec
 Use `privacy access` to manage additional readers of each exact snapshot.
 
 Visibility is chosen at creation. Push uses an explicit flag, the preference recorded by
-`agit init --private`, then `push.visibility`; an interactive caller can choose when configured to
+`sqln init --private`, then `push.visibility`; an interactive caller can choose when configured to
 ask. Noninteractive creation defaults to private. Existing repository visibility is preserved.
 
 ## Review and publication
@@ -204,7 +204,7 @@ Local privacy processing applies path aliases, omissions, replacements and secre
 encrypted public bytes are prepared. Optional display processing can return partial results or skip
 unavailable work. Session authority, source identity, ciphertext integrity and publication receipts
 remain required independently of privacy findings. Dictionary synchronization runs independently.
-Use `agit secrets review` or `agit scan` for explicit diagnostics.
+Use `sqln secrets review` or `sqln scan` for explicit diagnostics.
 
 Original recovery during encrypted publication must complete against a frozen local dictionary.
 Missing mappings, hydration timeouts or worker failure stop preparation before upload; do not
@@ -239,7 +239,7 @@ an existing registered destination and sessions. Audited push cannot run with `-
 ## Publish one saved conversation to another repository
 
 ```bash
-agit push alice/payments@ratelimit --to team/research
+sqln push alice/payments@ratelimit --to team/research
 ```
 
 `alice/payments@ratelimit` selects the actual saved source session. `team/research` is this
@@ -248,7 +248,7 @@ guessed from the current folder. This publishes saved history; settle any pendin
 the explicit source first when needed. The same branch name is published at the destination.
 
 For an ordinary checkout, this command keeps the source claim, checkout origin, folder binding
-and future default/automatic destination. You do not need `agit on --repo`, `save --repo`,
+and future default/automatic destination. You do not need `sqln on --repo`, `save --repo`,
 `--rebind` or another import to choose this publication's destination. `import --independent`
 chooses session lineage and can move a native claim; it is not a one-time address change.
 There is no persistent per-session `-u` or `--set-upstream` setting. A Git remote named
@@ -288,16 +288,16 @@ holding back the rest; the exit code is that of the first failure.
 
 After a push the user asked for, in a folder that has never uploaded by itself, the output can end
 with a line that starts "For the agent:". It names what would upload, where, who can read it there,
-and the `agit on` command that would turn this on. Ask the user once, in your own words, and then
-wait for their next message; don't run anything in the turn you ask. Run that `agit on` command only
-if they say yes. Any other reply, or none because they moved on, is no: run `agit off` in that
-folder, which records it, and don't ask again. agit shows that line at most once per folder.
+and the `sqln on` command that would turn this on. Ask the user once, in your own words, and then
+wait for their next message; don't run anything in the turn you ask. Run that `sqln on` command only
+if they say yes. Any other reply, or none because they moved on, is no: run `sqln off` in that
+folder, which records it, and don't ask again. sqln shows that line at most once per folder.
 
 ## From an agent
 
 - For a new repository's first push, explicitly pass `--public` or `--private`
   according to the user's visibility instruction; if none is given, use `--private`.
-- For an authorized explicit push, run `agit push <owner/repo>@<branch> --yes`
+- For an authorized explicit push, run `sqln push <owner/repo>@<branch> --yes`
   directly. Push prints the destination, visibility and snapshot summary as it
   uploads; that is a record, not a preview. In an agent a plain session can
   publish to a private repository even without `--yes`, so leaving it out is no
@@ -309,7 +309,7 @@ folder, which records it, and don't ask again. agit shows that line at most once
   the same push. Read
   [push](push.md) for the dry-run diagnostics and audit mode.
 - To publish several branches of one repository, name them all in one command:
-  `agit push <owner/repo> -b <branch> -b <branch> … --keep-going --yes`, or `--all`
+  `sqln push <owner/repo> -b <branch> -b <branch> … --keep-going --yes`, or `--all`
   for every settled branch. Each push pays the destination checks and ref listing
   once, so a loop of single-branch pushes repeats that cost for every branch. With
   `--keep-going` a branch that cannot be published is reported at the end and does
@@ -317,7 +317,7 @@ folder, which records it, and don't ask again. agit shows that line at most once
 - To take an upload down: when it exposed a secret, tell the person to rotate that
   secret first, since a withdrawal doesn't undo a copy someone already made. Then have
   them withdraw the session on its Hub page (the link push printed; owners can also
-  erase it there). Revoke a share link with `agit share rm <slug>`. agit has no
+  erase it there). Revoke a share link with `sqln share rm <slug>`. sqln has no
   command that withdraws a session yet.
 
 ## Automatic local privacy
@@ -329,8 +329,8 @@ recovery from a frozen dictionary and stops if that recovery is unavailable. The
 Every push independently schedules encrypted dictionary synchronization; pending records and
 unavailable cloud keys do not gate uploads. LFS payloads are excluded.
 
-For an explicitly requested diagnostic review, use `agit secrets review --repo
-<agent-repo-path> --json` and `agit scan <owner/repo>@<branch> --secrets --json`. Correct
+For an explicitly requested diagnostic review, use `sqln secrets review --repo
+<agent-repo-path> --json` and `sqln scan <owner/repo>@<branch> --secrets --json`. Correct
 confirmed false positives using local `allow` decisions. Removing context from VIEW preserves
 LOG and Git history. Read [secrets](secrets.md) for policy and recovery.
 
@@ -339,8 +339,8 @@ LOG and Git history. Read [secrets](secrets.md) for policy and recovery.
 In ordinary CLI mode:
 
 ```text
-agit commit = write to the local Agent repo
-agit push   = separately publish existing local refs
+sqln commit = write to the local Agent repo
+sqln push   = separately publish existing local refs
 ```
 
-Claude hooks may run `agit hooks settle` at Stop (older installs wrote `agit commit --from-hook`; `agit setup` retires it). In `AGIT_RC=1` supervisor mode, `agitd` may settle and push at turn boundaries; that is integration behavior, not a general CLI guarantee. When offline, the local Agent repo remains authoritative. Automatic publication is opt-in: `agit config --global push.auto true` enables it for repositories without overrides, while `agit config --repo <owner/repo> push.auto false` keeps one repository local. `init`, `clone`, and full `setup` offer this choice. Successful session settlement then pushes only that branch through ordinary access and integrity checks; upload failure never discards the local commit.
+Claude hooks may run `sqln hooks settle` at Stop (older installs wrote `sqln commit --from-hook`; `sqln setup` retires it). In `SQLN_RC=1` supervisor mode, `sqlnd` may settle and push at turn boundaries; that is integration behavior, not a general CLI guarantee. When offline, the local Agent repo remains authoritative. Automatic publication is opt-in: `sqln config --global push.auto true` enables it for repositories without overrides, while `sqln config --repo <owner/repo> push.auto false` keeps one repository local. `init`, `clone`, and full `setup` offer this choice. Successful session settlement then pushes only that branch through ordinary access and integrity checks; upload failure never discards the local commit.

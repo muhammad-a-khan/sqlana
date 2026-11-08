@@ -1,4 +1,4 @@
-//! AgentGit Skill resources bundled at compile time.
+//! Sqlana Skill resources bundled at compile time.
 //!
 //! `setup_skill.md` is the single entry-point source. The per-command documents are the
 //! `references/commands/` resources of every runtime, and the input to doctor's completeness
@@ -14,15 +14,15 @@ pub const REFERENCES_DIR: &str = "references/commands";
 /// Markers delimiting an inline Skill section already present in a file; `--skill` writes a
 /// native Skill directory, and `--agents-md` reuses this same pair for its short integration
 /// section.
-pub const BEGIN_MARKER: &str = "<!-- agit:begin -->";
-pub const END_MARKER: &str = "<!-- agit:end -->";
+pub const BEGIN_MARKER: &str = "<!-- sqln:begin -->";
+pub const END_MARKER: &str = "<!-- sqln:end -->";
 
 /// The standalone skill section in a Cursor project's AGENTS.md.
 ///
 /// A Cursor project can also carry the short integration section `--agents-md` writes, so the
 /// two cannot share one marker pair — one update would replace the other section.
-pub const CURSOR_BEGIN_MARKER: &str = "<!-- agit:skill-begin -->";
-pub const CURSOR_END_MARKER: &str = "<!-- agit:skill-end -->";
+pub const CURSOR_BEGIN_MARKER: &str = "<!-- sqln:skill-begin -->";
+pub const CURSOR_END_MARKER: &str = "<!-- sqln:skill-end -->";
 
 macro_rules! subskills {
     ($($name:literal),+ $(,)?) => {
@@ -117,7 +117,7 @@ mod tests {
                 bash = line == "```bash";
                 continue;
             }
-            if !bash || synopsis || (pending.is_empty() && !line.starts_with("agit ")) {
+            if !bash || synopsis || (pending.is_empty() && !line.starts_with("sqln ")) {
                 continue;
             }
             if pending.is_empty() {
@@ -171,7 +171,7 @@ mod tests {
     fn project_injection_examples_parse_without_running_commands() {
         let section = include_str!("setup_agents_section.md");
         for example in section.split('`').skip(1).step_by(2) {
-            if example.starts_with("agit ") {
+            if example.starts_with("sqln ") {
                 let words = shlex::split(example).unwrap();
                 crate::commands::Cli::try_parse_from(&words)
                     .unwrap_or_else(|error| panic!("{example}: {error}"));
@@ -209,15 +209,15 @@ mod tests {
 
     #[test]
     fn example_reader_preserves_ref_selectors_and_quoted_values() {
-        let body = "## Synopsis\n```bash\nagit commit [options]\n```\n\
-                    ## Examples\n```bash\n  agit merge --into me/repo@review \\\n                    summary -m \"Keep #3 and its evidence\" # explanation\n\
-                    agit view me/repo@topic#3 --json > /tmp/view.json\n```";
+        let body = "## Synopsis\n```bash\nsqln commit [options]\n```\n\
+                    ## Examples\n```bash\n  sqln merge --into me/repo@review \\\n                    summary -m \"Keep #3 and its evidence\" # explanation\n\
+                    sqln view me/repo@topic#3 --json > /tmp/view.json\n```";
         let examples = command_examples(body);
         assert_eq!(
             examples.iter().map(|(_, words)| words).collect::<Vec<_>>(),
             [
                 &[
-                    "agit",
+                    "sqln",
                     "merge",
                     "--into",
                     "me/repo@review",
@@ -225,7 +225,7 @@ mod tests {
                     "-m",
                     "Keep #3 and its evidence"
                 ][..],
-                &["agit", "view", "me/repo@topic#3", "--json"][..],
+                &["sqln", "view", "me/repo@topic#3", "--json"][..],
             ]
         );
     }
@@ -246,7 +246,7 @@ mod tests {
         // Use clap's generated command definition as the source of truth.  Comparing
         // both complete sets catches both a stale resource entry and a newly added
         // top-level command that forgot to ship a sub-skill.
-        // The internal automatic-publication entry is spawned by agit itself, never offered to
+        // The internal automatic-publication entry is spawned by sqln itself, never offered to
         // an agent.
         let commands = crate::commands::cli_def()
             .get_subcommands()

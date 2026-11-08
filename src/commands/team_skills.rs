@@ -60,7 +60,7 @@ pub(crate) fn skill_dirs(runtime: &str, cwd: &Path) -> Vec<PathBuf> {
             crate::adapter::native_title::claude_user_config().map(|dir| dir.join("skills"))
         }
         _ => {
-            super::setup::skill_path(runtime).and_then(|agit| agit.parent().map(Path::to_path_buf))
+            super::setup::skill_path(runtime).and_then(|sqln| sqln.parent().map(Path::to_path_buf))
         }
     };
     let mut dirs: Vec<PathBuf> = user.into_iter().collect();

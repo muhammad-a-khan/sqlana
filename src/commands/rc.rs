@@ -1,4 +1,4 @@
-//! `agit rc` — start the peer executor and manage device access.
+//! `sqln rc` — start the peer executor and manage device access.
 //!
 //! The commands are thin on purpose: everything real lives in [`crate::rc`].
 //! This file only parses arguments, talks to the local control socket, and
@@ -27,7 +27,7 @@ pub enum Action {
     /// Carry transport packets for the supervising daemon.
     #[command(hide = true)]
     Tunnel,
-    /// Start agitd and allow your signed-in account to control this device.
+    /// Start sqlnd and allow your signed-in account to control this device.
     Start(StartArgs),
     /// Owner-only local daemon and SSH stdio bridge, independent of Cloud admission.
     Local(crate::rc::local::Args),
@@ -58,10 +58,10 @@ pub enum Action {
     Grants(GrantsArgs),
 }
 
-/// `agit rc grant <workspace> <command>`
+/// `sqln rc grant <workspace> <command>`
 #[derive(ClapArgs)]
 pub struct GrantArgs {
-    /// Workspace id (from `agit rc status`, or the URL of its page).
+    /// Workspace id (from `sqln rc status`, or the URL of its page).
     pub workspace: String,
     /// A **bare command name** — `cargo`, `npm`, `git`. Not a path, not a
     /// command line: granting a command line grants arbitrary code.
@@ -165,7 +165,7 @@ impl LandArgs {
     }
 }
 
-/// Builds the argv the daemon uses when it invokes `agit rc land` itself.
+/// Builds the argv the daemon uses when it invokes `sqln rc land` itself.
 ///
 /// **It sits next to `LandArgs` so the two can only change together.** The only consumer of this
 /// argv is the clap definition above, and the code that builds it lives in another file
@@ -220,7 +220,7 @@ pub struct StartArgs {
 
 #[derive(ClapArgs)]
 pub struct RevokeArgs {
-    /// Device id from `agit rc list`.
+    /// Device id from `sqln rc list`.
     #[arg(value_name = "device")]
     pub device: String,
 }
@@ -233,7 +233,7 @@ pub fn run(args: Args) -> CmdResult {
             let rt = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
-            rt.block_on(agit_tunnel::worker::run(
+            rt.block_on(sqln_tunnel::worker::run(
                 tokio::io::BufReader::new(tokio::io::stdin()),
                 tokio::io::stdout(),
             ))?;
@@ -347,7 +347,7 @@ fn grants(args: GrantsArgs) -> CmdResult {
         ui::hint(
             "no commands granted — operators can answer reads and edits inside the workspace, and nothing else",
         );
-        ui::hint("`agit rc grant <workspace> cargo` to let them answer `cargo …` too");
+        ui::hint("`sqln rc grant <workspace> cargo` to let them answer `cargo …` too");
         return Ok(ExitCode::Ok);
     }
     for (ws, heads) in rows {
@@ -361,7 +361,7 @@ fn grants(args: GrantsArgs) -> CmdResult {
 
 /// The machine-side half of "bind a folder = a private repo; a session = a
 /// branch". The hub allocates the slug and the branch; this puts the *local*
-/// lineage in place so the ordinary settle path (`agit commit --from-hook`,
+/// lineage in place so the ordinary settle path (`sqln commit --from-hook`,
 /// owned by the daemon's cancellable supervisor) has something to settle into.
 /// Without it every RC conversation stays uncommitted: the local repo doesn't
 /// exist, the branch was never born, and no link points the branch at the live
@@ -375,20 +375,20 @@ fn land(args: LandArgs) -> CmdResult {
     }
     // **These two fields come from the hub; this machine did not produce them.**
     //
-    // They are joined into `~/.agit/repos/<owner>/<name>` and handed to clone / open_or_init. An
-    // owner shaped like `../..` walks that path out of agit's home directory; a branch name is the
+    // They are joined into `~/.sqln/repos/<owner>/<name>` and handed to clone / open_or_init. An
+    // owner shaped like `../..` walks that path out of sqln's home directory; a branch name is the
     // same — a string that never passed ref validation is taken as an argument to git (the
     // `--upload-pack=...` shape is especially dangerous).
     //
-    // The test lives in exactly one place: `rc::lineage::AgitSession`. A second validation here —
+    // The test lives in exactly one place: `rc::lineage::SqlnSession`. A second validation here —
     // `domain::repo::valid_name` plus a local `valid_branch_name` — drifts from it, and drift is
-    // silent both ways. `domain::repo::valid_name` forbids repo names starting with `agit-` (that
-    // rule tells a snapshot id apart in `agit clone x/y:Z` and has nothing to do with path
-    // safety), yet the hub creates such names on its own — binding `~/Code/agit-web` yields
-    // `alice/agit-web` — so every landing of a session under that directory fails, with no
+    // silent both ways. `domain::repo::valid_name` forbids repo names starting with `sqln-` (that
+    // rule tells a snapshot id apart in `sqln clone x/y:Z` and has nothing to do with path
+    // safety), yet the hub creates such names on its own — binding `~/Code/sqln-web` yields
+    // `alice/sqln-web` — so every landing of a session under that directory fails, with no
     // symptom. A local branch check conflates "git says no" with "git could not run".
     let lineage =
-        match crate::rc::lineage::AgitSession::new(&args.slug, &args.agent_id, &args.branch) {
+        match crate::rc::lineage::SqlnSession::new(&args.slug, &args.agent_id, &args.branch) {
             Ok(l) => l,
             Err(e) => {
                 ui::error(&format!("hub sent an unusable lineage: {e}"));
@@ -526,7 +526,7 @@ fn land(args: LandArgs) -> CmdResult {
 }
 
 /// `result`, after recording a privacy wait it ended on under the conversation's claim, where
-/// `agit status` and the daemon that asked for this landing read it.
+/// `sqln status` and the daemon that asked for this landing read it.
 fn privacy_wait<T>(link: &crate::domain::link::Link, result: crate::Result<T>) -> crate::Result<T> {
     if let Err(error) = &result
         && let Some(pending) = error.downcast_ref::<crate::domain::privacy::service::Pending>()
@@ -543,7 +543,7 @@ fn privacy_wait<T>(link: &crate::domain::link::Link, result: crate::Result<T>) -
 
 fn land_local(args: LandArgs) -> CmdResult {
     crate::rc::select_local_authority();
-    let lineage = crate::rc::lineage::AgitSession::new(&args.slug, &args.agent_id, &args.branch)?;
+    let lineage = crate::rc::lineage::SqlnSession::new(&args.slug, &args.agent_id, &args.branch)?;
     let lineage = crate::rc::capture::from_environment(lineage)?;
     let repo = crate::rc::capture::require(&lineage)?;
     // A repository made before it had its own identity takes it before this landing commits.
@@ -657,7 +657,7 @@ fn declare_or_remove(
 ///   judged a divergence by the server. Restoring a published line takes its name as a fait
 ///   accompli and does not review it.
 /// - Neither exists: a brand-new line. This is the only place RC **creates** a branch name, so it
-///   follows the same new-branch policy as `new` / `fork` / `import -b` — the `agit-` prefix is
+///   follows the same new-branch policy as `new` / `fork` / `import -b` — the `sqln-` prefix is
 ///   reserved for version IDs, and a branch carrying it makes `owner/repo@<b>` resolve from then
 ///   on to a version that does not exist. Git's own ref shape validation already happened at the
 ///   protocol layer (`rc::lineage`); only the prefix is reviewed here. The starting point reuses
@@ -796,7 +796,7 @@ fn start(args: StartArgs) -> CmdResult {
         ui::hint("Sign in to allow your account to control this device through Cloud.");
         if super::login::login()?.is_none() {
             ui::hint(
-                "Run `agit login` to finish Cloud sign-in; local and SSH access remain available.",
+                "Run `sqln login` to finish Cloud sign-in; local and SSH access remain available.",
             );
         }
     }
@@ -817,7 +817,7 @@ fn start(args: StartArgs) -> CmdResult {
     if inbound {
         crate::rc::cloud::store::request_inbound(&hub)?;
     }
-    ui::section("agit rc");
+    ui::section("sqln rc");
     println!("  machine   {}", identity::identity()?.display_name);
     println!("  hub       {hub}");
     println!("  runtimes  {}", runtimes_line());
@@ -835,7 +835,7 @@ fn start(args: StartArgs) -> CmdResult {
     );
     if inbound {
         ui::hint(
-            "`agit rc cloud inbound --hub <hub> --enabled false` disables Cloud inbound access.",
+            "`sqln rc cloud inbound --hub <hub> --enabled false` disables Cloud inbound access.",
         );
     } else {
         ui::hint(&here::inbound_off_line(&hub));
@@ -866,7 +866,7 @@ fn start(args: StartArgs) -> CmdResult {
     }
     if control::running_pid().is_some() || args.detach {
         crate::rc::local::ensure_daemon()?;
-        ui::success("agitd is ready; Cloud connection status is recorded in the daemon log.");
+        ui::success("sqlnd is ready; Cloud connection status is recorded in the daemon log.");
         return Ok(ExitCode::Ok);
     }
     crate::rc::local::start_foreground()?;
@@ -889,7 +889,7 @@ fn here_folder(hub: &str) -> CmdResult {
             .iter()
             .any(|root| folder.starts_with(root)),
         earlier_project: !crate::rc::local_repository::covering(&folder)?.is_empty(),
-        can_ask: std::env::var_os("AGIT_YES").is_none() && ui::prompt::may_prompt(),
+        can_ask: std::env::var_os("SQLN_YES").is_none() && ui::prompt::may_prompt(),
     };
     if let Some((line, refused)) = here::before_binding(hub, &folder, &state) {
         if refused {
@@ -936,7 +936,7 @@ fn status() -> CmdResult {
     crate::rc::select_local_authority();
     match control::ask(&control::Request::Status) {
         Ok(control::Reply::Status(s)) => {
-            ui::section("agit rc");
+            ui::section("sqln rc");
             println!("  pid        {}", s.pid);
             println!("  hub        {}", s.hub);
             println!(
@@ -948,7 +948,7 @@ fn status() -> CmdResult {
                 }
             );
             println!("  uptime     {}", human_secs(s.uptime_secs));
-            println!("  version    {}", s.agit_version);
+            println!("  version    {}", s.sqln_version);
             for line in &s.cloud {
                 let state = match (line.presence, line.error.as_deref(), &line.refusing) {
                     (control::CloudPresence::Connected, _, Some(refusing)) => {
@@ -1010,7 +1010,7 @@ fn status() -> CmdResult {
 /// The daemon connection bit used by the TUI status bar.
 ///
 /// A status bar is advisory and must not inherit the command's full wait budget. A missing,
-/// offline, busy or unreadable daemon is conservatively shown as offline; `agit rc status` keeps
+/// offline, busy or unreadable daemon is conservatively shown as offline; `sqln rc status` keeps
 /// the detailed three-way diagnosis.
 pub(crate) fn tui_online() -> bool {
     crate::rc::select_local_authority();
@@ -1026,7 +1026,7 @@ pub(crate) fn tui_online() -> bool {
 /// # Why "definitely absent" and "cannot tell" stay apart here
 ///
 /// Saying "no daemon is running on this machine." whatever the probe found contradicts the other
-/// side: when the control socket cannot say, `agit rc start` **refuses to start** (it will not
+/// side: when the control socket cannot say, `sqln rc start` **refuses to start** (it will not
 /// delete a socket that may still belong to someone alive, see [`control::listen`]). The user then
 /// holds two contradictory statements — status says there is none, start says there already is
 /// one — and neither tells them what to do next.
@@ -1037,20 +1037,20 @@ fn unreachable(p: control::Presence) -> (String, String) {
     match p {
         control::Presence::Absent => (
             "no daemon is running on this machine.".into(),
-            "`agit rc start`".into(),
+            "`sqln rc start`".into(),
         ),
         control::Presence::Running(pid) => (
             format!("the daemon (pid {pid}) is running but did not answer just now."),
-            "retry, or `agit rc stop` if it stays wedged".into(),
+            "retry, or `sqln rc stop` if it stays wedged".into(),
         ),
         control::Presence::Unclear(why) => (
             format!("cannot tell whether a daemon is running on this machine ({why})."),
-            "retry, or `agit rc stop` if it stays wedged".into(),
+            "retry, or `sqln rc stop` if it stays wedged".into(),
         ),
     }
 }
 
-/// The **whole verdict** for `agit rc stop` when the daemon cannot be asked: what it says, what it
+/// The **whole verdict** for `sqln rc stop` when the daemon cannot be asked: what it says, what it
 /// hints, what it exits with.
 ///
 /// # Why this is a pure function
@@ -1126,7 +1126,7 @@ fn revoke(args: RevokeArgs) -> CmdResult {
     runtime.block_on(async {
         let hub = config::hub_url();
         let token = crate::rc::cloud::account_token(&hub, false).await?;
-        let api = agit_peer::client::Client::new(&hub)?;
+        let api = sqln_peer::client::Client::new(&hub)?;
         let mut after = None;
         loop {
             let page = api.devices(&token, after.as_deref()).await?;
@@ -1171,11 +1171,11 @@ fn human_secs(s: u64) -> String {
 mod tests {
     const AGENT_ID: &str = "00000000-0000-0000-0000-000000000001";
 
-    /// `agit rc land`'s slug and branch name **come from the hub**; this machine does not produce
+    /// `sqln rc land`'s slug and branch name **come from the hub**; this machine does not produce
     /// them.
     ///
-    /// They are joined into `~/.agit/repos/<owner>/<name>` and handed to clone and
-    /// `open_or_init`: an owner shaped like `../..` walks that path out of agit's home directory,
+    /// They are joined into `~/.sqln/repos/<owner>/<name>` and handed to clone and
+    /// `open_or_init`: an owner shaped like `../..` walks that path out of sqln's home directory,
     /// and then a git repo gets created, read and modified at an arbitrary location. A branch name
     /// is the same — a string that never passed ref validation is taken as an argument to git, and
     /// the `--upload-pack=...` option shape is especially dangerous.
@@ -1184,21 +1184,21 @@ mod tests {
     /// filesystem, and validation must stop these values before it does.
     #[test]
     fn a_hub_that_sends_a_traversing_slug_or_a_hostile_branch_gets_refused() {
-        use crate::rc::lineage::AgitSession;
+        use crate::rc::lineage::SqlnSession;
         for bad in ["../..", "..", ".", "a/b/c", "a b", "a.b", "a\\b"] {
             assert!(
-                AgitSession::new(bad, AGENT_ID, "main").is_err(),
+                SqlnSession::new(bad, AGENT_ID, "main").is_err(),
                 "`{bad}` must not be usable as a repo slug"
             );
         }
-        for ok in ["acme/payments", "acme/agent_git", "a-b/c-d", "x/y1"] {
-            assert!(AgitSession::new(ok, AGENT_ID, "main").is_ok(), "`{ok}`");
+        for ok in ["acme/payments", "acme/sqlana", "a-b/c-d", "x/y1"] {
+            assert!(SqlnSession::new(ok, AGENT_ID, "main").is_ok(), "`{ok}`");
         }
-        // **A repo name starting with `agit-` must be usable.** The hub creates them on its own
-        // (binding `~/Code/agit-web` yields `alice/agit-web`). `domain::repo::valid_name` forbids
+        // **A repo name starting with `sqln-` must be usable.** The hub creates them on its own
+        // (binding `~/Code/sqln-web` yields `alice/sqln-web`). `domain::repo::valid_name` forbids
         // that prefix, so applying that test here makes every landing of a session under that
         // directory fail with no symptom.
-        assert!(AgitSession::new("alice/agit-web", AGENT_ID, "main").is_ok());
+        assert!(SqlnSession::new("alice/sqln-web", AGENT_ID, "main").is_ok());
         for bad in ["--upload-pack=touch /tmp/pwn", "-x", "a..b", "a b", ""] {
             assert!(
                 !crate::rc::lineage::valid_branch_name(bad),
@@ -1210,7 +1210,7 @@ mod tests {
         ));
     }
 
-    /// `agit rc stop`'s wording, hint and exit code agree.
+    /// `sqln rc stop`'s wording, hint and exit code agree.
     ///
     /// This pins the verdict itself: `Absent` ⟺ "nothing to stop" + a **successful exit**;
     /// everything else (`Running` / `Unclear`) ⟺ the plain truth + `Precondition`.
@@ -1235,7 +1235,7 @@ mod tests {
         assert_eq!(
             code,
             ExitCode::Ok,
-            "with no daemon `agit rc stop` must exit success; a script reads this exit code as \
+            "with no daemon `sqln rc stop` must exit success; a script reads this exit code as \
              \"it really is stopped now\""
         );
 
@@ -1301,9 +1301,9 @@ mod tests {
         cmd: super::Action,
     }
 
-    /// `agit rc status` **must not** say "no daemon" when it cannot tell.
+    /// `sqln rc status` **must not** say "no daemon" when it cannot tell.
     ///
-    /// When the control socket cannot say, `agit rc start` refuses to start (see
+    /// When the control socket cannot say, `sqln rc start` refuses to start (see
     /// `control::listen`). If status still says "no daemon is running", the user holds two
     /// contradictory statements, and neither tells them what to do next.
     #[test]
@@ -1320,10 +1320,10 @@ mod tests {
         let (msg, _) = super::unreachable(Presence::Running(7));
         assert!(!msg.contains("no daemon is running"), "it answered: {msg}");
 
-        // The reverse: definitely absent still says so plainly and points at `agit rc start`.
+        // The reverse: definitely absent still says so plainly and points at `sqln rc start`.
         let (msg, hint) = super::unreachable(Presence::Absent);
         assert!(msg.contains("no daemon is running"), "{msg}");
-        assert!(hint.contains("agit rc start"), "{hint}");
+        assert!(hint.contains("sqln rc start"), "{hint}");
     }
 
     /// Every subcommand in the PRD's CLI surface must actually parse. This is
@@ -1364,7 +1364,7 @@ mod tests {
             "thread-1",
             "/home/alice/code/payments",
         );
-        // In production this argv goes to `agit` itself, so the first word is the subcommand group
+        // In production this argv goes to `sqln` itself, so the first word is the subcommand group
         // `rc`; `Probe` here wraps the enum **inside** the group, so strip the group name before
         // feeding it. Failing to strip it goes red on the spot — the construction got even the
         // group name wrong.
@@ -1412,11 +1412,11 @@ mod tests {
 
     /// **Landing must not erase the materialization baseline.**
     ///
-    /// `agit rc land` runs on every session start/resume (`rc::supervisor::land`, and again before
+    /// `sqln rc land` runs on every session start/resume (`rc::supervisor::land`, and again before
     /// every turn's settlement), and the link's `baseline_bytes` / `baseline_hash` are not written
-    /// by it: they are recorded the moment `agit resume`'s slow path materializes the VIEW into the
+    /// by it: they are recorded the moment `sqln resume`'s slow path materializes the VIEW into the
     /// runtime, and settlement counts only the bytes appended after the baseline. Lose the baseline
-    /// and `agit commit` switches to "native continuation", comparing the committed LOG against the
+    /// and `sqln commit` switches to "native continuation", comparing the committed LOG against the
     /// live transcript byte for byte for continuity — materialized content ids are recast and can
     /// never be a prefix of the LOG, so every turn is judged "this branch is already claimed by
     /// another session" and exits Policy: not one line of the remotely driven conversation lands in
@@ -1426,10 +1426,10 @@ mod tests {
     /// This takes the real persistence path: `link::write` overwrites the whole file and does not
     /// merge, and "the struct in memory still looks intact" proves nothing about what reads back
     /// next time.
-    /// When RC creates a line for the first time, the `agit-` prefix is refused exactly as in
+    /// When RC creates a line for the first time, the `sqln-` prefix is refused exactly as in
     /// `new` / `fork` / `import -b`; restoring a line the hub already has (locally only a
     /// remote-tracking ref) takes the name as a fait accompli and grows the local branch as usual.
-    /// An implementation that only checks Git's ref shape really creates `agit-foo` in the first
+    /// An implementation that only checks Git's ref shape really creates `sqln-foo` in the first
     /// case.
     #[test]
     fn landing_refuses_to_create_a_reserved_prefix_line_but_restores_an_existing_one() {
@@ -1439,12 +1439,12 @@ mod tests {
         let repo = Repo::init(&dir.path().join("repos/alice/photo")).unwrap();
         super::super::init::scaffold(repo.root()).unwrap();
         repo.add_all().unwrap();
-        repo.commit("agit: init (main file line)").unwrap();
+        repo.commit("sqln: init (main file line)").unwrap();
 
-        let refused = super::materialize_branch(&repo, "agit-foo");
-        assert!(refused.is_err(), "a brand-new `agit-` line must be refused");
+        let refused = super::materialize_branch(&repo, "sqln-foo");
+        assert!(refused.is_err(), "a brand-new `sqln-` line must be refused");
         assert!(
-            !repo.has_ref("refs/heads/agit-foo"),
+            !repo.has_ref("refs/heads/sqln-foo"),
             "and nothing may be created"
         );
 
@@ -1457,11 +1457,11 @@ mod tests {
 
         // A line the hub already has: locally only a remote-tracking ref.
         let main = repo.git(&["rev-parse", "refs/heads/main"]).unwrap();
-        repo.git(&["update-ref", "refs/remotes/origin/agit-legacy", &main])
+        repo.git(&["update-ref", "refs/remotes/origin/sqln-legacy", &main])
             .unwrap();
-        assert!(super::materialize_branch(&repo, "agit-legacy").unwrap());
+        assert!(super::materialize_branch(&repo, "sqln-legacy").unwrap());
         assert!(
-            repo.has_ref("refs/heads/agit-legacy"),
+            repo.has_ref("refs/heads/sqln-legacy"),
             "restoring a published line keeps its name, whatever it is"
         );
     }

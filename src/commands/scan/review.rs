@@ -211,7 +211,7 @@ pub(super) fn validate(
         let mut remedies = vec![remedy(
             "inspect",
             vec![
-                "agit".into(),
+                "sqln".into(),
                 "show".into(),
                 format!("{slug}@{}{tail}", scope.sha),
             ],
@@ -222,7 +222,7 @@ pub(super) fn validate(
             let removal = remedy(
                 "remove-from-view",
                 vec![
-                    "agit".into(),
+                    "sqln".into(),
                     "revert".into(),
                     format!("{slug}@{branch}{tail}"),
                     "--into".into(),
@@ -310,7 +310,7 @@ mod tests {
         assert_eq!(
             findings[0].remedies[1].argv,
             vec![
-                "agit",
+                "sqln",
                 "revert",
                 "me/repo@topic/one#1.1",
                 "--into",
@@ -334,7 +334,7 @@ mod tests {
         let command = remedy(
             "inspect",
             vec![
-                "agit".into(),
+                "sqln".into(),
                 "show".into(),
                 "me/repo@x'$(touch /tmp/owned)#1.1".into(),
             ],
@@ -342,12 +342,12 @@ mod tests {
         #[cfg(not(windows))]
         assert_eq!(
             command.command,
-            "'agit' 'show' 'me/repo@x'\\''$(touch /tmp/owned)#1.1'"
+            "'sqln' 'show' 'me/repo@x'\\''$(touch /tmp/owned)#1.1'"
         );
         #[cfg(windows)]
         assert_eq!(
             command.command,
-            "agit show 'me/repo@x''$(touch /tmp/owned)#1.1'"
+            "sqln show 'me/repo@x''$(touch /tmp/owned)#1.1'"
         );
     }
 
@@ -396,8 +396,8 @@ mod tests {
             .expect("Windows CLI validation requires Node.js");
         assert!(node.status.success());
         let node = String::from_utf8(node.stdout).unwrap();
-        std::fs::copy(node.trim(), bin.join("agit.exe")).unwrap();
-        let recorder = "require('fs').writeFileSync(process.env.AGIT_REMEDY_CAPTURE, JSON.stringify({argv:[require('path').basename(process.argv[1]), ...process.argv.slice(2)],session:process.env.AGIT_SESSION??null}));process.exit(Number(process.env.AGIT_REMEDY_EXIT));";
+        std::fs::copy(node.trim(), bin.join("sqln.exe")).unwrap();
+        let recorder = "require('fs').writeFileSync(process.env.SQLN_REMEDY_CAPTURE, JSON.stringify({argv:[require('path').basename(process.argv[1]), ...process.argv.slice(2)],session:process.env.SQLN_SESSION??null}));process.exit(Number(process.env.SQLN_REMEDY_EXIT));";
         std::fs::write(
             fixture.path().join("package.json"),
             r#"{"type":"commonjs"}"#,
@@ -409,16 +409,16 @@ mod tests {
         let capture = fixture.path().join("captured.json");
         let restored = fixture.path().join("restored.json");
         let canary = fixture.path().join("must-not-exist");
-        let literal = "me/repo@x';New-Item -Path $env:AGIT_REMEDY_CANARY;#\u{2018}\u{2019}\u{201a}\u{201b}`$()";
+        let literal = "me/repo@x';New-Item -Path $env:SQLN_REMEDY_CANARY;#\u{2018}\u{2019}\u{201a}\u{201b}`$()";
         let mut commands = vec![
             remedy(
                 "inspect",
-                vec!["agit".into(), "show".into(), literal.into()],
+                vec!["sqln".into(), "show".into(), literal.into()],
             ),
             remedy(
                 "remove-from-view",
                 vec![
-                    "agit".into(),
+                    "sqln".into(),
                     "revert".into(),
                     literal.into(),
                     "--into".into(),
@@ -428,7 +428,7 @@ mod tests {
                 ],
             ),
         ];
-        let branch = "topic\"';ni($AGIT_REMEDY_CANARY);'\u{2019}";
+        let branch = "topic\"';ni($SQLN_REMEDY_CANARY);'\u{2019}";
         let mut selected = scopes();
         selected[0].branch = Some(branch.into());
         let response =
@@ -443,7 +443,7 @@ mod tests {
                 let native_exit = if index == 2 { 17 } else { 0 };
                 let script = fixture.path().join(format!("invoke-{index}.ps1"));
                 std::fs::write(&script, format!(
-                "\u{feff}$ErrorActionPreference = 'Stop'\n$PSNativeCommandArgumentPassing = 'Standard'\n$modeBefore = $PSNativeCommandArgumentPassing\n$env:NODE_OPTIONS = $null\n$env:PATH = $env:AGIT_REMEDY_BIN + [IO.Path]::PathSeparator + $env:PATH\n$AGIT_REMEDY_CANARY = $env:AGIT_REMEDY_CANARY\n$before = $env:AGIT_SESSION\n{}\n$record = @{{ before=$before; after=$env:AGIT_SESSION; exit_code=$LASTEXITCODE; mode_before=$modeBefore; mode_after=$PSNativeCommandArgumentPassing }}\n[IO.File]::WriteAllText($env:AGIT_REMEDY_RESTORED, ($record | ConvertTo-Json -Compress))\nexit 0\n",
+                "\u{feff}$ErrorActionPreference = 'Stop'\n$PSNativeCommandArgumentPassing = 'Standard'\n$modeBefore = $PSNativeCommandArgumentPassing\n$env:NODE_OPTIONS = $null\n$env:PATH = $env:SQLN_REMEDY_BIN + [IO.Path]::PathSeparator + $env:PATH\n$SQLN_REMEDY_CANARY = $env:SQLN_REMEDY_CANARY\n$before = $env:SQLN_SESSION\n{}\n$record = @{{ before=$before; after=$env:SQLN_SESSION; exit_code=$LASTEXITCODE; mode_before=$modeBefore; mode_after=$PSNativeCommandArgumentPassing }}\n[IO.File]::WriteAllText($env:SQLN_REMEDY_RESTORED, ($record | ConvertTo-Json -Compress))\nexit 0\n",
                 command.command,
             )).unwrap();
                 let mut shell = Command::new("powershell.exe");
@@ -457,14 +457,14 @@ mod tests {
                     ])
                     .arg(&script)
                     .current_dir(fixture.path())
-                    .env("AGIT_REMEDY_BIN", &bin)
-                    .env("AGIT_REMEDY_CAPTURE", &capture)
-                    .env("AGIT_REMEDY_CANARY", &canary)
-                    .env("AGIT_REMEDY_RESTORED", &restored)
-                    .env("AGIT_REMEDY_EXIT", native_exit.to_string())
-                    .env_remove("AGIT_SESSION");
+                    .env("SQLN_REMEDY_BIN", &bin)
+                    .env("SQLN_REMEDY_CAPTURE", &capture)
+                    .env("SQLN_REMEDY_CANARY", &canary)
+                    .env("SQLN_REMEDY_RESTORED", &restored)
+                    .env("SQLN_REMEDY_EXIT", native_exit.to_string())
+                    .env_remove("SQLN_SESSION");
                 if let Some(prior) = prior {
-                    shell.env("AGIT_SESSION", prior);
+                    shell.env("SQLN_SESSION", prior);
                 }
                 let output = shell.output().unwrap();
                 assert!(

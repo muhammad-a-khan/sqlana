@@ -31,7 +31,7 @@
 //!
 //! It installs to disk (the official import writes to the database), it yields a resume command
 //! that is certain to run (`opencode --session <id>`), and its last step goes through no private
-//! index agit cannot observe — where it lands is the source-of-truth database itself.
+//! index sqln cannot observe — where it lands is the source-of-truth database itself.
 //!
 //! # Row mutability (why remint instead of editing in place)
 //!
@@ -106,7 +106,7 @@ pub(super) fn validate_rc_connection(con: &Connection, id: &str, cwd: &Path) -> 
 /// candidate list) wants a **file**. So `resolve` materializes one here per §4, at a path
 /// determined by the id — resolving the same session again lands on the same file.
 fn cache_dir() -> Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?
+    Ok(crate::infra::config::sqln_home()?
         .join("cache")
         .join("opencode"))
 }
@@ -116,12 +116,12 @@ fn cache_path_in(root: &Path, session_id: &str) -> PathBuf {
 }
 
 /// Why a session has no transcript: its record can't be read, or its transcript couldn't be
-/// written to agit's cache. The import command reads which; a build without it only resolves.
+/// written to sqln's cache. The import command reads which; a build without it only resolves.
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]
 pub(crate) enum Unresolved {
-    /// The database or the session's record isn't in a form this agit reads.
+    /// The database or the session's record isn't in a form this sqln reads.
     Unreadable,
-    /// The transcript was read, but this file of agit's own couldn't be written.
+    /// The transcript was read, but this file of sqln's own couldn't be written.
     Cache(PathBuf, std::io::Error),
 }
 
@@ -152,7 +152,7 @@ pub(crate) fn cached_transcript(session_id: &str) -> std::result::Result<PathBuf
 
 /// Receipts retain the exact payload sent to the target runtime's import command.
 fn receipt_dir() -> Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?
+    Ok(crate::infra::config::sqln_home()?
         .join("imports")
         .join("opencode"))
 }
@@ -162,7 +162,7 @@ fn receipt_dir() -> Result<PathBuf> {
 // Follows the precedent of codex_index.rs (§5 names this convention explicitly):
 // `SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_URI`. **Never immutable** — under WAL, immutable reads
 // torn or stale pages; a read-only connection does not disturb a running opencode (§5 observes
-// no lock conflict at all). agit never writes a byte to this database; the only writer is
+// no lock conflict at all). sqln never writes a byte to this database; the only writer is
 // `opencode import`.
 
 fn open(path: &Path) -> Option<Connection> {
@@ -200,7 +200,7 @@ fn unreadable(con: &Connection) -> Option<String> {
         format!("tables {}", tables.join(", "))
     };
     Some(format!(
-        "this OpenCode version stores sessions in a format agit doesn't read yet (schema: {schema})"
+        "this OpenCode version stores sessions in a format sqln doesn't read yet (schema: {schema})"
     ))
 }
 
@@ -361,7 +361,7 @@ fn session_refs_for_repo(repo: &Path, user_only: bool) -> Result<Vec<SessionRef>
 
 // ── Canonical materialization (§4) ───────────────────────────────────────────
 //
-// The shape (an agit-defined spec; byte stability verified in §4):
+// The shape (an sqln-defined spec; byte stability verified in §4):
 //
 //   {"id":"ses_...","kind":"opencode.meta","project_id":...,...}     ← immutable columns only
 //   {"id":"msg_...","kind":"message","session_id":...,"time_created":...,"data":...}
@@ -1348,7 +1348,7 @@ fn render_export(
     });
     if let Some(first_user) = messages.iter_mut().find(|m| m["info"]["role"] == "user") {
         let note = format!(
-            "[AgentGit migration context] This history was imported from {} (session {}). Original working directory: {}. Current working directory: {}. Historical tool paths and outputs describe the source session; use the current directory for new work. Historical model attribution is unavailable in this conversion; the restore model is selected locally and does not identify the model that produced these replies.",
+            "[Sqlana migration context] This history was imported from {} (session {}). Original working directory: {}. Current working directory: {}. Historical tool paths and outputs describe the source session; use the current directory for new work. Historical model attribution is unavailable in this conversion; the restore model is selected locally and does not identify the model that produced these replies.",
             session.runtime,
             session.id,
             session.cwd.as_deref().unwrap_or("unknown"),
@@ -1386,17 +1386,17 @@ fn render_export(
     Ok(serde_json::json!({
         "info": {
             "id": new_id,
-            "agit": provenance,
+            "sqln": provenance,
             // slug is a required key (omitting it is rejected); an exported copy has no real
             // slug to use, so one is derived from the new id and the listing shows it was
-            // installed by agit.
+            // installed by sqln.
             "slug": slug_for_id(new_id),
             "projectID": "global",
             "directory": cwd_s,
             "path": "",
             "title": session
                 .gist(60)
-                .unwrap_or_else(|| "(session imported by agit)".into()),
+                .unwrap_or_else(|| "(session imported by sqln)".into()),
             "agent": "build",
             "version": env!("CARGO_PKG_VERSION"),
             "time": { "created": created, "updated": updated },
@@ -1408,7 +1408,7 @@ fn render_export(
 /// A restore choice belongs to the destination, while historical assistant attribution stays
 /// marked as imported. Native OpenCode copies carry no migration marker and remain unchanged.
 fn set_restore_model(payload: &mut serde_json::Value, model: &serde_json::Value) {
-    if payload.pointer("/info/agit/sourceRuntime").is_none() {
+    if payload.pointer("/info/sqln/sourceRuntime").is_none() {
         return;
     }
     if let Some(messages) = payload["messages"].as_array_mut() {
@@ -1622,7 +1622,7 @@ const FIXED_MS: i64 = 1767225600000;
 
 fn slug_for_id(id: &str) -> String {
     let tail: String = id.chars().skip(4).take(8).collect();
-    format!("agit-{tail}")
+    format!("sqln-{tail}")
 }
 
 /// Messages and parts are minted with the same mint_key as a session, only the prefix differs —
@@ -1631,8 +1631,8 @@ fn slug_for_id(id: &str) -> String {
 ///
 /// A user message (export shape). Required in practice: agent, model:{providerID, modelID}.
 ///
-/// Model attribution is per message (§2.1) while the IR carries no model — writing "agit" as the
-/// provider is an honest provenance mark (the codex adapter writes `originator: "agit"` for the
+/// Model attribution is per message (§2.1) while the IR carries no model — writing "sqln" as the
+/// provider is an honest provenance mark (the codex adapter writes `originator: "sqln"` for the
 /// same reason).
 fn user_msg(sid: &str, created: i64, text: &str, prev: &mut Option<String>) -> serde_json::Value {
     let mid = mint_key("msg_");
@@ -1643,7 +1643,7 @@ fn user_msg(sid: &str, created: i64, text: &str, prev: &mut Option<String>) -> s
             "role": "user",
             "time": { "created": created },
             "agent": "build",
-            "model": { "providerID": "agit", "modelID": "unknown" },
+            "model": { "providerID": "sqln", "modelID": "unknown" },
         },
         "parts": [{
             "id": mint_key("prt_"),
@@ -1683,7 +1683,7 @@ fn assistant_msg(
         "tokens": { "input": 0, "output": 0, "reasoning": 0,
                     "cache": { "read": 0, "write": 0 } },
         "modelID": "unknown",
-        "providerID": "agit",
+        "providerID": "sqln",
         "time": { "created": created, "completed": created },
         "finish": "stop",
     });
@@ -1782,7 +1782,7 @@ fn tool_part(
         },
     });
     if native.is_some() {
-        part["state"]["metadata"]["agit"] = serde_json::json!({
+        part["state"]["metadata"]["sqln"] = serde_json::json!({
             "sourceTool": name,
             "sourceInput": original_input,
         });
@@ -1928,7 +1928,7 @@ fn canonical_to_export(content: &str, new_id: &str, cwd: &Path) -> Result<serde_
     // the import anyway (§8.2). **No parentID**: the lineage between a copy and its source
     // session is recorded explicitly by the store link (the install module documentation), and a
     // parent reference pointing back into the original database only misleads.
-    let title = gist_from(&messages).unwrap_or_else(|| "(copy imported by agit)".to_string());
+    let title = gist_from(&messages).unwrap_or_else(|| "(copy imported by sqln)".to_string());
     let created = meta
         .get("time_created")
         .and_then(|x| x.as_i64())
@@ -1971,7 +1971,7 @@ impl Projection {
             .as_ref()
             .map(|v| v["data"]["model"].clone())
             .filter(|model| model["id"].is_string() && model["providerID"].is_string())
-            .unwrap_or_else(|| serde_json::json!({ "id": "unknown", "providerID": "agit" }));
+            .unwrap_or_else(|| serde_json::json!({ "id": "unknown", "providerID": "sqln" }));
         let agent = first
             .as_ref()
             .map(|v| v["data"]["agent"].clone())
@@ -2502,7 +2502,7 @@ impl Adapter for OpenCode {
         let v2 = transfer::is_v2(&cli)?;
         let mut cross_runtime = serde_json::from_str::<serde_json::Value>(content).ok();
         let prepared = if let Some(value) = cross_runtime.as_mut().filter(|v| {
-            v.pointer("/info/agit/sourceRuntime").is_some()
+            v.pointer("/info/sqln/sourceRuntime").is_some()
                 && v["messages"].as_array().is_some_and(|messages| {
                     messages
                         .iter()
@@ -3429,7 +3429,7 @@ mod tests {
         assert_eq!(
             unreadable(&con).as_deref(),
             Some(
-                "this OpenCode version stores sessions in a format agit doesn't read yet (schema: tables session)"
+                "this OpenCode version stores sessions in a format sqln doesn't read yet (schema: tables session)"
             )
         );
     }
@@ -4088,7 +4088,7 @@ mod tests {
         let model = serde_json::json!({"providerID":"local", "modelID":"available"});
         set_restore_model(&mut payload, &model);
         assert_eq!(payload["messages"][0]["info"]["model"], model);
-        assert_eq!(payload["messages"][1]["info"]["providerID"], "agit");
+        assert_eq!(payload["messages"][1]["info"]["providerID"], "sqln");
         let note = &payload["messages"][0]["parts"][1];
         assert_eq!(note["synthetic"], true);
         assert!(note["text"].as_str().unwrap().contains("/source"));

@@ -18,7 +18,7 @@ use crate::Result;
 use crate::domain::native_archive::Frontier;
 use crate::domain::repo::{Repo, common_git_dir};
 
-pub const DIRECTORY: &str = "AGIT_MERGE_ARCHIVES";
+pub const DIRECTORY: &str = "SQLN_MERGE_ARCHIVES";
 pub const VERSION: u32 = 1;
 const MAX_JOURNAL_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_RECOVERY_BYTES: u64 = MAX_JOURNAL_BYTES * 2 + 1024;
@@ -1049,7 +1049,7 @@ fn checked_carrier(
         let forbidden = if private { 0o077 } else { 0o022 };
         ensure!(
             metadata.mode() & forbidden == 0 && metadata.uid() == unsafe { libc::geteuid() },
-            "archive state carrier is not controlled by its owner: {} (mode {:04o}, uid {}, required uid {} and mode & {:04o} == 0); for Agit-managed state, use agit doctor --repair-permissions PATH",
+            "archive state carrier is not controlled by its owner: {} (mode {:04o}, uid {}, required uid {} and mode & {:04o} == 0); for Sqln-managed state, use sqln doctor --repair-permissions PATH",
             path.display(),
             metadata.mode() & 0o777,
             metadata.uid(),
@@ -1084,7 +1084,7 @@ pub(crate) fn validate_unix_ancestors(path: &Path) -> Result<()> {
             metadata.file_type().is_symlink()
                 || metadata.mode() & 0o022 == 0
                 || metadata.mode() & 0o1000 != 0,
-            "archive authority ancestor permits replacement by another user: {} (mode {:04o}, uid {}; required mode & 0022 == 0 or a sticky directory); for Agit-managed state, use agit doctor --repair-permissions PATH; otherwise have its owner secure it",
+            "archive authority ancestor permits replacement by another user: {} (mode {:04o}, uid {}; required mode & 0022 == 0 or a sticky directory); for Sqln-managed state, use sqln doctor --repair-permissions PATH; otherwise have its owner secure it",
             ancestor.display(),
             metadata.mode() & 0o7777,
             metadata.uid()
@@ -2173,7 +2173,7 @@ mod tests {
                     slug: "alice/photo".into(),
                     branch: "work".into(),
                     origin_head: "a".repeat(40),
-                    logical_session: format!("agit-{}", "f".repeat(40)),
+                    logical_session: format!("sqln-{}", "f".repeat(40)),
                 },
                 native: RuntimeLinkKey {
                     runtime: "codex".into(),

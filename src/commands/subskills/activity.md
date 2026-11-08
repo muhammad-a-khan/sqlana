@@ -1,16 +1,16 @@
 ---
-name: agit-activity
+name: sqln-activity
 description: Query saved conversation messages by person and time with automatic local or Hub routing.
 ---
 
 # Query conversation activity
 
-Use `agit activity` to read what a person saved to an AgentGit repository during a time range. No keyword is required. Prefer a Hub username or account ID for `--author`; exact Git author names and emails remain available for original or legacy plain commits.
+Use `sqln activity` to read what a person saved to an Sqlana repository during a time range. No keyword is required. Prefer a Hub username or account ID for `--author`; exact Git author names and emails remain available for original or legacy plain commits.
 
 ```bash
-agit activity alice/research --author alice --since 2026-10-01T00:00:00+08:00 --before 2026-10-02T00:00:00+08:00 --json
-agit activity alice/research --author alice --since 2026-10-01T00:00:00+08:00 --before 2026-10-02T00:00:00+08:00 --session experiment --limit 100 --json
-agit activity alice/research --author alice --since 2026-10-01T00:00:00+08:00 --before 2026-10-02T00:00:00+08:00 --assistant last --json
+sqln activity alice/research --author alice --since 2026-10-01T00:00:00+08:00 --before 2026-10-02T00:00:00+08:00 --json
+sqln activity alice/research --author alice --since 2026-10-01T00:00:00+08:00 --before 2026-10-02T00:00:00+08:00 --session experiment --limit 100 --json
+sqln activity alice/research --author alice --since 2026-10-01T00:00:00+08:00 --before 2026-10-02T00:00:00+08:00 --assistant last --json
 ```
 
 `--assistant all` (the default) returns every user and assistant message. `--assistant last` returns every user message but only the last assistant message before each next user message or the end of a contribution: the answer to each request, without the progress commentary an agent writes between tool calls. Use `last` to summarize what someone asked for and what they got; use `all` when the intermediate reasoning matters.
@@ -19,7 +19,7 @@ If the repository exists locally, the first page fetches its latest remote branc
 
 `--since` is inclusive and `--before` exclusive. Both filter on the message's `sent_at`. Use RFC3339 with a timezone for local days; date-only values mean midnight UTC. When `sent_basis` is `recorded`, a message counts on the day it was sent even if pushed later. When it is `saved`, `sent_at` falls back to the contribution's save time. Use this field for agy just as for other runtimes. Each contribution also has `saved_at` and a `time_basis`: original/plain commits use Git committer time (`committed_at`), while encrypted publications use the Hub's acceptance time (`published_at`) and are selected by that time. This command does not infer the original human speaker or use the namespace owner as the author.
 
-Encrypted publication identity comes from accepted Hub records, independent of the anonymous Git headers. `author_account_id` identifies the saving account. `--session` accepts a branch name or an exact logical or published AgentGit session ID; encrypted contributions report the logical session ID. Local originals take precedence when their published copy is also present.
+Encrypted publication identity comes from accepted Hub records, independent of the anonymous Git headers. `author_account_id` identifies the saving account. `--session` accepts a branch name or an exact logical or published Sqlana session ID; encrypted contributions report the logical session ID. Local originals take precedence when their published copy is also present.
 
 `contributions` lists one entry per saved commit, oldest first, with `session`, `commit`, `turn`, `saved_at`, `time_basis` and author fields. Its `messages` hold only newly appended user prompts, user interjections and assistant replies, each with `role`, source `line`, `sent_at`, `sent_basis` and `text`. Tool calls/results, thinking, summaries and inherited messages from other sessions are omitted, and older cumulative content is not repeated. Contributions with the same save time are ordered by session and turn, so a batch import or publication keeps conversation order.
 

@@ -28,17 +28,17 @@ fn user_skill(relative: &str) -> crate::Result<PathBuf> {
 }
 
 runtimes! {
-    ("claude-code", "Claude Code", ["claude", "cc"], super::claude_code::ClaudeCode, Some(|| user_skill(".claude/skills/agit"))),
-    ("codex", "Codex", ["cx", "chatgpt-desktop", "chatgpt", "chatgpt-app", "codex-app"], super::codex::Codex, Some(|| Ok(super::codex::codex_home()?.join("skills/agit")))),
-    ("cursor", "Cursor", [], super::cursor::Cursor, Some(|| user_skill(".cursor/skills/agit"))),
+    ("claude-code", "Claude Code", ["claude", "cc"], super::claude_code::ClaudeCode, Some(|| user_skill(".claude/skills/sqln"))),
+    ("codex", "Codex", ["cx", "chatgpt-desktop", "chatgpt", "chatgpt-app", "codex-app"], super::codex::Codex, Some(|| Ok(super::codex::codex_home()?.join("skills/sqln")))),
+    ("cursor", "Cursor", [], super::cursor::Cursor, Some(|| user_skill(".cursor/skills/sqln"))),
     ("claude-desktop", "Claude Desktop", ["claude-app"], super::claude_desktop::ClaudeDesktop, None),
-    ("opencode", "OpenCode", [], super::opencode::OpenCode, Some(|| user_skill(".config/opencode/skills/agit"))),
-    ("hermes", "Hermes", ["hermes-agent"], super::hermes::Hermes, Some(|| Ok(super::hermes::home()?.join("skills/agit")))),
-    ("openclaw", "OpenClaw", [], super::openclaw::OpenClaw, Some(|| Ok(super::openclaw::home()?.join("skills/agit")))),
-    ("workbuddy", "WorkBuddy", ["workbuddy-ai"], super::workbuddy::WorkBuddy, Some(|| Ok(super::workbuddy::home()?.join("skills/agit")))),
-    ("gemini-cli", "Gemini CLI", ["gemini"], super::gemini_cli::GeminiCli, Some(|| Ok(super::gemini_cli::home()?.join("skills/agit")))),
-    ("pi", "Pi", [], super::pi::Pi, Some(|| Ok(super::pi::home()?.join("skills/agit")))),
-    ("antigravity-cli", "Antigravity CLI", ["agy"], super::antigravity_cli::AntigravityCli, Some(|| user_skill(".gemini/antigravity-cli/skills/agit"))),
+    ("opencode", "OpenCode", [], super::opencode::OpenCode, Some(|| user_skill(".config/opencode/skills/sqln"))),
+    ("hermes", "Hermes", ["hermes-agent"], super::hermes::Hermes, Some(|| Ok(super::hermes::home()?.join("skills/sqln")))),
+    ("openclaw", "OpenClaw", [], super::openclaw::OpenClaw, Some(|| Ok(super::openclaw::home()?.join("skills/sqln")))),
+    ("workbuddy", "WorkBuddy", ["workbuddy-ai"], super::workbuddy::WorkBuddy, Some(|| Ok(super::workbuddy::home()?.join("skills/sqln")))),
+    ("gemini-cli", "Gemini CLI", ["gemini"], super::gemini_cli::GeminiCli, Some(|| Ok(super::gemini_cli::home()?.join("skills/sqln")))),
+    ("pi", "Pi", [], super::pi::Pi, Some(|| Ok(super::pi::home()?.join("skills/sqln")))),
+    ("antigravity-cli", "Antigravity CLI", ["agy"], super::antigravity_cli::AntigravityCli, Some(|| user_skill(".gemini/antigravity-cli/skills/sqln"))),
 }
 
 pub fn registration(runtime: &str) -> Option<&'static RuntimeRegistration> {

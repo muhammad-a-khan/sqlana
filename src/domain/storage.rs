@@ -56,26 +56,26 @@ pub const MAX_MATERIALIZED_BYTES: usize = 512 * 1024 * 1024;
 /// Maximum sequence length allowed in one LOG / VIEW.
 pub const MAX_SEQUENCE_EVENTS: usize = 1_000_000;
 
-/// The attributes block agit manages. It sits after the user's existing rules, which is what
+/// The attributes block sqln manages. It sits after the user's existing rules, which is what
 /// protects the raw bytes of v1 content-addressed files.
-const LEGACY_ATTRIBUTES_BEGIN: &str = "# agit:storage-v1 begin";
-const LEGACY_ATTRIBUTES_END: &str = "# agit:storage-v1 end";
-const DEFAULTS_BEGIN: &str = "# agit:storage-v1 defaults begin";
-const DEFAULTS_END: &str = "# agit:storage-v1 defaults end";
-const OBJECTS_BEGIN: &str = "# agit:storage-v1 objects begin";
-const OBJECTS_END: &str = "# agit:storage-v1 objects end";
+const LEGACY_ATTRIBUTES_BEGIN: &str = "# sqln:storage-v1 begin";
+const LEGACY_ATTRIBUTES_END: &str = "# sqln:storage-v1 end";
+const DEFAULTS_BEGIN: &str = "# sqln:storage-v1 defaults begin";
+const DEFAULTS_END: &str = "# sqln:storage-v1 defaults end";
+const OBJECTS_BEGIN: &str = "# sqln:storage-v1 objects begin";
+const OBJECTS_END: &str = "# sqln:storage-v1 objects end";
 
-const DEFAULTS_CONTENT: &str = "# agit:storage-v1 defaults begin\n\
+const DEFAULTS_CONTENT: &str = "# sqln:storage-v1 defaults begin\n\
 # Normalize ordinary text to LF.\n\
 * text=auto eol=lf\n\
-# agit:storage-v1 defaults end\n";
+# sqln:storage-v1 defaults end\n";
 
-const OBJECTS_CONTENT: &str = "# agit:storage-v1 objects begin\n\
+const OBJECTS_CONTENT: &str = "# sqln:storage-v1 objects begin\n\
 # Content-addressed data must remain byte-for-byte stable.\n\
 LOG        -text -merge\n\
 VIEW       -text -merge\n\
 events/**  -text -merge -diff\n\
-# agit:storage-v1 objects end\n";
+# sqln:storage-v1 objects end\n";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SequenceKind {
@@ -148,7 +148,7 @@ pub(crate) fn parse_legacy_envelope_line(line: &str) -> Result<Envelope> {
         anyhow::bail!("envelope `_source` must not be empty");
     }
     if !meta::is_bare_id(&envelope.session_id) {
-        anyhow::bail!("envelope `_session_id` must be `agit-` plus 40 lowercase hex characters");
+        anyhow::bail!("envelope `_session_id` must be `sqln-` plus 40 lowercase hex characters");
     }
     if !meta::is_event_id(&envelope.object_hash) {
         anyhow::bail!("envelope `_object_hash` must be 40 lowercase hex characters");
@@ -253,7 +253,7 @@ pub fn sequence_text(ids: &[String]) -> Result<String> {
     Ok(text)
 }
 
-/// Normalize the agit-managed v1 attributes block to the end of the file.
+/// Normalize the sqln-managed v1 attributes block to the end of the file.
 ///
 /// A managed block already present is replaced and unrelated user rules stay ahead of it. The
 /// return value always ends with LF, and repeating the call on the same input is idempotent.
@@ -369,7 +369,7 @@ fn remove_attributes_block(text: &mut String, begin: &str, end_marker: &str) {
     }
 }
 
-/// Write the agit-managed `.gitattributes` rules.
+/// Write the sqln-managed `.gitattributes` rules.
 pub fn ensure_attributes(root: &Path) -> Result<PathBuf> {
     ensure_storage_root(root)?;
     let path = root.join(meta::ATTRS_FILE);
@@ -397,10 +397,10 @@ pub fn unbalanced_view_markers(view: &str) -> Result<usize> {
             .get("subtype")
             .and_then(serde_json::Value::as_str);
         let (kind, opening) = match subtype {
-            Some("agit:__merge_start__") => ("merge", true),
-            Some("agit:__merge_end__") => ("merge", false),
-            Some("agit:__cherry_pick_start__") => ("cherry-pick", true),
-            Some("agit:__cherry_pick_end__") => ("cherry-pick", false),
+            Some("sqln:__merge_start__") => ("merge", true),
+            Some("sqln:__merge_end__") => ("merge", false),
+            Some("sqln:__cherry_pick_start__") => ("cherry-pick", true),
+            Some("sqln:__cherry_pick_end__") => ("cherry-pick", false),
             _ => continue,
         };
         let identity = (
@@ -2288,7 +2288,7 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<()> {
     anyhow::bail!("{} has no parent directory", path.display())
 }
 
-/// A checked-out LOG or VIEW sequence, bounded as agit bounds a materialized sequence.
+/// A checked-out LOG or VIEW sequence, bounded as sqln bounds a materialized sequence.
 fn read_sequence_file(path: &Path) -> Result<String> {
     let bytes = read_bytes_within(path, MAX_MATERIALIZED_BYTES, |message| {
         ReadLimitExceeded(message).into()
@@ -2338,8 +2338,8 @@ pub(crate) fn read_bytes_capped(path: &Path, limit: usize) -> Result<Vec<u8>> {
     read_bytes_within(path, limit, anyhow::Error::msg)
 }
 
-/// `over` builds the error for a file past `limit`. Only agit's own read limits report
-/// `ReadLimitExceeded`: a caller's private cap reported that way would tell an inspector that agit
+/// `over` builds the error for a file past `limit`. Only sqln's own read limits report
+/// `ReadLimitExceeded`: a caller's private cap reported that way would tell an inspector that sqln
 /// cannot read a file it reads.
 fn read_bytes_within(
     path: &Path,
@@ -2882,8 +2882,8 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const SID_A: &str = "agit-0123456789abcdef0123456789abcdef01234567";
-    const SID_B: &str = "agit-fedcba9876543210fedcba9876543210fedcba98";
+    const SID_A: &str = "sqln-0123456789abcdef0123456789abcdef01234567";
+    const SID_B: &str = "sqln-fedcba9876543210fedcba9876543210fedcba98";
 
     fn envelope(session_id: &str, content: serde_json::Value) -> Envelope {
         Envelope {
@@ -2979,7 +2979,7 @@ mod tests {
 
     #[test]
     fn v0_reader_canonicalizes_the_legacy_value_field_order() {
-        let content = json!({"type":"system","subtype":"agit:__merge_start__"});
+        let content = json!({"type":"system","subtype":"sqln:__merge_start__"});
         let old = format!(
             "{}\n",
             json!({

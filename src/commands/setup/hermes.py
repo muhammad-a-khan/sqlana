@@ -1,4 +1,4 @@
-"""Merge AgentGit integration through Hermes' native configuration writer."""
+"""Merge Sqlana integration through Hermes' native configuration writer."""
 import json
 import shlex
 import sys
@@ -18,8 +18,8 @@ if payload["kind"] == "hooks":
         if not isinstance(entries, list):
             raise ValueError("Hermes hook entries must be a list")
         command = shlex.join([payload["exe"], "hooks", action, "--runtime", "hermes"])
-        hooks[event] = [entry for entry in entries if not isinstance(entry, dict) or entry.get("name") != "agit"]
-        hooks[event].append({"name": "agit", "command": command, "timeout": 60})
+        hooks[event] = [entry for entry in entries if not isinstance(entry, dict) or entry.get("name") != "sqln"]
+        hooks[event].append({"name": "sqln", "command": command, "timeout": 60})
 else:
     import importlib.util
     if importlib.util.find_spec("mcp") is None:
@@ -27,7 +27,7 @@ else:
     servers = config.setdefault("mcp_servers", {})
     if not isinstance(servers, dict):
         raise ValueError("Hermes MCP servers must be a mapping")
-    servers["agit"] = {"command": payload["exe"], "args": ["mcp"]}
+    servers["sqln"] = {"command": payload["exe"], "args": ["mcp"]}
 save_config(config, strip_defaults=False)
 written = read_raw_config()
 section = "hooks" if payload["kind"] == "hooks" else "mcp_servers"

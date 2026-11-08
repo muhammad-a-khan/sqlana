@@ -44,7 +44,7 @@ struct Body {
 }
 
 fn path() -> Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?
+    Ok(crate::infra::config::sqln_home()?
         .join("preferences")
         .join(FILE))
 }

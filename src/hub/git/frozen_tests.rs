@@ -4,7 +4,7 @@ use super::*;
 use crate::publication_test_process as process;
 use std::time::Instant;
 
-const CHILD: &str = "AGIT_FROZEN_FILE_TEST_ROOT";
+const CHILD: &str = "SQLN_FROZEN_FILE_TEST_ROOT";
 const COMPLETE: &str = "frozen file boundary verified";
 
 fn isolated(name: &str) -> Option<PathBuf> {
@@ -12,7 +12,7 @@ fn isolated(name: &str) -> Option<PathBuf> {
         return Some(path.into());
     }
     let home = tempfile::tempdir().unwrap();
-    for path in ["tmp", "home", "templates", "agit"] {
+    for path in ["tmp", "home", "templates", "sqln"] {
         std::fs::create_dir(home.path().join(path)).unwrap();
     }
     let mut child = Command::new(std::env::current_exe().unwrap());
@@ -31,7 +31,7 @@ fn isolated(name: &str) -> Option<PathBuf> {
         .env(CHILD, home.path())
         .env("HOME", home.path().join("home"))
         .env("USERPROFILE", home.path().join("home"))
-        .env("AGIT_HOME", home.path().join("agit"))
+        .env("SQLN_HOME", home.path().join("sqln"))
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", home.path().join("home/.gitconfig"))
         .env("GIT_TEMPLATE_DIR", home.path().join("templates"))
@@ -672,7 +672,7 @@ fn tag_rejection_preserves_branch_success_and_quiet_keeps_machine_acknowledgment
     let complete = build(&repo, &plan, &complete_target);
     let (heads, tags) = complete.push_refs();
     assert!(heads.ok() && tags.as_ref().is_some_and(|phase| phase.ok()));
-    set_environment("AGIT_QUIET", "1");
+    set_environment("SQLN_QUIET", "1");
     let repeated = complete.push_refs();
     assert!(
         repeated.0.ok() && repeated.1.as_ref().is_some_and(|phase| phase.ok()),
@@ -899,7 +899,7 @@ fn staged_publication_keeps_every_request_within_the_push_limits() {
         heads.attempts.is_empty()
             && tags.is_none()
             && error.contains("cannot be split further")
-            && error.contains("AGIT_PUSH_TRANSPORT_LIMIT_MB"),
+            && error.contains("SQLN_PUSH_TRANSPORT_LIMIT_MB"),
         "{heads:?}"
     );
     assert_eq!(heads.unattempted, plan.heads());
@@ -1200,7 +1200,7 @@ fn prepare_private_fixture(repo: &Repo) -> PathBuf {
         .unwrap()
         .canonicalize()
         .unwrap();
-    let private = common.join("agit/secret-dictionary");
+    let private = common.join("sqln/secret-dictionary");
     std::fs::create_dir_all(&private).unwrap();
     std::fs::write(
         private.join("vault.lock"),
@@ -1462,7 +1462,7 @@ fn local_capture_inspects_without_a_hub_account_or_remote_identity() {
 fn a_receipted_receive_takes_its_refs_from_the_receive_remote() {
     let url = "https://hub.example/alice/app.git";
     let specs: Vec<String> = (0..1000)
-        .map(|n| format!("{:040x}:refs/tags/agit-{:040x}", n, n))
+        .map(|n| format!("{:040x}:refs/tags/sqln-{:040x}", n, n))
         .collect();
     let args = push_arguments(url, &specs, true).unwrap();
     assert!(args.contains(&"--atomic"));

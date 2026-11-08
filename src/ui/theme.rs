@@ -1,6 +1,6 @@
 //! Colors and symbols.
 //!
-//! One place: a style change touches only this file. Every symbol has an ASCII fallback — agit
+//! One place: a style change touches only this file. Every symbol has an ASCII fallback — sqln
 //! runs in every kind of terminal (CI logs, tmux, Windows terminals), so Unicode cannot be
 //! assumed to render.
 

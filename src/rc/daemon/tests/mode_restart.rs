@@ -43,7 +43,7 @@ fn bypass_restart_rechecks_a_reaped_writer_and_refuses_a_live_competitor() {
     let home = tempfile::tempdir().unwrap();
     // The isolated test process owns this runtime home before creating any worker thread.
     unsafe { std::env::set_var("CLAUDE_CONFIG_DIR", home.path().join("claude")) };
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         with_claude_bypass_offered(|| {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -275,7 +275,7 @@ async fn only_bypass_on_a_checked_process_takes_a_restart() {
         // Bypass arms the durable danger bit before the live switch, which writes the roster.
         let home = tempfile::tempdir().unwrap();
         let prepared =
-            crate::rc::with_agit_home(home.path(), || prepare(&mut state, &rpc_mode_frame(mode)))
+            crate::rc::with_sqln_home(home.path(), || prepare(&mut state, &rpc_mode_frame(mode)))
                 .unwrap();
         assert!(
             matches!(
@@ -362,7 +362,7 @@ async fn a_switch_to_bypass_never_cuts_a_turn_short() {
 #[test]
 fn a_switch_to_bypass_waits_for_a_terminal_taking_over() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

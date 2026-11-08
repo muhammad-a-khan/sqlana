@@ -1,11 +1,11 @@
-//! Local control socket — how `agit rc status` / `stop` reach the daemon.
+//! Local control socket — how `sqln rc status` / `stop` reach the daemon.
 //!
-//! A unix socket at `~/.agit/rc/control.sock` plus a lifetime lock beside it. Not a
+//! A unix socket at `~/.sqln/rc/control.sock` plus a lifetime lock beside it. Not a
 //! TCP port: this channel can stop the daemon, and a localhost port is reachable
 //! by every process and container on the machine, whereas the socket carries
 //! filesystem permissions (0600, in a directory only the user can read).
 //!
-//! The wire format is one JSON line each way. That keeps `agit rc status`
+//! The wire format is one JSON line each way. That keeps `sqln rc status`
 //! synchronous and dependency-free — it does not need a tokio runtime just to
 //! ask a question.
 
@@ -28,15 +28,15 @@ const SUN_PATH_MAX: usize = 100;
 
 /// Where the control socket lives.
 ///
-/// `~/.agit/rc/control.sock` is preferred — it sits with the rest of the state, visible at a
-/// glance. But `$AGIT_HOME` can be deep (a CI temp directory, a mount point inside a container)
+/// `~/.sqln/rc/control.sock` is preferred — it sits with the rest of the state, visible at a
+/// glance. But `$SQLN_HOME` can be deep (a CI temp directory, a mount point inside a container)
 /// while a unix socket path has a hard cap. So when it grows too long this falls back to a
 /// **short and deterministic** location: a hash of the rc directory, which both sides compute to
 /// the same value, so no "where is the socket" discovery file is needed.
 ///
-/// The fallback answers an observed failure: with `$AGIT_HOME` under a temp directory long enough
+/// The fallback answers an observed failure: with `$SQLN_HOME` under a temp directory long enough
 /// to blow the cap, `bind()` reports `path must be shorter than SUN_LEN`, the daemon cannot start,
-/// and `agit rc status` only says "no daemon is running" — a message that points the reader the
+/// and `sqln rc status` only says "no daemon is running" — a message that points the reader the
 /// wrong way.
 pub fn socket_path() -> crate::Result<PathBuf> {
     Ok(socket_path_for(&super::rc_dir()?))
@@ -44,7 +44,7 @@ pub fn socket_path() -> crate::Result<PathBuf> {
 
 /// The pure kernel of [`socket_path`].
 ///
-/// Split out to be testable: path resolution reads `$AGIT_HOME`, cargo tests run in parallel, and
+/// Split out to be testable: path resolution reads `$SQLN_HOME`, cargo tests run in parallel, and
 /// mutating an environment variable inside a test interferes with every other one (`infra::config`
 /// has already hit this).
 pub fn socket_path_for(rc_dir: &std::path::Path) -> PathBuf {
@@ -58,7 +58,7 @@ pub fn socket_path_for(rc_dir: &std::path::Path) -> PathBuf {
         .filter(|p| p.is_dir())
         .unwrap_or_else(std::env::temp_dir);
     let uid = unsafe { libc::getuid() };
-    dir.join(format!("agit-{uid}-{key}.sock"))
+    dir.join(format!("sqln-{uid}-{key}.sock"))
 }
 
 /// Path → 8 hex digits. This only makes a name; it carries no security property.
@@ -69,7 +69,7 @@ fn short_hash(s: &str) -> String {
 }
 
 pub fn pid_path() -> crate::Result<PathBuf> {
-    Ok(super::rc_dir()?.join("agitd.pid"))
+    Ok(super::rc_dir()?.join("sqlnd.pid"))
 }
 
 /// The pid of a daemon that is actually alive, if any.
@@ -86,7 +86,7 @@ pub fn running_pid() -> Option<u32> {
 ///
 /// This path answers **"which pid"**, so only [`Presence::Running`] has an answer: when the probe
 /// cannot tell, there is no honest pid to give. **But `None` is not "there is no daemon"** — a
-/// caller that must separate the two (the wording of `agit rc status`, for one) asks
+/// caller that must separate the two (the wording of `sqln rc status`, for one) asks
 /// [`presence_in`].
 pub fn running_pid_in(rc_dir: &std::path::Path) -> Option<u32> {
     match presence_in(rc_dir) {
@@ -101,8 +101,8 @@ pub fn running_pid_in(rc_dir: &std::path::Path) -> Option<u32> {
 ///
 /// [`listen`] **refuses to start** on [`Liveness::Unknown`] (it will not remove a socket that may
 /// still belong to someone alive). If this side conflated "cannot tell" with "there is none", the
-/// user would see two contradictory messages at once: `agit rc status` says there is no daemon and
-/// `agit rc start` says there already is one. That is the exact shape this module keeps stamping
+/// user would see two contradictory messages at once: `sqln rc status` says there is no daemon and
+/// `sqln rc start` says there already is one. That is the exact shape this module keeps stamping
 /// out.
 ///
 /// The correspondence is **exact**: `Absent` ⟺ the probe returns [`Liveness::Stale`] ⟺ [`listen`]
@@ -185,7 +185,7 @@ pub(crate) fn ask_at(
     let path = path.to_path_buf();
     // Connect through the **bounded** path, for the same reason the probe does: against a full
     // backlog a blocking connect waits indefinitely on Linux (observed), and this is the path
-    // `agit rc status` / `agit rc stop` send their requests on — bounding the probe but not this
+    // `sqln rc status` / `sqln rc stop` send their requests on — bounding the probe but not this
     // leaves the commands wedged on the same kernel-level wait.
     let stream = connect_within(&path, timeout)
         .map_err(|e| anyhow::anyhow!("cannot connect to daemon at {}: {e}", path.display()))?;
@@ -233,8 +233,8 @@ enum Liveness {
 ///
 /// A full queue is a reachable shape here: the control thread **accepts serially**, and the
 /// `Request::Status` handler gives itself 2 seconds to take the lock (see `daemon.rs` and the
-/// budget note in [`probe_once`]), so a script polling `agit rc status` fills it. Without this cap,
-/// `agit rc status` / `agit rc start` wedge on `connect` and the read/write budget below never
+/// budget note in [`probe_once`]), so a script polling `sqln rc status` fills it. Without this cap,
+/// `sqln rc status` / `sqln rc start` wedge on `connect` and the read/write budget below never
 /// comes into play.
 ///
 /// The value is the same order as the read/write budget (both 5 seconds) but is **named
@@ -555,12 +555,12 @@ fn ownership_verdict(
                 None
             };
             let recovery = recovery.map_or_else(
-                || "manually remove only this socket; keep agitd.lock in place".to_owned(),
-                |command| format!("run {command}, then retry startup; keep agitd.lock in place"),
+                || "manually remove only this socket; keep sqlnd.lock in place".to_owned(),
+                |command| format!("run {command}, then retry startup; keep sqlnd.lock in place"),
             );
             Liveness::Unknown(format!(
                 "cannot establish ownership of {}: {error:#}; retry if a daemon is starting or busy. \
-                 For legacy or incomplete state, stop all daemons sharing this AGIT_HOME in this namespace and \
+                 For legacy or incomplete state, stop all daemons sharing this SQLN_HOME in this namespace and \
                  independently confirm that they and all starters have exited, including in other \
                  containers. Only then {recovery}",
                 path.display()
@@ -629,7 +629,7 @@ fn probe_once(
     // its socket and bind over it — it keeps running, and nobody can reach it any more. That
     // failure is silent.
     //
-    // The cost is that "connects but does not answer" makes `agit rc start` refuse to start instead
+    // The cost is that "connects but does not answer" makes `sqln rc start` refuse to start instead
     // of cleaning up on its own. That is a **loud** failure whose error says what to do; removing a
     // live daemon's socket by mistake is a quiet one.
     match read_line_by(&stream, deadline) {
@@ -686,7 +686,7 @@ fn listen_in(rc_dir: &std::path::Path) -> crate::Result<Listener> {
             Ok(_) => {
                 if owner.remove_stale(&path)? == ownership::Proof::Relocated {
                     eprintln!(
-                        "agitd: removed {}, left by a daemon that no longer runs here",
+                        "sqlnd: removed {}, left by a daemon that no longer runs here",
                         path.display()
                     );
                 }
@@ -778,7 +778,7 @@ mod tests {
 
         let path = socket_path_for(rc);
         let listener = UnixListener::bind(&path).unwrap();
-        assert!(!rc.join("agitd.pid").exists());
+        assert!(!rc.join("sqlnd.pid").exists());
         assert!(matches!(
             ownership_verdict(&path, rc, None),
             Liveness::Unknown(_)
@@ -803,7 +803,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let rc = tmp.path();
         drop(listen_in(rc).unwrap());
-        let lock_inode = std::fs::metadata(rc.join("agitd.lock")).unwrap().ino();
+        let lock_inode = std::fs::metadata(rc.join("sqlnd.lock")).unwrap().ino();
         let barrier = Barrier::new(2);
         let results = std::thread::scope(|scope| {
             let start = || {
@@ -817,7 +817,7 @@ mod tests {
         assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
         assert!(socket_path_for(rc).exists());
         assert_eq!(
-            std::fs::metadata(rc.join("agitd.lock")).unwrap().ino(),
+            std::fs::metadata(rc.join("sqlnd.lock")).unwrap().ino(),
             lock_inode
         );
         assert!(Ownership::acquire(rc, false).is_err());
@@ -825,7 +825,7 @@ mod tests {
         assert_eq!(presence_in(rc), Presence::Absent);
         // Teardown leaves no deferred unlink that could erase the next owner's publication.
         let replacement = listen_in(rc).unwrap();
-        assert!(rc.join("agitd.pid").exists());
+        assert!(rc.join("sqlnd.pid").exists());
         assert!(socket_path_for(rc).exists());
         drop(replacement);
     }
@@ -847,8 +847,8 @@ mod tests {
         assert_ne!(desktop_socket, rc_socket);
         let first = listen_in(&rc).unwrap();
         let second = listen_in(&desktop).unwrap();
-        assert!(rc.join("agitd.lock").exists());
-        assert!(desktop.join("agitd.lock").exists());
+        assert!(rc.join("sqlnd.lock").exists());
+        assert!(desktop.join("sqlnd.lock").exists());
         drop(first);
         assert_eq!(presence_in(&rc), Presence::Absent);
         let replacement = listen_in(&rc).unwrap();
@@ -860,9 +860,9 @@ mod tests {
     }
 
     /// A released lock reclaims a socket only with proof that its listener is gone: its record
-    /// names the socket, or nothing can still hold the file and the process `agitd.pid` names no
+    /// names the socket, or nothing can still hold the file and the process `sqlnd.pid` names no
     /// longer exists. A replacement bound by a starter that does not take the lock stays uncertain,
-    /// including before that starter has published its id, when `agitd.pid` still names its long
+    /// including before that starter has published its id, when `sqlnd.pid` still names its long
     /// gone predecessor. Once nothing holds it, as after the home was copied to another machine,
     /// the regular file a copy made of the socket is reclaimed everywhere, and the leftover socket
     /// where the kernel lists bound sockets. Trusting the process id deletes a live replacement;
@@ -881,7 +881,7 @@ mod tests {
         drop(listen_in(rc).unwrap());
         // A starter that does not take the lock publishes its own process id, still running.
         let running = std::os::unix::process::parent_id().to_string();
-        std::fs::write(rc.join("agitd.pid"), &running).unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), &running).unwrap();
         let path = socket_path_for(rc);
         let owner = Ownership::acquire(rc, false).unwrap().unwrap();
         assert_eq!(
@@ -896,16 +896,16 @@ mod tests {
         assert!(owner.remove_stale(&path).is_err());
         // No process has an id this large on either platform.
         let gone = i32::MAX.to_string();
-        std::fs::write(rc.join("agitd.pid"), &gone).unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), &gone).unwrap();
         assert!(owner.remove_stale(&path).is_err());
-        std::fs::write(rc.join("agitd.pid"), &running).unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), &running).unwrap();
         drop(owner);
         assert_eq!(std::fs::symlink_metadata(&path).unwrap().ino(), inode);
         drop(replacement);
         assert!(matches!(presence_in(rc), Presence::Unclear(_)));
         assert!(listen_in(rc).is_err());
 
-        std::fs::write(rc.join("agitd.pid"), &gone).unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), &gone).unwrap();
         if cfg!(target_os = "linux") {
             assert_eq!(presence_in(rc), Presence::Absent);
             drop(listen_in(rc).unwrap());
@@ -914,9 +914,9 @@ mod tests {
         }
         std::fs::remove_file(&path).unwrap();
         std::fs::write(&path, b"").unwrap();
-        std::fs::write(rc.join("agitd.pid"), &running).unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), &running).unwrap();
         assert!(matches!(presence_in(rc), Presence::Unclear(_)));
-        std::fs::write(rc.join("agitd.pid"), &gone).unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), &gone).unwrap();
         assert_eq!(presence_in(rc), Presence::Absent);
         drop(listen_in(rc).unwrap());
     }
@@ -939,10 +939,10 @@ mod tests {
             let path = socket_path_for(rc);
             drop(UnixListener::bind(&path).unwrap());
             if let Some(pid) = pid {
-                std::fs::write(rc.join("agitd.pid"), pid).unwrap();
+                std::fs::write(rc.join("sqlnd.pid"), pid).unwrap();
             }
             if let Some(record) = record {
-                std::fs::write(rc.join("agitd.lock"), record).unwrap();
+                std::fs::write(rc.join("sqlnd.lock"), record).unwrap();
             }
             assert!(matches!(presence_in(rc), Presence::Unclear(_)));
             let error = listen_in(rc)
@@ -951,12 +951,12 @@ mod tests {
             assert!(
                 error
                     .to_string()
-                    .contains("stop all daemons sharing this AGIT_HOME"),
+                    .contains("stop all daemons sharing this SQLN_HOME"),
                 "{error}"
             );
             assert!(path.exists());
             assert_eq!(
-                std::fs::read_to_string(rc.join("agitd.pid"))
+                std::fs::read_to_string(rc.join("sqlnd.pid"))
                     .ok()
                     .as_deref(),
                 pid
@@ -969,7 +969,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let target = tmp.path().join("unrelated");
         std::fs::write(&target, "leave unchanged").unwrap();
-        std::os::unix::fs::symlink(&target, tmp.path().join("agitd.lock")).unwrap();
+        std::os::unix::fs::symlink(&target, tmp.path().join("sqlnd.lock")).unwrap();
         assert!(matches!(presence_in(tmp.path()), Presence::Unclear(_)));
         assert!(listen_in(tmp.path()).is_err());
         assert_eq!(std::fs::read_to_string(target).unwrap(), "leave unchanged");
@@ -1053,7 +1053,7 @@ mod tests {
         // listener both stay.
         h.join().expect("the fake daemon must not panic");
         drop(owner);
-        std::fs::write(rc.join("agitd.pid"), "incomplete PID").unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), "incomplete PID").unwrap();
 
         assert!(
             p.exists(),
@@ -1168,7 +1168,7 @@ mod tests {
     /// there, nobody can reach it any more, and the failure is silent.
     ///
     /// The trigger is real: the control thread accepts serially and the `Request::Status` handler
-    /// gives itself 2 seconds to take the lock, so a script polling `agit rc status` fills the
+    /// gives itself 2 seconds to take the lock, so a script polling `sqln rc status` fills the
     /// queue.
     ///
     /// **macOS only**, because what it exercises is the macOS ECONNREFUSED path. On Linux a
@@ -1185,7 +1185,7 @@ mod tests {
         let p = rc.join("busy.sock");
         // The owner is alive — this process. This is the side on which that necessary condition
         // fails.
-        std::fs::write(rc.join("agitd.pid"), std::process::id().to_string()).unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), std::process::id().to_string()).unwrap();
 
         // Bound but **never accepted on**: the queue only fills.
         let _l = UnixListener::bind(&p).unwrap();
@@ -1247,7 +1247,7 @@ mod tests {
     /// * on Linux a blocking connect **waits indefinitely** — observed by squeezing the backlog to
     ///   1, filling it, and watching the second connect not return.
     ///
-    /// The latter is exactly the shape in which `agit rc status` / `agit rc start` wedge: the
+    /// The latter is exactly the shape in which `sqln rc status` / `sqln rc start` wedge: the
     /// control thread accepts serially, a full queue sticks on the `connect` line, and the
     /// read/write budget never comes into play.
     ///
@@ -1264,7 +1264,7 @@ mod tests {
         let p = socket_path_for(rc);
         let l = listen_in(rc).unwrap();
         // The lifetime lock protects a listener even if its diagnostic PID file is missing.
-        std::fs::remove_file(rc.join("agitd.pid")).unwrap();
+        std::fs::remove_file(rc.join("sqlnd.pid")).unwrap();
         // `UnixListener::bind` uses backlog=128, and Linux allows even more to queue — filling
         // that takes hundreds of connections and "is it actually full" stays uncertain. Squeezed to
         // 1, a full queue is certain and a few connections reach it.
@@ -1324,7 +1324,7 @@ mod tests {
     fn a_pidfile_alone_is_not_evidence_that_a_daemon_is_running() {
         let tmp = tempfile::tempdir().unwrap();
         let rc = tmp.path();
-        std::fs::write(rc.join("agitd.pid"), "1").unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), "1").unwrap();
 
         // No socket means no daemon, regardless of the diagnostic PID file.
         assert_eq!(
@@ -1344,13 +1344,13 @@ mod tests {
         assert_eq!(running_pid_in(rc), None);
     }
 
-    /// When the probe cannot tell, the `agit rc status` path **must not** report "no daemon".
+    /// When the probe cannot tell, the `sqln rc status` path **must not** report "no daemon".
     ///
     /// # The two messages must not contradict each other
     ///
     /// `listen()` **refuses to start** on `Unknown` (it will not remove the socket of a daemon that
     /// may still be alive). Conflating `Unknown` with "there is none" on this side makes
-    /// `agit rc status` say there is no daemon while `agit rc start` says there already is one, and
+    /// `sqln rc status` say there is no daemon while `sqln rc start` says there already is one, and
     /// the user has nowhere to go.
     ///
     /// What this builds is the most reachable shape: the probe gets no answer (the peer hangs up
@@ -1361,7 +1361,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let rc = tmp.path();
         // The owner is alive — this process.
-        std::fs::write(rc.join("agitd.pid"), std::process::id().to_string()).unwrap();
+        std::fs::write(rc.join("sqlnd.pid"), std::process::id().to_string()).unwrap();
         let sock = socket_path_for(rc);
         let l = UnixListener::bind(&sock).unwrap();
         // Hang up right after accepting: it connects, it does not answer. Two probes take two
@@ -1384,7 +1384,7 @@ mod tests {
         assert_ne!(
             p,
             Presence::Absent,
-            "reporting a definite absence contradicts an `agit rc start` that refuses to start"
+            "reporting a definite absence contradicts an `sqln rc start` that refuses to start"
         );
         // This path answers "which pid", and when the probe cannot tell there is still no honest
         // answer to give — "no pid to give" and "no daemon" are two different things, which is
@@ -1405,12 +1405,12 @@ mod tests {
 
     /// A unix socket path has a hard length cap, and going over makes `bind` fail outright. A deep
     /// directory must fall back to a short path, and both sides must compute the same value — or
-    /// `agit rc status` connects to a socket that does not exist and reports "no daemon", pointing
+    /// `sqln rc status` connects to a socket that does not exist and reports "no daemon", pointing
     /// the reader in entirely the wrong direction.
     #[test]
-    fn a_deep_agit_home_falls_back_to_a_short_socket_path() {
-        // The observed failure: with AGIT_HOME under a very deep temp directory, `bind()` reports
-        // `path must be shorter than SUN_LEN`, the daemon cannot start, and `agit rc status` only
+    fn a_deep_sqln_home_falls_back_to_a_short_socket_path() {
+        // The observed failure: with SQLN_HOME under a very deep temp directory, `bind()` reports
+        // `path must be shorter than SUN_LEN`, the daemon cannot start, and `sqln rc status` only
         // says "no daemon is running" — a message that points the reader the wrong way.
         let deep = std::path::Path::new("/tmp")
             .join("a".repeat(120))
@@ -1424,7 +1424,7 @@ mod tests {
         );
         // Determinism: the client and the daemon each compute it, and must get the same one.
         assert_eq!(p, socket_path_for(&deep));
-        // A different home gets a different socket, or two agit installations fight over one.
+        // A different home gets a different socket, or two sqln installations fight over one.
         let other = std::path::Path::new("/tmp")
             .join("b".repeat(120))
             .join("rc");
@@ -1432,7 +1432,7 @@ mod tests {
 
         // A short path keeps the preferred location — easier to find alongside the rest of the
         // state.
-        let shallow = std::path::Path::new("/tmp/agit-short/rc");
+        let shallow = std::path::Path::new("/tmp/sqln-short/rc");
         assert!(socket_path_for(shallow).ends_with("rc/control.sock"));
     }
 

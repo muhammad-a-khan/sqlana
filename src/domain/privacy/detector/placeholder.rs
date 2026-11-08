@@ -3,17 +3,17 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-pub(crate) const TOKEN_PREFIX: &str = "{{AGIT_SECRET_V1:";
+pub(crate) const TOKEN_PREFIX: &str = "{{SQLN_SECRET_V1:";
 pub(crate) const TOKEN_SUFFIX: &str = "}}";
 pub(crate) const CANONICAL_TOKEN_LEN: usize =
     TOKEN_PREFIX.len() + 36 + 1 + 4 + 32 + TOKEN_SUFFIX.len();
-const V2_PREFIX: &str = "{{AGIT_SECRET_V2:";
+const V2_PREFIX: &str = "{{SQLN_SECRET_V2:";
 const MAX_TOKEN_LEN: usize = CANONICAL_TOKEN_LEN + 2;
 #[cfg(feature = "secret-vault")]
 const MAX_ESCAPED_TOKEN_LEN: usize = MAX_TOKEN_LEN * 6;
 
 static CANONICAL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\A\{\{AGIT_SECRET_V1:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}:sec_[0-9A-Fa-f]{32}\}\}\z")
+    Regex::new(r"\A\{\{SQLN_SECRET_V1:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}:sec_[0-9A-Fa-f]{32}\}\}\z")
         .expect("canonical placeholder shape")
 });
 
@@ -79,9 +79,9 @@ pub fn secret_kind(rule: &str) -> &str {
         "explicit-block" => "blocked",
         "high-entropy-value" => "high-entropy",
         "generic-api-key" | "credential-assignment" => "credential",
-        "private-key" | "agit-private-key-header" => "private-key",
-        "agit-credentials-in-url" => "url-password",
-        "agit-token" => "agentgit-token",
+        "private-key" | "sqln-private-key-header" => "private-key",
+        "sqln-credentials-in-url" => "url-password",
+        "sqln-token" => "agentgit-token",
         rule if valid_kind(rule) => rule,
         _ => "credential",
     }
@@ -89,7 +89,7 @@ pub fn secret_kind(rule: &str) -> &str {
 
 /// A cheap prefilter: false means text holds no placeholder in any spelling.
 pub fn may_contain_token(text: &str) -> bool {
-    text.contains("AGIT_SECRET_V") || text.contains(TYPED_OPEN) || text.contains("\\u2039")
+    text.contains("SQLN_SECRET_V") || text.contains(TYPED_OPEN) || text.contains("\\u2039")
 }
 
 /// Whether text holds any recognized placeholder spelling, typed or legacy.
@@ -436,7 +436,7 @@ mod tests {
         ] {
             let token = format!("{TOKEN_PREFIX}{vault}:{record}{TOKEN_SUFFIX}");
             assert_eq!(token_segments(&token).count(), 1);
-            let text = format!("{{{{AGIT_SECRET_V1:malformed {token} adjacent");
+            let text = format!("{{{{SQLN_SECRET_V1:malformed {token} adjacent");
             assert_eq!(
                 token_segments(&text)
                     .map(|(_, _, token)| token)
@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn escaped_json_placeholders_are_opaque_without_widening_the_shape() {
-        let token = "{{AGIT_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
+        let token = "{{SQLN_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
         let escaped = token
             .chars()
             .map(|ch| match ch {
@@ -475,7 +475,7 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(segments, vec![escaped.as_str()]);
         assert!(
-            token_segments("\\u007b\\u007bAGIT_SECRET_V1:bad\\u007d\\u007d")
+            token_segments("\\u007b\\u007bSQLN_SECRET_V1:bad\\u007d\\u007d")
                 .next()
                 .is_none()
         );
@@ -483,7 +483,7 @@ mod tests {
 
     #[test]
     fn mixed_escaped_braces_and_invalid_prefixes_do_not_hide_tokens() {
-        let token = "{{AGIT_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
+        let token = "{{SQLN_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
         let variants = [
             format!("{{\\u007b{}", &token[2..]),
             format!("\\u007b{{{}", &token[2..]),
@@ -500,7 +500,7 @@ mod tests {
                 _ => ch.to_string(),
             })
             .collect::<String>();
-        let text = format!("{{{{AGIT_SECRET_V1:bad {escaped}");
+        let text = format!("{{{{SQLN_SECRET_V1:bad {escaped}");
         assert_eq!(token_segments(&text).count(), 1);
     }
 
@@ -530,7 +530,7 @@ mod tests {
 
     #[test]
     fn many_placeholders_are_each_found_once() {
-        let token = "{{AGIT_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
+        let token = "{{SQLN_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
         let escaped = token.replace('{', "\\u007b").replace('}', "\\u007d");
         for (unit, expected) in [
             (token.to_owned(), 1),
@@ -559,7 +559,7 @@ mod tests {
         let escaped = token
             .replace(TYPED_OPEN, "\\u2039")
             .replace(TYPED_CLOSE, "\\u203A");
-        let legacy = "{{AGIT_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
+        let legacy = "{{SQLN_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
         let text = format!("a {token} b {legacy} c {escaped} d {token}");
         let found: Vec<_> = token_segments(&text).map(|(_, _, found)| found).collect();
         assert_eq!(

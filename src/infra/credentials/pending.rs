@@ -4,7 +4,7 @@
 //! or the `device_code`), and the first poll that presents it after the human approves receives
 //! the Hub session. An agent runtime can stop the process that asked for the request before the
 //! human answers, so the value is recorded here as soon as the Hub returns it, and any later
-//! `agit login --complete` on the same `AGIT_HOME` can claim the approval.
+//! `sqln login --complete` on the same `SQLN_HOME` can claim the approval.
 //!
 //! Once approved, the polling value is as good as the session, so a record gets the protections
 //! of the credentials beside it: the private credential directory, a private file replaced
@@ -13,7 +13,7 @@
 //!
 //! The Hub hands out an approved session once, so a process that presents a value some other
 //! process already claimed only hears that the request is gone. A claim therefore leaves a marker
-//! naming the claimed value by digest, which lets a later `agit login --complete` for the same
+//! naming the claimed value by digest, which lets a later `sqln login --complete` for the same
 //! request report the sign-in that already happened instead of a failure. Signing out forgets
 //! the record, and a claim of it still in flight then saves nothing (see [`commit`]).
 
@@ -30,7 +30,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// A record is a few short fields; a larger file was not written by agit.
+/// A record is a few short fields; a larger file was not written by sqln.
 const LIMIT: u64 = 16 * 1024;
 
 const EXTENSION: &str = "pending";
@@ -211,7 +211,7 @@ fn load_from(dir: &Path, authority: &HubAuthority) -> Result<Option<PendingLogin
         .filter(|request| authority.matches(&request.hub)))
 }
 
-/// The body of a small private file agit wrote, or `None` when it is absent or too large to be
+/// The body of a small private file sqln wrote, or `None` when it is absent or too large to be
 /// one.
 fn read_bounded(path: &Path) -> Result<Option<Vec<u8>>> {
     let metadata = match std::fs::symlink_metadata(path) {
@@ -480,7 +480,7 @@ fn open_claim_lock(hub: &str) -> Result<(std::fs::File, PathBuf)> {
 }
 
 /// The Hub's saved credentials when they are the sign-in of the request polled by `secret`: an
-/// agit process on this `AGIT_HOME` claimed that request, and the credentials were saved after
+/// sqln process on this `SQLN_HOME` claimed that request, and the credentials were saved after
 /// it was created.
 pub fn signed_in_by(hub: &str, secret: &str) -> Option<HubCredential> {
     let dir = crate::infra::config::credentials_dir().ok()?;

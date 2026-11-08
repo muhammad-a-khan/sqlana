@@ -45,7 +45,7 @@ pub(super) struct Yes {
 impl Yes {
     pub(super) fn from_environment() -> Self {
         Self {
-            given: std::env::var_os("AGIT_YES").is_some(),
+            given: std::env::var_os("SQLN_YES").is_some(),
             withdrawn: std::cell::Cell::new(false),
         }
     }
@@ -295,7 +295,7 @@ fn retry_push_command(args: &Args, slug: &str, branches: &[String]) -> String {
     use crate::ui::quote_powershell_argument as quote_arg;
     #[cfg(not(windows))]
     use crate::ui::session::shell_arg as quote_arg;
-    let mut command = format!("agit push {}", quote_arg(slug));
+    let mut command = format!("sqln push {}", quote_arg(slug));
     for branch in branches {
         command.push_str(&format!(" --branch={}", quote_arg(branch)));
     }
@@ -465,7 +465,7 @@ fn publication_recovery(report: &PublicationReport, retry: &str, repository: &st
         #[cfg(not(windows))]
         use crate::ui::session::shell_arg as quote_arg;
         return format!(
-            "{stopped}; some ref updates are unconfirmed; run `agit fetch {}` and inspect `agit status` before rerunning `{retry}`",
+            "{stopped}; some ref updates are unconfirmed; run `sqln fetch {}` and inspect `sqln status` before rerunning `{retry}`",
             quote_arg(repository)
         );
     }
@@ -1170,7 +1170,7 @@ fn http_refusal_reason(status: Option<u16>) -> Option<&'static str> {
         Some(428) => Some(
             "the Hub requires a session publication receipt and the expected repository identity \
              with every push, and this request lacked one, so none of its refs were published; \
-             update agit and run `agit push` again, and if it persists report `agit --version` \
+             update sqln and run `sqln push` again, and if it persists report `sqln --version` \
              with this output",
         ),
         _ => None,

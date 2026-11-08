@@ -6,7 +6,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub(super) const HEADER: &str = "X-AgentGit-Fetch-Scope";
+pub(super) const HEADER: &str = "X-Sqlana-Fetch-Scope";
 const MAX_HEADER_BYTES: usize = 24 * 1024;
 
 #[derive(Debug, thiserror::Error)]
@@ -120,7 +120,7 @@ impl Selection {
         version: &str,
     ) -> Result<Self> {
         let prefix = version
-            .strip_prefix("agit-")
+            .strip_prefix("sqln-")
             .context("invalid version ID")?;
         ensure!(
             (7..=64).contains(&prefix.len())
@@ -144,7 +144,7 @@ impl Selection {
         prefix: &str,
     ) -> Result<(VersionRoot, String)> {
         let response: VersionResponse = client.post_expected(
-            &Self::endpoint(client, url, "agit-version")?,
+            &Self::endpoint(client, url, "sqln-version")?,
             &serde_json::json!({"version":1,"repository_id":repository_id,"prefix":prefix}),
             Some(repository_id),
         )?;
@@ -168,7 +168,7 @@ impl Selection {
                     .bytes()
                     .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
                 && (root.reference.starts_with("refs/heads/") && valid_name(&root.reference)
-                    || root.reference == format!("refs/tags/agit-{}", root.commit)),
+                    || root.reference == format!("refs/tags/sqln-{}", root.commit)),
             "the Hub returned an invalid version fetch root"
         );
         Ok((root, response.reader_context))
@@ -280,7 +280,7 @@ impl Selection {
             })
             .transpose()?;
         let response = client.post_expected(
-            &Self::endpoint(client, url, "agit-refs")?,
+            &Self::endpoint(client, url, "sqln-refs")?,
             &serde_json::json!({
                 "version": 1,
                 "repository_id": repository_id,

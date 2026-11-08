@@ -9,7 +9,7 @@ const DEADLINE: Duration = Duration::from_secs(2);
 
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "automatic saving did not receive a complete Stop payload within its input limits; this Stop was not queued; run `agit save` to save it explicitly"
+    "automatic saving did not receive a complete Stop payload within its input limits; this Stop was not queued; run `sqln save` to save it explicitly"
 )]
 pub(super) struct Unavailable;
 

@@ -1,24 +1,24 @@
 ---
-name: agit-off
+name: sqln-off
 description: Stop saving and uploading a folder's new sessions; nothing is deleted.
 ---
 
-# agit off
+# sqln off
 
 ## Purpose
 
-Stop automatic saving and uploading for a folder that `agit on` (or `agit save`) turned on.
-Saved sessions stay on this computer and on the Hub. `agit on` turns it back on.
+Stop automatic saving and uploading for a folder that `sqln on` (or `sqln save`) turned on.
+Saved sessions stay on this computer and on the Hub. `sqln on` turns it back on.
 
 ## Synopsis
 
 ```bash
-agit off [DIR]
+sqln off [DIR]
 ```
 
 ## Examples
 
 ```bash
-agit off
-agit off --json
+sqln off
+sqln off --json
 ```

@@ -1,4 +1,4 @@
-//! The opening message `agit merge` sends its merge agent.
+//! The opening message `sqln merge` sends its merge agent.
 //!
 //! The runtime records that message as an ordinary user prompt, and the published LOG keeps it
 //! byte for byte. Its first line is therefore a marker naming the merge, so a reader of the LOG
@@ -12,7 +12,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Starts the first line of every opening message; a JSON [`Opening`] follows on that line.
-pub const MARKER: &str = "agit-merge-agent ";
+pub const MARKER: &str = "sqln-merge-agent ";
 
 /// What the merge agent was started to do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "repository declaration policy changed; review `agit secrets review --json` and make a new allow/unallow decision"
+    "repository declaration policy changed; review `sqln secrets review --json` and make a new allow/unallow decision"
 )]
 pub struct PolicySyncConflict;
 

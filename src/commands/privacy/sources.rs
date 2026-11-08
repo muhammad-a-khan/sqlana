@@ -23,7 +23,7 @@ pub(crate) fn retain(repo: &Repo, source: &RemoteIdentity, url: &str) -> Result<
     );
     let pin = identity::read(repo)?.context("copy checkout has no immutable identity")?;
     ensure!(pin.hub == hub, "copy source belongs to another Hub");
-    let parent = repo.common_dir()?.join("agit/privacy-sources");
+    let parent = repo.common_dir()?.join("sqln/privacy-sources");
     crate::infra::config::create_state_dir(&parent)?;
     let mut staged = tempfile::NamedTempFile::new_in(&parent)?;
     staged.write_all(&serde_json::to_vec(&Source {
@@ -45,7 +45,7 @@ pub(crate) fn retained(repo: &Repo, source: &RemoteIdentity) -> Result<Option<St
     );
     let path = repo
         .common_dir()?
-        .join("agit/privacy-sources")
+        .join("sqln/privacy-sources")
         .join(format!("{}.json", source.agent_id));
     let bytes = match crate::domain::storage::read_bytes_capped(&path, 4096) {
         Ok(bytes) => bytes,

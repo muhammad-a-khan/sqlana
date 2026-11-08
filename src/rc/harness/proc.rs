@@ -1269,7 +1269,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn closed_runtime_input_preserves_default_output_pipe_signals() {
-        const PROBE: &str = "AGIT_TEST_CLOSED_RUNTIME_INPUT";
+        const PROBE: &str = "SQLN_TEST_CLOSED_RUNTIME_INPUT";
         if std::env::var_os(PROBE).is_some() {
             unsafe {
                 libc::signal(libc::SIGPIPE, libc::SIG_DFL);
@@ -1479,9 +1479,9 @@ mod tests {
     async fn windows_shutdown_reaps_the_harness_job_before_returning() {
         const TEST: &str =
             "rc::harness::proc::tests::windows_shutdown_reaps_the_harness_job_before_returning";
-        const MODE: &str = "AGIT_WINDOWS_HARNESS_JOB_TEST_MODE";
-        const READY: &str = "AGIT_WINDOWS_HARNESS_JOB_TEST_READY";
-        const MARKER: &str = "AGIT_WINDOWS_HARNESS_JOB_TEST_MARKER";
+        const MODE: &str = "SQLN_WINDOWS_HARNESS_JOB_TEST_MODE";
+        const READY: &str = "SQLN_WINDOWS_HARNESS_JOB_TEST_READY";
+        const MARKER: &str = "SQLN_WINDOWS_HARNESS_JOB_TEST_MARKER";
 
         match std::env::var(MODE).as_deref() {
             Ok("grandchild") => {

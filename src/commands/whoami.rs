@@ -1,9 +1,9 @@
-//! `agit whoami` — who am I: the current hub, account, email, and credential expiry.
+//! `sqln whoami` — who am I: the current hub, account, email, and credential expiry.
 //!
 //! **Zero network** by default (PRD): the credentials are local, and Expiry is readable straight
 //! off them. Only `--check` verifies the token (one call to the hub). Not signed in exits 5
 //! (Auth) and names the next command; `--check` first claims a sign-in the human has approved
-//! since `agit login` recorded its request.
+//! since `sqln login` recorded its request.
 //!
 //! `--check` calls an endpoint that **requires authentication**: the public health endpoint
 //! answers 200 to a forged or revoked token just the same and cannot tell a live credential from
@@ -24,7 +24,7 @@ pub struct Args {
 pub fn run(args: Args, json: bool) -> CmdResult {
     let hub = config::hub_url();
     // `--check` goes online anyway, so without credentials it first claims a sign-in the human
-    // approved after `agit login` recorded it; plain `whoami` stays offline and only says so.
+    // approved after `sqln login` recorded it; plain `whoami` stays offline and only says so.
     let cred = credentials::load(&hub).or_else(|| {
         (args.check
             && matches!(
@@ -42,7 +42,7 @@ pub fn run(args: Args, json: bool) -> CmdResult {
         if super::login::is_waiting(&hub) {
             ui::hint(&super::login::complete_hint(&hub));
         } else {
-            ui::hint("next: `agit login`");
+            ui::hint("next: `sqln login`");
         }
         return Ok(ExitCode::Auth);
     };
@@ -255,12 +255,12 @@ fn run_human(
 fn unrenewable(hub: &str, cred: &credentials::HubCredential) {
     if cred.refused() {
         ui::error(
-            "the Hub refused this sign-in when agit last renewed it, so it can't be renewed again.",
+            "the Hub refused this sign-in when sqln last renewed it, so it can't be renewed again.",
         );
         ui::hint(&ui::login_hint(hub));
     } else {
         ui::error("the refresh token is expired — decidable locally, no round-trip needed.");
-        ui::hint("next: sign in again with `agit login`");
+        ui::hint("next: sign in again with `sqln login`");
     }
 }
 

@@ -1,7 +1,7 @@
-//! What keeps a turn from being saved where nobody sees agit's output. Pi's extension and
-//! OpenCode's plugin run `agit hooks settle` detached and discard what it prints, so a settlement
+//! What keeps a turn from being saved where nobody sees sqln's output. Pi's extension and
+//! OpenCode's plugin run `sqln hooks settle` detached and discard what it prints, so a settlement
 //! that fails there is kept on this computer, under `hooks-seen/<runtime>-failures/<session id>`,
-//! until that conversation's next settlement succeeds, and `agit status` says so. The first
+//! until that conversation's next settlement succeeds, and `sqln status` says so. The first
 //! failure of each kind in a conversation is also printed as the one line Pi's extension shows,
 //! when the extension says it shows it. None of it goes to the Hub, to telemetry or into a
 //! published record.
@@ -48,11 +48,11 @@ impl Failure {
     pub(crate) fn notice(&self) -> String {
         match self.kind {
             Kind::NotSaved => format!(
-                "agit: this turn isn't saved: {}; `agit status` here shows it again",
+                "sqln: this turn isn't saved: {}; `sqln status` here shows it again",
                 self.line
             ),
             Kind::Failed => format!(
-                "agit couldn't save this turn: {}; `agit status` here shows it again",
+                "sqln couldn't save this turn: {}; `sqln status` here shows it again",
                 self.line
             ),
         }
@@ -73,7 +73,7 @@ fn path(directory: &str, runtime: &str, session: &str) -> Option<PathBuf> {
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'));
     plain.then_some(())?;
     Some(
-        config::agit_home()
+        config::sqln_home()
             .ok()?
             .join("hooks-seen")
             .join(format!("{runtime}-{directory}"))
@@ -99,7 +99,7 @@ fn replace(path: &Path, value: &impl Serialize) -> Option<()> {
 /// The conversations of `runtime`s whose last settlement failed and that ran in `folder` or
 /// below it, with their failures, newest first.
 pub(crate) fn in_folder(folder: &Path) -> Vec<(&'static str, String, Failure)> {
-    let Ok(home) = config::agit_home() else {
+    let Ok(home) = config::sqln_home() else {
         return Vec::new();
     };
     let mut found = Vec::new();
@@ -200,7 +200,7 @@ mod tests {
         }
         let home = tempfile::tempdir().unwrap();
         // SAFETY: `in_isolated_test` runs this test alone in a process of its own.
-        unsafe { std::env::set_var("AGIT_HOME", home.path().join("agit")) };
+        unsafe { std::env::set_var("SQLN_HOME", home.path().join("sqln")) };
         let folder = home.path().join("work");
         std::fs::create_dir_all(&folder).unwrap();
         let folder = folder.canonicalize().unwrap();
@@ -227,7 +227,7 @@ mod tests {
         assert_eq!(
             settle(Err(&refused), true).as_deref(),
             Some(
-                "agit: this turn isn't saved: me/gone isn't on this computer; `agit status` here shows it again"
+                "sqln: this turn isn't saved: me/gone isn't on this computer; `sqln status` here shows it again"
             ),
             "a failure not shown before was not told where it shows"
         );
@@ -239,7 +239,7 @@ mod tests {
         assert_eq!(
             settle(Err(&broken), true).as_deref(),
             Some(
-                "agit couldn't save this turn: cannot read the folder's settings; `agit status` here shows it again"
+                "sqln couldn't save this turn: cannot read the folder's settings; `sqln status` here shows it again"
             )
         );
         assert_eq!(kept()[0].2, Kind::Failed);
@@ -257,6 +257,6 @@ mod tests {
             settled("pi", "../s1", Some(&folder), Err(&refused), true),
             None
         );
-        assert!(!home.path().join("agit/hooks-seen/s1").exists());
+        assert!(!home.path().join("sqln/hooks-seen/s1").exists());
     }
 }

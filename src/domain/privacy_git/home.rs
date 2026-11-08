@@ -8,7 +8,7 @@
 //! Not covered, because each needs a rule of its own:
 //! - Windows 8.3 short names (`C:\Users\ABCDEF~1`);
 //! - percent-encoded paths (`%2FUsers%2F<name>`);
-//! - WSL's view of the Windows profile (`/mnt/c/Users/<name>`) when agit runs on Windows;
+//! - WSL's view of the Windows profile (`/mnt/c/Users/<name>`) when sqln runs on Windows;
 //! - a path a runtime encodes into a name, such as Claude Code's
 //!   `~/.claude/projects/-Users-<name>-Code-x`, which keeps its encoded form;
 //! - member names of JSON objects, which are not text a reader takes for a path.
@@ -470,7 +470,7 @@ mod tests {
             "cwd_state": {"origin": format!("file://{home}/proj"), "head": format!("{home}/head"), "staged": 1},
             "title": format!("work in {home}"),
             "milestone": format!("{home}/done"),
-            "session": format!("agit-{}", "a".repeat(40)),
+            "session": format!("sqln-{}", "a".repeat(40)),
         });
         assert!(posix.in_meta(&mut meta));
         for (field, expected) in [

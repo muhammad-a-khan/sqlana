@@ -1,4 +1,4 @@
-//! Session metadata: `session/meta.json`, the product of `agit commit` and the version ID itself.
+//! Session metadata: `session/meta.json`, the product of `sqln commit` and the version ID itself.
 //!
 //! # A version comes from an act of the author, not as a by-product of session structure
 //!
@@ -13,13 +13,13 @@
 //!
 //! # id = git commit hash
 //!
-//! A version ID is the SHA-1 of the git commit (with an `agit-` prefix). A git commit hash is
+//! A version ID is the SHA-1 of the git commit (with an `sqln-` prefix). A git commit hash is
 //! already a content address: it covers the whole parent → tree → blobs tree, and one changed
 //! byte changes it. No second hash layer of our own.
 //!
-//! The `agit-` prefix has two uses: it tells a version ID from a git SHA at a glance, and in
-//! `agit clone x/y:Z` a `Z` starting with it is a version, anything else a branch name. A hyphen,
-//! not an underscore — `agit_` + 64 hex matches the backend secret rule `\bagit_[0-9a-f]{64}\b`,
+//! The `sqln-` prefix has two uses: it tells a version ID from a git SHA at a glance, and in
+//! `sqln clone x/y:Z` a `Z` starting with it is a version, anything else a branch name. A hyphen,
+//! not an underscore — `sqln_` + 64 hex matches the backend secret rule `\bsqln_[0-9a-f]{64}\b`,
 //! and a version ID written into a commit message is then rejected as a leaked token (observed).
 //!
 //! # Session identity = the value this branch's root meta claims
@@ -48,7 +48,7 @@
 //!
 //! [`Line`] is fixed the moment the branch is born and written into meta. Inferring it from "is
 //! there a snapshot.json in the tree" carries a fatal overlap: a new session branch imported after
-//! `agit init` grows off the head of main and, until the first settlement lands, equally "has
+//! `sqln init` grows off the head of main and, until the first settlement lands, equally "has
 //! commits, has no session file", so it is rejected as a file line — the W1 main flow dies there.
 //! Shape is a property of the branch, so the branch declares it itself.
 
@@ -61,7 +61,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 /// Prefix of a version ID.
-pub const ID_PREFIX: &str = "agit-";
+pub const ID_PREFIX: &str = "sqln-";
 
 /// Hex length of an id: the same width as a git SHA-1.
 pub const ID_HEX_LEN: usize = 40;
@@ -69,8 +69,8 @@ pub const ID_HEX_LEN: usize = 40;
 /// Path of the session metadata inside the repo.
 pub const FILE: &str = "session/meta.json";
 
-/// The largest [`FILE`] agit writes, which is also what a Hub admits on push. Every reader of the
-/// file accepts this much: a reader with a smaller cap refuses metadata agit itself saved.
+/// The largest [`FILE`] sqln writes, which is also what a Hub admits on push. Every reader of the
+/// file accepts this much: a reader with a smaller cap refuses metadata sqln itself saved.
 pub const MAX_BYTES: usize = 1024 * 1024;
 
 /// The complete v1 event sequence: one 40-character lowercase hex event id per line.
@@ -99,9 +99,9 @@ pub const ATTRS_FILE: &str = ".gitattributes";
 
 /// Cross-runtime storage migration commit contract.  Both the CLI and the Hub append the same
 /// mechanical child to a v0 tip, so every byte that enters the commit object must be fixed.
-pub const STORAGE_MIGRATION_MESSAGE: &str = "agit: migrate storage layout to v1";
+pub const STORAGE_MIGRATION_MESSAGE: &str = "sqln: migrate storage layout to v1";
 pub const STORAGE_MIGRATION_MILESTONE: &str = "storage layout v1 migration";
-pub const STORAGE_MIGRATION_NAME: &str = "AgentGit migration";
+pub const STORAGE_MIGRATION_NAME: &str = "Sqlana migration";
 pub const STORAGE_MIGRATION_EMAIL: &str = "migration@agentgit.local";
 
 /// Hex length of an event id.
@@ -151,7 +151,7 @@ pub fn event_path(event_id: &str) -> Result<String> {
 /// Whether this path is owned entirely by the storage format, so it must never enter a file
 /// commit as a user's shared file.
 ///
-/// `.gitattributes` deliberately is not here: AgentGit owns only its marked blocks while users
+/// `.gitattributes` deliberately is not here: Sqlana owns only its marked blocks while users
 /// own every rule outside them. Mutation paths normalize those blocks before committing the whole
 /// shared file.
 pub fn is_storage_path(path: &str) -> bool {
@@ -169,7 +169,7 @@ pub fn is_storage_path(path: &str) -> bool {
 /// Root `LOG`, `VIEW` and `events/` were ordinary shared paths in v0. They become reserved only
 /// after a collision-checked v1 upgrade, so v0 file operations must not hide or silently unstage
 /// user data that happens to use those names. `.gitattributes` remains a shared file in both
-/// layouts; only its explicitly marked AgentGit blocks are managed.
+/// layouts; only its explicitly marked Sqlana blocks are managed.
 pub fn is_storage_path_for(layout: LayoutVersion, path: &str) -> bool {
     match layout {
         LayoutVersion::V0 => matches!(path, FILE | LEGACY_LOG_FILE | LEGACY_VIEW_FILE),
@@ -237,7 +237,7 @@ fn short_hash(h: &str) -> String {
     h.chars().take(ID_PREFIX.len() + 8).collect()
 }
 
-/// `agit-` + exactly 40 lowercase hex characters.
+/// `sqln-` + exactly 40 lowercase hex characters.
 pub fn is_bare_id(s: &str) -> bool {
     match s.strip_prefix(ID_PREFIX) {
         Some(hex) => {
@@ -259,11 +259,11 @@ pub enum Kind {
     /// The settlement of one user turn.
     #[default]
     Turn,
-    /// The two-parent commit of `agit merge`.
+    /// The two-parent commit of `sqln merge`.
     Merge,
-    /// `agit cherry-pick` / `agit revert`: changes the VIEW only.
+    /// `sqln cherry-pick` / `sqln revert`: changes the VIEW only.
     View,
-    /// `agit commit -m`: changes shared files only (memory/skills/AGENTS.md).
+    /// `sqln commit -m`: changes shared files only (memory/skills/AGENTS.md).
     File,
     /// Retains additional evidence in LOG while preserving VIEW and the completed-turn ordinal.
     Archive,
@@ -369,7 +369,7 @@ pub struct Meta {
     /// Whether this branch is a session line or a file line. Fixed at birth, never converted.
     #[serde(default)]
     pub line: Line,
-    /// This branch's session identity: **the value its root meta claims** (`agit-` + 40 hex).
+    /// This branch's session identity: **the value its root meta claims** (`sqln-` + 40 hex).
     ///
     /// Empty in two cases: a file line (which never claims a session), and the stretch after a
     /// session line is born but before its first turn commit lands — the identity needs
@@ -390,7 +390,7 @@ pub struct Meta {
     /// the Hub reads it from the tip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_ref: Option<String>,
-    /// The agit commit `source_ref` resolved to when the fork was born.
+    /// The sqln commit `source_ref` resolved to when the fork was born.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_commit: Option<String>,
     /// The runtime that produced this session: `codex` / `claude-code`.
@@ -497,7 +497,7 @@ impl Meta {
     /// The birth meta of a file line: it never claims a session, so it has no identity and no
     /// runtime.
     ///
-    /// `agit init` / `agit repo create` write it when they create main.
+    /// `sqln init` / `sqln repo create` write it when they create main.
     pub fn new_file_line() -> Self {
         Meta {
             line: Line::File,
@@ -685,7 +685,7 @@ pub fn validate(meta: &Meta) -> Result<()> {
     }
     if !is_bare_id(&meta.session) {
         anyhow::bail!(
-            "session must be the root id claimed by this branch (`agit-` + 40 lowercase hex); got `{}`",
+            "session must be the root id claimed by this branch (`sqln-` + 40 lowercase hex); got `{}`",
             meta.session
         );
     }
@@ -825,7 +825,7 @@ pub fn parse_strict(text: &str, at: &str) -> Result<Meta> {
 }
 
 /// The branch shape at a ref. No readable meta = no shape declaration at that point (an
-/// incomplete checkout, or a commit agit did not make) — every caller decides what to say about
+/// incomplete checkout, or a commit sqln did not make) — every caller decides what to say about
 /// that; this does not guess for it.
 pub fn line_at_ref(repo: &crate::domain::repo::Repo, git_ref: &str) -> Option<Line> {
     read_at_ref(repo, git_ref).map(|m| m.line)
@@ -1302,7 +1302,7 @@ fn is_conflict_status(x: u8, y: u8) -> bool {
 ///
 /// git reads that directory's `.git/config` and **executes** the programs it points at:
 /// `core.fsmonitor` runs on every `status`, `core.pager` on every paging, `core.hooksPath`
-/// decides where hooks come from, and `protocol.ext` turns a remote URL into a command. agitd
+/// decides where hooks come from, and `protocol.ext` turns a remote URL into a command. sqlnd
 /// runs `git remote get-url origin` / `rev-parse` / `status --porcelain` inside the project
 /// directory at every settlement — so between "write one config line into the repo" and "have
 /// the daemon run any command for me" there is **no second approval**.
@@ -1353,7 +1353,7 @@ mod tests {
     #[test]
     fn metadata_is_written_up_to_the_shared_limit_and_no_further() {
         let mut snapshot = Meta::new(
-            "agit-0123456789abcdef0123456789abcdef01234567".into(),
+            "sqln-0123456789abcdef0123456789abcdef01234567".into(),
             "codex".into(),
             "/synthetic".into(),
         );
@@ -1685,11 +1685,11 @@ mod tests {
                 .is_some()
         );
 
-        let old = r#"{"line":"session","session":"agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","runtime":"codex","cwd":"/r"}"#;
+        let old = r#"{"line":"session","session":"sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","runtime":"codex","cwd":"/r"}"#;
         assert!(parse_strict(old, "old").is_ok());
 
         let renamed = format!(
-            r#"{{"line":"session","session":"agit-{}","runtime":"codex","cwd":"/r","code_state":{{"worktree":"clean"}}}}"#,
+            r#"{{"line":"session","session":"sqln-{}","runtime":"codex","cwd":"/r","code_state":{{"worktree":"clean"}}}}"#,
             "a".repeat(40)
         );
         let parsed_old_name = parse_strict(&renamed, "old-code-state").unwrap();
@@ -1730,7 +1730,7 @@ mod tests {
     fn id_from_sha_and_back() {
         let sha = "0123456789abcdef0123456789abcdef01234567";
         let id = id_from_sha(sha);
-        assert_eq!(id, "agit-0123456789abcdef0123456789abcdef01234567");
+        assert_eq!(id, "sqln-0123456789abcdef0123456789abcdef01234567");
         assert_eq!(sha_from_id(&id), Some(sha));
         assert_eq!(sha_from_id("no-prefix"), None);
     }
@@ -2081,7 +2081,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let m = meta("sessions/codex/AB.jsonl");
         let e = write(d.path(), &m).unwrap_err().to_string();
-        assert!(e.contains("agit-"), "{e}");
+        assert!(e.contains("sqln-"), "{e}");
     }
 
     /// A file line claiming a session contradicts its own shape and cannot be written.
@@ -2097,7 +2097,7 @@ mod tests {
     #[test]
     fn short_trims_to_prefix_plus_8() {
         let id = format!("{ID_PREFIX}{}", "3f9c8a12".repeat(5));
-        assert_eq!(short(&id), "agit-3f9c8a12");
+        assert_eq!(short(&id), "sqln-3f9c8a12");
     }
 }
 
@@ -2108,7 +2108,7 @@ mod archive_reader_tests {
     #[test]
     fn archive_metadata_retains_the_existing_session_and_turn() {
         let mut original = Meta::new(
-            "agit-0123456789abcdef0123456789abcdef01234567".into(),
+            "sqln-0123456789abcdef0123456789abcdef01234567".into(),
             "codex".into(),
             "/synthetic".into(),
         );
@@ -2130,7 +2130,7 @@ mod archive_reader_tests {
         assert!(to_text(&snapshot).is_err());
         snapshot.line = Line::Session;
         assert!(to_text(&snapshot).is_err());
-        snapshot.session = "agit-0123456789abcdef0123456789abcdef01234567".into();
+        snapshot.session = "sqln-0123456789abcdef0123456789abcdef01234567".into();
         snapshot.runtime = "codex".into();
         snapshot.layout = LayoutVersion::V0;
         assert!(to_text(&snapshot).is_err());
@@ -2153,7 +2153,7 @@ mod archive_reader_tests {
         snapshot.line = Line::Session;
         std::fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
         assert!(read(directory.path()).is_none());
-        snapshot.session = "agit-0123456789abcdef0123456789abcdef01234567".into();
+        snapshot.session = "sqln-0123456789abcdef0123456789abcdef01234567".into();
         snapshot.runtime = "codex".into();
         snapshot.layout = LayoutVersion::V0;
         std::fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();

@@ -217,15 +217,15 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires an isolated Codex home and paused localhost approval provider"]
     async fn real_background_approval_returns_through_supervisor_without_another_turn() {
-        let home = std::path::PathBuf::from(std::env::var("AGIT_TEST_BACKGROUND_HOME").unwrap());
+        let home = std::path::PathBuf::from(std::env::var("SQLN_TEST_BACKGROUND_HOME").unwrap());
         let executable =
-            std::path::PathBuf::from(std::env::var("AGIT_TEST_BACKGROUND_EXECUTABLE").unwrap());
+            std::path::PathBuf::from(std::env::var("SQLN_TEST_BACKGROUND_EXECUTABLE").unwrap());
         let source = crate::rc::native_codex::Source::new(&home, &executable, None).unwrap();
         let mut driver = crate::rc::harness::codex::CodexDriver::launch_shared(
             LaunchSpec {
                 cwd: home.join("project"),
                 resume_from: None,
-                agit_session: None,
+                sqln_session: None,
                 effort: None,
                 model: None,
                 dangerous: false,

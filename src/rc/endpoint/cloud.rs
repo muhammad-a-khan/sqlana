@@ -6,8 +6,8 @@ use crate::rc::{
     cloud::{host, ingress, refusal::Refusal},
     diagnostics::Log,
 };
-use agit_peer::cloud::ConnectionGrant;
-use agit_tunnel::Packet;
+use sqln_peer::cloud::ConnectionGrant;
+use sqln_tunnel::Packet;
 use anyhow::{Context, ensure};
 use futures_util::{SinkExt, StreamExt};
 use std::{collections::HashMap, sync::Arc, time::Duration};
@@ -256,7 +256,7 @@ pub(super) fn attach(
 
 async fn renew_authority(
     renewal: Option<host::Renewal>,
-    mut grant: agit_peer::cloud::ConnectionGrant,
+    mut grant: sqln_peer::cloud::ConnectionGrant,
     lease: ingress::Lease,
     log: Option<&Log>,
 ) -> anyhow::Result<()> {
@@ -279,7 +279,7 @@ async fn renew_authority(
             .await?
             {
                 Ok(renewed) => break renewed,
-                Err(error) if agit_peer::client::is_transient(&error) => {
+                Err(error) if sqln_peer::client::is_transient(&error) => {
                     if let Some(log) = log {
                         log.record("cloud.authorization_renewal_retry", serde_json::json!({
                             "grant_id":grant.id,"reason":format!("{error:#}"),

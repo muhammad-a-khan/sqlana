@@ -24,7 +24,7 @@ pub(in crate::commands) fn reconcile(
     let guard = crate::domain::link::lock_branch(store, slug, branch)?;
     anyhow::ensure!(
         repo.git(&["rev-parse", &format!("refs/heads/{branch}")])? == target,
-        "the pull target changed; run `agit pull {quoted_target}` again"
+        "the pull target changed; run `sqln pull {quoted_target}` again"
     );
     anyhow::ensure!(
         meta::is_file_line_at(repo, target) && meta::is_file_line_at(repo, source),
@@ -33,7 +33,7 @@ pub(in crate::commands) fn reconcile(
     if let Some(open) = mergetx::read(repo.root())? {
         let selected = quote_arg(&format!("{slug}@{}", open.target));
         anyhow::bail!(
-            "a merge transaction is already open; inspect it with `agit merge --into {selected} --status`"
+            "a merge transaction is already open; inspect it with `sqln merge --into {selected} --status`"
         );
     }
     // A `main` this computer started on its own shares no history with the Hub's; anything else
@@ -66,7 +66,7 @@ pub(in crate::commands) fn reconcile(
         checkout.git_bytes_result(&["status", "--porcelain=v1", "-z", "--untracked-files=all"])?;
     anyhow::ensure!(
         dirty.is_empty(),
-        "file checkout has uncommitted or staged changes; commit or save them before `agit pull {quoted_target}`"
+        "file checkout has uncommitted or staged changes; commit or save them before `sqln pull {quoted_target}`"
     );
     super::super::plumbing::ensure_v1_upgrade_preflight(&checkout, target)?;
     super::super::plumbing::ensure_v1_namespace_available_at(repo, source)?;
@@ -99,7 +99,7 @@ pub(in crate::commands) fn reconcile(
     }
     if conflicts.is_empty() {
         return continue_tx(checkout.root(), Some(&target_ref), &[], &Choices::default()).with_context(|| format!(
-            "file merge did not finish cleanly; inspect it with `agit merge --into {quoted_target} --status` or cancel its open transaction with `agit merge --into {quoted_target} --abort`"
+            "file merge did not finish cleanly; inspect it with `sqln merge --into {quoted_target} --status` or cancel its open transaction with `sqln merge --into {quoted_target} --abort`"
         ));
     }
     ui::error("file changes conflict; the target branch has not moved");
@@ -123,13 +123,13 @@ pub(in crate::commands) fn reconcile(
     for path in &conflicts {
         let path = quote_arg(path);
         ui::hint(&format!(
-            "keep yours: `agit merge --into {target_ref} --continue --keep-mine {path}`"
+            "keep yours: `sqln merge --into {target_ref} --continue --keep-mine {path}`"
         ));
         ui::hint(&format!(
-            "take theirs: `agit merge --into {target_ref} --continue --take-theirs {path}`"
+            "take theirs: `sqln merge --into {target_ref} --continue --take-theirs {path}`"
         ));
         ui::hint(&format!(
-            "merge by hand: `agit merge --into {target_ref} --edit {path}`, then `agit merge --into {target_ref} --continue --resolved {path}`"
+            "merge by hand: `sqln merge --into {target_ref} --edit {path}`, then `sqln merge --into {target_ref} --continue --resolved {path}`"
         ));
     }
     if conflicts.len() > 1 {
@@ -138,7 +138,7 @@ pub(in crate::commands) fn reconcile(
         );
     }
     ui::hint(&format!(
-        "cancel: `agit merge --into {target_ref} --abort` (checkout edits are kept)"
+        "cancel: `sqln merge --into {target_ref} --abort` (checkout edits are kept)"
     ));
     Ok(ExitCode::Precondition)
 }
@@ -146,7 +146,7 @@ pub(in crate::commands) fn reconcile(
 /// What a pull into a `main` this computer started on its own says before it merges: that the two
 /// share no history, and every file the person added at its start, which the merge carries into a
 /// `main` others read, with who reads it. The person confirmed those files for this repository at
-/// a moment agit couldn't tell them who reads it.
+/// a moment sqln couldn't tell them who reads it.
 fn started_here_lines(slug: &str, carried: &[String]) -> Vec<String> {
     let started =
         format!("  this computer's main was started here and shares no history with {slug}'s main");
@@ -193,7 +193,7 @@ fn describe(repo: &Repo, base: &str, target: &str, source: &str, path: &str) -> 
         .iter()
         .any(|bytes| std::str::from_utf8(bytes).is_err())
     {
-        return vec!["not text; compare the two sides with `agit file get`".into()];
+        return vec!["not text; compare the two sides with `sqln file get`".into()];
     }
     let base = blob(base).unwrap_or_default();
     let (Ok(yours), Ok(their_hunks)) = (
@@ -397,24 +397,24 @@ fn entry(repo: &Repo, head: &str, path: &str) -> crate::Result<Option<(Vec<u8>, 
     Ok(Some((bytes, mode == b"100755")))
 }
 
-/// agit's home with its own links resolved (a home on another volume, macOS's `/var`): the one
+/// sqln's home with its own links resolved (a home on another volume, macOS's `/var`): the one
 /// prefix trusted as it is. The checkout must lie inside it, and every folder below it is opened
 /// without following a link, the checkout's own folder included.
 fn trusted_home_and_parts(
     root: &std::path::Path,
 ) -> crate::Result<(std::path::PathBuf, Vec<std::ffi::OsString>)> {
-    let home = crate::infra::config::agit_home()?;
-    // In the form agit's checkout paths take, so both compare part by part.
+    let home = crate::infra::config::sqln_home()?;
+    // In the form sqln's checkout paths take, so both compare part by part.
     let trusted = super::super::worktree::canonical(&home);
     anyhow::ensure!(
         trusted.is_dir(),
-        "agit's home {} is not a folder",
+        "sqln's home {} is not a folder",
         home.display()
     );
     let below = root
         .strip_prefix(&trusted)
         .or_else(|_| root.strip_prefix(&home))
-        .map_err(|_| anyhow::anyhow!("the checkout {} is outside agit's home", root.display()))?;
+        .map_err(|_| anyhow::anyhow!("the checkout {} is outside sqln's home", root.display()))?;
     let parts = below
         .components()
         .map(|component| match component {
@@ -448,11 +448,11 @@ fn plain_parts(relative: &str) -> crate::Result<Vec<&std::ffi::OsStr>> {
 /// Writes `content` (bytes, and whether it is executable) to `relative` inside `root`, or removes
 /// the file when it is `None`, without ever following a link. Every step works on a directory
 /// already opened without following links, so nothing that changes the path meanwhile can send
-/// the write elsewhere: only agit's own home is taken with its links resolved, and from there every
+/// the write elsewhere: only sqln's own home is taken with its links resolved, and from there every
 /// folder down to the file, the checkout's own folder included, is opened from its parent's handle
 /// without following a link (a missing one below the checkout is created there). The file is
 /// replaced by renaming a new file over it within the same directory handle, which replaces a link
-/// rather than writing through it. A link anywhere below agit's home is refused.
+/// rather than writing through it. A link anywhere below sqln's home is refused.
 #[cfg(unix)]
 fn replace_inside(
     root: &std::path::Path,
@@ -479,7 +479,7 @@ fn replace_inside(
         let part = c(part)?;
         directory = open_dir(&directory, &part).map_err(|error| {
             anyhow::anyhow!(
-                "the checkout's folder is not a plain folder inside agit's home: {error}"
+                "the checkout's folder is not a plain folder inside sqln's home: {error}"
             )
         })?;
     }
@@ -518,7 +518,7 @@ fn replace_inside(
         }
         return Ok(());
     };
-    let temporary = CString::new(format!(".agit-merge-{}", uuid::Uuid::new_v4()))?;
+    let temporary = CString::new(format!(".sqln-merge-{}", uuid::Uuid::new_v4()))?;
     let mode: libc::c_uint = if executable { 0o777 } else { 0o666 };
     let descriptor = unsafe {
         libc::openat(
@@ -558,7 +558,7 @@ fn replace_inside(
     Ok(())
 }
 
-/// [`replace_inside`] on Windows, which has no descriptor-relative calls: agit's home and every
+/// [`replace_inside`] on Windows, which has no descriptor-relative calls: sqln's home and every
 /// folder below it on the way, the checkout's own included, is opened and held without the right
 /// for anyone else to delete or rename it, and refused if it is a link (a reparse point). While those handles are
 /// open no part of the way can be swapped, so the path-based write that follows lands where they
@@ -746,7 +746,7 @@ pub(in crate::commands) fn edit(
         )),
     }
     ui::hint(&format!(
-        "when its markers are gone: `agit merge --into {target_ref} --continue --resolved {quoted}`"
+        "when its markers are gone: `sqln merge --into {target_ref} --continue --resolved {quoted}`"
     ));
     Ok(ExitCode::Ok)
 }

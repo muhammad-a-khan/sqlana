@@ -163,7 +163,7 @@ pub(super) fn select<'a>(
     }
     let mut gap = 0usize;
     let gap_id = loop {
-        let candidate = format!("agit-log-context-gap-{gap}");
+        let candidate = format!("sqln-log-context-gap-{gap}");
         if !group.definitions.contains_key(candidate.as_str())
             && !referenced.contains(candidate.as_str())
         {

@@ -59,7 +59,7 @@ mod tests {
     fn session_policy_and_grants_bind_retries_before_any_publication() {
         let target = GrantTarget::session(
             "00000000-0000-0000-0000-000000000001",
-            &format!("agit-{}", "a".repeat(40)),
+            &format!("sqln-{}", "a".repeat(40)),
         )
         .unwrap();
         let enabled = SessionGrantPolicy {
@@ -78,7 +78,7 @@ mod tests {
         let conversion =
             json!({"policy":disabled,"converted_recipients":1,"converted_snapshots":0});
         let mut wrong_policy = json!(enabled);
-        wrong_policy["session_id"] = json!(format!("agit-{}", "b".repeat(40)));
+        wrong_policy["session_id"] = json!(format!("sqln-{}", "b".repeat(40)));
         let (anonymous, identity, worker) = server_with_headers(
             |_| {
                 vec![

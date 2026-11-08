@@ -2,7 +2,7 @@
 //!
 //! # One file per subcommand
 //!
-//! To find out how `agit push` works, open `commands/push.rs` and nothing else — argument
+//! To find out how `sqln push` works, open `commands/push.rs` and nothing else — argument
 //! definitions, execution logic, output format and tests all live there. No jumping between a few
 //! large files.
 //!
@@ -136,7 +136,7 @@ pub(crate) fn remote_request<T>(result: Result<T>) -> Result<T> {
 /// Require sign-in, otherwise give an actionable next step.
 ///
 /// Several commands need this precondition, so the wording lives in one place. Without
-/// credentials it first claims a sign-in the human approved after `agit login` recorded it (see
+/// credentials it first claims a sign-in the human approved after `sqln login` recorded it (see
 /// [`with_approved_sign_in`]), so a login whose waiting process was stopped still signs in.
 pub fn require_login() -> Result<crate::hub::Client> {
     let c = crate::hub::Client::from_env();
@@ -161,7 +161,7 @@ pub fn require_saved_login() -> Result<crate::hub::Client> {
 }
 
 /// `client`, or, when it has no credentials, a client for the same Hub holding the credentials of
-/// a sign-in the human approved after `agit login` recorded its request. The claim is one poll
+/// a sign-in the human approved after `sqln login` recorded its request. The claim is one poll
 /// that never waits for the human (see [`login::claim_recorded`]).
 pub(crate) fn with_approved_sign_in(client: crate::hub::Client) -> crate::hub::Client {
     if client.has_token() {
@@ -433,7 +433,7 @@ pub(crate) fn writability_with(
             );
         }
         anyhow::bail!(
-            "{owner}/{name} is not your namespace — sign in (`agit login`) so the hub can say whether you may write to it"
+            "{owner}/{name} is not your namespace — sign in (`sqln login`) so the hub can say whether you may write to it"
         );
     }
     match remote_request(client.get_agent(owner, name)) {
@@ -465,12 +465,12 @@ fn is_not_found(e: &anyhow::Error) -> bool {
 /// The test for branching is [`secrets::Source`]: the same advice on a different carrier is not
 /// "less convenient", it is **impossible to follow**. When the hit is inside a blob, commit or tag
 /// object, that line is not in the working tree and there is no line to write
-/// `agit:allow-secret` on.
+/// `sqln:allow-secret` on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecretRemedy {
-    /// Write `agit:allow-secret` on that line. Only a hit in a working-tree file can reach it.
+    /// Write `sqln:allow-secret` on that line. Only a hit in a working-tree file can reach it.
     InlineAnnotation,
-    /// The hit is in Agent history, which AgentGit never rewrites.
+    /// The hit is in Agent history, which Sqlana never rewrites.
     AgentHistory,
 }
 
@@ -508,7 +508,7 @@ pub fn hint_secret_remedies(sources: impl IntoIterator<Item = secrets::Source>) 
 /// no inline annotation; local allowlists still apply.
 ///
 /// The history remedy holds for both kinds of rule; only a built-in heuristic hit in the working
-/// tree can be allowed through with `agit:allow-secret`.
+/// tree can be allowed through with `sqln:allow-secret`.
 pub fn hint_secret_hit_remedies<'a>(hits: impl IntoIterator<Item = &'a secrets::Hit>) {
     let mut registered = false;
     let mut sources = Vec::new();
@@ -524,7 +524,7 @@ pub fn hint_secret_hit_remedies<'a>(hits: impl IntoIterator<Item = &'a secrets::
     }
     if registered {
         crate::ui::hint(
-            "· registered-secret rules ignore inline annotations: remove the value or review local rule labels with `agit secrets list`",
+            "· registered-secret rules ignore inline annotations: remove the value or review local rule labels with `sqln secrets list`",
         );
     }
     hint_secret_remedies(sources);
@@ -533,7 +533,7 @@ pub fn hint_secret_hit_remedies<'a>(hits: impl IntoIterator<Item = &'a secrets::
 /// The body of each remedy.
 ///
 /// Split out from printing so the **text itself** can be asserted on: the history remedy must
-/// never name a history rewrite, which the agit rules installed in every Agent repo forbid.
+/// never name a history rewrite, which the sqln rules installed in every Agent repo forbid.
 fn remedy_hint(r: SecretRemedy) -> String {
     match r {
         SecretRemedy::InlineAnnotation => format!(
@@ -543,7 +543,7 @@ fn remedy_hint(r: SecretRemedy) -> String {
         // Deleting or reverting is the natural reaction and it removes the value from the VIEW
         // only: the object stays reachable and a copy may already be on the Hub, so a real
         // credential has to be revoked where it was issued.
-        SecretRemedy::AgentHistory => "· some findings are in Agent history (blob, commit or tag objects), which AgentGit never rewrites. What the Hub already holds stays, and a push sends files, tag messages and low-confidence values as they are, so don't publish this branch until you've checked them. If a value is a credential, whoever it belongs to should revoke and rotate it; if it isn't yours, tell its owner. To continue the work publicly, start a new session. `agit revert <owner/repo>@<branch>#n.k` removes an event from the VIEW; LOG and Git history keep it".to_string(),
+        SecretRemedy::AgentHistory => "· some findings are in Agent history (blob, commit or tag objects), which Sqlana never rewrites. What the Hub already holds stays, and a push sends files, tag messages and low-confidence values as they are, so don't publish this branch until you've checked them. If a value is a credential, whoever it belongs to should revoke and rotate it; if it isn't yours, tell its owner. To continue the work publicly, start a new session. `sqln revert <owner/repo>@<branch>#n.k` removes an event from the VIEW; LOG and Git history keep it".to_string(),
     }
 }
 
@@ -556,7 +556,7 @@ fn remedy_hint(r: SecretRemedy) -> String {
 /// What was never scanned and what is clean look identical in an empty hit list. Silently
 /// returning "clean scan" is fail open — a gate allowing the input it cannot reach, and saying
 /// nothing about it. So this prints both the reason and the next step the user can actually take;
-/// the verdict is the caller's, by the same rule (stop, unless `AGIT_ALLOW_SECRETS`).
+/// the verdict is the caller's, by the same rule (stop, unless `SQLN_ALLOW_SECRETS`).
 pub fn report_binary_carriers(count: u64) {
     if count > 0 {
         crate::ui::warning(&format!(
@@ -665,22 +665,22 @@ pub(crate) fn mib(bytes: u64) -> String {
 ///
 /// None of the three steps can be dropped:
 ///
-/// 1. **`origin` must point at the hub this push goes to.** With `AGIT_HUB_URL=… agit push`
+/// 1. **`origin` must point at the hub this push goes to.** With `SQLN_HUB_URL=… sqln push`
 ///    switching hubs ([`crate::hub`] recommends exactly that usage), `origin` still points at the
 ///    hub before it — asking that one is asking the wrong party, and it answers "I have all of
 ///    these" with full confidence.
 /// 2. **The agent on `origin` must be the one being published now** ([`lands_on`]: owner and name
 ///    both have to match). A read-only checkout's `origin` points, by repo contract, at the
-///    **original author**'s copy, while `agit push` always publishes under **your** name
+///    **original author**'s copy, while `sqln push` always publishes under **your** name
 ///    (`ensure_remote(client, me, …)` after `promote_if_read_only`, see
 ///    [`crate::commands::push`]); the name half stops **another** agent under the same account.
 ///    Missing either half, history objects the far side already owns and this destination does
-///    not are subtracted wholesale by `--not`: `agit scan` / `agit push --dry-run` report clean,
+///    not are subtracted wholesale by `--not`: `sqln scan` / `sqln push --dry-run` report clean,
 ///    and only the server's full rescan on a real push refuses — handing back that verdict early
 ///    is the one thing the two local gates are for, and they hand back the opposite one.
 /// 3. **Only the refs the far side reports itself count.** Local `refs/remotes/origin/*` records
 ///    the result of the preceding fetch/push and does not change by one character once the remote
-///    is deleted and rebuilt (`agit repo delete` defaults "delete the local copy too?" to false,
+///    is deleted and rebuilt (`sqln repo delete` defaults "delete the local copy too?" to false,
 ///    so the local tracking refs stay).
 ///
 /// A step that cannot be answered gives [`secrets::Destination::Unknown`] — scan the full
@@ -690,7 +690,7 @@ pub(crate) fn mib(bytes: u64) -> String {
 /// # Why the test lives **here** and not in `push`
 ///
 /// Because "may the destination shrink the scan surface" is one question, not two. Written into
-/// [`crate::commands::push`], the `agit scan` path does not have it — and these two gates must
+/// [`crate::commands::push`], the `sqln scan` path does not have it — and these two gates must
 /// reach the same verdict. `--dry-run` is a third site: it returns **before** the read-only
 /// promotion, so the `origin` it sees is never the real destination. At the one place that
 /// produces the narrowed surface, none of the three has to remember to run the test itself.
@@ -699,9 +699,9 @@ pub(crate) fn mib(bytes: u64) -> String {
 ///
 /// # What `agent` is
 ///
-/// The name of the agent being published to, supplied by the caller: `agit push` takes it from
+/// The name of the agent being published to, supplied by the caller: `sqln push` takes it from
 /// the checkout it selected (`checkout.name`, the same name `ensure_remote` creates or fetches),
-/// `agit scan` from the slug it resolved. It is the third segment of the destination identity —
+/// `sqln scan` from the slug it resolved. It is the third segment of the destination identity —
 /// it **must not** be derived here from `origin`, which is handing the suspect URL its own alibi.
 pub fn publish_destination(
     repo: &crate::domain::repo::Repo,
@@ -768,14 +768,14 @@ pub struct PublishDestination {
 ///
 /// Each of the three catches a shape that **exists normally in the product**:
 ///
-/// * **hub**: `AGIT_HUB_URL=… agit push` switches hubs ([`crate::hub`] recommends that usage) and
+/// * **hub**: `SQLN_HUB_URL=… sqln push` switches hubs ([`crate::hub`] recommends that usage) and
 ///   `origin` still points at the one before.
-/// * **owner**: the read-only checkout `agit clone alice/photo` leaves behind, whose `origin`
+/// * **owner**: the read-only checkout `sqln clone alice/photo` leaves behind, whose `origin`
 ///   points at the original author.
 /// * **name**: another agent under the same account. Skipping this half on the grounds that
-///   pointing at the wrong agent is a misconfiguration caught by the re-check after `agit push`
+///   pointing at the wrong agent is a misconfiguration caught by the re-check after `sqln push`
 ///   writes does not hold — that re-check is step 6b of [`crate::commands::push`], and
-///   `agit scan` and `agit push --dry-run` **both return before it**. Two of the three gates
+///   `sqln scan` and `sqln push --dry-run` **both return before it**. Two of the three gates
 ///   cannot reach that backstop at all, so the cost of the misconfiguration is not borne by
 ///   whoever misconfigured it; it is those two silently reporting a false clean.
 fn lands_on(remote_url: &str, hub: &str, me: Option<&str>, agent: &str) -> bool {
@@ -933,15 +933,15 @@ mod tests {
     #[test]
     fn a_typed_repository_takes_the_spelling_it_has() {
         assert_eq!(
-            super::parse_slug("Einsia/Payments").unwrap(),
+            super::parse_slug("muhammad-a-khan/Payments").unwrap(),
             ("einsia".to_owned(), "Payments".to_owned())
         );
         let home = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(home.path().join("repos/alice/Notes")).unwrap();
         let _env = crate::infra::config::env_lock();
-        let old_home = std::env::var_os("AGIT_HOME");
+        let old_home = std::env::var_os("SQLN_HOME");
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         let resolved = (
             super::checkout_spelling("alice", "notes"),
@@ -950,8 +950,8 @@ mod tests {
         );
         unsafe {
             match old_home {
-                Some(value) => std::env::set_var("AGIT_HOME", value),
-                None => std::env::remove_var("AGIT_HOME"),
+                Some(value) => std::env::set_var("SQLN_HOME", value),
+                None => std::env::remove_var("SQLN_HOME"),
             }
         }
         let notes = Some("Notes".to_owned());
@@ -964,7 +964,7 @@ mod tests {
 
     /// Once the hub changes, the old `origin` is no longer the destination.
     ///
-    /// `AGIT_HUB_URL=… agit push` is the usage the product docs recommend, and this test is the
+    /// `SQLN_HUB_URL=… sqln push` is the usage the product docs recommend, and this test is the
     /// only thing separating it from "the tracking refs describe the remote before it".
     #[test]
     fn a_remote_on_another_hub_is_not_this_push_target() {
@@ -1000,8 +1000,8 @@ mod tests {
 
     /// A read-only checkout's `origin` is **not** this push's destination.
     ///
-    /// The checkout `agit clone alice/photo` (without `--mine`) leaves behind has an `origin`
-    /// pointing, by repo contract, at alice's copy; `agit push` always publishes under your name
+    /// The checkout `sqln clone alice/photo` (without `--mine`) leaves behind has an `origin`
+    /// pointing, by repo contract, at alice's copy; `sqln push` always publishes under your name
     /// (after promotion `ensure_remote` takes `me`). A mismatched owner is asking the wrong
     /// party, and the scan surface must not shrink by it.
     #[test]
@@ -1063,12 +1063,12 @@ mod tests {
         assert_eq!(super::remote_slug("git@github.com:me/p.git"), None);
     }
 
-    /// In a read-only checkout, `agit scan` / `agit push --dry-run` must scan the **full
+    /// In a read-only checkout, `sqln scan` / `sqln push --dry-run` must scan the **full
     /// history**.
     ///
     /// # What this pins
     ///
-    /// In a read-only checkout `agit push` **promotes** first: it creates an empty agent under
+    /// In a read-only checkout `sqln push` **promotes** first: it creates an empty agent under
     /// your namespace and pushes the whole history to it. What goes out is therefore **all** of
     /// the history, and not one object may be subtracted.
     ///
@@ -1147,7 +1147,7 @@ mod tests {
         assert_eq!(
             verdict(dest),
             real_push,
-            "in a read-only checkout the verdict of `agit scan` / `agit push --dry-run` must match a real push (both refuse): \
+            "in a read-only checkout the verdict of `sqln scan` / `sqln push --dry-run` must match a real push (both refuse): \
              origin points at the original author, not at this destination"
         );
     }
@@ -1166,7 +1166,7 @@ mod tests {
     ///
     /// The backstop re-check cannot reach here: a real push notices after `ensure_remote` that
     /// the destination changed and rescans everything (see step 6b of
-    /// [`crate::commands::push`]), while `agit scan` and `agit push --dry-run` **both return
+    /// [`crate::commands::push`]), while `sqln scan` and `sqln push --dry-run` **both return
     /// before that**. So the two local gates report clean and the real push is refused by the
     /// server — handing back that verdict early is the one thing the two gates are for, and they
     /// hand back exactly the opposite one.
@@ -1241,7 +1241,7 @@ mod tests {
             verdict(dest),
             real_push,
             "`origin` points at **another** agent under the same account (me/other) while this publishes to me/target: \
-             history the far side already has must not be subtracted from the scan surface, or `agit scan` / `--dry-run` report clean while the real push is refused"
+             history the far side already has must not be subtracted from the scan surface, or `sqln scan` / `--dry-run` report clean while the real push is refused"
         );
     }
 
@@ -1356,8 +1356,8 @@ mod tests {
         );
     }
 
-    /// The history advice must not contradict the agit rules every Agent repo carries ("Never
-    /// rebase or force-push AgentGit history"), and it says what to do instead. Advice naming
+    /// The history advice must not contradict the sqln rules every Agent repo carries ("Never
+    /// rebase or force-push Sqlana history"), and it says what to do instead. Advice naming
     /// `--amend`, `rebase` or `filter-repo` would send a user to break the session they are
     /// reviewing; advice that drops "LOG and Git history keep it" lets a revert pass for a fix; advice
     /// without "don't publish" and "a new session" leaves publishing the branch as the next step.
@@ -1367,7 +1367,7 @@ mod tests {
         for rewrite in ["amend", "rebase", "filter-repo", "git tag -d", "force"] {
             assert!(!advice.contains(rewrite), "{rewrite}: {advice}");
         }
-        assert!(advice.contains("agit revert"), "{advice}");
+        assert!(advice.contains("sqln revert"), "{advice}");
         assert!(advice.contains("LOG and Git history keep it"), "{advice}");
         assert!(advice.contains("don't publish this branch"), "{advice}");
         assert!(advice.contains("start a new session"), "{advice}");
@@ -1384,19 +1384,19 @@ use clap::{Parser, Subcommand};
 /// generate completion scripts, and main.rs is only a shell.
 #[derive(Parser)]
 #[command(
-    name = "agit",
+    name = "sqln",
     version = crate::infra::config::BUILD_VERSION,
     about = "git for agent sessions",
-    long_about = "agit is git for agent sessions: a repo holds one agent's sessions plus shared \
+    long_about = "sqln is git for agent sessions: a repo holds one agent's sessions plus shared \
                   memory/skills, a branch is one session, a commit is one user turn.\n\n\
-                  Start with `agit` to choose a session. Use `new` for a fresh conversation, \
+                  Start with `sqln` to choose a session. Use `new` for a fresh conversation, \
                   `resume` to continue one, and `run <ref>` to start from a saved source.\n\n\
                   Capture sessions from Claude Code, Codex, or Antigravity CLI (agy), among others.\n\n\
                   Daily commands: import, log, commit, push, share.",
     propagate_version = true
 )]
 pub struct Cli {
-    /// No subcommand = `agit resume` — **but only when someone is sitting at a terminal**.
+    /// No subcommand = `sqln resume` — **but only when someone is sitting at a terminal**.
     ///
     /// Every other shape (a pipe, CI, inside an agent session) still prints help, which is
     /// `arg_required_else_help`'s own behavior. The arbitration is in main.rs, because only there
@@ -1448,7 +1448,7 @@ pub enum Commands {
     Off(front::on::OffArgs),
     /// Upload now: this conversation, this folder's unsaved sessions, or --today / --all
     Save(front::save::SaveArgs),
-    /// (hidden) bare `agit`: what is saved here and the next step
+    /// (hidden) bare `sqln`: what is saved here and the next step
     #[command(hide = true)]
     Overview,
 
@@ -1521,7 +1521,7 @@ pub enum Commands {
     Merge(merge::Args),
     /// Agent-free picking: lift turns/events from other branches into the target VIEW
     ///
-    /// Copied events add context without creating new `agit activity` contributions. Original
+    /// Copied events add context without creating new `sqln activity` contributions. Original
     /// contributions remain eligible in their source repository when available and selected by
     /// the query.
     CherryPick(cherry_pick::Args),
@@ -1563,7 +1563,7 @@ pub enum Commands {
     Scan(scan::Args),
     /// Register low-entropy literal secrets in the device-local encrypted vault
     Secrets(secret_vault::Args),
-    /// Put back values an earlier agit replaced with placeholders: `agit repair placeholders <owner/repo>`
+    /// Put back values an earlier sqln replaced with placeholders: `sqln repair placeholders <owner/repo>`
     Repair(repair::Args),
     /// Install all integrations at once: hooks + skill + mcp + AGENTS.md (idempotent)
     Setup(setup::Args),
@@ -1585,7 +1585,7 @@ pub enum Commands {
 
     /// Remote control for Claude Code, Codex, OpenCode and Antigravity CLI (agy).
     ///
-    /// Run `agit rc start --detach` on the device, then choose a runtime in Hub Workspaces
+    /// Run `sqln rc start --detach` on the device, then choose a runtime in Hub Workspaces
     /// or use `/new` in your personal Feishu bot. Open Hub to approve or deny tool requests.
     Rc(rc::Args),
 }
@@ -1674,7 +1674,7 @@ mod json_cli_tests {
 
     /// Parse one test command line and take out its subcommand.
     ///
-    /// `Cli::command` is an `Option` (a bare `agit` falls through to the TUI/help path, see
+    /// `Cli::command` is an `Option` (a bare `sqln` falls through to the TUI/help path, see
     /// `main.rs`), while every command line in this group carries a subcommand — failing to get
     /// one means the case itself is written wrong.
     fn command_of(argv: Vec<&str>) -> Commands {
@@ -1687,8 +1687,8 @@ mod json_cli_tests {
     #[test]
     fn global_json_is_accepted_before_and_after_a_command() {
         for argv in [
-            vec!["agit", "--json", "status"],
-            vec!["agit", "status", "--json"],
+            vec!["sqln", "--json", "status"],
+            vec!["sqln", "status", "--json"],
         ] {
             let json = Cli::try_parse_from(&argv)
                 .expect("--json should parse")
@@ -1699,14 +1699,14 @@ mod json_cli_tests {
 
     #[test]
     fn run_is_the_only_saved_source_command() {
-        let command = command_of(vec!["agit", "run", "me/repo@v1", "--no-launch"]);
+        let command = command_of(vec!["sqln", "run", "me/repo@v1", "--no-launch"]);
         assert!(matches!(command, Commands::Run(_)));
         assert_eq!(command_name(&command), "run");
         assert_eq!(
-            json::command_from_argv(&["agit".into(), "run".into()]),
+            json::command_from_argv(&["sqln".into(), "run".into()]),
             "run"
         );
-        assert!(Cli::try_parse_from(["agit", "open", "me/repo@v1"]).is_err());
+        assert!(Cli::try_parse_from(["sqln", "open", "me/repo@v1"]).is_err());
         let names: Vec<_> = cli_def()
             .get_subcommands()
             .filter(|command| !command.is_hide_set())
@@ -1718,7 +1718,7 @@ mod json_cli_tests {
 
     #[test]
     fn protocol_commands_keep_their_stdio_contract() {
-        for argv in [vec!["agit", "hooks"], vec!["agit", "mcp"]] {
+        for argv in [vec!["sqln", "hooks"], vec!["sqln", "mcp"]] {
             assert!(!json_requested(true, &command_of(argv)));
         }
     }
@@ -1727,15 +1727,15 @@ mod json_cli_tests {
     fn json_rejects_lifecycles_that_cannot_return_one_document() {
         for (argv, expected) in [
             (
-                vec!["agit", "--json", "login", "--device"],
+                vec!["sqln", "--json", "login", "--device"],
                 "waiting device-code flow",
             ),
             (
-                vec!["agit", "--json", "rc", "start"],
+                vec!["sqln", "--json", "rc", "start"],
                 "foreground RC daemon",
             ),
-            (vec!["agit", "--json", "show", "--tui"], "show --tui"),
-            (vec!["agit", "--json", "resume", "main"], "launched runtime"),
+            (vec!["sqln", "--json", "show", "--tui"], "show --tui"),
+            (vec!["sqln", "--json", "resume", "main"], "launched runtime"),
         ] {
             let reason = json::incompatible(&command_of(argv)).unwrap_or("");
             assert!(reason.contains(expected), "{reason}");
@@ -1745,13 +1745,13 @@ mod json_cli_tests {
     #[test]
     fn json_allows_preparation_only_lifecycles() {
         for argv in [
-            vec!["agit", "--json", "login"],
-            vec!["agit", "--json", "login", "--complete", "SYNTHETIC-state"],
-            vec!["agit", "--json", "rc", "start", "--detach"],
-            vec!["agit", "--json", "run", "main", "--no-launch"],
-            vec!["agit", "--json", "new", "--no-launch"],
+            vec!["sqln", "--json", "login"],
+            vec!["sqln", "--json", "login", "--complete", "SYNTHETIC-state"],
+            vec!["sqln", "--json", "rc", "start", "--detach"],
+            vec!["sqln", "--json", "run", "main", "--no-launch"],
+            vec!["sqln", "--json", "new", "--no-launch"],
             vec![
-                "agit",
+                "sqln",
                 "--json",
                 "fork",
                 "main",
@@ -1760,8 +1760,8 @@ mod json_cli_tests {
                 "--resume",
                 "--no-launch",
             ],
-            vec!["agit", "--json", "merge", "source", "--manual"],
-            vec!["agit", "--json", "merge", "source", "--dry-run"],
+            vec!["sqln", "--json", "merge", "source", "--manual"],
+            vec!["sqln", "--json", "merge", "source", "--dry-run"],
         ] {
             assert!(
                 json::incompatible(&command_of(argv)).is_none(),

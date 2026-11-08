@@ -39,7 +39,7 @@ pub struct Args {
     /// Exclusive send time, as YYYY-MM-DD (UTC) or RFC3339 with a timezone.
     #[arg(long)]
     pub before: String,
-    /// Branch name or exact AgentGit session ID.
+    /// Branch name or exact Sqlana session ID.
     #[arg(long)]
     pub session: Option<String>,
     /// Continue the same query using the returned cursor.

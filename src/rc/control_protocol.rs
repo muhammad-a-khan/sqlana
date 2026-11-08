@@ -71,7 +71,7 @@ pub struct Status {
     pub hub: String,
     pub online: bool,
     pub uptime_secs: u64,
-    pub agit_version: String,
+    pub sqln_version: String,
     pub sessions: Vec<SessionLine>,
     /// Each Hub's Cloud connection as this daemon sees it. A daemon that predates the field sends
     /// none, which a reader takes as "can't tell", never as offline.

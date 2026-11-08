@@ -415,7 +415,7 @@ impl Daemon {
             // done**, not what you can do now. Hard-coding false hides that warning on
             // the web interface for a session that ran with no approval — exactly when it
             // most needs to show.
-            // The roster keys on the logical `agit-*` id while `session.watch` receives a
+            // The roster keys on the logical `sqln-*` id while `session.watch` receives a
             // harness-native thread id. Looking the latter up directly always lands on
             // "no such row" and misses the real monotonic danger bit.
             dangerous: match &enrolled {
@@ -975,7 +975,7 @@ impl WatchRpcTicket {
                     if let Ok(Ok(Ok(page))) = page {
                         value["history_page"] = page;
                         if serde_json::to_vec(value)
-                            .map_or(true, |bytes| bytes.len() > agit_peer::MAX_FRAME_BYTES / 2)
+                            .map_or(true, |bytes| bytes.len() > sqln_peer::MAX_FRAME_BYTES / 2)
                         {
                             value.as_object_mut().unwrap().remove("history_page");
                         }

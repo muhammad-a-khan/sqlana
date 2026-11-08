@@ -114,7 +114,7 @@ pub(super) fn harness_test_session_with_channels(
         denials: super::Denials::default(),
         consumed_bytes: 0,
         resuming: false,
-        agit_session: None,
+        sqln_session: None,
         landed_thread: None,
         landing: None,
         archive_handoff: None,
@@ -423,7 +423,7 @@ async fn a_completed_turn_stays_idle_when_its_acceptance_response_arrives_late()
     let root = tempfile::tempdir().unwrap();
     // This isolated process owns the runtime and history fixture directories.
     unsafe {
-        std::env::set_var("AGIT_HOME", root.path().join("agit"));
+        std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         std::env::set_var("CODEX_HOME", root.path().join("codex"));
     }
     let driver = AnyDriver::Codex(Box::new(
@@ -2200,7 +2200,7 @@ async fn a_colleagues_denial_note_reaches_claude_code_as_the_owners_does() {
             assert_eq!(
                 body["message"],
                 format!(
-                    "The person reviewing this in AgentGit denied this tool call. Their reason: {note}"
+                    "The person reviewing this in Sqlana denied this tool call. Their reason: {note}"
                 ),
                 "{mode:?} owner={owner}"
             );
@@ -2343,7 +2343,7 @@ async fn an_approval_reaches_viewers_as_it_is_and_a_colleague_answers_it() {
     assert_eq!(
         answer["message"],
         format!(
-            "The person reviewing this in AgentGit denied this tool call. Their reason: {note}"
+            "The person reviewing this in Sqlana denied this tool call. Their reason: {note}"
         ),
         "{first}"
     );
@@ -2777,7 +2777,7 @@ fn live_object_hash_equals_the_committed_envelope_hash() {
     );
     assert!(!items.is_empty());
 
-    let wrapped = transcript::wrap_lines(line, "claude-code", "agit-abc");
+    let wrapped = transcript::wrap_lines(line, "claude-code", "sqln-abc");
     let envelope: serde_json::Value = serde_json::from_str(wrapped.trim()).unwrap();
     assert_eq!(
         envelope["_object_hash"].as_str().unwrap(),
@@ -3518,7 +3518,7 @@ async fn a_colleague_queues_into_a_session_that_ran_without_checks() {
                 client_id: "message-1".into(),
                 message: "hello".into(),
                 username: None,
-                receipts: std::env::temp_dir().join("agit-no-receipts"),
+                receipts: std::env::temp_dir().join("sqln-no-receipts"),
             },
             reply: ticket.with_control_ceiling(false),
         })
@@ -3708,7 +3708,7 @@ async fn steers_past_the_limit_are_refused_and_every_admitted_one_keeps_its_name
 
 /// A steer's copy can reach the file late, after turns have ended with nothing new read, and
 /// behind a backlog of older turns' prompts. It is still named when it is read: a steer is let go
-/// unnamed only once a prompt of a turn agit started after it is read, known by the id agit gave
+/// unnamed only once a prompt of a turn sqln started after it is read, known by the id sqln gave
 /// it. Prompts of its own turn or earlier ones, however late, never let it go; nor does a turn
 /// Claude Code started on its own. The session's end does.
 #[tokio::test]
@@ -3769,7 +3769,7 @@ async fn a_steer_copy_read_late_is_still_named_until_a_later_turn_is_read() {
         "earlier turns' prompts and a turn Claude Code started on its own don't let it go"
     );
 
-    // A prompt of a turn agit started after it lets it go.
+    // A prompt of a turn sqln started after it lets it go.
     for _ in 0..MAX_ABSORBING_STEERS {
         session.absorbing(uuid::Uuid::new_v4().to_string(), "never copied".into());
     }

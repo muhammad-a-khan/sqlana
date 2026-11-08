@@ -1,4 +1,4 @@
-//! `agit log` — per-turn history and the branch-level view.
+//! `sqln log` — per-turn history and the branch-level view.
 //!
 //! With no arguments it lists the context branch's history turn by turn: the `#n` ordinal, the
 //! short sha, the kind badge, the message (the first line of the user prompt), the code anchor,
@@ -64,7 +64,7 @@ pub fn run(args: Args) -> CmdResult {
     if wants_tui(&args) {
         match crate::tui::should_enter() {
             crate::tui::Verdict::Enter => {
-                let Some(picked) = crate::tui::screens::history::pick(&cwd, "agit log")? else {
+                let Some(picked) = crate::tui::screens::history::pick(&cwd, "sqln log")? else {
                     return Ok(ExitCode::Ok);
                 };
                 let repo = Repo::open(&picked.path)
@@ -145,7 +145,7 @@ pub fn run(args: Args) -> CmdResult {
             };
             (repo, slug, None)
         }
-        // Aggregate views need the repository supplied by AGIT_SESSION, while ordinary history
+        // Aggregate views need the repository supplied by SQLN_SESSION, while ordinary history
         // also uses its explicitly selected branch.
         None => match ctx_repo(&cwd, args.target.is_some() || args.branches || args.graph) {
             Some(v) => v,
@@ -360,7 +360,7 @@ pub struct Turn {
     /// completion without a new prompt, and history is never amended.
     pub continuation: bool,
     /// The commit `<ref>#n` resolves to for this row's turn: the last part of the turn in the
-    /// unfiltered history. Reading the row reads that whole turn, as `agit show <ref>#n` does;
+    /// unfiltered history. Reading the row reads that whole turn, as `sqln show <ref>#n` does;
     /// reading at the row's own commit would show the first part alone on the `#n` row and
     /// repeat it on every `+n` row.
     pub turn_head: Option<String>,
@@ -640,7 +640,7 @@ fn ctx_repo(
         super::context::resolve(cwd).map(|c| (super::context::qualify(&c.repo), Some(c.branch)))
     };
     // The repository-level views read the repository the folder's project saves into where no
-    // binding of the folder names one: a git worktree's is its main checkout's, as `agit status`
+    // binding of the folder names one: a git worktree's is its main checkout's, as `sqln status`
     // says.
     let resolved = match resolved {
         Err(error) if explicit_target => super::project::covering_repository(cwd)
@@ -658,10 +658,10 @@ fn ctx_repo(
             ui::error(&format!("{e:#}"));
             if let Some((slug, branch)) = super::status::folder_saved_session(cwd) {
                 ui::hint(&format!(
-                    "the conversation saved from this folder: `agit log {slug}@{branch}`"
+                    "the conversation saved from this folder: `sqln log {slug}@{branch}`"
                 ));
             }
-            ui::hint("or name it: `agit log <owner/repo>` or `agit log <ref>`");
+            ui::hint("or name it: `sqln log <owner/repo>` or `sqln log <ref>`");
             None
         }
     }
@@ -672,7 +672,7 @@ fn branch_view(owner: &str, name: &str, _limit: usize) -> CmdResult {
     let dir = crate::infra::config::repo_dir(owner, name)?;
     let Some(repo) = Repo::open(&dir) else {
         ui::error(&format!("{owner}/{name} doesn’t exist locally."));
-        ui::hint(&format!("fetch it first: `agit clone {owner}/{name}`"));
+        ui::hint(&format!("fetch it first: `sqln clone {owner}/{name}`"));
         return Ok(ExitCode::Precondition);
     };
     super::echo::emit(
@@ -1156,7 +1156,7 @@ mod tests {
             #[command(flatten)]
             args: Args,
         }
-        let parsed = <Only as clap::Parser>::parse_from(["agit-log"]);
+        let parsed = <Only as clap::Parser>::parse_from(["sqln-log"]);
         assert_eq!(parsed.args.limit, DEFAULT_LIMIT);
     }
 

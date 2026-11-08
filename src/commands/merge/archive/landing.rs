@@ -1036,7 +1036,7 @@ mod tests {
     use std::sync::Mutex;
     use zeroize::Zeroizing;
 
-    const SESSION: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const SESSION: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const BASELINE: &[u8] = b"{\"type\":\"session_meta\",\"id\":\"INSTALLED\"}\n";
     const EXPLORATION: &[u8] = b"{\"type\":\"assistant\",\"text\":\"private exploration\"}\n";
 
@@ -3352,7 +3352,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn promisor_effective_config_helper() {
-        let Some(mode) = std::env::var_os("AGIT_LANDING_PROMISOR_MODE") else {
+        let Some(mode) = std::env::var_os("SQLN_LANDING_PROMISOR_MODE") else {
             return;
         };
         let fixture = Fixture::new();
@@ -3381,7 +3381,7 @@ mod tests {
             .unwrap();
         assert!(path.is_file());
         std::fs::remove_file(path).unwrap();
-        let marker = PathBuf::from(std::env::var_os("AGIT_LANDING_PROMISOR_MARKER").unwrap());
+        let marker = PathBuf::from(std::env::var_os("SQLN_LANDING_PROMISOR_MARKER").unwrap());
         if marker.exists() {
             std::fs::remove_file(&marker).unwrap();
         }
@@ -3417,7 +3417,7 @@ mod tests {
         let helper = directory.path().join("git-remote-probe");
         std::fs::write(
             &helper,
-            "#!/bin/sh\nprintf called > \"$AGIT_LANDING_PROMISOR_MARKER\"\nexit 1\n",
+            "#!/bin/sh\nprintf called > \"$SQLN_LANDING_PROMISOR_MARKER\"\nexit 1\n",
         )
         .unwrap();
         std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -3450,8 +3450,8 @@ mod tests {
                     "commands::merge::archive::landing::tests::promisor_effective_config_helper",
                     "--nocapture",
                 ])
-                .env("AGIT_LANDING_PROMISOR_MODE", mode)
-                .env("AGIT_LANDING_PROMISOR_MARKER", &marker)
+                .env("SQLN_LANDING_PROMISOR_MODE", mode)
+                .env("SQLN_LANDING_PROMISOR_MARKER", &marker)
                 .env("PATH", &paths)
                 .env(
                     "HOME",

@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-const ARCHIVE: &[u8] = include_bytes!(env!("AGIT_GIT_RUNTIME_ARCHIVE"));
+const ARCHIVE: &[u8] = include_bytes!(env!("SQLN_GIT_RUNTIME_ARCHIVE"));
 static RUNTIME: OnceLock<Option<Runtime>> = OnceLock::new();
 
 pub(super) struct Runtime {
@@ -21,13 +21,13 @@ pub(super) fn initialize() -> Result<()> {
     if RUNTIME.get().is_some() {
         return Ok(());
     }
-    if std::env::var_os("AGIT_USE_SYSTEM_GIT").as_deref() == Some(OsStr::new("1")) {
+    if std::env::var_os("SQLN_USE_SYSTEM_GIT").as_deref() == Some(OsStr::new("1")) {
         let _ = RUNTIME.set(None);
         return Ok(());
     }
-    let home = crate::infra::config::agit_home()?.join("git-runtime");
+    let home = crate::infra::config::sqln_home()?.join("git-runtime");
     let runtime = materialize(ARCHIVE, &home)
-        .context("cannot prepare bundled Git; check AGIT_HOME permissions or set AGIT_USE_SYSTEM_GIT=1 to use your installed Git and Git LFS")?;
+        .context("cannot prepare bundled Git; check SQLN_HOME permissions or set SQLN_USE_SYSTEM_GIT=1 to use your installed Git and Git LFS")?;
     let _ = RUNTIME.set(Some(runtime));
     Ok(())
 }

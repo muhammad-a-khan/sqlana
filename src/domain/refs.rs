@@ -6,7 +6,7 @@
 //! owner/repo                  a repo on the hub; the bare repo name works when locally unique
 //! owner/repo@<ref>            a ref inside a remote / someone else's repo
 //! <branch> <tag> <sha prefix> a ref inside the current repo (sha prefix ≥ 4, ambiguity errors)
-//! @                           the current session's branch (self-reference, from AGIT_SESSION)
+//! @                           the current session's branch (self-reference, from SQLN_SESSION)
 //! <ref>~n                     n commits back
 //! <ref>#n                     turn n of that branch (1-based; #-1 is the last turn)
 //! <ref>#n.k                   event k of turn n
@@ -21,7 +21,7 @@
 //!
 //! This module only **parses** (string → struct) and **resolves** (struct + repo → commit /
 //! turn / event coordinates). It does not decide "who an omitted target applies to" — that is
-//! `context` in the commands layer (explicit argument → AGIT_SESSION).
+//! `context` in the commands layer (explicit argument → SQLN_SESSION).
 
 use crate::Result;
 
@@ -39,7 +39,7 @@ pub enum RepoSel {
 /// The base of a reference.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Base {
-    /// `@`: the current session's branch, supplied through AGIT_SESSION.
+    /// `@`: the current session's branch, supplied through SQLN_SESSION.
     At,
     /// A captured session identity, restricted to its local branch namespace.
     /// The parser never constructs this variant from an ordinary named reference.
@@ -184,7 +184,7 @@ fn split_tail(s: &str) -> Result<(Option<&str>, Tail)> {
         if path.is_empty() {
             anyhow::bail!("`{s}`: the path after `:` is empty");
         }
-        // Guards against misreading something like `agit-abc:53` once `owner/repo` has been
+        // Guards against misreading something like `sqln-abc:53` once `owner/repo` has been
         // peeled off — what stands before `:` must be a non-empty reference.
         if idx == 0 {
             anyhow::bail!("`{s}`: the reference before `:` is empty");
@@ -435,7 +435,7 @@ fn ref_exists(repo: &crate::domain::repo::Repo, full_ref: &str) -> Result<bool> 
 
 /// Peel a rev that is **known to exist** down to a commit.
 ///
-/// `agit tag v1 <ref> -m "..."` produces a tag object, and its sha is not the commit's sha.
+/// `sqln tag v1 <ref> -m "..."` produces a tag object, and its sha is not the commit's sha.
 /// Feeding it to `git commit-tree -p <tag object>` gives `fatal: not a valid 'commit'
 /// object` — `run` / `fork` then break on every annotated tag while lightweight tags happen to
 /// work, so the trap springs only when "the author wrote a real description for the milestone".
@@ -503,7 +503,7 @@ pub fn resolve_version(repo: &crate::domain::repo::Repo, name: &str) -> Result<S
             .into());
         }
     };
-    let canonical = format!("refs/tags/agit-{commit}");
+    let canonical = format!("refs/tags/sqln-{commit}");
     if ref_exists(&repo, &canonical)? && peel_to_commit(&repo, &canonical)? != *commit {
         anyhow::bail!(
             "version tag `{canonical}` is corrupt or reused: it differs from its embedded commit"
@@ -513,7 +513,7 @@ pub fn resolve_version(repo: &crate::domain::repo::Repo, name: &str) -> Result<S
 }
 
 /// Resolve a branch name / tag / sha prefix to a full SHA; ambiguity errors and lists every
-/// hit. The two ids the web interface shows are both `agit-` + 40 hex: the session declaration
+/// hit. The two ids the web interface shows are both `sqln-` + 40 hex: the session declaration
 /// (the `session` field of session/meta.json) and the version id (a commit sha). Branches and
 /// tags may not use this prefix, so parsing it leaves no room for ambiguity.
 ///
@@ -646,7 +646,7 @@ fn resolve_base(repo: &crate::domain::repo::Repo, name: &str) -> Result<(String,
         }
     }
     // Version id: how the web interface writes a commit — strip the prefix and look the object
-    // up (the shape is owned by the meta id contract alone). `refs/tags/agit-<sha>` is a name
+    // up (the shape is owned by the meta id contract alone). `refs/tags/sqln-<sha>` is a name
     // the version contract reserves: `<sha>` is itself the version identity, so a tag of that
     // name must peel to the same object — when they agree the tag hit is enough (the bare
     // object no longer stacks into an ambiguity); when they disagree the tag is corrupt or
@@ -718,7 +718,7 @@ pub struct ChainEntry {
 }
 
 /// The first-parent chain of one branch together with every commit's metadata — the table
-/// `<ref>#n` and the left column of `agit log` share.
+/// `<ref>#n` and the left column of `sqln log` share.
 ///
 /// A turn ordinal is the `turn` field of `session/meta.json`, **not** the nth commit on the
 /// first-parent chain: a branch's history also holds the birth commit, the file commit of `-m`,
@@ -727,7 +727,7 @@ pub struct ChainEntry {
 /// ordinal, and counting them makes `B#1` point at the merge commit that inherited number 1.
 ///
 /// `declared` separates two kinds of "the table is empty":
-/// * **no** commit on the chain carries AgentGit metadata — ordinary git history pushed in from
+/// * **no** commit on the chain carries Sqlana metadata — ordinary git history pushed in from
 ///   outside, where `#n` falls back to "the nth commit from the root", the only meaning it can
 ///   have there;
 /// * the chain has metadata but no turn has been settled yet (a session line fresh from
@@ -883,7 +883,7 @@ impl Chain {
     ///
     /// The LOG is append-only, so what a commit added is the stretch between its parent's line
     /// count and its own, and a later part of the same turn only appends further numbers: `#n.k`
-    /// keeps its meaning once a continuation lands. The repository reader behind `agit show`,
+    /// keeps its meaning once a continuation lands. The repository reader behind `sqln show`,
     /// `revert`, `cherry-pick` and a merge pick and the frozen archive source both number a
     /// turn's events here, so they cannot drift apart.
     pub fn turn_lines_with<L: AsRef<str>>(
@@ -938,7 +938,7 @@ pub fn real_turn(repo: &crate::domain::repo::Repo, head: &str, n: u32) -> Result
 ///
 /// Returns (the real turn ordinal, the commit SHA). This is the single resolution point the
 /// whole `<ref>#n` family (`show` / `fork` / `tag` / `export` / `diff` / `merge pick` ...)
-/// shares: the numbers they see and the numbers the left column of `agit log` prints must be
+/// shares: the numbers they see and the numbers the left column of `sqln log` prints must be
 /// one and the same.
 pub fn turn_commit(repo: &crate::domain::repo::Repo, head: &str, n: u32) -> Result<(u32, String)> {
     turn_in(&Chain::read(repo, head)?, n)
@@ -999,7 +999,7 @@ pub(crate) mod fixtures {
         m.turn = Some(turn);
         meta::write(r.root(), &m).unwrap();
         r.add_all().unwrap();
-        assert!(r.commit(&format!("agit: turn {turn}")).unwrap());
+        assert!(r.commit(&format!("sqln: turn {turn}")).unwrap());
     }
 
     /// Land a commit on the current branch head that inherits the turn ordinal and changes
@@ -1027,7 +1027,7 @@ pub(crate) mod fixtures {
         meta::write(r.root(), &Meta::new_file_line()).unwrap();
         std::fs::write(r.root().join("AGENTS.md"), "# shared\n").unwrap();
         r.add_all().unwrap();
-        assert!(r.commit("agit: init").unwrap());
+        assert!(r.commit("sqln: init").unwrap());
 
         r.git(&["checkout", "-q", "-b", "s1"]).unwrap();
         meta::write(
@@ -1037,13 +1037,13 @@ pub(crate) mod fixtures {
         .unwrap();
         storage::write_snapshot(r.root(), "", "").unwrap();
         r.add_all().unwrap();
-        assert!(r.commit("agit: claim session line s1").unwrap());
+        assert!(r.commit("sqln: claim session line s1").unwrap());
         for turn in 1..=3 {
             settle_turn(&r, turn);
         }
 
         r.git(&["checkout", "-q", "-b", "f1"]).unwrap();
-        inherit_commit(&r, meta::Kind::File, "agit: fork f1 from s1");
+        inherit_commit(&r, meta::Kind::File, "sqln: fork f1 from s1");
         settle_turn(&r, 4);
         inherit_commit(&r, meta::Kind::File, "add note");
 
@@ -1052,7 +1052,7 @@ pub(crate) mod fixtures {
         r.git(&["checkout", "-q", "f1"]).unwrap();
         r.git(&["merge", "-s", "ours", "--no-commit", "s1"])
             .unwrap();
-        inherit_commit(&r, meta::Kind::Merge, "agit: merge s1 into f1");
+        inherit_commit(&r, meta::Kind::Merge, "sqln: merge s1 into f1");
         assert_eq!(
             r.git(&["rev-list", "--parents", "-n", "1", "HEAD"])
                 .unwrap()
@@ -1079,7 +1079,7 @@ pub(crate) mod fixtures {
         meta::write(repo.root(), &metadata).unwrap();
         repo.add_all().unwrap();
         assert!(
-            repo.commit("agit: retain synthetic merge exploration")
+            repo.commit("sqln: retain synthetic merge exploration")
                 .unwrap()
         );
         repo.git(&["rev-parse", "HEAD"]).unwrap()
@@ -1094,7 +1094,7 @@ pub(crate) mod fixtures {
         list.lines()
             .find_map(|l| {
                 let (sha, subject) = l.split_once('\0')?;
-                (subject == format!("agit: turn {turn}")).then(|| sha.to_string())
+                (subject == format!("sqln: turn {turn}")).then(|| sha.to_string())
             })
             .expect("turn commit exists")
     }
@@ -1159,7 +1159,7 @@ mod tests {
         meta::write(repo.root(), &ordinary).unwrap();
         repo.add_all().unwrap();
         assert!(
-            repo.commit("agit: synthetic ordinary turn after archive")
+            repo.commit("sqln: synthetic ordinary turn after archive")
                 .unwrap()
         );
         let head = repo.git(&["rev-parse", "HEAD"]).unwrap();
@@ -1325,14 +1325,14 @@ mod tests {
 
     /// An annotated tag must resolve to the **commit** sha, not the tag object's.
     ///
-    /// `agit tag v1 <ref> -m "..."` builds a tag object; handing its sha to
+    /// `sqln tag v1 <ref> -m "..."` builds a tag object; handing its sha to
     /// `git commit-tree -p` gives `fatal: not a valid 'commit' object`, so the main line of
-    /// "one `agit run author/paper-repro@v1` in a README" breaks for every tag that carries a
+    /// "one `sqln run author/paper-repro@v1` in a README" breaks for every tag that carries a
     /// description — lightweight tags happen to work, so the trap springs only when the author
     /// took the trouble to write one.
     #[test]
     fn annotated_and_lightweight_tags_both_resolve_to_a_commit() {
-        let tmp = std::env::temp_dir().join(format!("agit-refs-tags-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("sqln-refs-tags-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
         let repo = crate::domain::repo::Repo::init(&tmp.join("work")).unwrap();
@@ -1376,7 +1376,7 @@ mod tests {
     /// still resolve.
     #[test]
     fn remote_tracking_branch_is_resolvable() {
-        let tmp = std::env::temp_dir().join(format!("agit-refs-remote-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("sqln-refs-remote-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
         let upstream = tmp.join("upstream.git");
         std::process::Command::new("git")
@@ -1503,7 +1503,7 @@ mod tests {
         assert_eq!((last.turn, last.sha), (Some(3), shas[2].clone()));
     }
 
-    /// A branch with AgentGit metadata but no settled turn (a session line fresh from
+    /// A branch with Sqlana metadata but no settled turn (a session line fresh from
     /// import / new, the file line from init): `#n` has nothing to name and must say "no turns"
     /// instead of falling back to counting by position — that would pass the init commit off as
     /// turn 1 and the branch head off as the last turn.
@@ -1574,7 +1574,7 @@ mod version_id_tests {
     use super::fixtures;
     use super::*;
 
-    /// Both `agit-...` ids the web interface shows fold back to their branch: a version id (a
+    /// Both `sqln-...` ids the web interface shows fold back to their branch: a version id (a
     /// branch head sha) goes first, and a session declaration folds back through the single line
     /// holding it; once a fork has several lines sharing the declaration the alias is dropped.
     /// The parser strips the prefix of a version id and matches it as an object, so the
@@ -1588,7 +1588,7 @@ mod version_id_tests {
             .trim()
             .to_string();
         assert_eq!(
-            version_alias(&r, &format!("agit-{tip}")).as_deref(),
+            version_alias(&r, &format!("sqln-{tip}")).as_deref(),
             Some("f1"),
             "a version id pointing at a branch head folds back to that branch"
         );
@@ -1598,13 +1598,13 @@ mod version_id_tests {
             "f1 and s1 share one session declaration, so no line can be picked for the user"
         );
         assert_eq!(
-            resolve_base(&r, &format!("agit-{tip}")).unwrap().0,
+            resolve_base(&r, &format!("sqln-{tip}")).unwrap().0,
             tip,
             "a version id resolves as an object once the prefix is stripped"
         );
     }
 
-    /// The version contract reserves `refs/tags/agit-<sha>` and `<sha>` is the version identity
+    /// The version contract reserves `refs/tags/sqln-<sha>` and `<sha>` is the version identity
     /// itself: a tag of that name pointing at the same object is a single hit (it does not stack
     /// into an ambiguity); pointing at another object is corruption and must error rather than
     /// silently open a different snapshot.
@@ -1616,12 +1616,12 @@ mod version_id_tests {
             .unwrap()
             .trim()
             .to_string();
-        let vid = format!("agit-{tip}");
+        let vid = format!("sqln-{tip}");
         assert_eq!(resolve_version(&r, &vid).unwrap(), tip);
         assert_eq!(resolve_version(&r, &vid[..12]).unwrap(), tip);
         let tree = r.git(&["rev-parse", "HEAD^{tree}"]).unwrap();
         assert!(is_not_found(
-            &resolve_version(&r, &format!("agit-{tree}")).unwrap_err()
+            &resolve_version(&r, &format!("sqln-{tree}")).unwrap_err()
         ));
         r.git(&["tag", &vid, &tip]).unwrap();
         assert_eq!(resolve_version(&r, &vid).unwrap(), tip);
@@ -1678,7 +1678,7 @@ mod version_id_tests {
                     .starts_with("6ba1b96")
             );
         }
-        let error = resolve_version(&r, "agit-6ba1b96").unwrap_err();
+        let error = resolve_version(&r, "sqln-6ba1b96").unwrap_err();
         assert!(error.is::<Ambiguous>());
         assert!(error.to_string().contains("2 versions"));
     }
@@ -1710,12 +1710,12 @@ mod version_id_tests {
         r.git(&["tag", "f1", "refs/heads/main"]).unwrap();
         r.git(&["tag", "origin/f1", "refs/heads/main"]).unwrap();
         assert_eq!(
-            version_alias(&r, &format!("agit-{advanced}")).as_deref(),
+            version_alias(&r, &format!("sqln-{advanced}")).as_deref(),
             Some("f1"),
             "a newer head on the remote still folds back to the branch; run aligns the local one"
         );
         assert_eq!(
-            version_alias(&r, &format!("agit-{old}")).as_deref(),
+            version_alias(&r, &format!("sqln-{old}")).as_deref(),
             Some("f1"),
             "an id pointing at the local head folds back too"
         );
@@ -1725,7 +1725,7 @@ mod version_id_tests {
     #[test]
     fn an_uppercase_id_is_not_a_version_id() {
         let (_d, r) = fixtures::forked_history();
-        assert_eq!(version_alias(&r, &format!("agit-{}", "A".repeat(40))), None);
+        assert_eq!(version_alias(&r, &format!("sqln-{}", "A".repeat(40))), None);
     }
 
     /// When a declaration belongs to one line only, the session id folds back to that branch.
@@ -1753,11 +1753,11 @@ mod version_id_tests {
             r.git(&["tag", branch, "refs/heads/main"]).unwrap();
             r.git(&["update-ref", &format!("refs/remotes/origin/{branch}"), tip])
                 .unwrap();
-            for id in [format!("agit-{tip}"), fixtures::claim()] {
+            for id in [format!("sqln-{tip}"), fixtures::claim()] {
                 assert_eq!(version_alias(&r, &id).as_deref(), Some(branch));
             }
             r.git(&["branch", "competing", tip]).unwrap();
-            for id in [format!("agit-{tip}"), fixtures::claim()] {
+            for id in [format!("sqln-{tip}"), fixtures::claim()] {
                 assert_eq!(version_alias(&r, &id), None, "{id}");
             }
         }
@@ -1780,18 +1780,18 @@ mod version_id_tests {
             "refs/remotes/origin/topic/nested",
         ])
         .unwrap();
-        for id in [format!("agit-{tip}"), fixtures::claim()] {
+        for id in [format!("sqln-{tip}"), fixtures::claim()] {
             assert_eq!(version_alias(&r, &id).as_deref(), Some("topic/nested"));
         }
         r.git(&["update-ref", "refs/remotes/upstream/topic/nested", tip])
             .unwrap();
         assert_eq!(
-            version_alias(&r, &format!("agit-{tip}")).as_deref(),
+            version_alias(&r, &format!("sqln-{tip}")).as_deref(),
             Some("topic/nested")
         );
         r.git(&["update-ref", "refs/remotes/upstream/competing", tip])
             .unwrap();
-        for id in [format!("agit-{tip}"), fixtures::claim()] {
+        for id in [format!("sqln-{tip}"), fixtures::claim()] {
             assert_eq!(version_alias(&r, &id), None, "{id}");
         }
     }

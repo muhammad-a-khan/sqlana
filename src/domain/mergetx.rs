@@ -1,13 +1,13 @@
-//! The merge transaction lock: the target branch stays locked between `agit merge` starting and
+//! The merge transaction lock: the target branch stays locked between `sqln merge` starting and
 //! the merge landing.
 //!
-//! A lock is one JSON file in the repo's `.git/AGIT_MERGE_TX` (source branch, fork point, target
+//! A lock is one JSON file in the repo's `.git/SQLN_MERGE_TX` (source branch, fork point, target
 //! branch head). It lives in a file and not in memory: the merge agent is another process, maybe
 //! in another terminal; and `.git/` is not part of the tree, so the lock never enters history
 //! with a commit.
 //!
 //! Behavior while the lock is held (PRD, "merge" section):
-//! * an ordinary `agit commit` on the **target branch** is always rejected, pointing at
+//! * an ordinary `sqln commit` on the **target branch** is always rejected, pointing at
 //!   `merge --status`;
 //! * automatic settlement from that merge agent session's hooks (`commit --from-hook`) is
 //!   silently skipped;
@@ -26,18 +26,18 @@ use crate::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-pub const LOCK_FILE: &str = "AGIT_MERGE_TX";
+pub const LOCK_FILE: &str = "SQLN_MERGE_TX";
 
 /// The marker a merge agent session carries, of the form `<owner>/<name>@<target>`.
 ///
-/// `agit merge` injects it into the **child process's** environment when it launches the merge
+/// `sqln merge` injects it into the **child process's** environment when it launches the merge
 /// agent (never into its own), and it is the authoritative declaration that "this session is the
 /// merge agent" — an order of magnitude more precise than the lock file, which can say only
 /// "this repo has a merge running", never "it runs in my session".
-pub const ENV: &str = "AGIT_MERGE_TX";
+pub const ENV: &str = "SQLN_MERGE_TX";
 
 /// A launched merge agent may mutate only the transaction instance that prepared it.
-pub const GENERATION_ENV: &str = "AGIT_MERGE_GENERATION";
+pub const GENERATION_ENV: &str = "SQLN_MERGE_GENERATION";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -200,7 +200,7 @@ pub fn locking(repo_root: &Path, branch: &str) -> Option<Tx> {
 
 /// Whether automatic settlement from hooks suspends for this call.
 ///
-/// The design suspends **a merge agent session carrying the `AGIT_MERGE_TX` marker**, so the test
+/// The design suspends **a merge agent session carrying the `SQLN_MERGE_TX` marker**, so the test
 /// reads that marker from the environment first — suspension is scoped to that one session and
 /// not to the whole repo (other sessions on the same machine settle automatically as usual). With
 /// the marker unreadable it falls back to the lock file, because a hook process does not
@@ -217,7 +217,7 @@ pub fn hook_suspended(repo_root: &Path, branch: &str) -> bool {
 /// fallback.
 ///
 /// Splitting on `@` uses `split_once` and not `rsplit_once`: a slug is `owner/name` and holds no
-/// `@`, while a branch name may (`feat@2`). Same approach as `AGIT_SESSION`.
+/// `@`, while a branch name may (`feat@2`). Same approach as `SQLN_SESSION`.
 fn suspended_by(marker: Option<&str>, branch: &str) -> Option<bool> {
     let m = marker?;
     let (slug, target) = m.split_once('@')?;
@@ -446,7 +446,7 @@ impl ControlGuard {
                     .context("cannot update the merge transaction")?;
             } else {
                 pending.persist_noclobber(&self.path).map_err(|error| error.error)
-                    .context("cannot open the merge transaction without replacing existing state; inspect `agit merge --status`")?;
+                    .context("cannot open the merge transaction without replacing existing state; inspect `sqln merge --status`")?;
             }
             Ok(())
         }

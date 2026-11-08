@@ -1,4 +1,4 @@
-//! Data layer for the Sessions screen (bare `agit` / `agit resume`).
+//! Data layer for the Sessions screen (bare `sqln` / `sqln resume`).
 //!
 //! It owns only "which rows the list has, in what order"; rendering and keys live elsewhere.
 //!
@@ -10,7 +10,7 @@
 //! | `same-repo` | a branch in the same code repo | each branch's `session/meta.json` code anchor |
 //! | `unnamed` | a session with no name yet | in the runtime index, unmanaged in the store |
 //!
-//! The test for the first two sources and the `agit resume` picker **are the same one**
+//! The test for the first two sources and the `sqln resume` picker **are the same one**
 //! (`resume::gather_candidates`); the third is unique to this screen — it is the UI entry point
 //! for "waiting to be named".
 //!
@@ -48,7 +48,7 @@ const NAMING_PROBE_BYTES: u64 = 32 * 1024;
 /// One probe costs a bounded amount, but the number of probes scales with "how many unadopted
 /// sessions this directory has" — exactly the shape the discipline in `docs/07_tui.md` §4.1
 /// watches. So the candidates are sorted by recent activity and only the leading ones are
-/// judged; everything past that is kept (fail open). Same precedent as `agit import` reading the
+/// judged; everything past that is kept (fail open). Same precedent as `sqln import` reading the
 /// opening prompt once, only for the candidates it is about to show.
 const NAMING_PROBE_LIMIT: usize = 20;
 
@@ -249,7 +249,7 @@ pub fn assemble(input: &Input, now: SystemTime) -> Vec<Row> {
     // ② unnamed: sessions the index can see but the store does not manage.
     //
     // "Unmanaged" covers both no link at all and a link-only record that merely registers
-    // existence (the kind `agit hooks ingest` writes) — to the user those are one and the same
+    // existence (the kind `sqln hooks ingest` writes) — to the user those are one and the same
     // thing: not named yet.
     let adopted: std::collections::HashSet<(&str, &str)> = input
         .links
@@ -614,7 +614,7 @@ fn same_repo_branches(links: &[Adopted], now: SystemTime) -> Vec<SameRepo> {
         // (`for-each-ref`).
         //
         // Asking branch by branch costs linearly in the branch count, and this is on the path
-        // bare `agit` must take to draw its first frame, once for **every local repo** — exactly
+        // bare `sqln` must take to draw its first frame, once for **every local repo** — exactly
         // the shape `docs/07_tui.md` §4.1 watches.
         let snaps = crate::domain::meta::at_refs(&repo, &refs);
         let committed = committed_at(&repo);
@@ -645,7 +645,7 @@ fn same_repo_branches(links: &[Adopted], now: SystemTime) -> Vec<SameRepo> {
 
 /// The head commit time of every branch in one repo, asked in a single `for-each-ref`.
 ///
-/// Stat-ing `.git/refs/heads/<b>` does not work: in a repo produced by `agit clone` the refs live
+/// Stat-ing `.git/refs/heads/<b>` does not work: in a repo produced by `sqln clone` the refs live
 /// in `packed-refs` (that is how git clone writes them), so that path does not exist at all and
 /// the whole batch of branches degrades to `UNIX_EPOCH` and sinks to the bottom of the list.
 /// Asking git holds for packed-refs too, and does not reach around `domain::repo` to touch the
@@ -711,13 +711,13 @@ fn run_telemetry_inner(cwd: &Path) -> crate::CmdResultAlias {
         // No candidate means no empty shell: making the user press q at an empty list wastes
         // an interaction.
         println!("no session to continue in this directory.");
-        // A directory `agit clone` bound holds no session of its own; its repository's do.
+        // A directory `sqln clone` bound holds no session of its own; its repository's do.
         match crate::commands::clone::pick_up_command(cwd) {
             Some(command) => crate::ui::hint(&format!(
-                "pick up its repository's latest session with `{command}`; or adopt one with `agit import`, or start a fresh one with `agit new -b <name>`"
+                "pick up its repository's latest session with `{command}`; or adopt one with `sqln import`, or start a fresh one with `sqln new -b <name>`"
             )),
             None => crate::ui::hint(
-                "adopt one with `agit import`, or start a fresh one with `agit new -b <name>`",
+                "adopt one with `sqln import`, or start a fresh one with `sqln new -b <name>`",
             ),
         }
         return Ok(crate::ExitCode::Ok);
@@ -725,7 +725,7 @@ fn run_telemetry_inner(cwd: &Path) -> crate::CmdResultAlias {
     widgets::refresh_rc_status();
     let mut guard = crate::tui::term::Guard::enter()?;
     let runtimes = super::selector::runtimes(rows.iter().map(|row| row.runtime.as_str()));
-    let out = match super::selector::preselect(&runtimes, "agit resume")? {
+    let out = match super::selector::preselect(&runtimes, "sqln resume")? {
         Some(scope) => resident(&mut guard, cwd, rows, scope),
         None => Ok(crate::ExitCode::Ok),
     };
@@ -767,7 +767,7 @@ fn resident(
                 super::naming::Outcome::Runtimes => {
                     let runtimes =
                         super::selector::runtimes(rows.iter().map(|row| row.runtime.as_str()));
-                    let Some(selected) = super::selector::preselect(&runtimes, "agit resume")?
+                    let Some(selected) = super::selector::preselect(&runtimes, "sqln resume")?
                     else {
                         return Ok(crate::ExitCode::Ok);
                     };
@@ -983,7 +983,7 @@ fn draw(
         f,
         panes.status,
         &widgets::Status {
-            title: "agit".into(),
+            title: "sqln".into(),
             identity: crate::infra::credentials::current_user()
                 .map(|u| format!("{u} @ {}", crate::infra::config::hub_url())),
             rc_online: None,
@@ -1080,7 +1080,7 @@ fn row_line(r: &Row, width: usize) -> Line<'static> {
 }
 
 fn project_line(row: &Row, width: usize) -> Line<'static> {
-    // A name on the first line displaces the id, which must stay visible for `agit import`.
+    // A name on the first line displaces the id, which must stay visible for `sqln import`.
     let identity = match (&row.title, &row.session_id) {
         (Some(_), Some(id)) if row.badge == Badge::Unnamed => {
             format!("{} {}", row.runtime, crate::domain::link::short(id))
@@ -1245,7 +1245,7 @@ mod tests {
     /// link wins over the login name.
     #[test]
     fn ties_prefer_adopted_and_the_links_owner_wins() {
-        let mut l = link("A", "/w", Some("agent-git"), Some("run-1"));
+        let mut l = link("A", "/w", Some("sqlana"), Some("run-1"));
         l.link.owner = Some("acme".into());
         let input = Input {
             all_projects: false,
@@ -1263,7 +1263,7 @@ mod tests {
         );
         assert_eq!(
             rows[0].slug.as_deref(),
-            Some("acme/agent-git"),
+            Some("acme/sqlana"),
             "the login name must not impersonate an org or read-only checkout owner"
         );
         assert_eq!(rows[1].badge, Badge::Unnamed);
@@ -2004,7 +2004,7 @@ mod title_tests {
     }
 
     /// A native name leads the unnamed row while the id moves to the detail line: a row the
-    /// user recognizes must still show the identity `agit import` needs.
+    /// user recognizes must still show the identity `sqln import` needs.
     #[test]
     fn an_unnamed_row_leads_with_its_native_name_and_keeps_its_id() {
         let named = assemble(

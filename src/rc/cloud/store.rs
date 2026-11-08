@@ -1,6 +1,6 @@
 //! Private endpoint credentials and executor policy stay in the daemon namespace.
 
-use agit_peer::{
+use sqln_peer::{
     Identity,
     access::{Access, Policy, Resource, Rule},
     client::Client,
@@ -154,7 +154,7 @@ pub(in crate::rc) fn load_in(directory: &Path, hub: &str) -> crate::Result<Optio
 }
 
 /// The daemon namespaces a device can be enrolled under: the shared one, and the owner-only one
-/// `agit rc start` selects.
+/// `sqln rc start` selects.
 pub const NAMESPACES: [&str; 2] = ["rc", "desktop-rc"];
 
 /// This device's enrollment on `hub` in every daemon namespace, whichever one this process
@@ -183,7 +183,7 @@ pub(crate) fn save_in(directory: &Path, enrollment: &Enrollment) -> crate::Resul
     );
     let previous =
         load_in(directory, &enrollment.credential.device.owner.issuer).unwrap_or_else(|_| {
-            eprintln!("agit: attachment cleanup is incomplete; previous enrollment is unknown");
+            eprintln!("sqln: attachment cleanup is incomplete; previous enrollment is unknown");
             None
         });
     write(
@@ -205,7 +205,7 @@ pub(crate) fn save_in(directory: &Path, enrollment: &Enrollment) -> crate::Resul
             )
             .is_err()
         {
-            eprintln!("agit: attachment cleanup is incomplete");
+            eprintln!("sqln: attachment cleanup is incomplete");
         }
     }
     Ok(())
@@ -215,7 +215,7 @@ fn intent_path(hub: &str) -> crate::Result<PathBuf> {
     Ok(super::super::rc_dir()?.join(filename(hub)?.replace("cloud-device-", "cloud-inbound-")))
 }
 
-fn signed_in_owner(hub: &str) -> crate::Result<agit_peer::access::Principal> {
+fn signed_in_owner(hub: &str) -> crate::Result<sqln_peer::access::Principal> {
     let credential = crate::infra::credentials::load_checked(hub)?
         .context("Sign in before enabling Cloud access")?;
     let account = match credential.account_id {
@@ -225,16 +225,16 @@ fn signed_in_owner(hub: &str) -> crate::Result<agit_peer::access::Principal> {
             .account_id
             .context("Cloud did not return an account identity")?,
     };
-    Ok(agit_peer::access::Principal {
+    Ok(sqln_peer::access::Principal {
         issuer: Client::new(hub)?.origin().into(),
         account_id: account,
     })
 }
 
-pub(super) fn verify_signed_in_owner(owner: &agit_peer::access::Principal) -> crate::Result<()> {
+pub(super) fn verify_signed_in_owner(owner: &sqln_peer::access::Principal) -> crate::Result<()> {
     ensure!(
         signed_in_owner(&owner.issuer)? == *owner,
-        "This daemon is enrolled to another account. Run `agit rc start` to enable Cloud access for the signed-in account"
+        "This daemon is enrolled to another account. Run `sqln rc start` to enable Cloud access for the signed-in account"
     );
     Ok(())
 }
@@ -412,7 +412,7 @@ pub fn directory() -> crate::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agit_peer::{
+    use sqln_peer::{
         access::Principal,
         cloud::{Device, Secret},
     };
