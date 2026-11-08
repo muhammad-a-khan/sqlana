@@ -11,10 +11,10 @@ use std::{
 mod startup_cache;
 
 fn command(root: &Path, args: &[&str]) -> Command {
-    command_from(Path::new(env!("CARGO_BIN_EXE_agit")), root, args)
+    command_from(Path::new(env!("CARGO_BIN_EXE_sqln")), root, args)
 }
 
-/// [`command`] run from the agit at `exe`.
+/// [`command`] run from the sqln at `exe`.
 fn command_from(exe: &Path, root: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(exe);
     let path = std::iter::once(root.join("bin"))
@@ -26,17 +26,17 @@ fn command_from(exe: &Path, root: &Path, args: &[&str]) -> Command {
         .args(args)
         .current_dir(root.join("workspace"))
         .env("PATH", std::env::join_paths(path).unwrap())
-        .env("AGIT_HOME", root.join("agit-home"))
+        .env("SQLN_HOME", root.join("sqln-home"))
         .env("HOME", root.join("runtime-home"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:9")
-        .env("AGIT_SECRETS_KEYSTORE", "file")
-        .env("AGIT_TELEMETRY", "off")
+        .env("SQLN_HUB_URL", "http://127.0.0.1:9")
+        .env("SQLN_SECRETS_KEYSTORE", "file")
+        .env("SQLN_TELEMETRY", "off")
         .env("CI", "1")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_RC")
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_RC")
         .env_remove("CLAUDE_CONFIG_DIR");
     command
 }
@@ -109,7 +109,7 @@ impl CompletedTurn {
 
 fn completed_turn(root: &Path) -> CompletedTurn {
     let cwd = root.join("workspace");
-    let home = root.join("agit-home");
+    let home = root.join("sqln-home");
     let rc = home.join("desktop-rc");
     let runtime_home = root.join("runtime-home");
     for path in [&cwd, &rc, &runtime_home] {
@@ -145,24 +145,24 @@ fn completed_turn(root: &Path) -> CompletedTurn {
     };
     git(&["init", "-q"]);
     git(&["config", "commit.gpgsign", "false"]);
-    git(&["config", "agit.desktopIdentity", repository_id]);
+    git(&["config", "sqln.desktopIdentity", repository_id]);
     git(&[
         "config",
-        "agit.desktopAuthority",
+        "sqln.desktopAuthority",
         &format!("local:{machine}"),
     ]);
-    git(&["config", "agit.autoPush", "false"]);
-    // As an earlier agit left it: a main line committed under the local owner's name, which the
+    git(&["config", "sqln.autoPush", "false"]);
+    // As an earlier sqln left it: a main line committed under the local owner's name, which the
     // repository's configuration still carries.
-    agit::domain::meta::write(&repo, &agit::domain::meta::Meta::new_file_line()).unwrap();
+    sqln::domain::meta::write(&repo, &sqln::domain::meta::Meta::new_file_line()).unwrap();
     git(&["config", "user.name", "desktop-fixture"]);
-    git(&["config", "user.email", "desktop-fixture@agit.local"]);
+    git(&["config", "user.email", "desktop-fixture@sqln.local"]);
     git(&["symbolic-ref", "HEAD", "refs/heads/main"]);
     git(&["add", "-A"]);
-    git(&["commit", "-q", "-m", "agit: init (main file line)"]);
+    git(&["commit", "-q", "-m", "sqln: init (main file line)"]);
     let transcript_dir = runtime_home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&cwd));
+        .join(sqln::adapter::claude_code::slug_for(&cwd));
     std::fs::create_dir_all(&transcript_dir).unwrap();
     let transcript = transcript_dir.join(format!("{native}.jsonl"));
     let records = [
@@ -236,7 +236,7 @@ fn completed_turn(root: &Path) -> CompletedTurn {
     std::fs::write(rc.join("sessions.json"), serde_json::json!({
         "captures":{"logical-fixture":capture},"sessions":{"logical-fixture":{
             "runtime":"claude-code","thread_id":native,"cwd":cwd,"workspace_id":"local-owner",
-            "agit_session":lineage,"expected_agent_id":repository_id,"prior_threads":[],"ever_dangerous":false
+            "sqln_session":lineage,"expected_agent_id":repository_id,"prior_threads":[],"ever_dangerous":false
         }}
     }).to_string()).unwrap();
     CompletedTurn {
@@ -252,13 +252,13 @@ fn completed_turn(root: &Path) -> CompletedTurn {
 /// A fresh daemon recovers the standard archive without a viewer, prompt, or runtime launch.
 /// Disabled publication retains the durable job across another daemon restart. Once publication
 /// is on, recovery's upload is recorded like any automatic upload: one that fails, here because
-/// nobody is signed in, keeps the job and is listed by `agit status`. A recovery that pushed
+/// nobody is signed in, keeps the job and is listed by `sqln status`. A recovery that pushed
 /// without recording would leave that failure in the daemon's log alone.
 #[test]
 fn daemon_restart_recovers_a_completed_turn_without_resuming_the_model() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
-    let rc = root.join("agit-home").join("desktop-rc");
+    let rc = root.join("sqln-home").join("desktop-rc");
     let turn = completed_turn(&root);
     turn.queue();
     let (repo, branch, transcript, text, job_path) = (
@@ -287,7 +287,7 @@ fn daemon_restart_recovers_a_completed_turn_without_resuming_the_model() {
                 .unwrap()
                 .filter_map(Result::ok)
                 .filter(|entry| {
-                    entry.file_name().to_string_lossy().starts_with("agitd-")
+                    entry.file_name().to_string_lossy().starts_with("sqlnd-")
                         && entry.path().extension().is_some_and(|ext| ext == "log")
                 })
                 .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
@@ -297,7 +297,7 @@ fn daemon_restart_recovers_a_completed_turn_without_resuming_the_model() {
                 })
                 .sum::<usize>();
             if head != before && attempts > pass {
-                let (log, view) = agit::domain::storage::materialize_pair_at(&repo, &head).unwrap();
+                let (log, view) = sqln::domain::storage::materialize_pair_at(&repo, &head).unwrap();
                 assert!(
                     log.contains("inspection completed")
                         && view.contains("printf ok")
@@ -305,7 +305,7 @@ fn daemon_restart_recovers_a_completed_turn_without_resuming_the_model() {
                 );
                 assert!(job_path.exists(), "unpublished work must remain durable");
                 // Every commit the line adds to main, the land's and the recovered turn's, carries
-                // the repository's own identity, though an earlier agit left another in its
+                // the repository's own identity, though an earlier sqln left another in its
                 // configuration: no machine or local owner name, and no account email.
                 let headers = git(&[
                     "log",
@@ -316,8 +316,8 @@ fn daemon_restart_recovers_a_completed_turn_without_resuming_the_model() {
                 for line in headers.lines() {
                     assert_eq!(
                         line,
-                        "agit-00000000-0000-0000-0000-000000000002 \
-                         <00000000-0000-0000-0000-000000000002@agit.local>",
+                        "sqln-00000000-0000-0000-0000-000000000002 \
+                         <00000000-0000-0000-0000-000000000002@sqln.local>",
                         "{headers}"
                     );
                 }
@@ -363,11 +363,11 @@ fn daemon_restart_recovers_a_completed_turn_without_resuming_the_model() {
     let identity = serde_json::json!({
         "hub": "http://127.0.0.1:9", "agent_id": "00000000-0000-4000-8000-000000000009",
     });
-    git(&["config", "agit.autoPush", "true"]);
-    git(&["config", "agit.remoteIdentity", &identity.to_string()]);
+    git(&["config", "sqln.autoPush", "true"]);
+    git(&["config", "sqln.remoteIdentity", &identity.to_string()]);
     git(&[
         "config",
-        "agit.desktopPublication",
+        "sqln.desktopPublication",
         &serde_json::json!({
             "version": 1, "local_agent_id": "00000000-0000-0000-0000-000000000002",
             "repository": "alice/notes", "identity": identity,
@@ -404,18 +404,18 @@ fn daemon_restart_recovers_a_completed_turn_without_resuming_the_model() {
 }
 
 /// Turns a session left waiting to be saved, because its daemon couldn't start its saving step,
-/// stop being listed by `agit status` once a restarted daemon's archive recovery saves them. The
+/// stop being listed by `sqln status` once a restarted daemon's archive recovery saves them. The
 /// session is gone by then, so only recovery's save can end the wait.
 #[test]
 fn a_wait_to_be_saved_ends_when_recovery_saves_the_turn() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
-    let rc = root.join("agit-home").join("desktop-rc");
+    let rc = root.join("sqln-home").join("desktop-rc");
     let turn = completed_turn(&root);
     turn.queue();
     let target = "desktop-fixture/project@conversation";
     // The record the session left: one file per conversation, named by a digest of its target.
-    let waits = root.join("agit-home").join("settle-blocked");
+    let waits = root.join("sqln-home").join("settle-blocked");
     std::fs::create_dir_all(&waits).unwrap();
     std::fs::write(
         waits.join(format!(
@@ -466,9 +466,9 @@ fn a_binary_replaced_under_a_running_daemon_still_settles_its_turns() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     let turn = completed_turn(&root);
-    let installed = root.join("install").join("agit");
+    let installed = root.join("install").join("sqln");
     std::fs::create_dir_all(installed.parent().unwrap()).unwrap();
-    std::fs::copy(env!("CARGO_BIN_EXE_agit"), &installed).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_sqln"), &installed).unwrap();
     let before = turn.head();
     let _stop = Stop(&root);
     let started = command_from(&installed, &root, &["rc", "local", "start", "--detach"])
@@ -482,7 +482,7 @@ fn a_binary_replaced_under_a_running_daemon_still_settles_its_turns() {
 
     // The upgrade renames another program over the installed path; it records every start.
     let ran = root.join("replacement-ran");
-    let replacement = root.join("install").join(".agit-new");
+    let replacement = root.join("install").join(".sqln-new");
     std::fs::write(
         &replacement,
         format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 1\n", ran.display()),
@@ -497,7 +497,7 @@ fn a_binary_replaced_under_a_running_daemon_still_settles_its_turns() {
         assert!(
             Instant::now() < deadline,
             "the replaced daemon did not settle the turn:\n{}",
-            daemon_output(&root.join("agit-home").join("desktop-rc"))
+            daemon_output(&root.join("sqln-home").join("desktop-rc"))
         );
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -527,7 +527,7 @@ fn slow_first_worker(root: &Path, parent: &str, missed: &str) -> std::path::Path
         format!(
             "#!/bin/sh\ncase \"$(ps -o args= -p $PPID)\" in *'{parent}'*) if mkdir '{}' 2>/dev/null; then sleep 15; exit 1; fi;; esac\nexec '{}' \"$@\"\n",
             root.join(missed).display(),
-            env!("CARGO_BIN_EXE_agit"),
+            env!("CARGO_BIN_EXE_sqln"),
         ),
     )
     .unwrap();
@@ -535,7 +535,7 @@ fn slow_first_worker(root: &Path, parent: &str, missed: &str) -> std::path::Path
     worker
 }
 
-/// What the daemon wrote about itself: its startup output (`agitd-*.log`, where it reports a
+/// What the daemon wrote about itself: its startup output (`sqlnd-*.log`, where it reports a
 /// capture or archive that stays pending) and its diagnostics (`diagnostics-*.jsonl`).
 fn daemon_output(rc: &Path) -> String {
     let mut files: Vec<_> = std::fs::read_dir(rc)
@@ -546,7 +546,7 @@ fn daemon_output(rc: &Path) -> String {
             path.file_name()
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| {
-                    (name.starts_with("agitd-") && name.ends_with(".log"))
+                    (name.starts_with("sqlnd-") && name.ends_with(".log"))
                         || (name.starts_with("diagnostics-") && name.ends_with(".jsonl"))
                 })
         })
@@ -577,7 +577,7 @@ fn checkout_leftovers(repo: &Path) -> Vec<std::path::PathBuf> {
         .map(|entry| entry.path());
     std::iter::once(git.clone())
         .chain(linked)
-        .flat_map(|dir| ["index.lock", "agit-checkout-transaction.json"].map(|name| dir.join(name)))
+        .flat_map(|dir| ["index.lock", "sqln-checkout-transaction.json"].map(|name| dir.join(name)))
         .filter(|path| path.exists())
         .collect()
 }
@@ -616,7 +616,7 @@ async fn observed_native_turns_archive_without_a_viewer_or_model_takeover() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     let cwd = root.join("workspace");
-    let home = root.join("agit-home");
+    let home = root.join("sqln-home");
     let runtime_home = root.join("runtime-home");
     for path in [&cwd, &home, &runtime_home] {
         std::fs::create_dir_all(path).unwrap();
@@ -629,14 +629,14 @@ async fn observed_native_turns_archive_without_a_viewer_or_model_takeover() {
     let daemon = |args: &[&str]| {
         let mut command = command(&root, args);
         command
-            .env("AGIT_TEST_ARCHIVE_RETRY_MS", "1000")
-            .env("AGIT_TEST_PRIVACY_WORKER", &worker);
+            .env("SQLN_TEST_ARCHIVE_RETRY_MS", "1000")
+            .env("SQLN_TEST_PRIVACY_WORKER", &worker);
         command
     };
     let native = "00000000-0000-0000-0000-000000000013";
     let transcript_dir = runtime_home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&cwd));
+        .join(sqln::adapter::claude_code::slug_for(&cwd));
     std::fs::create_dir_all(&transcript_dir).unwrap();
     let transcript = transcript_dir.join(format!("{native}.jsonl"));
     let turn = |number: usize| {
@@ -660,8 +660,8 @@ async fn observed_native_turns_archive_without_a_viewer_or_model_takeover() {
     }
     let _stop = Stop(&root);
     let started = daemon(&["rc", "local", "start", "--detach"])
-        .env("AGIT_TEST_CHECKOUT_REFRESH_HOLD", &hold)
-        .env("AGIT_TEST_DAEMON_ARCHIVE_WAIT", &stopping)
+        .env("SQLN_TEST_CHECKOUT_REFRESH_HOLD", &hold)
+        .env("SQLN_TEST_DAEMON_ARCHIVE_WAIT", &stopping)
         .output()
         .unwrap();
     assert!(
@@ -755,7 +755,7 @@ async fn observed_native_turns_archive_without_a_viewer_or_model_takeover() {
                 &std::fs::read(home.join("desktop-rc/sessions.json")).unwrap(),
             )
             .unwrap();
-            let (slug, _) = saved["sessions"][&logical]["agit_session"]
+            let (slug, _) = saved["sessions"][&logical]["sqln_session"]
                 .as_str()
                 .unwrap()
                 .split_once('@')
@@ -781,7 +781,7 @@ async fn observed_native_turns_archive_without_a_viewer_or_model_takeover() {
                 &std::fs::read(home.join("desktop-rc/sessions.json")).unwrap(),
             )
             .unwrap();
-            if let Some(lineage) = saved["sessions"][&logical]["agit_session"].as_str() {
+            if let Some(lineage) = saved["sessions"][&logical]["sqln_session"].as_str() {
                 let (slug, branch) = lineage.split_once('@').unwrap();
                 let repo = home.join("repos").join(slug);
                 let head = Command::new("git")
@@ -792,7 +792,7 @@ async fn observed_native_turns_archive_without_a_viewer_or_model_takeover() {
                     .unwrap();
                 if head.status.success() {
                     let head = String::from_utf8(head.stdout).unwrap().trim().to_owned();
-                    if let Ok((_, view)) = agit::domain::storage::materialize_pair_at(&repo, &head)
+                    if let Ok((_, view)) = sqln::domain::storage::materialize_pair_at(&repo, &head)
                         && view.contains(&format!("Observed answer {number}"))
                     {
                         assert!(view.contains("Observed answer 1"));
@@ -859,7 +859,7 @@ async fn a_landing_that_waited_for_the_privacy_check_lands_again_and_archives() 
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     let cwd = root.join("workspace");
-    let home = root.join("agit-home");
+    let home = root.join("sqln-home");
     let runtime_home = root.join("runtime-home");
     for path in [&cwd, &home, &runtime_home] {
         std::fs::create_dir_all(path).unwrap();
@@ -870,14 +870,14 @@ async fn a_landing_that_waited_for_the_privacy_check_lands_again_and_archives() 
     let daemon = |args: &[&str]| {
         let mut command = command(&root, args);
         command
-            .env("AGIT_TEST_ARCHIVE_RETRY_MS", "1000")
-            .env("AGIT_TEST_PRIVACY_WORKER", &worker);
+            .env("SQLN_TEST_ARCHIVE_RETRY_MS", "1000")
+            .env("SQLN_TEST_PRIVACY_WORKER", &worker);
         command
     };
     let native = "00000000-0000-0000-0000-000000000033";
     let transcript_dir = runtime_home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&cwd));
+        .join(sqln::adapter::claude_code::slug_for(&cwd));
     std::fs::create_dir_all(&transcript_dir).unwrap();
     let rows = [
         json!({"type":"user","sessionId":native,"uuid":"u1","cwd":cwd,"message":{"role":"user","content":"Inspect turn 1"}}),
@@ -958,7 +958,7 @@ async fn a_landing_that_waited_for_the_privacy_check_lands_again_and_archives() 
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or(Value::Null);
-        if let Some(lineage) = saved["sessions"][&logical]["agit_session"].as_str() {
+        if let Some(lineage) = saved["sessions"][&logical]["sqln_session"].as_str() {
             let (slug, branch) = lineage.split_once('@').unwrap();
             let repo = home.join("repos").join(slug);
             let head = Command::new("git")
@@ -969,7 +969,7 @@ async fn a_landing_that_waited_for_the_privacy_check_lands_again_and_archives() 
                 .unwrap();
             if head.status.success() {
                 let head = String::from_utf8(head.stdout).unwrap().trim().to_owned();
-                if let Ok((_, view)) = agit::domain::storage::materialize_pair_at(&repo, &head)
+                if let Ok((_, view)) = sqln::domain::storage::materialize_pair_at(&repo, &head)
                     && view.contains("Observed answer 1")
                 {
                     break;
@@ -1000,7 +1000,7 @@ fn a_job_queued_past_the_reply_finishes_at_settlements_end_of_the_turn() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     let cwd = root.join("workspace");
-    let home = root.join("agit-home");
+    let home = root.join("sqln-home");
     let rc = home.join("desktop-rc");
     let runtime_home = root.join("runtime-home");
     for path in [&cwd, &rc, &runtime_home] {
@@ -1036,16 +1036,16 @@ fn a_job_queued_past_the_reply_finishes_at_settlements_end_of_the_turn() {
     };
     git(&["init", "-q"]);
     git(&["config", "commit.gpgsign", "false"]);
-    git(&["config", "agit.desktopIdentity", repository_id]);
+    git(&["config", "sqln.desktopIdentity", repository_id]);
     git(&[
         "config",
-        "agit.desktopAuthority",
+        "sqln.desktopAuthority",
         &format!("local:{machine}"),
     ]);
-    git(&["config", "agit.autoPush", "false"]);
+    git(&["config", "sqln.autoPush", "false"]);
     let transcript_dir = runtime_home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&cwd));
+        .join(sqln::adapter::claude_code::slug_for(&cwd));
     std::fs::create_dir_all(&transcript_dir).unwrap();
     let transcript = transcript_dir.join(format!("{native}.jsonl"));
     let hook_output = "hook-error-output-that-stays-local";
@@ -1124,13 +1124,13 @@ fn a_job_queued_past_the_reply_finishes_at_settlements_end_of_the_turn() {
     std::fs::write(rc.join("sessions.json"), serde_json::json!({
         "captures":{"logical-fixture":capture},"sessions":{"logical-fixture":{
             "runtime":"claude-code","thread_id":native,"cwd":cwd,"workspace_id":"local-owner",
-            "agit_session":lineage,"expected_agent_id":repository_id,"prior_threads":[],"ever_dangerous":false
+            "sqln_session":lineage,"expected_agent_id":repository_id,"prior_threads":[],"ever_dangerous":false
         }}
     }).to_string()).unwrap();
     let before = git(&["rev-parse", &format!("refs/heads/{branch}")]);
     let _stop = Stop(&root);
     let mut started = command(&root, &["rc", "local", "start", "--detach"]);
-    started.env("AGIT_TEST_ARCHIVE_RETRY_MS", "1000");
+    started.env("SQLN_TEST_ARCHIVE_RETRY_MS", "1000");
     let started = started.output().unwrap();
     assert!(
         started.status.success(),
@@ -1144,7 +1144,7 @@ fn a_job_queued_past_the_reply_finishes_at_settlements_end_of_the_turn() {
         let lines: Vec<String> = daemon_output(&rc)
             .lines()
             .filter(|line| {
-                line.starts_with("agitd: completed turn archive")
+                line.starts_with("sqlnd: completed turn archive")
                     && line.contains("logical-fixture")
             })
             .map(str::to_owned)
@@ -1167,7 +1167,7 @@ fn a_job_queued_past_the_reply_finishes_at_settlements_end_of_the_turn() {
     );
     let head = git(&["rev-parse", &format!("refs/heads/{branch}")]);
     assert_ne!(head, before, "{reported:#?}");
-    let (log, view) = agit::domain::storage::materialize_pair_at(&repo, &head).unwrap();
+    let (log, view) = sqln::domain::storage::materialize_pair_at(&repo, &head).unwrap();
     assert!(log.contains("inspection completed"));
     assert!(
         !log.contains(hook_output) && !view.contains(hook_output),
@@ -1175,7 +1175,7 @@ fn a_job_queued_past_the_reply_finishes_at_settlements_end_of_the_turn() {
     );
     let meta: serde_json::Value = serde_json::from_str(&git(&[
         "show",
-        &format!("{head}:{}", agit::domain::meta::FILE),
+        &format!("{head}:{}", sqln::domain::meta::FILE),
     ]))
     .unwrap();
     assert_eq!(

@@ -7,8 +7,8 @@
 //! itself (rather than a live copy) fails on "no local file moves"; one that writes main on its
 //! own fails on "main does not have it before distill".
 
-use agit::domain::meta::{self, Meta};
-use agit::domain::repo::Repo;
+use sqln::domain::meta::{self, Meta};
+use sqln::domain::repo::Repo;
 use std::path::{Path, PathBuf};
 use std::{fs, process::Command};
 
@@ -31,7 +31,7 @@ fn fixture(tmp: &Path) -> (PathBuf, Repo, PathBuf, PathBuf) {
     )
     .unwrap();
     repo.add_all().unwrap();
-    repo.commit("agit: init").unwrap();
+    repo.commit("sqln: init").unwrap();
 
     let mut snap = Meta::new_session_line(
         "claude-code".into(),
@@ -39,29 +39,29 @@ fn fixture(tmp: &Path) -> (PathBuf, Repo, PathBuf, PathBuf) {
     );
     snap.session = format!("{}{}", meta::ID_PREFIX, "c".repeat(meta::ID_HEX_LEN));
     meta::write(repo.root(), &snap).unwrap();
-    let mut privacy = agit::domain::privacy::PrivacyPolicy::default();
+    let mut privacy = sqln::domain::privacy::PrivacyPolicy::default();
     privacy.memory_allow.push("**/*.md".into());
     privacy.save(&repo).unwrap();
     repo.git(&["switch", "-q", "-c", "s1"]).unwrap();
     repo.add_all().unwrap();
-    repo.commit("agit: new session s1").unwrap();
+    repo.commit("sqln: new session s1").unwrap();
     repo.switch("main").unwrap();
     meta::write(repo.root(), &Meta::new_file_line()).unwrap();
 
     let claude = tmp.join("claude-config");
-    let project = agit::infra::runtime_memory::encode_project(&work.canonicalize().unwrap());
+    let project = sqln::infra::runtime_memory::encode_project(&work.canonicalize().unwrap());
     let mem = claude.join("projects").join(project).join("memory");
     fs::create_dir_all(&mem).unwrap();
     (home, repo, claude, mem)
 }
 
-fn agit(home: &Path, claude: &Path, args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_agit"))
+fn sqln(home: &Path, claude: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(args)
         .current_dir(home)
-        .env("AGIT_HOME", home)
+        .env("SQLN_HOME", home)
         .env("CLAUDE_CONFIG_DIR", claude)
-        .env_remove("AGIT_SESSION")
+        .env_remove("SQLN_SESSION")
         .output()
         .unwrap()
 }
@@ -81,13 +81,13 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
     let tmp = tempfile::tempdir().unwrap();
     let (home, repo, claude, mem) = fixture(tmp.path());
     let into = format!("{REPO}@s1");
-    agit::domain::privacy::PrivacyPolicy::default()
+    sqln::domain::privacy::PrivacyPolicy::default()
         .save(&repo)
         .unwrap();
-    let policy_path = agit::domain::privacy::PrivacyPolicy::path(&repo).unwrap();
+    let policy_path = sqln::domain::privacy::PrivacyPolicy::path(&repo).unwrap();
     let policy_bytes = fs::read(&policy_path).unwrap();
     fs::write(&policy_path, b"{ invalid policy").unwrap();
-    let unreadable = agit(&home, &claude, &["memory", "status", "--into", &into]);
+    let unreadable = sqln(&home, &claude, &["memory", "status", "--into", &into]);
     assert!(!unreadable.status.success(), "{unreadable:?}");
     assert!(
         String::from_utf8_lossy(&unreadable.stderr)
@@ -102,7 +102,7 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
     assert!(!display.contains("eligible for collection"), "{display}");
     assert_eq!(fs::read(&policy_path).unwrap(), b"{ invalid policy");
     fs::write(&policy_path, policy_bytes).unwrap();
-    let status = ok(&agit(
+    let status = ok(&sqln(
         &home,
         &claude,
         &["memory", "status", "--into", &into],
@@ -119,15 +119,15 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
     )
     .unwrap();
 
-    let denied = agit(&home, &claude, &["memory", "sync", "--into", &into]);
+    let denied = sqln(&home, &claude, &["memory", "sync", "--into", &into]);
     ok(&denied);
     let refusal = String::from_utf8_lossy(&denied.stderr);
     assert!(
-        refusal.contains("agit privacy policy allow-memory --repo drh/qa -- mine.md"),
+        refusal.contains("sqln privacy policy allow-memory --repo drh/qa -- mine.md"),
         "{refusal}"
     );
     assert!(repo.show("refs/heads/s1", "memory/mine.md").is_none());
-    let status = ok(&agit(
+    let status = ok(&sqln(
         &home,
         &claude,
         &["memory", "status", "--into", &into],
@@ -142,7 +142,7 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
     );
     assert!(!status.contains("eligible for collection"), "{status}");
     assert!(!status.contains("everything in sync"), "{status}");
-    let allowed = ok(&agit(
+    let allowed = ok(&sqln(
         &home,
         &claude,
         &[
@@ -158,7 +158,7 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
     // Allowing names what it covers now, by name only.
     assert!(allowed.contains("it covers mine.md"), "{allowed}");
     assert!(!allowed.contains("local fact"), "{allowed}");
-    let status = ok(&agit(
+    let status = ok(&sqln(
         &home,
         &claude,
         &["memory", "status", "--into", &into],
@@ -170,27 +170,27 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
     );
 
     // sync: the authorized local file enters the branch; the branch's team.md (inherited from main)
-    // enters the mirror subdirectory. MEMORY.md stays the person's: agit writes no section into it.
-    ok(&agit(&home, &claude, &["memory", "sync", "--into", &into]));
+    // enters the mirror subdirectory. MEMORY.md stays the person's: sqln writes no section into it.
+    ok(&sqln(&home, &claude, &["memory", "sync", "--into", &into]));
     assert!(repo.show("refs/heads/s1", "memory/mine.md").is_some());
     assert!(
         repo.show("refs/heads/main", "memory/mine.md").is_none(),
         "main never moves by itself"
     );
-    assert!(mem.join("agit/drh/qa/s1/team.md").is_file());
+    assert!(mem.join("sqln/drh/qa/s1/team.md").is_file());
     let index = fs::read_to_string(mem.join("MEMORY.md")).unwrap();
     assert!(
         index.contains("- [mine](mine.md)"),
         "local lines untouched: {index}"
     );
-    assert!(!index.contains("agit/drh/qa/s1/team.md"), "{index}");
+    assert!(!index.contains("sqln/drh/qa/s1/team.md"), "{index}");
     assert_eq!(
         fs::read_to_string(mem.join("mine.md")).unwrap(),
         "---\nname: mine\n---\nlocal fact\n"
     );
 
     // status: mine.md is not in main yet.
-    let status = ok(&agit(
+    let status = ok(&sqln(
         &home,
         &claude,
         &["memory", "status", "--into", &into],
@@ -204,21 +204,21 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
 
     // A file the person's allowlist keeps on this computer is refused before any question and
     // before anything is written, with the command that allows it.
-    agit::domain::privacy::PrivacyPolicy::default()
+    sqln::domain::privacy::PrivacyPolicy::default()
         .save(&repo)
         .unwrap();
-    let refused = agit(&home, &claude, &["distill", "--into", &into]);
+    let refused = sqln(&home, &claude, &["distill", "--into", &into]);
     assert_eq!(refused.status.code(), Some(7), "{refused:?}");
     let refusal = String::from_utf8_lossy(&refused.stderr);
     assert!(
         refusal.contains(
-            "your memory allowlist for drh/qa on this computer is empty: memory files stay on this computer until you allow them. `agit privacy policy allow-memory --repo drh/qa -- mine.md` would let agit collect mine.md; it is then saved to drh/qa and uploaded with the branch."
+            "your memory allowlist for drh/qa on this computer is empty: memory files stay on this computer until you allow them. `sqln privacy policy allow-memory --repo drh/qa -- mine.md` would let sqln collect mine.md; it is then saved to drh/qa and uploaded with the branch."
         ),
         "{refusal}"
     );
     assert!(!refusal.contains("confirmation"), "{refusal}");
     assert!(repo.show("refs/heads/main", "memory/mine.md").is_none());
-    ok(&agit(
+    ok(&sqln(
         &home,
         &claude,
         &[
@@ -234,7 +234,7 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
 
     // With no terminal to confirm at, distill stops and names the terminal; no line suggests the
     // flag that would also overwrite others' lines unasked.
-    let unconfirmed = agit(&home, &claude, &["distill", "--into", &into]);
+    let unconfirmed = sqln(&home, &claude, &["distill", "--into", &into]);
     assert!(!unconfirmed.status.success(), "{unconfirmed:?}");
     let said = format!(
         "{}{}",
@@ -253,13 +253,13 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
     assert!(repo.show("refs/heads/main", "memory/mine.md").is_none());
 
     // distill -y: into main, after which everything is in sync.
-    let distilled = agit(&home, &claude, &["distill", "-y", "--into", &into]);
+    let distilled = sqln(&home, &claude, &["distill", "-y", "--into", &into]);
     ok(&distilled);
     let hint = String::from_utf8_lossy(&distilled.stderr);
     // Read by a program, not a person, the push is offered for when the user asks, not as a step.
     assert!(
         hint.contains(&format!(
-            "when the user asks to publish it: `agit push {REPO}@main`"
+            "when the user asks to publish it: `sqln push {REPO}@main`"
         )),
         "{hint}"
     );
@@ -267,7 +267,7 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
     // is named with its own push.
     assert!(
         hint.contains(&format!(
-            "`s1`, which holds this memory too, isn't on the Hub yet: `agit push {REPO}@s1`"
+            "`s1`, which holds this memory too, isn't on the Hub yet: `sqln push {REPO}@s1`"
         )),
         "{hint}"
     );
@@ -284,7 +284,7 @@ fn memory_flows_runtime_to_branch_and_branch_to_main_only_on_distill() {
             .unwrap()
             .is_file_line()
     );
-    let status = ok(&agit(
+    let status = ok(&sqln(
         &home,
         &claude,
         &["memory", "status", "--into", &into],
@@ -300,7 +300,7 @@ fn a_branch_without_a_runtime_memory_dir_still_reports_and_distills() {
     let refname = "refs/heads/s1";
     let mut snap = meta::read_at_ref(&repo, refname).unwrap();
     snap.runtime = "codex".into();
-    let tree = agit::commands::plumbing::tree_apply_owned(
+    let tree = sqln::commands::plumbing::tree_apply_owned(
         &repo,
         refname,
         vec![(
@@ -310,13 +310,13 @@ fn a_branch_without_a_runtime_memory_dir_still_reports_and_distills() {
     )
     .unwrap();
     let head = repo.git(&["rev-parse", refname]).unwrap();
-    let c = agit::commands::plumbing::commit_tree(&repo, &tree, &[head.trim()], "codex").unwrap();
+    let c = sqln::commands::plumbing::commit_tree(&repo, &tree, &[head.trim()], "codex").unwrap();
     repo.git(&["update-ref", refname, &c]).unwrap();
 
     let into = format!("{REPO}@s1");
-    let out = ok(&agit(&home, &claude, &["memory", "sync", "--into", &into]));
+    let out = ok(&sqln(&home, &claude, &["memory", "sync", "--into", &into]));
     assert!(out.contains("no per-project memory directory"), "{out}");
-    let status = ok(&agit(
+    let status = ok(&sqln(
         &home,
         &claude,
         &["memory", "status", "--into", &into],
@@ -324,22 +324,22 @@ fn a_branch_without_a_runtime_memory_dir_still_reports_and_distills() {
     assert!(status.contains("everything in sync"), "{status}");
 }
 
-/// `agit new`'s start line names the repository and commit its memory comes from and how many
+/// `sqln new`'s start line names the repository and commit its memory comes from and how many
 /// files the new session has as placing came out, 0 said out loud: a placing that fails is said to
-/// have failed, never counted as the source's files. A runtime agit gives no memory to is told it
+/// have failed, never counted as the source's files. A runtime sqln gives no memory to is told it
 /// gets none (CLI #502).
 #[test]
-fn agit_new_names_the_commit_its_memory_comes_from_and_how_many_files() {
+fn sqln_new_names_the_commit_its_memory_comes_from_and_how_many_files() {
     let tmp = tempfile::tempdir().unwrap();
     let (home, repo, claude, mem) = fixture(tmp.path());
     let work = tmp.path().join("work");
     let start = |args: &[&str]| {
-        ok(&Command::new(env!("CARGO_BIN_EXE_agit"))
+        ok(&Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CLAUDE_CONFIG_DIR", &claude)
-            .env_remove("AGIT_SESSION")
+            .env_remove("SQLN_SESSION")
             .output()
             .unwrap())
     };
@@ -359,7 +359,7 @@ fn agit_new_names_the_commit_its_memory_comes_from_and_how_many_files() {
     assert!(
         codex_start.contains(&format!(
             "new session {REPO} @ cx (memory: 1 file from {REPO}@{main}, main on this computer; \
-             given to Codex as an index when agit starts it)"
+             given to Codex as an index when sqln starts it)"
         )),
         "{codex_start}"
     );
@@ -367,7 +367,7 @@ fn agit_new_names_the_commit_its_memory_comes_from_and_how_many_files() {
     let opencode_start = start(&["new", REPO, "-b", "oc", "--as", "opencode", "--no-launch"]);
     assert!(
         opencode_start.contains(&format!(
-            "new session {REPO} @ oc (memory: none; OpenCode doesn't get agit's memory)"
+            "new session {REPO} @ oc (memory: none; OpenCode doesn't get sqln's memory)"
         )),
         "{opencode_start}"
     );
@@ -386,7 +386,7 @@ fn agit_new_names_the_commit_its_memory_comes_from_and_how_many_files() {
     fs::create_dir_all(&mem).unwrap();
 
     repo.git(&["rm", "-q", "memory/team.md"]).unwrap();
-    repo.commit("agit: no team memory").unwrap();
+    repo.commit("sqln: no team memory").unwrap();
     let emptied = short("main");
     let empty_start = start(&["new", REPO, "-b", "empty", "--no-launch"]);
     assert!(
@@ -398,12 +398,12 @@ fn agit_new_names_the_commit_its_memory_comes_from_and_how_many_files() {
     assert!(!empty_start.contains("memory: 1 file"), "{empty_start}");
 }
 
-/// `agit new` tells its conversation of the team memory it placed on the runtime's own command
+/// `sqln new` tells its conversation of the team memory it placed on the runtime's own command
 /// line and writes nothing into `MEMORY.md`, which every conversation started in the folder reads,
-/// whatever its repository, and `agit resume` tells a saved conversation the same way. Sections an
-/// older agit wrote, another repository's included, are taken out by the start and by Claude
+/// whatever its repository, and `sqln resume` tells a saved conversation the same way. Sections an
+/// older sqln wrote, another repository's included, are taken out by the start and by Claude
 /// Code's session-start hook, and every other line of the file stays as it was. A Codex start
-/// without agit's hooks says it starts without its team memory.
+/// without sqln's hooks says it starts without its team memory.
 #[test]
 fn a_conversation_is_told_its_own_memory_at_launch_and_memory_md_keeps_only_the_persons_lines() {
     let tmp = tempfile::tempdir().unwrap();
@@ -413,12 +413,12 @@ fn a_conversation_is_told_its_own_memory_at_launch_and_memory_md_keeps_only_the_
     fs::create_dir_all(&codex_home).unwrap();
     // A saved sign-in: an import records who wrote the version. The Hub is never reached.
     let hub = "http://127.0.0.1:1";
-    agit::infra::credentials::save_at(
+    sqln::infra::credentials::save_at(
         &home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(hub).unwrap()
+            sqln::infra::config::hub_host_key(hub).unwrap()
         )),
-        &agit::infra::credentials::HubCredential {
+        &sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "drh".into(),
             email: None,
@@ -431,14 +431,14 @@ fn a_conversation_is_told_its_own_memory_at_launch_and_memory_md_keeps_only_the_
     )
     .unwrap();
     let run = |args: &[&str], input: Option<&str>| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", hub)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", hub)
             .env("CLAUDE_CONFIG_DIR", &claude)
             .env("CODEX_HOME", &codex_home)
-            .env_remove("AGIT_SESSION")
+            .env_remove("SQLN_SESSION")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
@@ -459,17 +459,17 @@ fn a_conversation_is_told_its_own_memory_at_launch_and_memory_md_keeps_only_the_
     };
     let mine = "# Memory Index\n\n- [mine](mine.md) — my own notes\n";
     let old = format!(
-        "{mine}\n<!-- agit:memory:begin other/repo@old -->\n- [codename](agit/other/repo/old/codename.md) — OLDOTTER\n<!-- agit:memory:end -->\n\n<!-- agit:memory:begin {REPO}@s0 -->\n- [team](agit/drh/qa/s0/team.md)\n<!-- agit:memory:end -->\n"
+        "{mine}\n<!-- sqln:memory:begin other/repo@old -->\n- [codename](sqln/other/repo/old/codename.md) — OLDOTTER\n<!-- sqln:memory:end -->\n\n<!-- sqln:memory:begin {REPO}@s0 -->\n- [team](sqln/drh/qa/s0/team.md)\n<!-- sqln:memory:end -->\n"
     );
     fs::write(mem.join("MEMORY.md"), &old).unwrap();
 
     let started = run(&["new", REPO, "-b", "told", "--no-launch"], None);
-    let copy = mem.join("agit/drh/qa/told/team.md");
+    let copy = mem.join("sqln/drh/qa/told/team.md");
     assert!(copy.is_file());
     assert!(
         started.contains("claude --append-system-prompt")
             && started
-                .contains("Team memory of drh/qa@told, placed by agit for this conversation.")
+                .contains("Team memory of drh/qa@told, placed by sqln for this conversation.")
             && started.contains(&copy.display().to_string())
             && !started.contains("OLDOTTER")
             && !started.contains("other/repo"),
@@ -477,7 +477,7 @@ fn a_conversation_is_told_its_own_memory_at_launch_and_memory_md_keeps_only_the_
     );
     assert_eq!(fs::read_to_string(mem.join("MEMORY.md")).unwrap(), mine);
 
-    // A section an older agit wrote after this version's sweep is taken out by the folder's next
+    // A section an older sqln wrote after this version's sweep is taken out by the folder's next
     // session-start hook, for the conversations started there after it.
     fs::write(mem.join("MEMORY.md"), &old).unwrap();
     let event = serde_json::json!({
@@ -490,7 +490,7 @@ fn a_conversation_is_told_its_own_memory_at_launch_and_memory_md_keeps_only_the_
     run(&["hooks", "ingest"], Some(&event));
     assert_eq!(fs::read_to_string(mem.join("MEMORY.md")).unwrap(), mine);
 
-    // `agit resume` of a conversation saved here tells it the same way.
+    // `sqln resume` of a conversation saved here tells it the same way.
     let sid = "6f0c9a3e-1b2d-4c5e-8f70-a1b2c3d4e5f6";
     let cwd = work.to_string_lossy();
     let lines = format!(
@@ -524,8 +524,8 @@ fn a_conversation_is_told_its_own_memory_at_launch_and_memory_md_keeps_only_the_
     let resumed = run(&["resume", &into, "--no-launch"], None);
     assert!(
         resumed.contains("--append-system-prompt")
-            && resumed.contains("Team memory of drh/qa@imp, placed by agit for this conversation.")
-            && resumed.contains(&mem.join("agit/drh/qa/imp/team.md").display().to_string()),
+            && resumed.contains("Team memory of drh/qa@imp, placed by sqln for this conversation.")
+            && resumed.contains(&mem.join("sqln/drh/qa/imp/team.md").display().to_string()),
         "{resumed}"
     );
     assert_eq!(fs::read_to_string(mem.join("MEMORY.md")).unwrap(), mine);
@@ -535,26 +535,26 @@ fn a_conversation_is_told_its_own_memory_at_launch_and_memory_md_keeps_only_the_
         None,
     );
     assert!(
-        codex.contains("Codex is told of its team memory by agit's hooks, which aren't set up here, so this conversation starts without it")
-            && codex.contains("`agit setup --hooks` sets them up"),
+        codex.contains("Codex is told of its team memory by sqln's hooks, which aren't set up here, so this conversation starts without it")
+            && codex.contains("`sqln setup --hooks` sets them up"),
         "{codex}"
     );
 }
 
-/// The first agit process of a version, here a Claude Code session-start hook, takes agit's
+/// The first sqln process of a version, here a Claude Code session-start hook, takes sqln's
 /// sections out of every Claude Code memory index under the configuration folder, the person's
 /// lines kept, not only its own folder's. It records the version only after handling every index:
 /// one too large to read leaves it unrecorded, and the next process that prepares local state
 /// sweeps again. Once the version is recorded, its later processes leave the indexes alone. A sweep that cleaned only the hook's
 /// folder, recorded the version past an index it skipped, or ran on every process fails here.
 #[test]
-fn a_versions_first_agit_process_sweeps_every_memory_index_once() {
+fn a_versions_first_sqln_process_sweeps_every_memory_index_once() {
     let tmp = tempfile::tempdir().unwrap();
     let (home, _repo, claude, mem) = fixture(tmp.path());
     let work = tmp.path().join("work").canonicalize().unwrap();
     let mine = "# Memory Index\n\n- [notes](notes.md) — personal notes\n";
     let old = format!(
-        "{mine}\n<!-- agit:memory:begin other/repo@old -->\n- [codename](agit/other/repo/old/codename.md) — OLDOTTER\n<!-- agit:memory:end -->\n"
+        "{mine}\n<!-- sqln:memory:begin other/repo@old -->\n- [codename](sqln/other/repo/old/codename.md) — OLDOTTER\n<!-- sqln:memory:end -->\n"
     );
     let elsewhere = claude.join("projects").join("-elsewhere").join("memory");
     let large = claude.join("projects").join("-large").join("memory");
@@ -564,13 +564,13 @@ fn a_versions_first_agit_process_sweeps_every_memory_index_once() {
         fs::write(dir.join("MEMORY.md"), text).unwrap();
     }
     let run = |args: &[&str], input: &str| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("CLAUDE_CONFIG_DIR", &claude)
-            .env_remove("AGIT_SESSION")
+            .env_remove("SQLN_SESSION")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
@@ -602,7 +602,7 @@ fn a_versions_first_agit_process_sweeps_every_memory_index_once() {
     let version = ok(&run(&["--version"], ""));
     assert_eq!(
         fs::read_to_string(&swept).unwrap(),
-        version.trim().strip_prefix("agit ").unwrap()
+        version.trim().strip_prefix("sqln ").unwrap()
     );
 
     fs::write(elsewhere.join("MEMORY.md"), &old).unwrap();
@@ -639,7 +639,7 @@ fn a_private_key_in_memory_is_replaced_as_one_block_or_refused() {
     );
     fs::write(mem.join("open.md"), &open).unwrap();
 
-    let synced = agit(&home, &claude, &["memory", "sync", "--into", &into]);
+    let synced = sqln(&home, &claude, &["memory", "sync", "--into", &into]);
     ok(&synced);
     let saved = repo.show("refs/heads/s1", "memory/mine.md").unwrap();
     for line in body {
@@ -662,14 +662,14 @@ fn a_private_key_in_memory_is_replaced_as_one_block_or_refused() {
     assert_eq!(fs::read_to_string(mem.join("open.md")).unwrap(), open);
 
     let fresh = tmp.path().join("claude-fresh");
-    let project = agit::infra::runtime_memory::encode_project(
+    let project = sqln::infra::runtime_memory::encode_project(
         &tmp.path().join("work").canonicalize().unwrap(),
     );
     let fresh_mem = fresh.join("projects").join(project).join("memory");
     fs::create_dir_all(&fresh_mem).unwrap();
-    ok(&agit(&home, &fresh, &["memory", "sync", "--into", &into]));
+    ok(&sqln(&home, &fresh, &["memory", "sync", "--into", &into]));
     assert_eq!(
-        fs::read_to_string(fresh_mem.join("agit/drh/qa/s1/mine.md")).unwrap(),
+        fs::read_to_string(fresh_mem.join("sqln/drh/qa/s1/mine.md")).unwrap(),
         closed
     );
 }
@@ -728,7 +728,7 @@ fn memory_that_did_not_pass_protection_stays_off_every_branch() {
         b"---\nname: latin\n---\ncaf\xe9 aws AKIA4X7QZ2M5RT6VW3JH\n",
     )
     .unwrap();
-    let synced = agit(&home, &claude, &["memory", "sync", "--into", &into]);
+    let synced = sqln(&home, &claude, &["memory", "sync", "--into", &into]);
     ok(&synced);
     let warnings = String::from_utf8_lossy(&synced.stderr);
     let stored = repo
@@ -772,7 +772,7 @@ fn memory_that_did_not_pass_protection_stays_off_every_branch() {
         "---\nname: later\n---\na later fact\n",
     )
     .unwrap();
-    let blocked = agit(&home, &claude, &["memory", "sync", "--into", &into]);
+    let blocked = sqln(&home, &claude, &["memory", "sync", "--into", &into]);
     fs::remove_file(&privacy).unwrap();
     if existed {
         fs::rename(&aside, &privacy).unwrap();
@@ -783,7 +783,7 @@ fn memory_that_did_not_pass_protection_stays_off_every_branch() {
         "{blocked:?}"
     );
     assert!(repo.show("refs/heads/s1", "memory/later.md").is_none());
-    ok(&agit(&home, &claude, &["memory", "sync", "--into", &into]));
+    ok(&sqln(&home, &claude, &["memory", "sync", "--into", &into]));
     assert!(repo.show("refs/heads/s1", "memory/later.md").is_some());
 
     let session = Repo::open(home.join("worktrees").join(REPO).join("s1")).unwrap();
@@ -793,8 +793,8 @@ fn memory_that_did_not_pass_protection_stays_off_every_branch() {
     )
     .unwrap();
     session.add_all().unwrap();
-    session.commit("agit: memory sync (1 changes)").unwrap();
-    let distilled = agit(&home, &claude, &["distill", "-y", "--into", &into]);
+    session.commit("sqln: memory sync (1 changes)").unwrap();
+    let distilled = sqln(&home, &claude, &["distill", "-y", "--into", &into]);
     assert!(!distilled.status.success(), "{distilled:?}");
     let refusal = String::from_utf8_lossy(&distilled.stderr);
     assert!(
@@ -804,7 +804,7 @@ fn memory_that_did_not_pass_protection_stays_off_every_branch() {
     assert!(repo.show("refs/heads/main", "memory/leaked.md").is_none());
 }
 
-/// A session line `name` forked from main's tip, as `agit new` leaves one.
+/// A session line `name` forked from main's tip, as `sqln new` leaves one.
 fn fork_session(repo: &Repo, name: &str, id: char) {
     let mut snap = Meta::new_session_line("claude-code".into(), "/work".into());
     snap.session = format!(
@@ -815,7 +815,7 @@ fn fork_session(repo: &Repo, name: &str, id: char) {
     meta::write(repo.root(), &snap).unwrap();
     repo.git(&["switch", "-q", "-c", name]).unwrap();
     repo.add_all().unwrap();
-    repo.commit(&format!("agit: new session {name}")).unwrap();
+    repo.commit(&format!("sqln: new session {name}")).unwrap();
     repo.switch("main").unwrap();
     meta::write(repo.root(), &Meta::new_file_line()).unwrap();
 }
@@ -823,14 +823,14 @@ fn fork_session(repo: &Repo, name: &str, id: char) {
 /// `text` settled as `memory/team.md` on session line `branch`.
 fn settle_team(repo: &Repo, branch: &str, text: &str) {
     let refname = format!("refs/heads/{branch}");
-    let tree = agit::commands::plumbing::tree_apply_owned(
+    let tree = sqln::commands::plumbing::tree_apply_owned(
         repo,
         &refname,
         vec![("memory/team.md".into(), Some(text.as_bytes().to_vec()))],
     )
     .unwrap();
     let head = repo.git(&["rev-parse", &refname]).unwrap();
-    let c = agit::commands::plumbing::commit_tree(repo, &tree, &[head.trim()], "settle").unwrap();
+    let c = sqln::commands::plumbing::commit_tree(repo, &tree, &[head.trim()], "settle").unwrap();
     repo.git(&["update-ref", &refname, &c]).unwrap();
 }
 
@@ -884,7 +884,7 @@ fn two_sessions_distilling_one_file_keep_both_changes_or_stop() {
         "pat",
         &lines("shared", pat_ids, "snake_case, no abbreviations"),
     );
-    ok(&agit(
+    ok(&sqln(
         &home,
         &claude,
         &["distill", "-y", "--into", "drh/qa@pat"],
@@ -897,7 +897,7 @@ fn two_sessions_distilling_one_file_keep_both_changes_or_stop() {
         "quinn",
         &lines("shared by the whole team", "uid, not user_id", "snake_case"),
     );
-    ok(&agit(
+    ok(&sqln(
         &home,
         &claude,
         &["distill", "-y", "--into", "drh/qa@quinn"],
@@ -911,7 +911,7 @@ fn two_sessions_distilling_one_file_keep_both_changes_or_stop() {
         )
     );
     let merged = main_tip();
-    ok(&agit(
+    ok(&sqln(
         &home,
         &claude,
         &["distill", "-y", "--into", "drh/qa@pat"],
@@ -923,7 +923,7 @@ fn two_sessions_distilling_one_file_keep_both_changes_or_stop() {
         "quinn",
         &lines("shared by everyone", "account_id", "snake_case"),
     );
-    let stopped = agit(&home, &claude, &["distill", "-y", "--into", "drh/qa@quinn"]);
+    let stopped = sqln(&home, &claude, &["distill", "-y", "--into", "drh/qa@quinn"]);
     assert_eq!(stopped.status.code(), Some(4), "{stopped:?}");
     let report = String::from_utf8_lossy(&stopped.stderr);
     for expected in [
@@ -934,7 +934,7 @@ fn two_sessions_distilling_one_file_keep_both_changes_or_stop() {
         "||||||| fork point",
         "ids: uid, not user_id",
         "ids: account_id",
-        "`agit distill --take-mine=team.md`",
+        "`sqln distill --take-mine=team.md`",
     ] {
         assert!(report.contains(expected), "{expected}: {report}");
     }
@@ -950,7 +950,7 @@ fn two_sessions_distilling_one_file_keep_both_changes_or_stop() {
         "quinn",
         &lines("shared by everyone", "uid as account_id", "snake_case"),
     );
-    let taken = agit(
+    let taken = sqln(
         &home,
         &claude,
         &[
@@ -992,7 +992,7 @@ fn distill_says_why_a_file_has_nothing_to_carry() {
     let (home, repo, claude, _mem) = fixture(tmp.path());
     let into = format!("{REPO}@s1");
     let refused = |file: &str| {
-        let out = agit(&home, &claude, &["distill", file, "--into", &into]);
+        let out = sqln(&home, &claude, &["distill", file, "--into", &into]);
         assert_eq!(out.status.code(), Some(3), "{out:?}");
         String::from_utf8_lossy(&out.stderr).into_owned()
     };
@@ -1013,14 +1013,14 @@ fn distill_says_why_a_file_has_nothing_to_carry() {
         "{absent}"
     );
     assert!(
-        absent.contains("agit memory status --into")
+        absent.contains("sqln memory status --into")
             && absent.contains("drh/qa@s1")
             && absent.contains("shows where it is"),
         "{absent}"
     );
     assert!(!absent.contains("allow-memory"), "{absent}");
 
-    agit::domain::privacy::PrivacyPolicy::default()
+    sqln::domain::privacy::PrivacyPolicy::default()
         .save(&repo)
         .unwrap();
     let kept = refused("decisions.md");
@@ -1032,7 +1032,7 @@ fn distill_says_why_a_file_has_nothing_to_carry() {
     );
     assert!(
         kept.contains(
-            "your memory allowlist for drh/qa on this computer is empty: memory files stay on this computer until you allow them. `agit privacy policy allow-memory --repo drh/qa -- decisions.md` would let agit collect decisions.md; it is then saved to drh/qa and uploaded with the branch."
+            "your memory allowlist for drh/qa on this computer is empty: memory files stay on this computer until you allow them. `sqln privacy policy allow-memory --repo drh/qa -- decisions.md` would let sqln collect decisions.md; it is then saved to drh/qa and uploaded with the branch."
         ),
         "{kept}"
     );
@@ -1057,7 +1057,7 @@ fn memory_distilled_into_main_has_its_credentials_replaced() {
             "---\nname: team\ndescription: shared\n---\nuid, not user_id\ndeploy with {TOKEN}\n"
         ),
     );
-    ok(&agit(
+    ok(&sqln(
         &home,
         &claude,
         &["distill", "-y", "--into", &format!("{REPO}@s1")],

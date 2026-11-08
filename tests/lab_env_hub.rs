@@ -1,4 +1,4 @@
-//! An agit a test starts through the lab environment reports nothing to production.
+//! An sqln a test starts through the lab environment reports nothing to production.
 //!
 //! The first property: a lab command resolves the local Hub. The listing reads local state only
 //! and names the Hub the binary resolved. If the helper cleared the environment without setting
@@ -22,15 +22,15 @@ use std::process::{Command, Output};
 use std::sync::mpsc;
 use std::time::Duration;
 
-fn agit(root: &Path, args: &[&str], configure: impl FnOnce(&mut Command)) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+fn sqln(root: &Path, args: &[&str], configure: impl FnOnce(&mut Command)) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .args(args)
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", root)
         .env("USERPROFILE", root)
-        .env("AGIT_HOME", root.join("agit"));
+        .env("SQLN_HOME", root.join("sqln"));
     if let Some(system) = std::env::var_os("SystemRoot") {
         command.env("SystemRoot", system);
     }
@@ -38,7 +38,7 @@ fn agit(root: &Path, args: &[&str], configure: impl FnOnce(&mut Command)) -> Out
     let output = command.output().unwrap();
     assert!(
         output.status.success(),
-        "agit {}: {}",
+        "sqln {}: {}",
         args.join(" "),
         String::from_utf8_lossy(&output.stderr)
     );
@@ -73,7 +73,7 @@ fn receive(stream: std::net::TcpStream) -> String {
 #[test]
 fn a_lab_command_resolves_the_local_hub() {
     let root = tempfile::tempdir().unwrap();
-    let output = agit(root.path(), &["--json", "project", "list"], |command| {
+    let output = sqln(root.path(), &["--json", "project", "list"], |command| {
         // Statistics go to a refusing sink even if the Hub above were missing.
         command.telemetry_sink(REFUSING_PORT);
     });
@@ -94,15 +94,15 @@ fn a_lab_command_under_the_production_hub_reports_only_to_its_sink() {
         }
     });
     let production = |command: &mut Command| {
-        command.env_remove("AGIT_HUB_URL").telemetry_sink(port);
+        command.env_remove("SQLN_HUB_URL").telemetry_sink(port);
     };
-    let output = agit(root.path(), &["--json", "project", "list"], production);
+    let output = sqln(root.path(), &["--json", "project", "list"], production);
     let listing: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
-        listing["result"]["value"]["hub"], "https://agent-git.com",
+        listing["result"]["value"]["hub"], "https://sqlana.com",
         "{listing}"
     );
-    agit(root.path(), &["--internal-telemetry-flush"], production);
+    sqln(root.path(), &["--internal-telemetry-flush"], production);
 
     let body: Value =
         serde_json::from_str(&received.recv_timeout(Duration::from_secs(30)).unwrap()).unwrap();

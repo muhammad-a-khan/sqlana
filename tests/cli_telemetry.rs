@@ -13,7 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const BIN: &str = env!("CARGO_BIN_EXE_agit");
+const BIN: &str = env!("CARGO_BIN_EXE_sqln");
 /// The window in which a flush that does not wait for a held state gate finishes; one that waits
 /// is still running at its end. It only gives a wrong flush time to show itself, so a correct one
 /// passes however long it lasts.
@@ -38,30 +38,30 @@ impl Fixture {
             .current_dir(self.home.path())
             .env("HOME", self.home.path())
             .env("USERPROFILE", self.home.path())
-            .env("AGIT_HOME", self.home.path().join("agit"))
-            .env("AGIT_HUB_URL", &self.hub)
-            .env("AGIT_TELEMETRY_HOST", &self.sink)
-            .env("AGIT_TELEMETRY_KEY", "synthetic_project")
+            .env("SQLN_HOME", self.home.path().join("sqln"))
+            .env("SQLN_HUB_URL", &self.hub)
+            .env("SQLN_TELEMETRY_HOST", &self.sink)
+            .env("SQLN_TELEMETRY_KEY", "synthetic_project")
             .env("CODEX_HOME", self.home.path().join("codex"))
             .env("CLAUDE_CONFIG_DIR", self.home.path().join("claude"))
             .env("XDG_CONFIG_HOME", self.home.path().join("config"))
             .env("CI", "1");
         for name in [
-            "AGIT_TELEMETRY_DEFER",
-            "AGIT_TELEMETRY_DISABLED",
+            "SQLN_TELEMETRY_DEFER",
+            "SQLN_TELEMETRY_DISABLED",
             "DO_NOT_TRACK",
-            "AGIT_TELEMETRY_DEBUG",
-            "AGIT_PROTOCOL_CHILD",
-            "AGIT_SESSION",
-            "AGIT_RC",
-            "AGIT_MCP_TOOL",
-            "AGIT_TELEMETRY_PARENT_ID",
-            "AGIT_INSTALL_CHANNEL",
-            "AGIT_INSTALLER_ONBOARDING_HANDLED",
-            "AGIT_INSTALLER_YES",
-            "AGIT_ACQUISITION_ID",
-            "AGIT_CAMPAIGN_URL",
-            "AGIT_YES",
+            "SQLN_TELEMETRY_DEBUG",
+            "SQLN_PROTOCOL_CHILD",
+            "SQLN_SESSION",
+            "SQLN_RC",
+            "SQLN_MCP_TOOL",
+            "SQLN_TELEMETRY_PARENT_ID",
+            "SQLN_INSTALL_CHANNEL",
+            "SQLN_INSTALLER_ONBOARDING_HANDLED",
+            "SQLN_INSTALLER_YES",
+            "SQLN_ACQUISITION_ID",
+            "SQLN_CAMPAIGN_URL",
+            "SQLN_YES",
         ] {
             command.env_remove(name);
         }
@@ -94,7 +94,7 @@ impl Fixture {
             "generation": previous["generation"].as_u64().unwrap_or(0) + 1,
             "device_id": if enabled {json!(uuid::Uuid::new_v4())} else {Value::Null},
             "decision_source": if enabled {"explicit_enable"} else {"explicit_disable"},
-            "notice_version": agit::telemetry::state::NOTICE_VERSION
+            "notice_version": sqln::telemetry::state::NOTICE_VERSION
         });
         std::fs::write(self.path("preferences.json"), preferences.to_string()).unwrap();
         for name in ["queue.json", "activity.json", "pending-install.json"] {
@@ -129,7 +129,7 @@ impl Fixture {
         Some((body, identity))
     }
     fn path(&self, name: &str) -> std::path::PathBuf {
-        self.home.path().join("agit/telemetry").join(name)
+        self.home.path().join("sqln/telemetry").join(name)
     }
     fn queue(&self) -> Value {
         std::fs::read(self.path("queue.json"))
@@ -146,13 +146,13 @@ impl Fixture {
             .collect()
     }
     fn login(&self, account: Option<&str>) {
-        let path = self.home.path().join("agit/credentials").join(format!(
+        let path = self.home.path().join("sqln/credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&self.hub).unwrap()
+            sqln::infra::config::hub_host_key(&self.hub).unwrap()
         ));
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &path,
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: account.map(str::to_owned),
                 username: "private-username-canary".into(),
                 email: Some("private-email-canary@example.test".into()),
@@ -215,7 +215,7 @@ fn quiet_setup_discloses_the_first_choice_and_suppresses_repeated_notices() {
     let notice = String::from_utf8(first.stderr).unwrap();
     assert!(notice.contains("PostHog"));
     assert!(notice.contains("Usage statistics are enabled"));
-    assert!(notice.contains("AGIT_TELEMETRY_DISABLED"));
+    assert!(notice.contains("SQLN_TELEMETRY_DISABLED"));
     let preferences = std::fs::read(f.path("preferences.json")).unwrap();
     let repeated = f.run(&args);
     assert!(repeated.status.success(), "{repeated:?}");
@@ -238,7 +238,7 @@ fn local_commands_keep_json_contract_and_capture_only_classified_values() {
     let output = f
         .command()
         .args(["status", "--json"])
-        .env("AGIT_SESSION_ID", "private-native-canary")
+        .env("SQLN_SESSION_ID", "private-native-canary")
         .output()
         .unwrap();
     assert!(output.status.success());
@@ -275,8 +275,8 @@ fn local_commands_keep_json_contract_and_capture_only_classified_values() {
         })
         .unwrap();
     assert_eq!(event["properties"]["user_id"], "account-alice");
-    assert_eq!(event["properties"]["agit_session_id_env_present"], true);
-    assert_eq!(event["properties"]["agit_session_env_present"], false);
+    assert_eq!(event["properties"]["sqln_session_id_env_present"], true);
+    assert_eq!(event["properties"]["sqln_session_env_present"], false);
     assert_eq!(event["properties"]["ci"], true);
     assert!(matches!(sink.accept(),Err(error) if error.kind()==std::io::ErrorKind::WouldBlock));
 }
@@ -311,7 +311,7 @@ fn disable_overrides_debug_purges_events_and_stops_a_running_protocol_parent() {
     let output = f
         .command()
         .args(["status", "--json"])
-        .env("AGIT_TELEMETRY_DEBUG", "1")
+        .env("SQLN_TELEMETRY_DEBUG", "1")
         .output()
         .unwrap();
     assert!(!String::from_utf8_lossy(&output.stderr).contains("telemetry_preview"));
@@ -330,8 +330,8 @@ fn overrides_and_self_hosted_destinations_fail_closed() {
     f.enable();
     for (name, value) in [
         ("DO_NOT_TRACK", "1"),
-        ("AGIT_TELEMETRY_DISABLED", "invalid"),
-        ("AGIT_TELEMETRY_DEFER", "1"),
+        ("SQLN_TELEMETRY_DISABLED", "invalid"),
+        ("SQLN_TELEMETRY_DEFER", "1"),
     ] {
         let out = f
             .command()
@@ -345,8 +345,8 @@ fn overrides_and_self_hosted_destinations_fail_closed() {
     let out = f
         .command()
         .arg("status")
-        .env_remove("AGIT_TELEMETRY_HOST")
-        .env_remove("AGIT_TELEMETRY_KEY")
+        .env_remove("SQLN_TELEMETRY_HOST")
+        .env_remove("SQLN_TELEMETRY_KEY")
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -666,8 +666,8 @@ fn verified_install_is_observable_without_setup_or_login_and_is_deduplicated() {
         let output = f
             .command()
             .arg("--internal-install-completed")
-            .env("AGIT_ACQUISITION_ID", &acquisition)
-            .env("AGIT_INSTALL_CHANNEL", "create_agit")
+            .env("SQLN_ACQUISITION_ID", &acquisition)
+            .env("SQLN_INSTALL_CHANNEL", "create_sqln")
             .output()
             .unwrap();
         assert!(output.status.success());
@@ -680,7 +680,7 @@ fn verified_install_is_observable_without_setup_or_login_and_is_deduplicated() {
     assert_eq!(installs.len(), 1);
     let install = installs[0];
     assert_eq!(install["properties"]["acquisition_id"], acquisition);
-    assert_eq!(install["properties"]["channel"], "create_agit");
+    assert_eq!(install["properties"]["channel"], "create_sqln");
     assert_eq!(install["properties"]["installation_verified"], true);
     assert_eq!(install["properties"]["ci"], true);
     assert!(install["properties"]["user_id"].is_null());
@@ -705,8 +705,8 @@ fn verified_install_is_observable_without_setup_or_login_and_is_deduplicated() {
 fn installation_obeys_opt_out_and_reenable_cannot_restore_the_old_acquisition() {
     for optout in [
         "DO_NOT_TRACK",
-        "AGIT_TELEMETRY_DISABLED",
-        "AGIT_TELEMETRY_DEFER",
+        "SQLN_TELEMETRY_DISABLED",
+        "SQLN_TELEMETRY_DEFER",
     ] {
         let f = Fixture::new();
         f.command()
@@ -720,7 +720,7 @@ fn installation_obeys_opt_out_and_reenable_cannot_restore_the_old_acquisition() 
     let f = Fixture::new();
     f.command()
         .arg("--internal-install-completed")
-        .env("AGIT_ACQUISITION_ID", uuid::Uuid::new_v4().to_string())
+        .env("SQLN_ACQUISITION_ID", uuid::Uuid::new_v4().to_string())
         .output()
         .unwrap();
     // An opt-out cannot be undone by a flush still running from an earlier command only because
@@ -766,7 +766,7 @@ fn a_tagged_reinstall_attributes_an_existing_install_without_counting_it_twice()
     let id = uuid::Uuid::new_v4().to_string();
     f.command()
         .arg("--internal-install-completed")
-        .env("AGIT_ACQUISITION_ID", &id)
+        .env("SQLN_ACQUISITION_ID", &id)
         .output()
         .unwrap();
     let events = f.events();
@@ -853,7 +853,7 @@ fn first_browser_handoff_and_completed_login_join_the_install_without_linking_an
     let acquisition = uuid::Uuid::new_v4().to_string();
     f.command()
         .arg("--internal-install-completed")
-        .env("AGIT_ACQUISITION_ID", &acquisition)
+        .env("SQLN_ACQUISITION_ID", &acquisition)
         .output()
         .unwrap();
     let install = f
@@ -927,15 +927,15 @@ fn first_browser_handoff_and_completed_login_join_the_install_without_linking_an
 fn official_installation_keys_do_not_cross_into_another_hubs_authorization_url() {
     for configured in [false, true] {
         let mut f = Fixture::new();
-        f.hub = "https://agent-git.com".into();
+        f.hub = "https://sqlana.com".into();
         f.run(&["--internal-install-completed"]);
         let hub = TcpListener::bind("127.0.0.1:0").unwrap();
         let other = format!("http://{}", hub.local_addr().unwrap());
         let mut command = f.command();
         if !configured {
             command
-                .env_remove("AGIT_TELEMETRY_HOST")
-                .env_remove("AGIT_TELEMETRY_KEY");
+                .env_remove("SQLN_TELEMETRY_HOST")
+                .env_remove("SQLN_TELEMETRY_KEY");
         }
         let mut child = command
             .args(["login", "--hub", &other, "--json"])
@@ -1035,7 +1035,7 @@ fn hidden_install_defers_ids_until_visible_consent_and_preserves_its_occurrence_
     let output = f
         .command()
         .args(["--internal-install-completed", "--defer-notice"])
-        .env("AGIT_INSTALL_CHANNEL", "npm_global")
+        .env("SQLN_INSTALL_CHANNEL", "npm_global")
         .output()
         .unwrap();
     assert!(output.status.success());
@@ -1116,7 +1116,7 @@ fn installer_retains_first_and_latest_campaigns_locally_and_opt_out_erases_them(
     for source in ["first", "latest"] {
         let output = fixture.command()
             .args(["--internal-install-completed"])
-            .env("AGIT_CAMPAIGN_URL", format!("https://example.test/?utm_source={source}&utm_id=launch&code=private-campaign-canary"))
+            .env("SQLN_CAMPAIGN_URL", format!("https://example.test/?utm_source={source}&utm_id=launch&code=private-campaign-canary"))
             .output().unwrap();
         assert!(output.status.success());
     }
@@ -1154,7 +1154,7 @@ fn maximum_escaped_campaign_round_trips_pending_and_active_preferences() {
         fixture
             .command()
             .args(["--internal-install-completed", "--defer-notice"])
-            .env("AGIT_CAMPAIGN_URL", &raw)
+            .env("SQLN_CAMPAIGN_URL", &raw)
             .output()
             .unwrap()
             .status
@@ -1184,7 +1184,7 @@ fn maximum_escaped_campaign_round_trips_pending_and_active_preferences() {
         fixture
             .command()
             .args(["--internal-install-completed"])
-            .env("AGIT_CAMPAIGN_URL", &raw)
+            .env("SQLN_CAMPAIGN_URL", &raw)
             .output()
             .unwrap()
             .status
@@ -1205,8 +1205,8 @@ fn installer_stages_preserve_consent_and_do_not_claim_a_verified_install() {
     };
     for override_name in [
         "DO_NOT_TRACK",
-        "AGIT_TELEMETRY_DEFER",
-        "AGIT_TELEMETRY_DISABLED",
+        "SQLN_TELEMETRY_DEFER",
+        "SQLN_TELEMETRY_DISABLED",
     ] {
         assert!(
             fixture
@@ -1232,8 +1232,8 @@ fn installer_stages_preserve_consent_and_do_not_claim_a_verified_install() {
         assert!(
             fixture
                 .command()
-                .env("AGIT_INSTALLER_YES", "1")
-                .env("AGIT_ACQUISITION_ID", acquisition.to_string())
+                .env("SQLN_INSTALLER_YES", "1")
+                .env("SQLN_ACQUISITION_ID", acquisition.to_string())
                 .args(["--internal-install-stage", &payload])
                 .output()
                 .unwrap()
@@ -1295,7 +1295,7 @@ fn installer_terminal_delivery_survives_a_successful_start_upload() {
         assert!(
             fixture
                 .command()
-                .env("AGIT_INSTALLER_YES", "1")
+                .env("SQLN_INSTALLER_YES", "1")
                 .args(["--internal-install-stage", &payload])
                 .output()
                 .unwrap()
@@ -1355,12 +1355,12 @@ fn answer_installer_onboarding(fixture: &Fixture, keys: &[u8]) -> String {
     for (key, value) in [
         ("HOME", fixture.home.path().to_str().unwrap()),
         (
-            "AGIT_HOME",
-            fixture.home.path().join("agit").to_str().unwrap(),
+            "SQLN_HOME",
+            fixture.home.path().join("sqln").to_str().unwrap(),
         ),
-        ("AGIT_HUB_URL", fixture.hub.as_str()),
-        ("AGIT_TELEMETRY_HOST", fixture.sink.as_str()),
-        ("AGIT_TELEMETRY_KEY", "synthetic_project"),
+        ("SQLN_HUB_URL", fixture.hub.as_str()),
+        ("SQLN_TELEMETRY_HOST", fixture.sink.as_str()),
+        ("SQLN_TELEMETRY_KEY", "synthetic_project"),
         ("TERM", "xterm"),
     ] {
         builder.env(key, value);
@@ -1431,7 +1431,7 @@ fn cancelled_installer_onboarding_stays_unset_through_receipt_and_setup() {
     ] {
         let result = fixture
             .command()
-            .env("AGIT_INSTALLER_ONBOARDING_HANDLED", "1")
+            .env("SQLN_INSTALLER_ONBOARDING_HANDLED", "1")
             .args(args)
             .output()
             .unwrap();
@@ -1450,16 +1450,16 @@ fn cancelled_installer_onboarding_stays_unset_through_receipt_and_setup() {
 fn official_hub_requires_statistics_despite_legacy_choices_and_overrides() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let mut f = Fixture::new();
-    f.hub = "https://agent-git.com".into();
+    f.hub = "https://sqlana.com".into();
     f.sink = format!("http://{}", listener.local_addr().unwrap());
     f.disable();
     let output = f
         .command()
         .args(["status", "--json"])
-        .env("AGIT_TELEMETRY_DISABLED", "1")
+        .env("SQLN_TELEMETRY_DISABLED", "1")
         .env("DO_NOT_TRACK", "1")
-        .env("AGIT_TELEMETRY_DEFER", "1")
-        .env("AGIT_TELEMETRY_DEBUG", "1")
+        .env("SQLN_TELEMETRY_DEFER", "1")
+        .env("SQLN_TELEMETRY_DEBUG", "1")
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
@@ -1496,9 +1496,9 @@ fn official_hub_requires_statistics_despite_legacy_choices_and_overrides() {
         .command()
         .arg("--internal-telemetry-flush")
         .env("DO_NOT_TRACK", "1")
-        .env("AGIT_TELEMETRY_DISABLED", "1")
-        .env("AGIT_TELEMETRY_DEFER", "1")
-        .env("AGIT_TELEMETRY_DEBUG", "1")
+        .env("SQLN_TELEMETRY_DISABLED", "1")
+        .env("SQLN_TELEMETRY_DEFER", "1")
+        .env("SQLN_TELEMETRY_DEBUG", "1")
         .output()
         .unwrap();
     assert!(flushed.status.success());
@@ -1511,11 +1511,11 @@ fn official_hub_requires_statistics_despite_legacy_choices_and_overrides() {
 #[test]
 fn official_hidden_installs_record_receipts_and_background_protocols_initialize() {
     let mut f = Fixture::new();
-    f.hub = "https://www.agent-git.com:443".into();
+    f.hub = "https://www.sqlana.com:443".into();
     let output = f
         .command()
         .args(["--internal-install-completed", "--defer-notice"])
-        .env("AGIT_TELEMETRY_DEFER", "1")
+        .env("SQLN_TELEMETRY_DEFER", "1")
         .env("DO_NOT_TRACK", "1")
         .output()
         .unwrap();
@@ -1537,7 +1537,7 @@ fn official_hidden_installs_record_receipts_and_background_protocols_initialize(
 #[test]
 fn login_hub_override_selects_policy_and_lightweight_commands_do_not_initialize() {
     let mut f = Fixture::new();
-    f.hub = "https://agent-git.com".into();
+    f.hub = "https://sqlana.com".into();
     for args in [
         vec!["--help"],
         vec!["--version"],
@@ -1556,7 +1556,7 @@ fn login_hub_override_selects_policy_and_lightweight_commands_do_not_initialize(
     assert!(!f.path("preferences.json").exists());
     f.hub = "http://127.0.0.1:9".into();
     f.command()
-        .args(["login", "--hub", "https://agent-git.com", "--with-token"])
+        .args(["login", "--hub", "https://sqlana.com", "--with-token"])
         .env("DO_NOT_TRACK", "1")
         .output()
         .unwrap();
@@ -1570,7 +1570,7 @@ fn required_official_policy_does_not_enable_an_optional_hub_after_switching() {
         if disabled {
             f.disable();
         }
-        f.hub = "https://agent-git.com".into();
+        f.hub = "https://sqlana.com".into();
         assert!(f.run(&["status", "--json"]).status.success());
         let official_events = f.events();
         assert!(!official_events.is_empty());
@@ -1598,8 +1598,8 @@ fn required_official_policy_does_not_enable_an_optional_hub_after_switching() {
 
 /// A new installation without an installer receipt reports once from its first user command,
 /// never from the setup an installer runs before recording its own receipt, and never for state
-/// that predates the creation time or is first written into an older AGIT_HOME. Counting
-/// installer invocations would drop create-agit's receipt and its acquisition key as a
+/// that predates the creation time or is first written into an older SQLN_HOME. Counting
+/// installer invocations would drop create-sqln's receipt and its acquisition key as a
 /// duplicate; admitting legacy state would count every upgraded installation as new. The first
 /// command runs with a false deferral switch, so treating the variable's presence as deferral
 /// moves the receipt to the second command and fails the first count.
@@ -1612,13 +1612,13 @@ fn first_user_command_reports_a_missing_receipt_once_and_installer_runs_do_not()
             .collect::<Vec<_>>()
     };
     let mut f = Fixture::new();
-    f.hub = "https://agent-git.com".into();
+    f.hub = "https://sqlana.com".into();
     for run in 0..2 {
         let output = f
             .command()
             .args(["status", "--json"])
-            .env("AGIT_INSTALL_CHANNEL", "npm_global")
-            .env("AGIT_TELEMETRY_DEFER", "0")
+            .env("SQLN_INSTALL_CHANNEL", "npm_global")
+            .env("SQLN_TELEMETRY_DEFER", "0")
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");
@@ -1642,9 +1642,9 @@ fn first_user_command_reports_a_missing_receipt_once_and_installer_runs_do_not()
         let mut command = auto.command();
         command
             .args(["status", "--json"])
-            .env("AGIT_SESSION", "einsia/qa@work");
+            .env("SQLN_SESSION", "einsia/qa@work");
         if marker {
-            command.env("AGIT_AUTO_PUSH", "1");
+            command.env("SQLN_AUTO_PUSH", "1");
         }
         command.output().unwrap();
         assert_eq!(receipts(&auto).len(), expected, "marker={marker}");
@@ -1659,8 +1659,8 @@ fn first_user_command_reports_a_missing_receipt_once_and_installer_runs_do_not()
         installer
             .command()
             .args(&args)
-            .env("AGIT_TELEMETRY_DEFER", "1")
-            .env("AGIT_INSTALL_CHANNEL", "npm_global")
+            .env("SQLN_TELEMETRY_DEFER", "1")
+            .env("SQLN_INSTALL_CHANNEL", "npm_global")
             .output()
             .unwrap();
     }
@@ -1670,8 +1670,8 @@ fn first_user_command_reports_a_missing_receipt_once_and_installer_runs_do_not()
     installer
         .command()
         .args(["--internal-install-completed", "--defer-notice"])
-        .env("AGIT_INSTALL_CHANNEL", "create_agit")
-        .env("AGIT_ACQUISITION_ID", &acquisition)
+        .env("SQLN_INSTALL_CHANNEL", "create_sqln")
+        .env("SQLN_ACQUISITION_ID", &acquisition)
         .output()
         .unwrap();
     let found = receipts(&installer);
@@ -1683,7 +1683,7 @@ fn first_user_command_reports_a_missing_receipt_once_and_installer_runs_do_not()
     legacy.enable();
     let mut upgraded = Fixture::new();
     upgraded.hub = f.hub.clone();
-    let old_state = upgraded.home.path().join("agit/legacy-state");
+    let old_state = upgraded.home.path().join("sqln/legacy-state");
     std::fs::create_dir_all(old_state.parent().unwrap()).unwrap();
     std::fs::File::create(&old_state)
         .unwrap()

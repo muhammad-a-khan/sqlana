@@ -20,7 +20,7 @@ impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let home = root.path().join("home");
-        let store = root.path().join("agit");
+        let store = root.path().join("sqln");
         let work = root.path().join("work");
         for path in [&home, &work, &root.path().join("git-template")] {
             fs::create_dir_all(path).unwrap();
@@ -34,8 +34,8 @@ impl Lab {
         success(lab.run(&["init", "qa"]));
         // Startup receives an explicit identity; rejection snapshots begin after migration.
         success(
-            lab.command(env!("CARGO_BIN_EXE_agit"))
-                .env("AGIT_SESSION", "local/qa@main")
+            lab.command(env!("CARGO_BIN_EXE_sqln"))
+                .env("SQLN_SESSION", "local/qa@main")
                 .arg("tag")
                 .output()
                 .unwrap(),
@@ -50,8 +50,8 @@ impl Lab {
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
             .env("GIT_TEMPLATE_DIR", self.root.path().join("git-template"))
@@ -76,7 +76,7 @@ impl Lab {
     }
 
     fn run(&self, args: &[&str]) -> Output {
-        self.command(env!("CARGO_BIN_EXE_agit"))
+        self.command(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .output()
             .unwrap()
@@ -195,7 +195,7 @@ fn missing_tag_targets_are_refs_in_every_output_mode_without_writing_identity() 
         let mut after = lab.state();
         assert_eq!(
             after.remove(&PathBuf::from(
-                "agit/repos/local/qa/.git/refs/tags/accepted"
+                "sqln/repos/local/qa/.git/refs/tags/accepted"
             )),
             Some(Some(format!("{head}\n").into_bytes()))
         );

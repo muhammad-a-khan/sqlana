@@ -203,27 +203,27 @@ impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let home = root.path().join("home");
-        let store = root.path().join("agit");
+        let store = root.path().join("sqln");
         fs::create_dir_all(&home).unwrap();
         Self { root, home, store }
     }
 
     fn command(&self, base: &str, args: &[&str], mode: &str) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", base)
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", base)
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .env("NO_PROXY", "127.0.0.1,localhost")
             .env("no_proxy", "127.0.0.1,localhost")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env(
@@ -240,7 +240,7 @@ impl Lab {
         if mode == "flag" {
             command.arg("--quiet");
         } else if mode != "ordinary" {
-            command.env("AGIT_QUIET", mode);
+            command.env("SQLN_QUIET", mode);
         }
         #[cfg(windows)]
         for key in ["SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec"] {
@@ -251,7 +251,7 @@ impl Lab {
         command
     }
 
-    fn git(&self, repo: &agit::domain::repo::Repo, args: &[&str]) -> String {
+    fn git(&self, repo: &sqln::domain::repo::Repo, args: &[&str]) -> String {
         let environment = self.command("http://127.0.0.1:1", &[], "ordinary");
         let mut command = Command::new("git");
         command
@@ -275,14 +275,14 @@ impl Lab {
     fn credential_path(&self, base: &str) -> PathBuf {
         self.store.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(base).unwrap()
+            sqln::infra::config::hub_host_key(base).unwrap()
         ))
     }
 
     fn signed_in(&self, base: &str) {
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &self.credential_path(base),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -363,7 +363,7 @@ fn org_invites_report_pending_and_preserve_refused_or_unknown_outcomes() {
     lab.signed_in(&hub.base);
     let command = |args: &[&str]| {
         let mut command = lab.command(&hub.base, args, "ordinary");
-        command.env("AGIT_SKIP_SETUP", "1");
+        command.env("SQLN_SKIP_SETUP", "1");
         command
     };
     let args = ["org", "invite", "acme", "--user", "carol"];
@@ -503,7 +503,7 @@ fn quiet_auth_preserves_revoke_failure_and_interactive_recovery() {
         assert!(
             error.contains("didn’t confirm the sign-out")
                 && error.contains("credentials for it were kept")
-                && error.contains("agit logout --local-only"),
+                && error.contains("sqln logout --local-only"),
             "{error}"
         );
         assert!(lab.credential_path(&hub.base).exists());
@@ -610,17 +610,17 @@ fn quiet_device_login_keeps_the_authorization_url_and_code() {
 }
 
 impl Lab {
-    fn saved_share(&self, base: &str) -> agit::domain::repo::Repo {
-        use agit::domain::{meta, storage, transcript};
+    fn saved_share(&self, base: &str) -> sqln::domain::repo::Repo {
+        use sqln::domain::{meta, storage, transcript};
         self.signed_in(base);
         success(
             self.command(base, &["init", "qa", "--no-bind"], "ordinary")
                 .output()
                 .unwrap(),
         );
-        let repo = agit::domain::repo::Repo::open(self.store.join("repos/me/qa")).unwrap();
+        let repo = sqln::domain::repo::Repo::open(self.store.join("repos/me/qa")).unwrap();
         self.git(&repo, &["checkout", "-b", "chosen"]);
-        let session = format!("agit-{}", "b".repeat(40));
+        let session = format!("sqln-{}", "b".repeat(40));
         let raw = format!(
             "{}\n",
             json!({"type":"user", "sessionId":"synthetic-share", "message":{"role":"user", "content":"SYNTHETIC-SHARE-CONTENT"}})
@@ -643,12 +643,12 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         if let Ok(bytes) = fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -691,7 +691,7 @@ fn quiet_share_preserves_the_created_link_policy_data_and_revoke_hint() {
             assert!(text.contains(data), "{data}: {text}");
         }
         assert!(
-            String::from_utf8_lossy(&output.stderr).contains("revoke: agit share rm owned-share")
+            String::from_utf8_lossy(&output.stderr).contains("revoke: sqln share rm owned-share")
         );
         assert_eq!(lab.git(&repo, &["rev-parse", "HEAD"]), head);
         let requests = hub.finish();
@@ -793,7 +793,7 @@ fn quiet_share_json_keeps_the_complete_created_result() {
 
 #[test]
 fn quiet_upgrade_keeps_explicit_version_queries_and_channel_refusals() {
-    let production = agit::infra::config::is_production_release();
+    let production = sqln::infra::config::is_production_release();
     let cases = [(env!("CARGO_PKG_VERSION"), false), ("999.0.0", true)];
     for (version, stale) in cases {
         let hub = Hub::new(if production {
@@ -837,7 +837,7 @@ fn quiet_upgrade_keeps_explicit_version_queries_and_channel_refusals() {
 
 #[test]
 fn quiet_upgrade_noop_has_no_routine_output_and_never_downloads() {
-    let production = agit::infra::config::is_production_release();
+    let production = sqln::infra::config::is_production_release();
     let hub = Hub::new(if production {
         (0..4)
             .map(|_| {
@@ -875,7 +875,7 @@ fn quiet_upgrade_noop_has_no_routine_output_and_never_downloads() {
 
 #[test]
 fn quiet_upgrade_download_failure_retains_diagnostics_without_progress() {
-    let production = agit::infra::config::is_production_release();
+    let production = sqln::infra::config::is_production_release();
     let path = match (std::env::consts::OS, std::env::consts::ARCH) {
         ("linux", "x86_64") => "/synthetic-linux-x64/999.0.0",
         ("linux", "aarch64") => "/synthetic-linux-arm64/999.0.0",
@@ -903,7 +903,7 @@ fn quiet_upgrade_download_failure_retains_diagnostics_without_progress() {
         for mode in ["ordinary", "flag"] {
             let out = lab
                 .command(&hub.base, &args, mode)
-                .env("AGIT_NPM_REGISTRY", &hub.base)
+                .env("SQLN_NPM_REGISTRY", &hub.base)
                 .output()
                 .unwrap();
             assert_eq!(

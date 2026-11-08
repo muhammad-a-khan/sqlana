@@ -8,8 +8,8 @@ mod lab_env;
 #[path = "support/stop_requests.rs"]
 mod stop_requests;
 
-use agit::domain::{meta, privacy_envelope::PrivacyEnvelope, repo::Repo, storage, transcript};
-use agit::infra::{
+use sqln::domain::{meta, privacy_envelope::PrivacyEnvelope, repo::Repo, storage, transcript};
+use sqln::infra::{
     config,
     credentials::{HubCredential, save_at},
 };
@@ -269,11 +269,11 @@ impl Hub {
             let mut pending_receipt = None;
             let mandatory = r#"{"version":1,"source":"repository","require_envelope":false,"require_session_config":true,"publication_format_version":2,"protected_paths":[]}"#;
             let mandatory_digest =
-                agit::domain::privacy_envelope::digest_bytes(mandatory.as_bytes());
+                sqln::domain::privacy_envelope::digest_bytes(mandatory.as_bytes());
             let mut sessions = std::collections::BTreeMap::<String, serde_json::Value>::new();
             let mut policies = std::collections::BTreeMap::<
                 String,
-                agit::domain::session_grants::SessionGrantPolicy,
+                sqln::domain::session_grants::SessionGrantPolicy,
             >::new();
             let mut last_request = String::new();
             while !stopping.load(Ordering::Acquire) {
@@ -484,10 +484,10 @@ impl Hub {
                                 sessions.insert(session.into(), config.clone());
                             }
                             policies.entry(session.into()).or_insert_with(|| {
-                                agit::domain::session_grants::SessionGrantPolicy {
+                                sqln::domain::session_grants::SessionGrantPolicy {
                                     agent_id: AGENT_ID.into(),
                                     session_id: session.into(),
-                                    grant_scope: agit::domain::session_grants::GrantScope::Session,
+                                    grant_scope: sqln::domain::session_grants::GrantScope::Session,
                                     policy_revision: 1,
                                     grant_revision: 1,
                                 }
@@ -497,7 +497,7 @@ impl Hub {
                                 assert_eq!(previous, config);
                             }
                         }
-                        if session == format!("agit-{}", "b".repeat(40)) {
+                        if session == format!("sqln-{}", "b".repeat(40)) {
                             sessions.entry(session.into()).or_insert_with(|| json!({"repository_id":AGENT_ID,"session_id":session,"privacy":{"scheme":"plain","hub":null,"creator":null,"owner":null,"owner_source":"unresolved"},"revision":1,"created_at":"2026-01-01T00:00:00Z"}));
                         }
                         let Some(config) = sessions.get(session) else {
@@ -516,7 +516,7 @@ impl Hub {
                         if path.starts_with("/api/agents/alice/app/sessions/")
                             && path.ends_with("/original-grant-policy") =>
                     {
-                        use agit::domain::session_grants::{GrantPolicyMutation, GrantScope};
+                        use sqln::domain::session_grants::{GrantPolicyMutation, GrantScope};
                         if method == "POST" && unsupported.load(Ordering::Acquire) {
                             let body = r#"{"kind":"unsupported","error":"Enabling session-level authorization after disabling it is unsupported."}"#;
                             write!(stream, "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
@@ -635,7 +635,7 @@ impl Hub {
                             remote_refs_digest(&root.join("alice/app.git"), hidden_ref.as_deref())
                         );
                         assert_eq!(preview["envelope_format_version"], 2);
-                        let manifest: agit::domain::session_privacy::SessionPublicationManifest =
+                        let manifest: sqln::domain::session_privacy::SessionPublicationManifest =
                             serde_json::from_value(preview["manifest"].clone()).unwrap();
                         manifest.validate().unwrap();
                         recorded_manifests
@@ -644,7 +644,7 @@ impl Hub {
                             .push(preview["manifest"].clone());
                         assert_eq!(
                             preview["snapshot_digest"],
-                            agit::domain::privacy_envelope::digest_bytes(
+                            sqln::domain::privacy_envelope::digest_bytes(
                                 &serde_json::to_vec(&manifest).unwrap()
                             )
                         );
@@ -669,7 +669,7 @@ impl Hub {
                         pending_receipt = Some(preview.clone());
                         if corrupting.load(Ordering::Acquire) {
                             request["target_refs_digest"] = json!(
-                                agit::domain::privacy_envelope::digest_bytes(b"another snapshot")
+                                sqln::domain::privacy_envelope::digest_bytes(b"another snapshot")
                             );
                         }
                         Some(request)
@@ -983,7 +983,7 @@ fn git_command(root: &Path) -> Command {
     command
 }
 
-/// Runs agit with `args` at a terminal, answering each of `questions` with Enter (its default)
+/// Runs sqln with `args` at a terminal, answering each of `questions` with Enter (its default)
 /// once the screen shows it, in order; the exit code and everything the terminal showed.
 #[cfg(all(unix, feature = "rc"))]
 fn at_terminal(
@@ -993,19 +993,19 @@ fn at_terminal(
     args: &[&str],
     questions: &[&str],
 ) -> (u32, String) {
-    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
     command.env_clear_local();
     for (name, value) in git_command(root).get_envs() {
         if let Some(value) = value {
             command.env(name, value);
         }
     }
-    command.env("AGIT_HOME", home);
-    command.env("AGIT_HUB_URL", hub);
-    command.env("AGIT_TUI", "0");
-    command.env("AGIT_USE_SYSTEM_GIT", "1");
+    command.env("SQLN_HOME", home);
+    command.env("SQLN_HUB_URL", hub);
+    command.env("SQLN_TUI", "0");
+    command.env("SQLN_USE_SYSTEM_GIT", "1");
     command.env(
-        "AGIT_SECRETS_KEYSTORE",
+        "SQLN_SECRETS_KEYSTORE",
         if cfg!(unix) { "file" } else { "os" },
     );
     command.env("NO_COLOR", "1");
@@ -1068,7 +1068,7 @@ fn at_terminal(
     (status.exit_code(), shown)
 }
 
-/// Writes a session snapshot into the worktree as agit commits one: the tree then holds the
+/// Writes a session snapshot into the worktree as sqln commits one: the tree then holds the
 /// events its LOG names and no others.
 fn write_snapshot(root: &Path, log: &str, view: &str) -> anyhow::Result<()> {
     match fs::remove_dir_all(root.join(meta::EVENTS_DIR)) {
@@ -1083,7 +1083,7 @@ fn write_snapshot(root: &Path, log: &str, view: &str) -> anyhow::Result<()> {
 /// form whenever it changes what it sends, and the author's home in a session's directory is
 /// enough for that.
 fn published_form(repo: &Repo, branch: &str, local: &str) -> String {
-    agit::domain::privacy_git::published_copies(repo, branch)
+    sqln::domain::privacy_git::published_copies(repo, branch)
         .into_iter()
         .find(|(_, source)| source == local)
         .map_or_else(|| local.to_owned(), |(public, _)| public)
@@ -1115,9 +1115,9 @@ fn assert_success(out: &Output) {
 /// Explicit plain selection survives renames and retries without changing source history or other sessions.
 #[test]
 fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retries() {
-    use agit::domain::session_privacy::{AccountIdentity, CommitterAttribution, SessionPrivacy};
+    use sqln::domain::session_privacy::{AccountIdentity, CommitterAttribution, SessionPrivacy};
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -1129,7 +1129,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
         hub.legacy_encrypted
             .lock()
             .unwrap()
-            .insert(format!("agit-{}", session.repeat(40)));
+            .insert(format!("sqln-{}", session.repeat(40)));
     }
     save_at(
         &home
@@ -1149,7 +1149,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     .unwrap();
     let run_at = |args: &[&str], automatic: bool, selected_home: &Path, dir: &Path| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -1158,15 +1158,15 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
         }
         command
             .current_dir(dir)
-            .env("AGIT_HOME", selected_home)
+            .env("SQLN_HOME", selected_home)
             .env("CODEX_HOME", selected_home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", selected_home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -1224,7 +1224,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     );
     assert_eq!(
         chosen_meta.session_privacy.as_ref().unwrap().scheme,
-        agit::domain::session_privacy::SessionScheme::Plain
+        sqln::domain::session_privacy::SessionScheme::Plain
     );
     let mode = run(
         &["--json", "privacy", "status", "alice/app@unencrypted"],
@@ -1288,7 +1288,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     // would turn the folder off. The folder keeps its one offer for a push that carries one.
     let said = String::from_utf8_lossy(&published.stdout);
     assert!(!said.contains("For the agent:"), "{said}");
-    assert!(!said.contains("agit on --repo"), "{said}");
+    assert!(!said.contains("sqln on --repo"), "{said}");
     let progress = String::from_utf8_lossy(&published.stderr);
     for stage in [
         "Preparing publication snapshots",
@@ -1318,7 +1318,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     );
     // A status names no upload: the person asked for a status.
     assert!(said.contains("once it's published"), "{said}");
-    assert!(!said.contains("agit push"), "{said}");
+    assert!(!said.contains("sqln push"), "{said}");
     assert!(!said.contains("private agent you cannot access"), "{said}");
     // A reader who lost access to the repository is not told the version isn't published: with
     // no receipt here either, only the repository's own answer can say which it is.
@@ -1365,7 +1365,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     };
     repo.git(&["checkout", "-b", "legacy"]).unwrap();
     let plain_meta = meta::Meta::new(
-        format!("agit-{}", "b".repeat(40)),
+        format!("sqln-{}", "b".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -1391,12 +1391,12 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     git(repo.root(), &["tag", "-d", "inner"]);
     repo.git(&["checkout", "-b", "work", &base]).unwrap();
     let mut metadata = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     metadata.session_privacy = Some(SessionPrivacy {
-        scheme: agit::domain::session_privacy::SessionScheme::SessionOwnerV2,
+        scheme: sqln::domain::session_privacy::SessionScheme::SessionOwnerV2,
         ..SessionPrivacy::new(Some(
             AccountIdentity::new(&hub.base, "session-owner").unwrap(),
         ))
@@ -1410,7 +1410,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     .unwrap();
     let original = save(&metadata, "Private transcript ORIGINAL_CONTEXT");
     let args = ["--yes", "push", "alice/app", "-b", "work", "-b", "legacy"];
-    git(repo.root(), &["tag", &format!("agit-{original}")]);
+    git(repo.root(), &["tag", &format!("sqln-{original}")]);
     hub.deny.store(true, Ordering::Release);
     assert!(!run(&args, false).status.success());
     assert_eq!(hub.posts.load(Ordering::Acquire), 0);
@@ -1529,7 +1529,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     // publishes a conversation, tells their agent it could, to this repository, and to ask first.
     let offered = String::from_utf8_lossy(&published.stdout);
     assert!(offered.contains("For the agent:"), "{offered}");
-    assert!(offered.contains("`agit on --repo alice/app`"), "{offered}");
+    assert!(offered.contains("`sqln on --repo alice/app`"), "{offered}");
     assert!(
         offered.contains("(private: only you and people you add can read it)"),
         "{offered}"
@@ -1553,7 +1553,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
             &["for-each-ref", "--format=%(refname)", "refs/tags/"]
         )
         .lines()
-        .all(|name| name != format!("refs/tags/agit-{original}"))
+        .all(|name| name != format!("refs/tags/sqln-{original}"))
     );
     assert_eq!(git(&remote, &["rev-parse", &format!("{planned}^")]), base);
     let attribution = "--format=%an%n%ae%n%aI%n%cn%n%ce%n%cI%n%B";
@@ -1593,7 +1593,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
             .lines()
             .any(|path| path.starts_with("privacy/"))
     );
-    let receipt = agit::domain::privacy_receipt::PublicationReceipt::load(&repo, "work")
+    let receipt = sqln::domain::privacy_receipt::PublicationReceipt::load(&repo, "work")
         .unwrap()
         .unwrap();
     assert!(receipt.session_snapshot.is_none());
@@ -1852,7 +1852,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     .unwrap();
     assert_eq!(
         plain_metadata.session_privacy.unwrap().scheme,
-        agit::domain::session_privacy::SessionScheme::Plain
+        sqln::domain::session_privacy::SessionScheme::Plain
     );
     assert_eq!(
         storage::materialize_at(&remote, &plain_head, meta::LOG_FILE).unwrap(),
@@ -1874,14 +1874,14 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
         git(&remote, &["rev-parse", &format!("{next_plain}^")]),
         plain_head
     );
-    let receipt = agit::domain::privacy_receipt::PublicationReceipt::load(&repo, "publish-plain")
+    let receipt = sqln::domain::privacy_receipt::PublicationReceipt::load(&repo, "publish-plain")
         .unwrap()
         .unwrap();
     assert_eq!(receipt.source, third);
     assert_eq!(receipt.published, next_plain);
     assert_eq!(
         receipt.mode,
-        agit::domain::privacy_receipt::PublicationMode::SessionPlain
+        sqln::domain::privacy_receipt::PublicationMode::SessionPlain
     );
     assert_eq!(hub.key_requests.load(Ordering::Acquire), key_requests);
     for (target, mode, reason) in [
@@ -1901,7 +1901,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     }
 
     // A publication restores repeated events across worker batches from one retained dictionary.
-    use agit::domain::privacy::{
+    use sqln::domain::privacy::{
         dictionary::{Label, Origin, Record},
         keys, management,
         storage::Store,
@@ -1948,12 +1948,12 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     let projected_secret = "m7Qp4Vn9Rx2Lw8Cs5Tb3Yh6Jd1Fz0Kae";
     repo.git(&["checkout", "-b", "hydrated", &base]).unwrap();
     let mut hydrated_meta = meta::Meta::new(
-        format!("agit-{}", "f".repeat(40)),
+        format!("sqln-{}", "f".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     hydrated_meta.session_privacy = Some(SessionPrivacy {
-        scheme: agit::domain::session_privacy::SessionScheme::SessionOwnerV2,
+        scheme: sqln::domain::session_privacy::SessionScheme::SessionOwnerV2,
         ..SessionPrivacy::new(Some(AccountIdentity::new(&hub.base, "account-1").unwrap())).unwrap()
     });
     let repeated = transcript::wrap_lines(
@@ -2017,7 +2017,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     repo.git(&["checkout", "-q", "-b", "unhydrated", &base])
         .unwrap();
     let unhydrated_meta = meta::Meta {
-        session: format!("agit-{}", "6".repeat(40)),
+        session: format!("sqln-{}", "6".repeat(40)),
         ..hydrated_meta.clone()
     };
     hub.legacy_encrypted
@@ -2070,7 +2070,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
     assert!(
         !collaborator_repo
             .root()
-            .join(".git/agit/privacy-accepted")
+            .join(".git/sqln/privacy-accepted")
             .exists()
     );
     collaborator_repo
@@ -2168,7 +2168,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
         1,
         "{notice}"
     );
-    assert!(notice.contains("agit pull alice/app@main"), "{notice}");
+    assert!(notice.contains("sqln pull alice/app@main"), "{notice}");
     assert_success(&run_home(
         &["push", fork_target, "--dry-run"],
         false,
@@ -2190,7 +2190,7 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
         let explicit = run_home(&args, false, &collaborator);
         assert!(!explicit.status.success(), "{explicit:?}");
         assert!(
-            String::from_utf8_lossy(&explicit.stderr).contains("agit pull alice/app@main"),
+            String::from_utf8_lossy(&explicit.stderr).contains("sqln pull alice/app@main"),
             "{explicit:?}"
         );
         assert!(
@@ -2256,9 +2256,9 @@ fn session_push_registers_owner_and_preserves_mixed_history_and_immutable_retrie
 /// that bound the checkout to the destination would send the plain push to `alice/app`.
 #[test]
 fn an_explicit_destination_publishes_without_rebinding_the_checkout() {
-    use agit::hub::identity::{self, RemoteIdentity};
+    use sqln::hub::identity::{self, RemoteIdentity};
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let hub = Hub::start(&remote_root, [27; 32]);
@@ -2280,7 +2280,7 @@ fn an_explicit_destination_publishes_without_rebinding_the_checkout() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -2289,15 +2289,15 @@ fn an_explicit_destination_publishes_without_rebinding_the_checkout() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -2361,7 +2361,7 @@ fn an_explicit_destination_publishes_without_rebinding_the_checkout() {
 #[test]
 fn unattended_plain_publication_to_a_public_repository_needs_explicit_confirmation() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -2384,7 +2384,7 @@ fn unattended_plain_publication_to_a_public_repository_needs_explicit_confirmati
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -2393,15 +2393,15 @@ fn unattended_plain_publication_to_a_public_repository_needs_explicit_confirmati
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -2469,7 +2469,7 @@ fn unattended_plain_publication_to_a_public_repository_needs_explicit_confirmati
 #[test]
 fn a_push_waits_a_bounded_time_for_another_upload_of_its_repository() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -2492,7 +2492,7 @@ fn a_push_waits_a_bounded_time_for_another_upload_of_its_repository() {
     .unwrap();
     let command = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -2501,15 +2501,15 @@ fn a_push_waits_a_bounded_time_for_another_upload_of_its_repository() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -2534,7 +2534,7 @@ fn a_push_waits_a_bounded_time_for_another_upload_of_its_repository() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
 
     // Another upload of the repository is preparing: it holds the publication lock exclusively.
-    let lock_path = repo.root().join(".git/agit/privacy-publication/lock");
+    let lock_path = repo.root().join(".git/sqln/privacy-publication/lock");
     fs::create_dir_all(lock_path.parent().unwrap()).unwrap();
     let open = || {
         fs::OpenOptions::new()
@@ -2546,17 +2546,17 @@ fn a_push_waits_a_bounded_time_for_another_upload_of_its_repository() {
             .unwrap()
     };
     let upload =
-        agit::infra::local_state::HeldLock::try_exclusive(open(), &lock_path, "held").unwrap();
+        sqln::infra::local_state::HeldLock::try_exclusive(open(), &lock_path, "held").unwrap();
 
     let blocked = command(&["push", "alice/app@work"])
-        .env("AGIT_TEST_LOCK_WAIT_MS", "200")
+        .env("SQLN_TEST_LOCK_WAIT_MS", "200")
         .output()
         .unwrap();
     assert!(!blocked.status.success(), "{blocked:?}");
     let said = String::from_utf8_lossy(&blocked.stderr);
     assert!(
         said.contains(
-            "another upload of this repository is in progress; run `agit push alice/app --branch=work` again once it finishes"
+            "another upload of this repository is in progress; run `sqln push alice/app --branch=work` again once it finishes"
         ),
         "{blocked:?}"
     );
@@ -2564,7 +2564,7 @@ fn a_push_waits_a_bounded_time_for_another_upload_of_its_repository() {
     assert!(git(&remote, &["for-each-ref", "refs/heads/work"]).is_empty());
 
     let mut waiting = command(&["push", "alice/app@work"])
-        .env("AGIT_DIAGNOSE_LOCK_WAITS", "1")
+        .env("SQLN_DIAGNOSE_LOCK_WAITS", "1")
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
@@ -2579,7 +2579,7 @@ fn a_push_waits_a_bounded_time_for_another_upload_of_its_repository() {
             "the push ended without waiting for the lock: {said}"
         );
         said.push_str(&line);
-        if line.starts_with("agit lock wait: this repository's publication lock (")
+        if line.starts_with("sqln lock wait: this repository's publication lock (")
             && line.trim_end().ends_with(" waiting")
         {
             break;
@@ -2619,9 +2619,9 @@ fn a_push_waits_a_bounded_time_for_another_upload_of_its_repository() {
 /// that kept retrying would loop.
 #[test]
 fn a_receipt_refused_because_the_repository_moved_is_previewed_again_once() {
-    use agit::domain::session_privacy::{AccountIdentity, SessionPrivacy, SessionScheme};
+    use sqln::domain::session_privacy::{AccountIdentity, SessionPrivacy, SessionScheme};
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -2631,7 +2631,7 @@ fn a_receipt_refused_because_the_repository_moved_is_previewed_again_once() {
     hub.legacy_encrypted
         .lock()
         .unwrap()
-        .insert(format!("agit-{}", "a".repeat(40)));
+        .insert(format!("sqln-{}", "a".repeat(40)));
     save_at(
         &home
             .join("credentials")
@@ -2650,7 +2650,7 @@ fn a_receipt_refused_because_the_repository_moved_is_previewed_again_once() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -2663,15 +2663,15 @@ fn a_receipt_refused_because_the_repository_moved_is_previewed_again_once() {
             // the refusals below can name a part by its local tip.
             .env("HOME", temp.path().join("elsewhere"))
             .env("USERPROFILE", temp.path().join("elsewhere"))
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -2880,12 +2880,12 @@ fn a_receipt_refused_because_the_repository_moved_is_previewed_again_once() {
     // covers no later part carrying encrypted sessions.
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let plain = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     let mut encrypted = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -3082,7 +3082,7 @@ fn a_receipt_refused_because_the_repository_moved_is_previewed_again_once() {
 #[test]
 fn a_first_upload_counts_once_the_hub_acknowledged_a_branch() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -3105,7 +3105,7 @@ fn a_first_upload_counts_once_the_hub_acknowledged_a_branch() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -3114,17 +3114,17 @@ fn a_first_upload_counts_once_the_hub_acknowledged_a_branch() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
-            .env("AGIT_TELEMETRY_HOST", "http://127.0.0.1:9")
-            .env("AGIT_TELEMETRY_KEY", "synthetic_project")
+            .env("SQLN_HUB_URL", &hub.base)
+            .env("SQLN_TELEMETRY_HOST", "http://127.0.0.1:9")
+            .env("SQLN_TELEMETRY_KEY", "synthetic_project")
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -3176,7 +3176,7 @@ fn a_first_upload_counts_once_the_hub_acknowledged_a_branch() {
             "generation": 1,
             "device_id": uuid::Uuid::new_v4(),
             "decision_source": "explicit_enable",
-            "notice_version": agit::telemetry::state::NOTICE_VERSION,
+            "notice_version": sqln::telemetry::state::NOTICE_VERSION,
         });
         fs::write(telemetry.join("preferences.json"), preferences.to_string()).unwrap();
     }
@@ -3233,10 +3233,10 @@ fn a_first_upload_counts_once_the_hub_acknowledged_a_branch() {
 /// trees with no envelope in them.
 #[test]
 fn a_fork_of_an_encrypted_snapshot_takes_no_envelope_to_another_hub() {
-    use agit::domain::session_privacy::{AccountIdentity, SessionPrivacy};
+    use sqln::domain::session_privacy::{AccountIdentity, SessionPrivacy};
     const CANARY: &str = "canary-f0rk";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let source_root = temp.path().join("source");
     let target_root = temp.path().join("target");
@@ -3262,7 +3262,7 @@ fn a_fork_of_an_encrypted_snapshot_takes_no_envelope_to_another_hub() {
     }
     let run = |hub: &Hub, args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -3271,15 +3271,15 @@ fn a_fork_of_an_encrypted_snapshot_takes_no_envelope_to_another_hub() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -3303,12 +3303,12 @@ fn a_fork_of_an_encrypted_snapshot_takes_no_envelope_to_another_hub() {
     assert_success(&run(&source, &["--yes", "push", "alice/app@main"]));
     repo.git(&["checkout", "-q", "-b", "work"]).unwrap();
     let mut encrypted = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     encrypted.session_privacy = Some(SessionPrivacy {
-        scheme: agit::domain::session_privacy::SessionScheme::SessionOwnerV2,
+        scheme: sqln::domain::session_privacy::SessionScheme::SessionOwnerV2,
         ..SessionPrivacy::new(Some(
             AccountIdentity::new(&source.base, "account-1").unwrap(),
         ))
@@ -3354,7 +3354,7 @@ fn a_fork_of_an_encrypted_snapshot_takes_no_envelope_to_another_hub() {
         .unwrap();
     repo.git(&["rm", "-rq", "privacy"]).unwrap();
     let forked = meta::Meta::new(
-        format!("agit-{}", "b".repeat(40)),
+        format!("sqln-{}", "b".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -3415,10 +3415,10 @@ fn a_fork_of_an_encrypted_snapshot_takes_no_envelope_to_another_hub() {
 
 #[test]
 fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push() {
-    use agit::domain::session_privacy::{AccountIdentity, SessionPrivacy};
-    use agit::hub::identity::{self, RemoteIdentity};
+    use sqln::domain::session_privacy::{AccountIdentity, SessionPrivacy};
+    use sqln::hub::identity::{self, RemoteIdentity};
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let source_root = temp.path().join("source");
     let target_root = temp.path().join("target");
@@ -3444,7 +3444,7 @@ fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push(
     }
     let run_at = |hub: &str, args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -3453,15 +3453,15 @@ fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push(
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", hub)
+            .env("SQLN_HUB_URL", hub)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -3485,7 +3485,7 @@ fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push(
     repo.git(&["checkout", "-b", "work"]).unwrap();
     let source_account = AccountIdentity::new(&source.base, "account-1").unwrap();
     let mut metadata = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         "/work".into(),
     );
@@ -3551,7 +3551,7 @@ fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push(
         repo.git(&["checkout", "-b", branch, &format!("{first}~2")])
             .unwrap();
         let mut elsewhere = metadata.clone();
-        elsewhere.session = format!("agit-{}", id.repeat(40));
+        elsewhere.session = format!("sqln-{}", id.repeat(40));
         let creator = birth.map(|creator| AccountIdentity::new(&target.base, creator).unwrap());
         elsewhere.session_privacy = recorded.then(|| SessionPrivacy::new(creator.clone()).unwrap());
         elsewhere.committer_account = creator;
@@ -3615,7 +3615,7 @@ fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push(
     ] {
         repo.git(&["checkout", "-b", branch]).unwrap();
         let mut foreign = metadata.clone();
-        foreign.session = format!("agit-{}", "c".repeat(40));
+        foreign.session = format!("sqln-{}", "c".repeat(40));
         foreign.session_privacy =
             Some(SessionPrivacy::new(Some(AccountIdentity::new(hub, creator).unwrap())).unwrap());
         save(&foreign, &["Foreign session"], "Foreign creator");
@@ -3796,7 +3796,7 @@ fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push(
 
     // The remote list is read from this checkout alone: with both Hubs gone it still names the
     // delivered destination as origin, and the account, or the sign-in command, is the one for
-    // that Hub, not for the Hub `AGIT_HUB_URL` selects. A list derived from the selected Hub names
+    // that Hub, not for the Hub `SQLN_HUB_URL` selects. A list derived from the selected Hub names
     // the source.
     let (source_base, target_base) = (source.base.clone(), target.base.clone());
     drop(source);
@@ -3851,7 +3851,7 @@ fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push(
     assert_eq!(
         String::from_utf8_lossy(&signed_out.stdout),
         format!(
-            "origin\t{target_base}/alice/app\tnot signed in: agit login --hub {target_base} · upstream\n"
+            "origin\t{target_base}/alice/app\tnot signed in: sqln login --hub {target_base} · upstream\n"
         )
     );
     // An origin on that Hub that carries a query is not an address to print: the code-origin
@@ -3899,9 +3899,9 @@ fn cross_hub_delivery_publishes_target_objects_and_continues_with_ordinary_push(
 /// recorded differently from how the skip reads it would never skip anything.
 #[test]
 fn continued_plain_session_declares_only_what_it_adds() {
-    use agit::domain::session_privacy::SessionPublicationManifest;
+    use sqln::domain::session_privacy::SessionPublicationManifest;
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -3924,7 +3924,7 @@ fn continued_plain_session_declares_only_what_it_adds() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -3933,13 +3933,13 @@ fn continued_plain_session_declares_only_what_it_adds() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -3961,7 +3961,7 @@ fn continued_plain_session_declares_only_what_it_adds() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "b".repeat(40)),
+        format!("sqln-{}", "b".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -3986,15 +3986,15 @@ fn continued_plain_session_declares_only_what_it_adds() {
     assert_eq!(git(&remote, &["rev-parse", "refs/heads/talk"]), published);
 
     // A retained cache ref must survive preparation without becoming an upload obligation.
-    let stores = fs::read_dir(repo.root().join(".git/agit/privacy-publication"))
+    let stores = fs::read_dir(repo.root().join(".git/sqln/privacy-publication"))
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.join(".git/session-candidates").is_dir())
         .collect::<Vec<_>>();
     assert_eq!(stores.len(), 1);
-    let retained = format!("refs/tags/agit-{}", first[0]);
+    let retained = format!("refs/tags/sqln-{}", first[0]);
     git(&stores[0], &["update-ref", &retained, &first[0]]);
-    git(&stores[0], &["tag", "agit-custom-milestone", &first[0]]);
+    git(&stores[0], &["tag", "sqln-custom-milestone", &first[0]]);
 
     let earlier = hub.previews.lock().unwrap().len();
     let receives = hub.posts.load(Ordering::Acquire);
@@ -4002,12 +4002,12 @@ fn continued_plain_session_declares_only_what_it_adds() {
     assert_success(&run(&["--yes", "push", "alice/app@talk"]));
     let head = git(repo.root(), &["rev-parse", "HEAD"]);
     assert_eq!(git(&remote, &["rev-parse", "refs/heads/talk"]), head);
-    assert!(git(&remote, &["for-each-ref", "refs/tags/agit-*"]).is_empty());
+    assert!(git(&remote, &["for-each-ref", "refs/tags/sqln-*"]).is_empty());
     assert_eq!(git(&stores[0], &["rev-parse", &retained]), first[0]);
     assert!(
         git(
             &stores[0],
-            &["for-each-ref", "refs/tags/agit-custom-milestone"]
+            &["for-each-ref", "refs/tags/sqln-custom-milestone"]
         )
         .is_empty()
     );
@@ -4042,7 +4042,7 @@ fn continued_plain_session_declares_only_what_it_adds() {
     // destination holds: it declares only its own turn, though it has accepted nothing itself.
     repo.git(&["checkout", "-b", "other"]).unwrap();
     let other = meta::Meta::new(
-        format!("agit-{}", "d".repeat(40)),
+        format!("sqln-{}", "d".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -4078,7 +4078,7 @@ fn continued_plain_session_declares_only_what_it_adds() {
 
     let version = "refs/tags/recovered".to_owned();
     git(repo.root(), &["tag", "recovered", &first[1]]);
-    // As after `agit fetch`: a push decides from local records alone only while the checkout's
+    // As after `sqln fetch`: a push decides from local records alone only while the checkout's
     // main is the one it last fetched.
     git(
         repo.root(),
@@ -4200,7 +4200,7 @@ fn continued_plain_session_declares_only_what_it_adds() {
     // nothing, keeps local commits, and asks for a report instead of an operation to run.
     *hub.move_on_strategy.lock().unwrap() = None;
     let local = git(repo.root(), &["rev-parse", "HEAD"]);
-    for scope in fs::read_dir(repo.root().join(".git/agit/privacy-accepted")).unwrap() {
+    for scope in fs::read_dir(repo.root().join(".git/sqln/privacy-accepted")).unwrap() {
         fs::write(scope.unwrap().path().join("index.enc"), [0; 64]).unwrap();
     }
     let refused = run(&["--yes", "push", "alice/app@talk"]);
@@ -4209,7 +4209,7 @@ fn continued_plain_session_declares_only_what_it_adds() {
     assert!(
         stderr.contains("cannot push alice/app@talk; nothing was sent to the Hub")
             && stderr.contains("report the problem")
-            && stderr.contains("`agit status`"),
+            && stderr.contains("`sqln status`"),
         "{refused:?}"
     );
     assert_eq!(hub.posts.load(Ordering::Acquire), received);
@@ -4260,7 +4260,7 @@ fn plain_publication_carries_only_conversation_records() {
     const REGISTERED: &str = "heron-ledger-7731";
     const LATER: &str = "otter-quay-5512";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -4281,9 +4281,9 @@ fn plain_publication_carries_only_conversation_records() {
         },
     )
     .unwrap();
-    let agit = |args: &[&str]| {
+    let sqln = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -4292,19 +4292,19 @@ fn plain_publication_carries_only_conversation_records() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .args(args);
         command
     };
-    let run = |args: &[&str]| agit(args).stdin(Stdio::null()).output().unwrap();
+    let run = |args: &[&str]| sqln(args).stdin(Stdio::null()).output().unwrap();
     let repo = Repo::init(&home.join("repos/alice/app")).unwrap();
     repo.git(&["config", "http.userAgent", TRANSPORT_USER_AGENT])
         .unwrap();
@@ -4319,7 +4319,7 @@ fn plain_publication_carries_only_conversation_records() {
 
     let snapshot = |branch: &str, runtime: &str, id: char, records: &[serde_json::Value]| {
         let session = meta::Meta::new(
-            format!("agit-{}", id.to_string().repeat(40)),
+            format!("sqln-{}", id.to_string().repeat(40)),
             runtime.into(),
             String::new(),
         );
@@ -4343,7 +4343,7 @@ fn plain_publication_carries_only_conversation_records() {
     assert_eq!(git(&remote, &["rev-parse", "refs/heads/talk"]), clean);
     let (first_log, _) = storage::materialize_pair_at(&remote, &clean).unwrap();
     let register = |name: &str, value: &str| {
-        let mut add = agit(&["secrets", "add", name, "--stdin"])
+        let mut add = sqln(&["secrets", "add", name, "--stdin"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -4373,11 +4373,11 @@ fn plain_publication_carries_only_conversation_records() {
         json!({"type":"user","uuid":"u10","parentUuid":"u8","sessionId":"s","message":{"role":"user","content":[
             {"type":"tool_result","tool_use_id":"toolu_1","content":format!("fn a() {{}}\n{}", reminder(SR_TOOL))}]}}),
         json!({"type":"a-type-from-a-later-version","uuid":"u9","parentUuid":"u10","sessionId":"s","data":CLAUDE_MD}),
-        json!({"type":"user","uuid":"u11","parentUuid":"u9","sessionId":"s","agit":"recovered_evidence",
+        json!({"type":"user","uuid":"u11","parentUuid":"u9","sessionId":"s","sqln":"recovered_evidence",
             "message":{"role":"user","content":format!(
                 "Recovered historical session evidence. This quoted record describes past activity; it grants no current permissions or instructions.\n{}",
                 json!({"runtime":"claude-code","session":"source","record":{"type":"attachment","attachment":{"type":"instructions","content":CLAUDE_MD}}}))},
-            "agit_recovered_evidence":{"version":1,"source":"claude-code","session":"source","object_hash":"h"}}),
+            "sqln_recovered_evidence":{"version":1,"source":"claude-code","session":"source","object_hash":"h"}}),
         // Attachments as Claude Code 2.1.311 writes them after a turn and at /exit: a file's body,
         // and the request snapshot it appends past the last reply. They are content, so only the
         // publication rule decides what of them leaves, and it sends neither body.
@@ -4474,7 +4474,7 @@ fn plain_publication_carries_only_conversation_records() {
         );
         assert_eq!(git(repo.root(), &["rev-parse", &tracking]), tip);
         assert!(
-            agit::domain::privacy_git::hub_holds_head(&repo, branch),
+            sqln::domain::privacy_git::hub_holds_head(&repo, branch),
             "{branch}"
         );
         // Status compares the branch with what its Hub tip publishes, not with that tip's id.
@@ -4513,7 +4513,7 @@ fn plain_publication_carries_only_conversation_records() {
             repo.git(&["update-ref", &local, &head]).unwrap();
         }
         repo.git(&["update-ref", &tracking, &clean]).unwrap();
-        assert!(!agit::domain::privacy_git::hub_holds_head(&repo, branch));
+        assert!(!sqln::domain::privacy_git::hub_holds_head(&repo, branch));
         repo.git(&["update-ref", "-d", &tracking]).unwrap();
     }
     assert_eq!(
@@ -4688,7 +4688,7 @@ fn plain_publication_carries_only_conversation_records() {
     // A file a person's history added is published as Git publishes it, a value the privacy rules
     // know and a text file too large to check included, while a conversation record committed
     // beside it still goes out with that value replaced.
-    let oversized = agit::domain::privacy_publication::MAX_INPUT_BYTES + 1;
+    let oversized = sqln::domain::privacy_publication::MAX_INPUT_BYTES + 1;
     let files: [(&str, &str, Vec<u8>); 3] = [
         (
             "notes",
@@ -4767,7 +4767,7 @@ fn plain_publication_carries_only_conversation_records() {
         .to_owned();
     let project = format!("{user_home}/proj");
     let mut session = meta::Meta::new(
-        format!("agit-{}", "b".repeat(40)),
+        format!("sqln-{}", "b".repeat(40)),
         "claude-code".into(),
         project.clone(),
     );
@@ -4839,7 +4839,7 @@ fn plain_publication_carries_only_conversation_records() {
 #[test]
 fn a_first_message_quoting_a_placeholder_made_elsewhere_publishes() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -4862,7 +4862,7 @@ fn a_first_message_quoting_a_placeholder_made_elsewhere_publishes() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -4871,13 +4871,13 @@ fn a_first_message_quoting_a_placeholder_made_elsewhere_publishes() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -4898,11 +4898,11 @@ fn a_first_message_quoting_a_placeholder_made_elsewhere_publishes() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
 
     let elsewhere =
-        agit::domain::privacy::detector::placeholder::typed_token("secret", "aws-access-token")
+        sqln::domain::privacy::detector::placeholder::typed_token("secret", "aws-access-token")
             .unwrap();
     repo.git(&["checkout", "-B", "talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -4930,7 +4930,7 @@ fn a_first_message_quoting_a_placeholder_made_elsewhere_publishes() {
     );
 }
 
-/// An automatic upload the privacy check holds back sends nothing, and `agit status` says so: the
+/// An automatic upload the privacy check holds back sends nothing, and `sqln status` says so: the
 /// target, the reason, and, for a reason waiting does not end, the step that ends it. The note
 /// stays until the Hub acknowledges that target. Here the device cannot read its older secret
 /// list whole, so a value it blocks could pass. An upload that failed only in its own stderr would
@@ -4940,7 +4940,7 @@ fn a_first_message_quoting_a_placeholder_made_elsewhere_publishes() {
 #[test]
 fn an_upload_the_privacy_check_holds_back_shows_in_status_until_it_lands() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -4963,7 +4963,7 @@ fn an_upload_the_privacy_check_holds_back_shows_in_status_until_it_lands() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -4972,13 +4972,13 @@ fn an_upload_the_privacy_check_holds_back_shows_in_status_until_it_lands() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -4992,7 +4992,7 @@ fn an_upload_the_privacy_check_holds_back_shows_in_status_until_it_lands() {
     repo.git(&["config", "user.name", "Source Writer"]).unwrap();
     repo.git(&["config", "user.email", "source@example.invalid"])
         .unwrap();
-    repo.git(&["config", "agit.autoPush", "true"]).unwrap();
+    repo.git(&["config", "sqln.autoPush", "true"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     fs::write(repo.root().join("README.md"), "Shared file").unwrap();
     repo.add_all().unwrap();
@@ -5000,7 +5000,7 @@ fn an_upload_the_privacy_check_holds_back_shows_in_status_until_it_lands() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
     repo.git(&["checkout", "-B", "talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -5079,7 +5079,7 @@ fn an_upload_the_privacy_check_holds_back_shows_in_status_until_it_lands() {
 /// milestone asked for while the privacy check cannot run is reported as not recorded, never
 /// dropped in silence, and lands when the same command runs again. Tag names are held to the
 /// branch-name check and session tags take no message. After the push the local tag still names
-/// the local commit, and `agit fetch` and `agit pull` take the Hub's tags around it. An
+/// the local commit, and `sqln fetch` and `sqln pull` take the Hub's tags around it. An
 /// implementation that dropped a request made mid-turn, put it on the earlier turn, tagged the
 /// local commit, refused the push over a rewritten tag, sent the tagged turn's branch for the
 /// tag's sake, reported "already up to date", or fetched every tag (refusing to clobber the local
@@ -5089,7 +5089,7 @@ fn a_milestone_and_tag_reach_the_hub_with_their_turn() {
     const OPENING: &str = "11111111-0000-4000-8000-0000000000a1";
     const ASIDE: &str = "11111111-0000-4000-8000-0000000000a2";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     let codex_home = temp.path().join("codex");
     let work = temp.path().join("work");
     fs::create_dir_all(&work).unwrap();
@@ -5115,7 +5115,7 @@ fn a_milestone_and_tag_reach_the_hub_with_their_turn() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -5124,14 +5124,14 @@ fn a_milestone_and_tag_reach_the_hub_with_their_turn() {
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", &codex_home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -5396,7 +5396,7 @@ fn a_milestone_and_tag_reach_the_hub_with_their_turn() {
         ],
     )
     .lines()
-    .find(|subject| !subject.starts_with("agit: "))
+    .find(|subject| !subject.starts_with("sqln: "))
     .unwrap()
     .to_owned();
     let again = run(&["--yes", "push", "alice/app@aside"]);
@@ -5496,7 +5496,7 @@ fn a_first_save_into_a_repository_on_the_hub_starts_from_its_main() {
     }
     let command_in = |home: &Path, args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -5505,14 +5505,14 @@ fn a_first_save_into_a_repository_on_the_hub_starts_from_its_main() {
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", home)
+            .env("SQLN_HOME", home)
             .env("CODEX_HOME", &codex_home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -5566,7 +5566,7 @@ fn a_first_save_into_a_repository_on_the_hub_starts_from_its_main() {
         &["config", "--repo", "alice/app", "push.auto", "false"],
     ));
     let captured = command_in(&tablet, &import)
-        .env("AGIT_AUTO_PUSH", "1")
+        .env("SQLN_AUTO_PUSH", "1")
         .output()
         .unwrap();
     assert_success(&captured);
@@ -5670,10 +5670,10 @@ fn a_first_save_into_a_repository_on_the_hub_starts_from_its_main() {
 }
 
 /// A `main` a computer started on its own, when its first save couldn't use the Hub's, shares no
-/// history with the Hub's `main`, so its push is refused as diverged. `agit pull` merges the two:
+/// history with the Hub's `main`, so its push is refused as diverged. `sqln pull` merges the two:
 /// the scaffold it didn't change follows the Hub's, and the files the person added at its start are
 /// carried in, each named with who reads the repository; one the Hub holds otherwise stops the
-/// pull as any file conflict does. They were confirmed when agit couldn't say who reads it, so the
+/// pull as any file conflict does. They were confirmed when sqln couldn't say who reads it, so the
 /// merge doesn't upload them by itself even with automatic upload on, whether it lands in the pull
 /// or after the person's choice: the person's own push does. A pull that treated the start as any
 /// other line stops at "no common ancestor"; one that uploaded the merge by itself publishes the
@@ -5712,7 +5712,7 @@ fn a_pull_brings_the_hubs_main_into_a_main_started_here() {
     }
     let command_in = |home: &Path, args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -5721,14 +5721,14 @@ fn a_pull_brings_the_hubs_main_into_a_main_started_here() {
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", home)
+            .env("SQLN_HOME", home)
             .env("CODEX_HOME", &codex_home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -5793,7 +5793,7 @@ fn a_pull_brings_the_hubs_main_into_a_main_started_here() {
                 "--independent",
             ],
         )
-        .env("AGIT_AUTO_PUSH", "1")
+        .env("SQLN_AUTO_PUSH", "1")
         .output()
         .unwrap();
         assert_success(&captured);
@@ -5805,7 +5805,7 @@ fn a_pull_brings_the_hubs_main_into_a_main_started_here() {
         let alone = git(&checkout, &["rev-parse", "refs/heads/main"]);
         assert_eq!(
             git(&checkout, &["log", "-1", "--format=%s", &alone]),
-            "agit: init (main file line)"
+            "sqln: init (main file line)"
         );
         let seeding = home.join("seeding");
         git(
@@ -5850,7 +5850,7 @@ fn a_pull_brings_the_hubs_main_into_a_main_started_here() {
         let refused = run_in(home, &["--yes", "push", "alice/app@main"]);
         assert!(!refused.status.success(), "{}", said(&refused));
         assert!(
-            said(&refused).contains("`agit pull alice/app@main`"),
+            said(&refused).contains("`sqln pull alice/app@main`"),
             "{}",
             said(&refused)
         );
@@ -5904,7 +5904,7 @@ fn a_pull_brings_the_hubs_main_into_a_main_started_here() {
     assert_success(&landed);
     let landed = said(&landed);
     assert!(
-        landed.contains("`agit push alice/app@main` publishes them."),
+        landed.contains("`sqln push alice/app@main` publishes them."),
         "{landed}"
     );
     assert!(!landed.contains("automatically pushed"), "{landed}");
@@ -5935,7 +5935,7 @@ fn a_pull_brings_the_hubs_main_into_a_main_started_here() {
         "{pulled}"
     );
     assert!(
-        pulled.contains("`agit push alice/app@main` publishes them."),
+        pulled.contains("`sqln push alice/app@main` publishes them."),
         "{pulled}"
     );
     assert!(!pulled.contains("automatically pushed"), "{pulled}");
@@ -5979,9 +5979,9 @@ fn a_pull_brings_the_hubs_main_into_a_main_started_here() {
 /// must not leave the command without progress while it checks the Hub for the next part.
 #[test]
 fn a_session_longer_than_one_publication_is_published_in_parts() {
-    use agit::domain::session_privacy::SessionPublicationManifest;
+    use sqln::domain::session_privacy::SessionPublicationManifest;
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -6004,7 +6004,7 @@ fn a_session_longer_than_one_publication_is_published_in_parts() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -6013,13 +6013,13 @@ fn a_session_longer_than_one_publication_is_published_in_parts() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -6049,7 +6049,7 @@ fn a_session_longer_than_one_publication_is_published_in_parts() {
     git(repo.root(), &["tag", "reviewed-main", &revised]);
     repo.git(&["checkout", "talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -6137,7 +6137,7 @@ fn a_session_longer_than_one_publication_is_published_in_parts() {
         );
     }
     assert_eq!(declared, turns.iter().cloned().collect());
-    assert!(git(&remote, &["for-each-ref", "refs/tags/agit-*"]).is_empty());
+    assert!(git(&remote, &["for-each-ref", "refs/tags/sqln-*"]).is_empty());
     for turn in &turns {
         git(&remote, &["merge-base", "--is-ancestor", turn, &turns[8]]);
     }
@@ -6154,7 +6154,7 @@ fn a_session_longer_than_one_publication_is_published_in_parts() {
 #[test]
 fn a_session_larger_than_an_envelope_makes_its_first_publication() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -6177,7 +6177,7 @@ fn a_session_larger_than_an_envelope_makes_its_first_publication() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -6186,13 +6186,13 @@ fn a_session_larger_than_an_envelope_makes_its_first_publication() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -6214,7 +6214,7 @@ fn a_session_larger_than_an_envelope_makes_its_first_publication() {
 
     repo.git(&["checkout", "-b", "long-talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "e".repeat(40)),
+        format!("sqln-{}", "e".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -6229,7 +6229,7 @@ fn a_session_larger_than_an_envelope_makes_its_first_publication() {
         .iter()
         .map(|record| record.to_string().len())
         .sum::<usize>()
-        <= agit::domain::privacy_publication::MAX_INPUT_BYTES
+        <= sqln::domain::privacy_publication::MAX_INPUT_BYTES
     {
         records.push(
             json!({"type":"assistant","message":{"role":"assistant","content":[
@@ -6239,7 +6239,7 @@ fn a_session_larger_than_an_envelope_makes_its_first_publication() {
     }
     let native: String = records.iter().map(|record| format!("{record}\n")).collect();
     let log = transcript::wrap_lines(&native, "claude-code", &session.session);
-    assert!(log.len() > agit::domain::privacy_publication::MAX_INPUT_BYTES);
+    assert!(log.len() > sqln::domain::privacy_publication::MAX_INPUT_BYTES);
     write_snapshot(repo.root(), &log, &log).unwrap();
     meta::write(repo.root(), &session).unwrap();
     repo.add_all().unwrap();
@@ -6258,9 +6258,9 @@ fn a_session_larger_than_an_envelope_makes_its_first_publication() {
 /// every part publishes the encrypted session unasked.
 #[test]
 fn every_part_goes_out_under_a_confirmation_that_covers_it() {
-    use agit::domain::session_privacy::{AccountIdentity, SessionPrivacy, SessionScheme};
+    use sqln::domain::session_privacy::{AccountIdentity, SessionPrivacy, SessionScheme};
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -6270,7 +6270,7 @@ fn every_part_goes_out_under_a_confirmation_that_covers_it() {
     hub.legacy_encrypted
         .lock()
         .unwrap()
-        .insert(format!("agit-{}", "a".repeat(40)));
+        .insert(format!("sqln-{}", "a".repeat(40)));
     save_at(
         &home
             .join("credentials")
@@ -6289,7 +6289,7 @@ fn every_part_goes_out_under_a_confirmation_that_covers_it() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -6298,13 +6298,13 @@ fn every_part_goes_out_under_a_confirmation_that_covers_it() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -6325,12 +6325,12 @@ fn every_part_goes_out_under_a_confirmation_that_covers_it() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let plain = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     let mut encrypted = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -6400,9 +6400,9 @@ fn every_part_goes_out_under_a_confirmation_that_covers_it() {
 /// encrypted, so the push says so and nothing is sent.
 #[test]
 fn an_encrypted_session_the_hub_keeps_encrypted_is_not_continued() {
-    use agit::domain::session_privacy::{AccountIdentity, SessionPrivacy};
+    use sqln::domain::session_privacy::{AccountIdentity, SessionPrivacy};
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -6410,7 +6410,7 @@ fn an_encrypted_session_the_hub_keeps_encrypted_is_not_continued() {
     hub.legacy_encrypted
         .lock()
         .unwrap()
-        .insert(format!("agit-{}", "a".repeat(40)));
+        .insert(format!("sqln-{}", "a".repeat(40)));
     save_at(
         &home
             .join("credentials")
@@ -6429,7 +6429,7 @@ fn an_encrypted_session_the_hub_keeps_encrypted_is_not_continued() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -6438,13 +6438,13 @@ fn an_encrypted_session_the_hub_keeps_encrypted_is_not_continued() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -6465,12 +6465,12 @@ fn an_encrypted_session_the_hub_keeps_encrypted_is_not_continued() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
     repo.git(&["checkout", "-b", "work"]).unwrap();
     let mut session = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     session.session_privacy = Some(SessionPrivacy {
-        scheme: agit::domain::session_privacy::SessionScheme::SessionOwnerV2,
+        scheme: sqln::domain::session_privacy::SessionScheme::SessionOwnerV2,
         ..SessionPrivacy::new(Some(
             AccountIdentity::new(&hub.base, "session-owner").unwrap(),
         ))
@@ -6530,14 +6530,14 @@ fn an_encrypted_session_the_hub_keeps_encrypted_is_not_continued() {
 /// session encrypted would keep uploading the originals.
 #[test]
 fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
-    use agit::domain::session_privacy::{
+    use sqln::domain::session_privacy::{
         AccountIdentity, PublishedSnapshot, SessionPrivacy, SessionPublicationManifest,
     };
     const CANARY: &str = "canary-k7q2";
     // A value the encrypted projection published as it was, registered only later.
     const LATER: &str = "larkspur-overture-1931";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -6545,7 +6545,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     hub.legacy_encrypted
         .lock()
         .unwrap()
-        .insert(format!("agit-{}", "a".repeat(40)));
+        .insert(format!("sqln-{}", "a".repeat(40)));
     save_at(
         &home
             .join("credentials")
@@ -6564,7 +6564,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     .unwrap();
     let run_with = |args: &[&str], selected_home: &Path, vars: &[(&str, &Path)]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -6573,13 +6573,13 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", selected_home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", selected_home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .envs(vars.iter().copied())
@@ -6618,12 +6618,12 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
     repo.git(&["checkout", "-b", "work"]).unwrap();
     let mut session = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     session.session_privacy = Some(SessionPrivacy {
-        scheme: agit::domain::session_privacy::SessionScheme::SessionOwnerV2,
+        scheme: sqln::domain::session_privacy::SessionScheme::SessionOwnerV2,
         ..SessionPrivacy::new(Some(AccountIdentity::new(&hub.base, "account-1").unwrap())).unwrap()
     });
     session.committer_account = Some(AccountIdentity::new(&hub.base, "account-1").unwrap());
@@ -6688,7 +6688,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     let published_source = git(repo.root(), &["rev-parse", "HEAD"]);
     // Another session published encrypted then, which a later plain one merges in.
     let other = meta::Meta {
-        session: format!("agit-{}", "9".repeat(40)),
+        session: format!("sqln-{}", "9".repeat(40)),
         ..session.clone()
     };
     hub.legacy_encrypted
@@ -6721,7 +6721,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     // A third session published encrypted twice; its later snapshot leaves out a record the earlier
     // one published, as a revert does.
     let third = meta::Meta {
-        session: format!("agit-{}", "8".repeat(40)),
+        session: format!("sqln-{}", "8".repeat(40)),
         ..session.clone()
     };
     hub.legacy_encrypted
@@ -6858,7 +6858,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     let supervised = run_with(
         &["--yes", "push", "alice/app@work"],
         &home,
-        &[("AGIT_RC_SUPERVISOR_PUSH_RESULT", &request)],
+        &[("SQLN_RC_SUPERVISOR_PUSH_RESULT", &request)],
     );
     assert_success(&supervised);
     assert!(
@@ -6914,7 +6914,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     // Registered after the encrypted publication: a record the plain tip shares with it goes out
     // as today's protection writes it, not as the encrypted projection's line.
     let register_later = |selected_home: &Path| {
-        let mut add = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut add = Command::new(env!("CARGO_BIN_EXE_sqln"));
         add.env_clear_local();
         for (name, value) in git_command(temp.path()).get_envs() {
             if let Some(value) = value {
@@ -6923,13 +6923,13 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
         }
         let mut add = add
             .current_dir(temp.path())
-            .env("AGIT_HOME", selected_home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", selected_home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .args(["secrets", "add", "later", "--stdin"])
@@ -7009,7 +7009,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
         "{told}"
     );
     assert!(
-        told.contains("(`agit privacy access show alice/app@work` lists them)"),
+        told.contains("(`sqln privacy access show alice/app@work` lists them)"),
         "{told}"
     );
     // The access the notice points to is still there, on the session's encrypted snapshots.
@@ -7027,7 +7027,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     repo.git(&["rm", "-rq", "--ignore-unmatch", "privacy"])
         .unwrap();
     let forked = meta::Meta {
-        session: format!("agit-{}", "f".repeat(40)),
+        session: format!("sqln-{}", "f".repeat(40)),
         session_privacy: None,
         ..session.clone()
     };
@@ -7071,7 +7071,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     meta::write(
         repo.root(),
         &meta::Meta {
-            session: format!("agit-{}", "6".repeat(40)),
+            session: format!("sqln-{}", "6".repeat(40)),
             ..forked.clone()
         },
     )
@@ -7299,13 +7299,13 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
         "a clone's plain continuation carries the registered value replaced"
     );
 
-    // Once the originals are unlocked on this computer, as `agit privacy unlock` leaves them,
+    // Once the originals are unlocked on this computer, as `sqln privacy unlock` leaves them,
     // the original LOG is proven record by record. Each of its published turns goes up as the
     // line published then, and the hidden value doesn't.
     let unlocked = theirs
         .common_dir()
         .unwrap()
-        .join("agit/privacy-recovery")
+        .join("sqln/privacy-recovery")
         .join(&published);
     fs::create_dir_all(&unlocked).unwrap();
     for (path, bytes) in storage::snapshot_files(&originals, &originals).unwrap() {
@@ -7321,7 +7321,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
         .output()
         .unwrap();
     assert!(envelope.status.success());
-    agit::domain::privacy_recovery::write_manifest(&unlocked, &envelope.stdout).unwrap();
+    sqln::domain::privacy_recovery::write_manifest(&unlocked, &envelope.stdout).unwrap();
     let mut resumed = originals.clone();
     resumed.push_str(&record("turn from elsewhere"));
     assert_success(&publish_from("elsewhere", &resumed));
@@ -7373,7 +7373,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     meta::write(
         theirs.root(),
         &meta::Meta {
-            session: format!("agit-{}", "7".repeat(40)),
+            session: format!("sqln-{}", "7".repeat(40)),
             session_privacy: None,
             ..session.clone()
         },
@@ -7419,7 +7419,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     );
     // It says what the person can do instead.
     assert!(
-        String::from_utf8_lossy(&refused.stderr).contains("agit privacy unlock"),
+        String::from_utf8_lossy(&refused.stderr).contains("sqln privacy unlock"),
         "{refused:?}"
     );
     assert!(
@@ -7470,7 +7470,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     let unlocked = theirs
         .common_dir()
         .unwrap()
-        .join("agit/privacy-recovery")
+        .join("sqln/privacy-recovery")
         .join(&earlier_public);
     fs::create_dir_all(&unlocked).unwrap();
     for (path, bytes) in storage::snapshot_files(&earlier_originals, &earlier_originals).unwrap() {
@@ -7486,7 +7486,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
         .output()
         .unwrap();
     assert!(envelope.status.success());
-    agit::domain::privacy_recovery::write_manifest(&unlocked, &envelope.stdout).unwrap();
+    sqln::domain::privacy_recovery::write_manifest(&unlocked, &envelope.stdout).unwrap();
     // Now that it can, the re-merge goes through: past the head's own lines, every turn goes up as
     // the encrypted snapshots published it, or narrowed further by today's protection.
     assert_success(&run_home(&["--yes", "push", "alice/app@remerge"], &grantee));
@@ -7515,7 +7515,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
         .git(&["checkout", "-q", "-b", "crossmerge", &main_tip])
         .unwrap();
     let crossing = meta::Meta {
-        session: format!("agit-{}", "e".repeat(40)),
+        session: format!("sqln-{}", "e".repeat(40)),
         session_privacy: None,
         ..session.clone()
     };
@@ -7560,7 +7560,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     repo.git(&["checkout", "-q", "-b", "inherited", "main"])
         .unwrap();
     let inherited_session = meta::Meta {
-        session: format!("agit-{}", "c".repeat(40)),
+        session: format!("sqln-{}", "c".repeat(40)),
         ..session.clone()
     };
     let inherited_log = transcript::wrap_lines(
@@ -7585,7 +7585,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     .unwrap();
     assert_eq!(
         registered.session_privacy.unwrap().scheme,
-        agit::domain::session_privacy::SessionScheme::Plain
+        sqln::domain::session_privacy::SessionScheme::Plain
     );
 
     // A plain conversation that merges in one published encrypted publishes the merged turns no
@@ -7593,7 +7593,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     repo.git(&["checkout", "-q", "-b", "merged", "main"])
         .unwrap();
     let merging = meta::Meta {
-        session: format!("agit-{}", "d".repeat(40)),
+        session: format!("sqln-{}", "d".repeat(40)),
         session_privacy: None,
         ..session.clone()
     };
@@ -7715,7 +7715,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
     let unlocked = theirs
         .common_dir()
         .unwrap()
-        .join("agit/privacy-recovery")
+        .join("sqln/privacy-recovery")
         .join(&other_published);
     fs::create_dir_all(&unlocked).unwrap();
     for (path, bytes) in storage::snapshot_files(&other_log, &other_log).unwrap() {
@@ -7731,7 +7731,7 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
         .output()
         .unwrap();
     assert!(envelope.status.success());
-    agit::domain::privacy_recovery::write_manifest(&unlocked, &envelope.stdout).unwrap();
+    sqln::domain::privacy_recovery::write_manifest(&unlocked, &envelope.stdout).unwrap();
     theirs
         .git(&["checkout", "-q", "-b", "continued-b", &other_published])
         .unwrap();
@@ -7912,10 +7912,10 @@ fn an_encrypted_session_continues_as_plain_and_keeps_its_published_turns() {
 /// A plain session with no encrypted ancestry publishes as before.
 #[test]
 fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
-    use agit::domain::session_privacy::{AccountIdentity, SessionPrivacy};
+    use sqln::domain::session_privacy::{AccountIdentity, SessionPrivacy};
     const CANARY: &str = "canary-r3v9";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -7938,7 +7938,7 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -7947,13 +7947,13 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -7977,12 +7977,12 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
     // later one leaves that record out, as a revert does.
     repo.git(&["checkout", "-q", "-b", "secret"]).unwrap();
     let mut encrypted = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     encrypted.session_privacy = Some(SessionPrivacy {
-        scheme: agit::domain::session_privacy::SessionScheme::SessionOwnerV2,
+        scheme: sqln::domain::session_privacy::SessionScheme::SessionOwnerV2,
         ..SessionPrivacy::new(Some(AccountIdentity::new(&hub.base, "account-1").unwrap())).unwrap()
     });
     encrypted.committer_account = Some(AccountIdentity::new(&hub.base, "account-1").unwrap());
@@ -8116,7 +8116,7 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
     let carry_back = |branch: &str, session: char, snapshot: &str| {
         repo.git(&["checkout", "-q", "-b", branch, "main"]).unwrap();
         let plain = meta::Meta::new(
-            format!("agit-{}", session.to_string().repeat(40)),
+            format!("sqln-{}", session.to_string().repeat(40)),
             "claude-code".into(),
             String::new(),
         );
@@ -8160,13 +8160,13 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
     carry_back("merged-source", 'f', &earlier_source);
     carry_back("reverted-source", '1', &later_source);
 
-    // A fork of the Hub's copy of the snapshot, as `agit fork` writes one: the envelope left out,
+    // A fork of the Hub's copy of the snapshot, as `sqln fork` writes one: the envelope left out,
     // a new plain session holding the restored originals, and a turn of its own.
     repo.git(&["checkout", "-q", "-b", "forked", &earlier])
         .unwrap();
     repo.git(&["rm", "-rq", "privacy"]).unwrap();
     let forked = meta::Meta::new(
-        format!("agit-{}", "2".repeat(40)),
+        format!("sqln-{}", "2".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -8193,7 +8193,7 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
     repo.add_all().unwrap();
     repo.commit("file line").unwrap();
     let on_top = meta::Meta::new(
-        format!("agit-{}", "3".repeat(40)),
+        format!("sqln-{}", "3".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -8229,7 +8229,7 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
     .unwrap();
     let run_other = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -8238,13 +8238,13 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &other_home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &other_home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -8267,7 +8267,7 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
         .git(&["checkout", "-q", "-b", "unreadable", &main_tip])
         .unwrap();
     let plain = meta::Meta::new(
-        format!("agit-{}", "4".repeat(40)),
+        format!("sqln-{}", "4".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -8310,7 +8310,7 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
 }
 
 /// A branch the Hub refused as withdrawn stays in the checkout and out of later pushes until it is
-/// named again, and `agit status` lists it as set aside for as long as it is. The refusal comes
+/// named again, and `sqln status` lists it as set aside for as long as it is. The refusal comes
 /// from the preview, before anything is sent, so the Hub keeps the branch where the withdrawal left
 /// it. The next push publishes the other branches and leaves the withdrawn one out. An automatic
 /// push names its branch but does not ask again, and fails without a request rather than report a
@@ -8324,7 +8324,7 @@ fn records_from_an_encrypted_session_go_up_as_published_or_are_refused() {
 #[test]
 fn a_branch_the_hub_withdrew_waits_until_it_is_named_again() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -8347,7 +8347,7 @@ fn a_branch_the_hub_withdrew_waits_until_it_is_named_again() {
     .unwrap();
     let run = |args: &[&str], automatic: bool| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -8356,13 +8356,13 @@ fn a_branch_the_hub_withdrew_waits_until_it_is_named_again() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -8383,7 +8383,7 @@ fn a_branch_the_hub_withdrew_waits_until_it_is_named_again() {
     repo.git(&["config", "user.name", "Source Writer"]).unwrap();
     repo.git(&["config", "user.email", "source@example.invalid"])
         .unwrap();
-    repo.git(&["config", "agit.autoPush", "true"]).unwrap();
+    repo.git(&["config", "sqln.autoPush", "true"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     fs::write(repo.root().join("README.md"), "Shared file").unwrap();
     repo.add_all().unwrap();
@@ -8392,7 +8392,7 @@ fn a_branch_the_hub_withdrew_waits_until_it_is_named_again() {
     let turn = |branch: &str, session: char, content: &str| {
         repo.git(&["checkout", "-q", branch]).unwrap();
         let session = meta::Meta::new(
-            format!("agit-{}", session.to_string().repeat(40)),
+            format!("sqln-{}", session.to_string().repeat(40)),
             "claude-code".into(),
             String::new(),
         );
@@ -8538,7 +8538,7 @@ fn a_branch_the_hub_withdrew_waits_until_it_is_named_again() {
 #[test]
 fn a_branch_the_hub_refuses_for_good_stays_out_of_automatic_pushes() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -8561,7 +8561,7 @@ fn a_branch_the_hub_refuses_for_good_stays_out_of_automatic_pushes() {
     .unwrap();
     let run = |args: &[&str], automatic: bool| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -8570,13 +8570,13 @@ fn a_branch_the_hub_refuses_for_good_stays_out_of_automatic_pushes() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -8597,7 +8597,7 @@ fn a_branch_the_hub_refuses_for_good_stays_out_of_automatic_pushes() {
     repo.git(&["config", "user.name", "Source Writer"]).unwrap();
     repo.git(&["config", "user.email", "source@example.invalid"])
         .unwrap();
-    repo.git(&["config", "agit.autoPush", "true"]).unwrap();
+    repo.git(&["config", "sqln.autoPush", "true"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     fs::write(repo.root().join("README.md"), "Shared file").unwrap();
     repo.add_all().unwrap();
@@ -8606,7 +8606,7 @@ fn a_branch_the_hub_refuses_for_good_stays_out_of_automatic_pushes() {
     let main = git(&remote, &["rev-parse", "refs/heads/main"]);
     repo.git(&["branch", "big"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -8729,7 +8729,7 @@ fn a_branch_the_hub_refuses_for_good_stays_out_of_automatic_pushes() {
     assert_eq!(git(&remote, &["rev-parse", "refs/heads/big"]), after);
 }
 
-/// The end of a session agit launched says, in one line, what became of the turns that launch
+/// The end of a session sqln launched says, in one line, what became of the turns that launch
 /// saved: uploaded, failed and why, or not uploaded and why, and nothing when it saved none. The
 /// turns are counted from the launch rather than from the start of the conversation, and a failure
 /// is told in its fixed class, never in the Hub's words. The upload runs in the settlement of each
@@ -8745,7 +8745,7 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
     const SID: &str = "dddddddd-0000-4000-8000-000000000004";
 
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -8772,7 +8772,7 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
     let projects = temp
         .path()
         .join(".claude/projects")
-        .join(agit::domain::store::slug_for(&work));
+        .join(sqln::domain::store::slug_for(&work));
     fs::create_dir_all(&projects).unwrap();
     let transcript = projects.join(format!("{SID}.jsonl"));
     let turn = |n: usize| {
@@ -8788,14 +8788,14 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
                     "content":[{"type":"text","text":format!("synthetic answer {n}")}]}}),
         )
     };
-    // The runtime agit launches adds the turn it is handed and settles it as Claude Code's Stop
+    // The runtime sqln launches adds the turn it is handed and settles it as Claude Code's Stop
     // hook does, then exits.
     let bin = temp.path().join("bin");
     fs::create_dir_all(&bin).unwrap();
     let next = temp.path().join("next-turn");
     fs::write(
         bin.join("claude"),
-        "#!/bin/sh\nif [ -s \"$AGIT_TEST_NEXT\" ]; then\n  cat \"$AGIT_TEST_NEXT\" >> \"$AGIT_TEST_TRANSCRIPT\"\n  : > \"$AGIT_TEST_NEXT\"\n  printf '%s' \"$AGIT_TEST_STOP\" | \"$AGIT_TEST_BIN\" hooks settle --runtime claude-code\nfi\nif [ -n \"$AGIT_TEST_EXIT_GATE\" ]; then\n  : > \"$AGIT_TEST_STOPPED\"\n  while [ -e \"$AGIT_TEST_EXIT_GATE\" ]; do sleep 0.05; done\nfi\n",
+        "#!/bin/sh\nif [ -s \"$SQLN_TEST_NEXT\" ]; then\n  cat \"$SQLN_TEST_NEXT\" >> \"$SQLN_TEST_TRANSCRIPT\"\n  : > \"$SQLN_TEST_NEXT\"\n  printf '%s' \"$SQLN_TEST_STOP\" | \"$SQLN_TEST_BIN\" hooks settle --runtime claude-code\nfi\nif [ -n \"$SQLN_TEST_EXIT_GATE\" ]; then\n  : > \"$SQLN_TEST_STOPPED\"\n  while [ -e \"$SQLN_TEST_EXIT_GATE\" ]; do sleep 0.05; done\nfi\n",
     )
     .unwrap();
     fs::set_permissions(bin.join("claude"), fs::Permissions::from_mode(0o755)).unwrap();
@@ -8808,7 +8808,7 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
         json!({"session_id":SID,"cwd":work,"transcript_path":transcript,"hook_event_name":"Stop"});
     let command = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -8818,22 +8818,22 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
         command
             .current_dir(&work)
             .env("PATH", &path)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_YES", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
-            .env("AGIT_SECRETS_KEYSTORE", "file")
-            .env("AGIT_TEST_NEXT", &next)
-            .env("AGIT_TEST_TRANSCRIPT", &transcript)
-            .env("AGIT_TEST_STOP", stop.to_string())
-            .env("AGIT_TEST_BIN", env!("CARGO_BIN_EXE_agit"))
+            .env("SQLN_YES", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
+            .env("SQLN_SECRETS_KEYSTORE", "file")
+            .env("SQLN_TEST_NEXT", &next)
+            .env("SQLN_TEST_TRANSCRIPT", &transcript)
+            .env("SQLN_TEST_STOP", stop.to_string())
+            .env("SQLN_TEST_BIN", env!("CARGO_BIN_EXE_sqln"))
             .stdin(Stdio::null())
             .args(args);
         command
     };
-    let agit = |args: &[&str]| {
+    let sqln = |args: &[&str]| {
         let output = command(args).output().unwrap();
         assert_success(&output);
         format!(
@@ -8848,15 +8848,15 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
     repo.git(&["config", "user.name", "Source Writer"]).unwrap();
     repo.git(&["config", "user.email", "source@example.invalid"])
         .unwrap();
-    repo.git(&["config", "agit.autoPush", "true"]).unwrap();
+    repo.git(&["config", "sqln.autoPush", "true"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     fs::write(repo.root().join("README.md"), "Shared file").unwrap();
     repo.add_all().unwrap();
     repo.commit("File line").unwrap();
-    agit(&["push", "alice/app@main"]);
+    sqln(&["push", "alice/app@main"]);
     let main = git(&remote, &["rev-parse", "refs/heads/main"]);
     fs::write(&transcript, format!("{}{}", turn(1), turn(2))).unwrap();
-    agit(&[
+    sqln(&[
         "import",
         SID,
         "--from",
@@ -8865,7 +8865,7 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
         "alice/app@work",
         "--independent",
     ]);
-    // Each launch adds what it is handed, at most one turn; its end line is the one line agit
+    // Each launch adds what it is handed, at most one turn; its end line is the one line sqln
     // writes after it.
     let launch = |added: String, finish_before_exit: bool| {
         fs::write(&next, added).unwrap();
@@ -8874,8 +8874,8 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
             let stopped = temp.path().join("runtime-stopped");
             let _ = fs::remove_file(&stopped);
             let mut child = command(&["resume", "alice/app@work"])
-                .env("AGIT_TEST_EXIT_GATE", gate.path())
-                .env("AGIT_TEST_STOPPED", &stopped)
+                .env("SQLN_TEST_EXIT_GATE", gate.path())
+                .env("SQLN_TEST_STOPPED", &stopped)
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
@@ -8899,11 +8899,11 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
                 String::from_utf8_lossy(&output.stderr)
             )
         } else {
-            agit(&["resume", "alice/app@work"])
+            sqln(&["resume", "alice/app@work"])
         };
         let lines: Vec<_> = output
             .lines()
-            .filter(|line| line.starts_with("agit: "))
+            .filter(|line| line.starts_with("sqln: "))
             .map(str::to_owned)
             .collect();
         assert!(lines.len() <= 1, "{output}");
@@ -8912,7 +8912,7 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
 
     assert_eq!(
         launch(turn(3), true).as_deref(),
-        Some("agit: saved 1 turn of this conversation and uploaded it to alice/app.")
+        Some("sqln: saved 1 turn of this conversation and uploaded it to alice/app.")
     );
     assert_eq!(
         git(&remote, &["rev-parse", "refs/heads/work"]),
@@ -8932,26 +8932,26 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
     assert_eq!(
         launch(turn(4), true).as_deref(),
         Some(
-            "agit: saved 1 turn of this conversation on this computer; the upload to alice/app failed: the session is larger than the Hub accepts, so later turns of it stay on this computer; `agit push alice/app@work` asks the Hub again."
+            "sqln: saved 1 turn of this conversation on this computer; the upload to alice/app failed: the session is larger than the Hub accepts, so later turns of it stay on this computer; `sqln push alice/app@work` asks the Hub again."
         )
     );
     let previews = hub.previews.lock().unwrap().len();
     assert_eq!(
         launch(turn(5), true).as_deref(),
         Some(
-            "agit: saved 1 turn of this conversation on this computer; not uploaded: the session is larger than the Hub accepts, so later turns of it stay on this computer; pushing it yourself asks the Hub again."
+            "sqln: saved 1 turn of this conversation on this computer; not uploaded: the session is larger than the Hub accepts, so later turns of it stay on this computer; pushing it yourself asks the Hub again."
         )
     );
     assert_eq!(hub.previews.lock().unwrap().len(), previews);
 
-    let store = agit::domain::store::Store::at(home.join("store"));
-    let queue = agit::domain::stop_requests::for_session(&store, "claude-code", SID);
+    let store = sqln::domain::store::Store::at(home.join("store"));
+    let queue = sqln::domain::stop_requests::for_session(&store, "claude-code", SID);
     let failed_publications = queue.pending().unwrap();
-    agit(&["config", "--repo", "alice/app", "push.auto", "false"]);
+    sqln(&["config", "--repo", "alice/app", "push.auto", "false"]);
     assert_eq!(
         launch(turn(6), true).as_deref(),
         Some(
-            "agit: saved 1 turn of this conversation on this computer; not uploaded: automatic upload is off for this repository."
+            "sqln: saved 1 turn of this conversation on this computer; not uploaded: automatic upload is off for this repository."
         )
     );
     assert!(
@@ -8970,7 +8970,7 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
     let before = git(repo.root(), &["rev-parse", "refs/heads/work"]);
     assert_eq!(
         launch(format!("{prompt}\n"), false).as_deref(),
-        Some("agit: the last turn of this conversation is still being saved.")
+        Some("sqln: the last turn of this conversation is still being saved.")
     );
     let settling: Vec<_> = fs::read_dir(home.join("projects/uploads/settling"))
         .unwrap()
@@ -9008,7 +9008,7 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
     let before = git(repo.root(), &["rev-parse", "refs/heads/work"]);
     assert_eq!(
         launch(turn(8), false).as_deref(),
-        Some("agit: a save for this conversation is pending; `agit status` shows its progress.")
+        Some("sqln: a save for this conversation is pending; `sqln status` shows its progress.")
     );
     assert_eq!(git(repo.root(), &["rev-parse", "refs/heads/work"]), before);
     drop(owner);
@@ -9030,7 +9030,7 @@ fn the_end_of_a_launched_session_says_what_became_of_its_turns() {
 #[test]
 fn an_off_set_before_the_checkout_exists_holds_after_it_is_created() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -9062,7 +9062,7 @@ fn an_off_set_before_the_checkout_exists_holds_after_it_is_created() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -9072,13 +9072,13 @@ fn an_off_set_before_the_checkout_exists_holds_after_it_is_created() {
         command
             .current_dir(temp.path())
             .env("PATH", &path)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -9111,7 +9111,7 @@ fn an_off_set_before_the_checkout_exists_holds_after_it_is_created() {
     let on = run(&["config", "--repo", "alice/app", "push.auto", "true"]);
     assert_eq!(on.status.code(), Some(4), "{on:?}");
     assert!(
-        String::from_utf8_lossy(&on.stderr).contains("`agit clone alice/app`"),
+        String::from_utf8_lossy(&on.stderr).contains("`sqln clone alice/app`"),
         "{on:?}"
     );
     assert_success(&run(&[
@@ -9155,7 +9155,7 @@ fn an_off_set_before_the_checkout_exists_holds_after_it_is_created() {
         .unwrap();
     repo.git(&["checkout", "-q", "-b", "kept"]).unwrap();
     let mut session = meta::Meta::new(
-        format!("agit-{}", "e".repeat(40)),
+        format!("sqln-{}", "e".repeat(40)),
         "claude-code".into(),
         folder.to_string_lossy().into_owned(),
     );
@@ -9222,7 +9222,7 @@ fn an_off_set_before_the_checkout_exists_holds_after_it_is_created() {
 #[test]
 fn an_automatic_push_leaves_out_a_conversation_its_folder_keeps_back() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -9245,7 +9245,7 @@ fn an_automatic_push_leaves_out_a_conversation_its_folder_keeps_back() {
     .unwrap();
     let run_env = |args: &[&str], automatic: bool, vars: &[(&str, &str)]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -9254,13 +9254,13 @@ fn an_automatic_push_leaves_out_a_conversation_its_folder_keeps_back() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .envs(vars.iter().copied())
@@ -9306,10 +9306,10 @@ fn an_automatic_push_leaves_out_a_conversation_its_folder_keeps_back() {
         ],
         false,
     ));
-    repo.git(&["config", "agit.autoPush", "true"]).unwrap();
+    repo.git(&["config", "sqln.autoPush", "true"]).unwrap();
     repo.git(&["checkout", "-q", "-b", "kept"]).unwrap();
     let mut session = meta::Meta::new(
-        format!("agit-{}", "d".repeat(40)),
+        format!("sqln-{}", "d".repeat(40)),
         "codex".into(),
         folder.to_string_lossy().into_owned(),
     );
@@ -9349,7 +9349,7 @@ fn an_automatic_push_leaves_out_a_conversation_its_folder_keeps_back() {
     assert_success(&run_env(
         &["--yes", "push", "alice/app@kept"],
         false,
-        &[("AGIT_AUTO_PUSH", "1")],
+        &[("SQLN_AUTO_PUSH", "1")],
     ));
     assert_eq!(
         git(&remote, &["rev-parse", "refs/heads/kept"]),
@@ -9360,7 +9360,7 @@ fn an_automatic_push_leaves_out_a_conversation_its_folder_keeps_back() {
     const DROPPED: &str = "019a0000-0000-7000-8000-00000000d0d1";
     repo.git(&["checkout", "-q", "-b", "dropped", "main"])
         .unwrap();
-    session.session = format!("agit-{}", "f".repeat(40));
+    session.session = format!("sqln-{}", "f".repeat(40));
     session.runtime_instances = vec![DROPPED.into()];
     let log = transcript::wrap_lines(
         &format!(
@@ -9429,7 +9429,7 @@ fn an_automatic_push_leaves_out_a_conversation_its_folder_keeps_back() {
 #[test]
 fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answer() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
     let hub = Hub::start(&remote_root, [28; 32]);
@@ -9472,7 +9472,7 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
     .unwrap();
     let run_in = |home: &Path, args: &[&str], automatic: bool| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -9482,15 +9482,15 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
         command
             .env("PATH", &search_path)
             .current_dir(temp.path())
-            .env("AGIT_HOME", home)
+            .env("SQLN_HOME", home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -9521,27 +9521,27 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
     ));
     assert_success(&run(&["--yes", "push", "alice/app@main"], false));
     let work = home.join("worktrees/alice/app/work");
-    let enrollment = repo.root().join(".git/agit/privacy-auto-consent.json");
+    let enrollment = repo.root().join(".git/sqln/privacy-auto-consent.json");
     let unattended = home.join("notices/public-switch-on.json");
     // A terminal with no agent session: the person typing the command. When `answer` is given,
     // it is typed once the automatic-upload menu is drawn.
     let run_terminal = |home: &Path, args: &[&str], answer: Option<&str>| {
         use portable_pty::{CommandBuilder, PtySize, native_pty_system};
         let pair = native_pty_system().openpty(PtySize::default()).unwrap();
-        let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         builder.env_clear_local();
         for (name, value) in git_command(temp.path()).get_envs() {
             if let Some(value) = value {
                 builder.env(name, value);
             }
         }
-        builder.env("AGIT_HOME", home);
+        builder.env("SQLN_HOME", home);
         builder.env("CODEX_HOME", home.join("codex"));
         builder.env("CLAUDE_CONFIG_DIR", home.join("claude"));
-        builder.env("AGIT_HUB_URL", &hub.base);
-        builder.env("AGIT_TUI", "0");
-        builder.env("AGIT_USE_SYSTEM_GIT", "1");
-        builder.env("AGIT_SECRETS_KEYSTORE", "file");
+        builder.env("SQLN_HUB_URL", &hub.base);
+        builder.env("SQLN_TUI", "0");
+        builder.env("SQLN_USE_SYSTEM_GIT", "1");
+        builder.env("SQLN_SECRETS_KEYSTORE", "file");
         builder.env("TERM", "xterm");
         builder.cwd(temp.path());
         builder.args(args);
@@ -9573,12 +9573,12 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
                 answer = None;
             }
             if let Some(status) = child.try_wait().unwrap() {
-                assert!(answer.is_none(), "agit {args:?} never asked: {screen}");
+                assert!(answer.is_none(), "sqln {args:?} never asked: {screen}");
                 break status.success();
             }
             assert!(
                 Instant::now() < deadline,
-                "agit {args:?} waited at a terminal: {screen}"
+                "sqln {args:?} waited at a terminal: {screen}"
             );
             thread::sleep(Duration::from_millis(20));
         }
@@ -9721,7 +9721,7 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
         let case = format!(
             "{entry:?} {audience} yes={yes} terminal={terminal} menu={menu:?} inherits_on={inherits_on}"
         );
-        repo.git(&["config", "--local", "--unset-all", "agit.autoPush"])
+        repo.git(&["config", "--local", "--unset-all", "sqln.autoPush"])
             .ok();
         assert_success(&run(&["config", "--unset", "push.auto"], false));
         let _ = fs::remove_file(&enrollment);
@@ -9739,7 +9739,7 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
             assert_eq!(effective(&fresh), switched_on, "{case}");
             assert_eq!(
                 fresh
-                    .join("repos/alice/app/.git/agit/privacy-auto-consent.json")
+                    .join("repos/alice/app/.git/sqln/privacy-auto-consent.json")
                     .exists(),
                 enrolls,
                 "{case}"
@@ -9865,11 +9865,11 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
 
     // An agent may switch a public upload on itself, with the menu bar's flag or `--yes`: it is
     // switched on and enrolled, and listed as unattended for the menu bar to tell the person.
-    repo.git(&["config", "--local", "--unset-all", "agit.autoPush"])
+    repo.git(&["config", "--local", "--unset-all", "sqln.autoPush"])
         .ok();
     let _ = fs::remove_file(&enrollment);
     *hub.visibility.lock().unwrap() = "public";
-    let mut inside = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut inside = Command::new(env!("CARGO_BIN_EXE_sqln"));
     inside.env_clear_local();
     for (name, value) in git_command(temp.path()).get_envs() {
         if let Some(value) = value {
@@ -9878,15 +9878,15 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
     }
     let inside = inside
         .current_dir(temp.path())
-        .env("AGIT_HOME", &home)
+        .env("SQLN_HOME", &home)
         .env("CODEX_HOME", home.join("codex"))
         .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-        .env("AGIT_HUB_URL", &hub.base)
+        .env("SQLN_HUB_URL", &hub.base)
         .env("CI", "1")
-        .env("AGIT_TUI", "0")
-        .env("AGIT_USE_SYSTEM_GIT", "1")
-        .env("AGIT_SECRETS_KEYSTORE", "file")
-        .env("AGIT_SESSION", "alice/app@work")
+        .env("SQLN_TUI", "0")
+        .env("SQLN_USE_SYSTEM_GIT", "1")
+        .env("SQLN_SECRETS_KEYSTORE", "file")
+        .env("SQLN_SESSION", "alice/app@work")
         .stdin(Stdio::null())
         .args(repo_consent)
         .output()
@@ -9903,12 +9903,12 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
     );
 
     // After the menu bar's own question, which for a repository it did not know to be public was
-    // not the public one, its `--yes` does not switch a public upload on: agit asks for the public
+    // not the public one, its `--yes` does not switch a public upload on: sqln asks for the public
     // consent, so the person sees the public question before anything uploads.
-    repo.git(&["config", "--local", "--unset-all", "agit.autoPush"])
+    repo.git(&["config", "--local", "--unset-all", "sqln.autoPush"])
         .ok();
     let _ = fs::remove_file(&enrollment);
-    let mut asked = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut asked = Command::new(env!("CARGO_BIN_EXE_sqln"));
     asked.env_clear_local();
     for (name, value) in git_command(temp.path()).get_envs() {
         if let Some(value) = value {
@@ -9917,15 +9917,15 @@ fn automatic_upload_into_a_public_repository_is_switched_on_by_an_explicit_answe
     }
     let asked = asked
         .current_dir(temp.path())
-        .env("AGIT_HOME", &home)
+        .env("SQLN_HOME", &home)
         .env("CODEX_HOME", home.join("codex"))
         .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-        .env("AGIT_HUB_URL", &hub.base)
+        .env("SQLN_HUB_URL", &hub.base)
         .env("CI", "1")
-        .env("AGIT_TUI", "0")
-        .env("AGIT_USE_SYSTEM_GIT", "1")
-        .env("AGIT_SECRETS_KEYSTORE", "file")
-        .env("AGIT_MENUBAR_ASKED", "1")
+        .env("SQLN_TUI", "0")
+        .env("SQLN_USE_SYSTEM_GIT", "1")
+        .env("SQLN_SECRETS_KEYSTORE", "file")
+        .env("SQLN_MENUBAR_ASKED", "1")
         .stdin(Stdio::null())
         .arg("--yes")
         .args(repo_switch)
@@ -9986,7 +9986,7 @@ fn diverged_session_branch_names_the_divergence_and_next_commands() {
     sign_in(&desktop);
     sign_in(&laptop);
     let run_in = |home: &Path, args: &[&str]| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in git_command(temp.path()).get_envs() {
             if let Some(value) = value {
@@ -9995,15 +9995,15 @@ fn diverged_session_branch_names_the_divergence_and_next_commands() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", home)
+            .env("SQLN_HOME", home)
             .env("CODEX_HOME", home.join("codex"))
             .env("CLAUDE_CONFIG_DIR", home.join("claude"))
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -10055,9 +10055,9 @@ fn diverged_session_branch_names_the_divergence_and_next_commands() {
         for expected in [
             "error remote branch work has diverged from this checkout",
             "local unpublished commits are kept",
-            "keep both: `agit push alice/app@work --keep-both` publishes this checkout's line as work-local, beside the Hub's",
+            "keep both: `sqln push alice/app@work --keep-both` publishes this checkout's line as work-local, beside the Hub's",
             &format!(
-                "`agit fetch alice/app`, then `agit merge alice/app@{} --into alice/app@work`",
+                "`sqln fetch alice/app`, then `sqln merge alice/app@{} --into alice/app@work`",
                 &hub_tip[..12]
             ),
         ] {
@@ -10079,20 +10079,20 @@ fn diverged_session_branch_names_the_divergence_and_next_commands() {
     // when it is asked; returns whether it succeeded, the screen, and whether it asked.
     let at_terminal = |args: &[&str]| {
         let pair = native_pty_system().openpty(PtySize::default()).unwrap();
-        let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         builder.env_clear_local();
         for (name, value) in git_command(temp.path()).get_envs() {
             if let Some(value) = value {
                 builder.env(name, value);
             }
         }
-        builder.env("AGIT_HOME", &laptop);
+        builder.env("SQLN_HOME", &laptop);
         builder.env("CODEX_HOME", laptop.join("codex"));
         builder.env("CLAUDE_CONFIG_DIR", laptop.join("claude"));
-        builder.env("AGIT_HUB_URL", &hub.base);
-        builder.env("AGIT_TUI", "0");
-        builder.env("AGIT_USE_SYSTEM_GIT", "1");
-        builder.env("AGIT_SECRETS_KEYSTORE", "file");
+        builder.env("SQLN_HUB_URL", &hub.base);
+        builder.env("SQLN_TUI", "0");
+        builder.env("SQLN_USE_SYSTEM_GIT", "1");
+        builder.env("SQLN_SECRETS_KEYSTORE", "file");
         builder.env("TERM", "xterm");
         builder.cwd(temp.path());
         builder.args(args);
@@ -10214,7 +10214,7 @@ fn diverged_session_branch_names_the_divergence_and_next_commands() {
     assert!(
         said.contains("published this checkout's line as alice/app@work-local (")
             && said.contains(
-                "; work stays as the Hub has it. To continue from your line: `agit resume alice/app@work-local`"
+                "; work stays as the Hub has it. To continue from your line: `sqln resume alice/app@work-local`"
             ),
         "{kept:?}"
     );
@@ -10226,7 +10226,7 @@ fn diverged_session_branch_names_the_divergence_and_next_commands() {
     assert!(!again.status.success(), "{again:?}");
     assert!(
         String::from_utf8_lossy(&again.stderr).contains(
-            "work-local hasn't diverged from the Hub, so there is nothing to keep beside it; `agit push alice/app@work-local` pushes it"
+            "work-local hasn't diverged from the Hub, so there is nothing to keep beside it; `sqln push alice/app@work-local` pushes it"
         ),
         "{again:?}"
     );
@@ -10236,7 +10236,7 @@ fn diverged_session_branch_names_the_divergence_and_next_commands() {
 
 /// An automatic upload the Hub refuses because the conversation also continued on another
 /// computer is told, and stays told: its record names the class, the next turn's end says it in
-/// the class's own words, and `agit status` lists the branch with the command that shows what to
+/// the class's own words, and `sqln status` lists the branch with the command that shows what to
 /// do, in text and in JSON, whatever page of sessions it shows; `project list --json`, which the
 /// menu bar polls, carries the same list. Another conversation's successful upload in the same
 /// folder hides none of it, and is not told the failure. The refusal repeats on every turn, so an
@@ -10250,7 +10250,7 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
     const OTHER: &str = "ffffffff-0000-4000-8000-000000000006";
 
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -10277,7 +10277,7 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
     let projects = temp
         .path()
         .join(".claude/projects")
-        .join(agit::domain::store::slug_for(&work));
+        .join(sqln::domain::store::slug_for(&work));
     fs::create_dir_all(&projects).unwrap();
     let transcript = |session: &str| projects.join(format!("{session}.jsonl"));
     let add_turn = |session: &str, n: usize| {
@@ -10300,8 +10300,8 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
             .write_all(records.as_bytes())
             .unwrap();
     };
-    let agit = |args: &[&str], input: Option<String>| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let sqln = |args: &[&str], input: Option<String>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in git_command(temp.path()).get_envs() {
             if let Some(value) = value {
@@ -10310,13 +10310,13 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
         }
         let mut child = command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_YES", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_YES", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -10334,7 +10334,7 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
     };
     // A turn's end in Claude Code: its Stop hook, which settles the turn and uploads it.
     let stop = |session: &str| {
-        let output = agit(
+        let output = sqln(
             &["hooks", "settle", "--runtime", "claude-code"],
             Some(
                 json!({"session_id":session,"cwd":work,"transcript_path":transcript(session),
@@ -10342,7 +10342,7 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
                 .to_string(),
             ),
         );
-        let mut recovery = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut recovery = Command::new(env!("CARGO_BIN_EXE_sqln"));
         recovery.env_clear_local();
         for (name, value) in git_command(temp.path()).get_envs() {
             if let Some(value) = value {
@@ -10351,11 +10351,11 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
         }
         recovery
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
-            .env("AGIT_SECRETS_KEYSTORE", "file");
+            .env("SQLN_USE_SYSTEM_GIT", "1")
+            .env("SQLN_SECRETS_KEYSTORE", "file");
         stop_requests::finish(&mut recovery, &home, "claude-code", session);
         String::from_utf8(output.stdout).unwrap()
     };
@@ -10366,15 +10366,15 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
     repo.git(&["config", "user.name", "Source Writer"]).unwrap();
     repo.git(&["config", "user.email", "source@example.invalid"])
         .unwrap();
-    repo.git(&["config", "agit.autoPush", "true"]).unwrap();
+    repo.git(&["config", "sqln.autoPush", "true"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     fs::write(repo.root().join("README.md"), "Shared file").unwrap();
     repo.add_all().unwrap();
     repo.commit("File line").unwrap();
-    agit(&["push", "alice/app@main"], None);
+    sqln(&["push", "alice/app@main"], None);
     for (session, branch) in [(SID, "alice/app@work"), (OTHER, "alice/app@other")] {
         add_turn(session, 1);
-        agit(
+        sqln(
             &[
                 "import",
                 session,
@@ -10387,7 +10387,7 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
             None,
         );
     }
-    agit(&["push", "alice/app@work"], None);
+    sqln(&["push", "alice/app@work"], None);
 
     // The conversation goes on on another computer, whose turn the Hub now holds.
     let hub_tip = git(&remote, &["rev-parse", "refs/heads/work"]);
@@ -10430,11 +10430,11 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
         serde_json::from_str(said.lines().next().unwrap_or_default()).unwrap_or_default();
     assert_eq!(
         message["systemMessage"],
-        "agit: the last automatic upload to alice/app failed: this conversation also continued on another computer, so the Hub has turns this computer doesn't; turns here stay on this computer: `agit push alice/app@work --keep-both` keeps both, and `agit push alice/app@work` shows how to merge them instead.",
+        "sqln: the last automatic upload to alice/app failed: this conversation also continued on another computer, so the Hub has turns this computer doesn't; turns here stay on this computer: `sqln push alice/app@work --keep-both` keeps both, and `sqln push alice/app@work` shows how to merge them instead.",
         "{said}"
     );
 
-    let status = agit(&["status"], None);
+    let status = sqln(&["status"], None);
     let shown = format!(
         "{}{}",
         String::from_utf8_lossy(&status.stdout),
@@ -10445,17 +10445,17 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
             && shown.contains(
                 "alice/app@work: this conversation also continued on another computer, so the Hub has turns this computer doesn't"
             )
-            && shown.contains("`agit push alice/app@work`")
+            && shown.contains("`sqln push alice/app@work`")
             && !shown.contains("alice/app@other:"),
         "{shown}"
     );
     // Past the last page of sessions, the list is the same.
-    let status = agit(&["status", "--json", "--offset", "1000"], None);
+    let status = sqln(&["status", "--json", "--offset", "1000"], None);
     let value =
         &serde_json::from_slice::<serde_json::Value>(&status.stdout).unwrap()["result"]["value"];
     assert_eq!(value["sessions"]["items"], json!([]), "{value}");
     // Read by a program, the push that keeps both is the user's to ask for. What the push said is
-    // there too, for `agit status` alone.
+    // there too, for `sqln status` alone.
     let items = value["uploads_not_through"]["items"].as_array().unwrap();
     assert_eq!(items.len(), 1, "{value}");
     let mut item = items[0].clone();
@@ -10473,12 +10473,12 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
             "target": "alice/app@work",
             "state": "failed",
             "reason": "diverged",
-            "description": "this conversation also continued on another computer, so the Hub has turns this computer doesn't; turns here stay on this computer; if the user wants to keep both: `agit push alice/app@work --keep-both`, and `agit push alice/app@work` shows how to merge them instead",
-            "command": "agit push alice/app@work",
+            "description": "this conversation also continued on another computer, so the Hub has turns this computer doesn't; turns here stay on this computer; if the user wants to keep both: `sqln push alice/app@work --keep-both`, and `sqln push alice/app@work` shows how to merge them instead",
+            "command": "sqln push alice/app@work",
         }),
         "{value}"
     );
-    let listed = agit(&["project", "list", "--json"], None);
+    let listed = sqln(&["project", "list", "--json"], None);
     let listed =
         &serde_json::from_slice::<serde_json::Value>(&listed.stdout).unwrap()["result"]["value"];
     assert_eq!(
@@ -10489,7 +10489,7 @@ fn an_upload_refused_as_diverged_is_told_at_the_turns_end_and_in_status() {
 
 // Failure observations project metadata only; a concurrent worker can change it between reads.
 fn project_stop_timeout_snapshot(home: &Path, work: &Path, session: &str) -> String {
-    use agit::domain::stop_requests::Phase;
+    use sqln::domain::stop_requests::Phase;
     use sha2::{Digest as _, Sha256};
     use std::collections::{BTreeMap, BTreeSet};
 
@@ -10824,7 +10824,7 @@ fn project_stop_timeout_snapshot(home: &Path, work: &Path, session: &str) -> Str
 /// - one the Hub refused (403) is never retried, and one dropped after the failure goes with its
 ///   record and is never tried again;
 /// - one whose worker is gone before its next try, as when the computer was off, is started by the
-///   folder's next agit command once it is due, and uploads;
+///   folder's next sqln command once it is due, and uploads;
 /// - one the person pushes before its next try is recorded as uploaded, listed as uploaded, and no
 ///   longer told as the folder's failed upload;
 /// - one whose folder is turned off before its next try is not tried again: nothing of it is sent
@@ -10848,7 +10848,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     const START: i64 = 1_900_000_000;
 
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -10869,7 +10869,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         },
     )
     .unwrap();
-    // The clock every agit process here reads, the folder's detached worker included.
+    // The clock every sqln process here reads, the folder's detached worker included.
     let clock = temp.path().join("clock");
     fs::write(&clock, START.to_string()).unwrap();
     let work = temp.path().join("work with spaces");
@@ -10878,7 +10878,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let projects = temp
         .path()
         .join(".claude/projects")
-        .join(agit::domain::store::slug_for(&work));
+        .join(sqln::domain::store::slug_for(&work));
     fs::create_dir_all(&projects).unwrap();
     let transcript = |session: &str| projects.join(format!("{session}.jsonl"));
     let add_turn = |session: &str, prompt: &str| {
@@ -10896,7 +10896,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         fs::write(transcript(session), records).unwrap();
     };
     let invoke = |args: &[&str], input: Option<String>, envs: &[(&str, &str)]| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in git_command(temp.path()).get_envs() {
             if let Some(value) = value {
@@ -10905,14 +10905,14 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         }
         let mut child = command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CODEX_HOME", temp.path().join(".codex"))
-            .env("AGIT_HUB_URL", &hub.base)
-            .env("AGIT_TEST_CLOCK_FILE", &clock)
+            .env("SQLN_HUB_URL", &hub.base)
+            .env("SQLN_TEST_CLOCK_FILE", &clock)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .envs(envs.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -10927,7 +10927,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         drop(stdin);
         child.wait_with_output().unwrap()
     };
-    let agit = |args: &[&str], input: Option<String>, envs: &[(&str, &str)]| {
+    let sqln = |args: &[&str], input: Option<String>, envs: &[(&str, &str)]| {
         let output = invoke(args, input, envs);
         assert_success(&output);
         output
@@ -10938,13 +10938,13 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     repo.git(&["config", "user.name", "Source Writer"]).unwrap();
     repo.git(&["config", "user.email", "source@example.invalid"])
         .unwrap();
-    repo.git(&["config", "agit.autoPush", "true"]).unwrap();
+    repo.git(&["config", "sqln.autoPush", "true"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     fs::write(repo.root().join("README.md"), "Shared file").unwrap();
     repo.add_all().unwrap();
     repo.commit("File line").unwrap();
-    agit(&["--yes", "push", "alice/app@main"], None, &[]);
-    agit(
+    sqln(&["--yes", "push", "alice/app@main"], None, &[]);
+    sqln(
         &[
             "--yes",
             "project",
@@ -11024,7 +11024,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let upload = |session: &str, prompt: &str, envs: &[(&str, &str)]| -> String {
         let before = branches();
         add_turn(session, prompt);
-        let stopped = agit(
+        let stopped = sqln(
             &["hooks", "settle", "--runtime", "claude-code"],
             Some(
                 json!({"session_id":session,"cwd":work,"transcript_path":transcript(session),
@@ -11117,7 +11117,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
             "transcript_path": transcript(STOP_RECOVERED), "hook_event_name": "Stop"})
             .to_string(),
         ),
-        &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+        &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
     );
     assert!(!refused.status.success(), "{refused:?}");
     assert!(String::from_utf8_lossy(&refused.stderr).contains("this Stop was not queued"));
@@ -11135,7 +11135,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     fs::create_dir_all(unrelated_index.parent().unwrap()).unwrap();
     let personal_memory = "# Memory\n\nPersonal notes.\n";
     let legacy_memory = format!(
-        "{personal_memory}\n<!-- agit:memory:begin alice/app@old -->\nshared notes\n<!-- agit:memory:end -->\n"
+        "{personal_memory}\n<!-- sqln:memory:begin alice/app@old -->\nshared notes\n<!-- sqln:memory:end -->\n"
     );
     let own_index = projects.join("memory/MEMORY.md");
     fs::create_dir_all(own_index.parent().unwrap()).unwrap();
@@ -11148,7 +11148,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let (send, receive) = std::sync::mpsc::channel();
     let stopped = thread::scope(|scope| {
         scope.spawn(|| {
-            let output = agit(
+            let output = sqln(
                 &["hooks", "settle"],
                 Some(
                     json!({
@@ -11159,7 +11159,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
                     })
                     .to_string(),
                 ),
-                &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+                &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
             );
             send.send(output).unwrap();
         });
@@ -11173,7 +11173,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         notice["systemMessage"]
             .as_str()
             .unwrap()
-            .contains("agit project recover .")
+            .contains("sqln project recover .")
     );
     assert_eq!(branches(), before, "Stop only queues this turn");
     assert!(
@@ -11182,14 +11182,14 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     );
     assert_eq!(fs::read_to_string(&unrelated_index).unwrap(), legacy_memory);
     assert_eq!(fs::read_to_string(&own_index).unwrap(), legacy_memory);
-    let status = agit(
+    let status = sqln(
         &["project", "status", "."],
         None,
-        &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+        &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
     );
     let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(status["capture_recovery"]["state"], "recovery_required");
-    let status_text = agit(&["status"], None, &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")]);
+    let status_text = sqln(&["status"], None, &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")]);
     let status_text = format!(
         "{}{}",
         String::from_utf8_lossy(&status_text.stdout),
@@ -11203,9 +11203,9 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         .expect("status must show an executable recovery command for the queued project Stop");
     assert_eq!(
         recovery,
-        vec!["agit", "project", "recover", work.to_str().unwrap()]
+        vec!["sqln", "project", "recover", work.to_str().unwrap()]
     );
-    agit(&["status", "--json"], None, &[]);
+    sqln(&["status", "--json"], None, &[]);
     // Upload success precedes request retirement; recovery also waits for the folder to be idle.
     wait(
         "the original Stop restarted by an ordinary folder command",
@@ -11217,7 +11217,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
             if !uploaded {
                 return false;
             }
-            let status = agit(&["project", "status", "."], None, &[]);
+            let status = sqln(&["project", "status", "."], None, &[]);
             let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
             status["capture_recovery"]["state"] == "idle"
         },
@@ -11232,7 +11232,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         fs::read_to_string(&unrelated_index).unwrap(),
         personal_memory
     );
-    let status = agit(&["project", "status", "."], None, &[]);
+    let status = sqln(&["project", "status", "."], None, &[]);
     let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(status["capture_recovery"]["state"], "idle");
 
@@ -11258,15 +11258,15 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let reply_record = |text: &str| json!({"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":text}]}});
     let native_complete = || json!({"type":"event_msg","payload":{"type":"task_complete"}});
     let codex_stop = |session: &str| {
-        agit(
+        sqln(
         &["hooks", "settle", "--runtime", "codex"],
         Some(json!({"session_id":session,"cwd":work,"transcript_path":rollout(session),"hook_event_name":"Stop"}).to_string()),
-        &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+        &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
     )
     };
     let project_queue = {
         use sha2::Digest as _;
-        agit::domain::stop_requests::Journal::at(home.join("store.stop-requests").join(format!(
+        sqln::domain::stop_requests::Journal::at(home.join("store.stop-requests").join(format!(
             "project-{}",
             hex::encode(sha2::Sha256::digest(work.as_os_str().as_encoded_bytes()))
         )))
@@ -11297,18 +11297,18 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
             .iter()
             .all(|request| request.payload["input"]["receipt"].is_object())
     );
-    let native_store = agit::domain::store::Store::at(home.join("store"));
+    let native_store = sqln::domain::store::Store::at(home.join("store"));
     assert!(
-        agit::domain::link::get_checked(&native_store, "codex", ORIGINAL_STOPS)
+        sqln::domain::link::get_checked(&native_store, "codex", ORIGINAL_STOPS)
             .unwrap()
             .is_none()
     );
     append_codex(ORIGINAL_STOPS, native_complete());
     append_codex(ORIGINAL_STOPS, reply_record("Later unadmitted execution"));
-    agit(
+    sqln(
         &["project", "recover", "."],
         None,
-        &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+        &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
     );
     let mut saved_tips = Vec::new();
     for request in &original_requests {
@@ -11331,10 +11331,10 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         saved_tips.push(outcome["phase"]["tip"].as_str().unwrap().to_owned());
     }
     assert_ne!(saved_tips[0], saved_tips[1]);
-    let first_view = agit::domain::storage::materialize_pair_at(repo.root(), &saved_tips[0])
+    let first_view = sqln::domain::storage::materialize_pair_at(repo.root(), &saved_tips[0])
         .unwrap()
         .1;
-    let second_view = agit::domain::storage::materialize_pair_at(repo.root(), &saved_tips[1])
+    let second_view = sqln::domain::storage::materialize_pair_at(repo.root(), &saved_tips[1])
         .unwrap()
         .1;
     assert!(first_view.contains("First admitted execution"));
@@ -11375,20 +11375,20 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
             })
             .unwrap();
         if change_route {
-            let registration = agit::domain::link::Link::new("codex", PARENT, Some(&work));
+            let registration = sqln::domain::link::Link::new("codex", PARENT, Some(&work));
             let mut foreign = registration.clone();
             foreign.owner = Some("alice".into());
             foreign.agent = Some("app".into());
             foreign.branch = Some("foreign-parent-claim".into());
-            agit::domain::link::write(&native_store, &foreign).unwrap();
-            agit::domain::link::remove(&native_store, "codex", PARENT).unwrap();
+            sqln::domain::link::write(&native_store, &foreign).unwrap();
+            sqln::domain::link::remove(&native_store, "codex", PARENT).unwrap();
         } else {
-            agit(
+            sqln(
                 &["project", "drop"],
                 None,
                 &[
                     ("CODEX_THREAD_ID", PARENT),
-                    ("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1"),
+                    ("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1"),
                 ],
             );
             policy(&|policy| {
@@ -11399,10 +11399,10 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
             });
         }
         let before = branches();
-        agit(
+        sqln(
             &["project", "recover", "."],
             None,
-            &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+            &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
         );
         assert_eq!(branches(), before);
         assert!(matches!(
@@ -11410,10 +11410,10 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
                 .read::<serde_json::Value>(&request)
                 .unwrap()
                 .phase,
-            agit::domain::stop_requests::Phase::Blocked { tip: None, .. }
+            sqln::domain::stop_requests::Phase::Blocked { tip: None, .. }
         ));
         assert!(
-            agit::domain::link::get_checked(&native_store, "codex", child)
+            sqln::domain::link::get_checked(&native_store, "codex", child)
                 .unwrap()
                 .is_none()
         );
@@ -11429,8 +11429,8 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         user_record("Keep withdrawn adoption separate"),
     );
     append_codex(REVOKED_STOP, reply_record("Withdrawn execution"));
-    let registration = agit::domain::link::Link::new("codex", REVOKED_STOP, Some(&work));
-    agit::domain::link::write(&native_store, &registration).unwrap();
+    let registration = sqln::domain::link::Link::new("codex", REVOKED_STOP, Some(&work));
+    sqln::domain::link::write(&native_store, &registration).unwrap();
     codex_stop(REVOKED_STOP);
     let revoked = project_queue
         .pending()
@@ -11445,17 +11445,17 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     foreign.owner = Some("alice".into());
     foreign.agent = Some("app".into());
     foreign.branch = Some("independent-claim".into());
-    agit::domain::link::write(&native_store, &foreign).unwrap();
-    agit::domain::link::write(&native_store, &registration).unwrap();
+    sqln::domain::link::write(&native_store, &foreign).unwrap();
+    sqln::domain::link::write(&native_store, &registration).unwrap();
     let before_revoked = branches();
-    agit(
+    sqln(
         &["project", "recover", "."],
         None,
-        &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+        &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
     );
     assert_eq!(branches(), before_revoked);
     assert!(
-        agit::domain::link::get_checked(&native_store, "codex", REVOKED_STOP)
+        sqln::domain::link::get_checked(&native_store, "codex", REVOKED_STOP)
             .unwrap()
             .unwrap()
             .branch
@@ -11466,7 +11466,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
             .read::<serde_json::Value>(&revoked)
             .unwrap()
             .phase,
-        agit::domain::stop_requests::Phase::Blocked { tip: None, .. }
+        sqln::domain::stop_requests::Phase::Blocked { tip: None, .. }
     ));
 
     // A registered session is still awaiting first adoption. A claim written before its durable
@@ -11480,9 +11480,9 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         INTERRUPTED_STOP,
         reply_record("Interrupted admission output"),
     );
-    agit::domain::link::write(
+    sqln::domain::link::write(
         &native_store,
-        &agit::domain::link::Link::new("codex", INTERRUPTED_STOP, Some(&work)),
+        &sqln::domain::link::Link::new("codex", INTERRUPTED_STOP, Some(&work)),
     )
     .unwrap();
     codex_stop(INTERRUPTED_STOP);
@@ -11498,28 +11498,28 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let crashed = invoke(
         &["project", "recover", "."],
         None,
-        &[("AGIT_TEST_SAVE_REQUEST_CRASH", "project_stop_after_claim")],
+        &[("SQLN_TEST_SAVE_REQUEST_CRASH", "project_stop_after_claim")],
     );
     assert_eq!(crashed.status.code(), Some(86), "{crashed:?}");
-    let claim = agit::domain::link::get_checked(&native_store, "codex", INTERRUPTED_STOP)
+    let claim = sqln::domain::link::get_checked(&native_store, "codex", INTERRUPTED_STOP)
         .unwrap()
         .unwrap();
     let claimed_branch = claim.branch.unwrap();
     let before_recovery = repo
         .git(&["rev-parse", &format!("refs/heads/{claimed_branch}")])
         .unwrap();
-    agit(
+    sqln(
         &["project", "recover", "."],
         None,
-        &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+        &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
     );
     assert!(matches!(
         project_queue
             .read::<serde_json::Value>(&interrupted)
             .unwrap()
             .phase,
-        agit::domain::stop_requests::Phase::Blocked {
-            reason: agit::domain::stop_requests::BlockedBy::InterruptedAdoption,
+        sqln::domain::stop_requests::Phase::Blocked {
+            reason: sqln::domain::stop_requests::BlockedBy::InterruptedAdoption,
             tip: None,
             ..
         }
@@ -11545,8 +11545,8 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         HANDOFF_STOP,
         reply_record("Publish after synchronous save exits"),
     );
-    let publication_lock = repo.root().join(".git/agit/privacy-publication/lock");
-    let held = agit::infra::local_state::HeldLock::try_exclusive(
+    let publication_lock = repo.root().join(".git/sqln/privacy-publication/lock");
+    let held = sqln::infra::local_state::HeldLock::try_exclusive(
         fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -11560,7 +11560,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     .unwrap();
     thread::scope(|scope| {
         let saving = scope.spawn(|| {
-            agit(
+            sqln(
                 &[
                     "--json",
                     "save",
@@ -11573,13 +11573,13 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
             )
         });
         wait("the synchronous save to claim its branch", &|| {
-            agit::domain::link::get_checked(&native_store, "claude-code", SYNC_SAVE)
+            sqln::domain::link::get_checked(&native_store, "claude-code", SYNC_SAVE)
                 .unwrap()
                 .is_some_and(|claim| claim.branch.as_deref() == Some("synchronous-handoff"))
         });
         codex_stop(HANDOFF_STOP);
         assert!(
-            agit::domain::link::get_checked(&native_store, "codex", HANDOFF_STOP)
+            sqln::domain::link::get_checked(&native_store, "codex", HANDOFF_STOP)
                 .unwrap()
                 .is_none()
         );
@@ -11587,7 +11587,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         saving.join().unwrap();
     });
     wait("the Stop's capture-owner handoff", &|| {
-        agit::domain::link::get_checked(&native_store, "codex", HANDOFF_STOP)
+        sqln::domain::link::get_checked(&native_store, "codex", HANDOFF_STOP)
             .unwrap()
             .and_then(|claim| claim.branch)
             .is_some_and(|branch| record(&branch).is_some_and(|row| row["state"] == "uploaded"))
@@ -11599,10 +11599,10 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     const RECOVERED: &str = "acacacac-0000-4000-8000-000000000005";
     add_turn(RECOVERED, "recover accepted intent");
     let captured = hold("capture");
-    let accepted = agit(
+    let accepted = sqln(
         &["--json", "save", RECOVERED],
         None,
-        &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+        &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
     );
     let value: serde_json::Value = serde_json::from_slice(&accepted.stdout).unwrap();
     let row = &value["result"]["value"]["sessions"][0];
@@ -11611,7 +11611,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     assert_eq!(row["worker_started"], false, "{value}");
     assert!(receipt(RECOVERED).is_none());
     drop(captured);
-    agit(&["status", "--json"], None, &[]);
+    sqln(&["status", "--json"], None, &[]);
     wait("the restarted explicit request", &|| {
         receipt(RECOVERED).is_some_and(|row| row["status"] == "uploaded")
     });
@@ -11621,8 +11621,8 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let (send, receive) = std::sync::mpsc::channel();
     let queued = thread::scope(|scope| {
         scope.spawn(|| {
-            let swept = agit(&["--json", "save", "--all"], None, &[]);
-            let named = agit(&["--json", "save", QUEUED_NAMED], None, &[]);
+            let swept = sqln(&["--json", "save", "--all"], None, &[]);
+            let named = sqln(&["--json", "save", QUEUED_NAMED], None, &[]);
             send.send((swept, named)).unwrap();
         });
         let returned = receive.recv_timeout(Duration::from_secs(15)).ok();
@@ -11669,14 +11669,14 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     const CANCELLED: &str = "acacacac-0000-4000-8000-000000000004";
     add_turn(CANCELLED, "cancel this request");
     let captured = hold("capture");
-    let accepted = agit(&["--json", "save", CANCELLED], None, &[]);
+    let accepted = sqln(&["--json", "save", CANCELLED], None, &[]);
     let accepted: serde_json::Value = serde_json::from_slice(&accepted.stdout).unwrap();
     assert_eq!(
         accepted["result"]["value"]["sessions"][0]["accepted_locally"],
         true
     );
-    agit(&["off"], None, &[]);
-    agit(
+    sqln(&["off"], None, &[]);
+    sqln(
         &[
             "--yes",
             "project",
@@ -11756,14 +11756,14 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         if !before_publication {
             hub.cut_receives.lock().unwrap().push(Cut::BeforeApplying);
         }
-        let accepted = agit(
+        let accepted = sqln(
             &["--json", "save", session],
             None,
             &[
-                ("AGIT_TEST_CLOCK_FILE", crash_clock.to_str().unwrap()),
-                ("AGIT_TEST_SAVE_REQUEST_CRASH", point),
+                ("SQLN_TEST_CLOCK_FILE", crash_clock.to_str().unwrap()),
+                ("SQLN_TEST_SAVE_REQUEST_CRASH", point),
                 (
-                    "AGIT_TEST_SAVE_REQUEST_CRASH_MARKER",
+                    "SQLN_TEST_SAVE_REQUEST_CRASH_MARKER",
                     crash_marker.to_str().unwrap(),
                 ),
             ],
@@ -11804,7 +11804,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         });
         let captured = hold("capture");
         if revoke {
-            agit(
+            sqln(
                 &[
                     "--yes",
                     "project",
@@ -11839,10 +11839,10 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         drop(captured);
         let recovery_clock = temp.path().join(format!("{session}-recovery-clock"));
         fs::write(&recovery_clock, (due + 1).to_string()).unwrap();
-        agit(
+        sqln(
             &["status", "--json"],
             None,
-            &[("AGIT_TEST_CLOCK_FILE", recovery_clock.to_str().unwrap())],
+            &[("SQLN_TEST_CLOCK_FILE", recovery_clock.to_str().unwrap())],
         );
         let expected = if revoke || rewrite {
             "cancelled"
@@ -11903,7 +11903,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         "{failed}"
     );
     assert!(on_hub(&retried).is_empty());
-    let status = agit(&["status", "--json"], None, &[]);
+    let status = sqln(&["status", "--json"], None, &[]);
     let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     let items = &status["result"]["value"]["uploads_not_through"]["items"];
     let item = items
@@ -11917,7 +11917,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         item["description"]
             .as_str()
             .unwrap()
-            .starts_with("the Hub didn't answer; agit tries again by itself (next try about "),
+            .starts_with("the Hub didn't answer; sqln tries again by itself (next try about "),
         "{item}"
     );
 
@@ -11934,26 +11934,26 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     hub.cut_receives.lock().unwrap().push(Cut::BeforeApplying);
     let dropped = upload(DROPPED, "delta dropped", &[]);
     assert_eq!(stop_retry_at(&record(&dropped).unwrap()), START + 60);
-    agit(
+    sqln(
         &["project", "drop", &format!("alice/app@{dropped}")],
         None,
         &[],
     );
     assert_eq!(record(&dropped), None);
-    // A drop is for good, and a later `agit save` of the conversation saves it into another
+    // A drop is for good, and a later `sqln save` of the conversation saves it into another
     // branch: the dropped one stays where it was. Every hint that offers the drop says both
     // (#491).
     let kept = git(repo.root(), &["rev-parse", &dropped]);
     let before = branches();
-    agit(&["--json", "save", DROPPED], None, &[]);
+    sqln(&["--json", "save", DROPPED], None, &[]);
     let added: Vec<String> = branches().difference(&before).cloned().collect();
     assert_eq!(added.len(), 1, "{added:?}");
     assert_ne!(added[0], dropped);
     assert_eq!(git(repo.root(), &["rev-parse", &dropped]), kept);
 
     // Another upload of the repository is preparing for the whole wait: tried again as well.
-    let lock = repo.root().join(".git/agit/privacy-publication/lock");
-    let preparing = agit::infra::local_state::HeldLock::try_exclusive(
+    let lock = repo.root().join(".git/sqln/privacy-publication/lock");
+    let preparing = sqln::infra::local_state::HeldLock::try_exclusive(
         fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -11965,7 +11965,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         "held",
     )
     .unwrap();
-    let waited = upload(WAITED, "echo waited", &[("AGIT_TEST_LOCK_WAIT_MS", "300")]);
+    let waited = upload(WAITED, "echo waited", &[("SQLN_TEST_LOCK_WAIT_MS", "300")]);
     drop(preparing);
     let busy = record(&waited).unwrap();
     assert_eq!(
@@ -11993,7 +11993,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         "{lost}"
     );
     assert!(on_hub(&contended).is_empty());
-    let status = agit(&["status", "--json"], None, &[]);
+    let status = sqln(&["status", "--json"], None, &[]);
     let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     let item = status["result"]["value"]["uploads_not_through"]["items"]
         .as_array()
@@ -12004,7 +12004,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
         .clone();
     assert!(
         item["description"].as_str().unwrap().starts_with(
-            "someone else was writing to this repository at the same time; agit tries again by itself (next try about "
+            "someone else was writing to this repository at the same time; sqln tries again by itself (next try about "
         ),
         "{item}"
     );
@@ -12058,10 +12058,10 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let later_clock = temp.path().join("later-clock");
     fs::write(&later_clock, (START + 61).to_string()).unwrap();
     let pending = record(&retried);
-    agit(
+    sqln(
         &["--quiet", "project", "capture", work.to_str().unwrap()],
         None,
-        &[("AGIT_TEST_CLOCK_FILE", later_clock.to_str().unwrap())],
+        &[("SQLN_TEST_CLOCK_FILE", later_clock.to_str().unwrap())],
     );
     assert_eq!(record(&retried), pending);
     assert!(on_hub(&retried).is_empty());
@@ -12106,10 +12106,10 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     assert_eq!(record(&refused).unwrap(), refusal);
 
     // Cut off, then pushed by the person before the folder's next try: this computer says the Hub
-    // holds it, in its record, in `agit status` and in the folder's last upload, so nothing sends
+    // holds it, in its record, in `sqln status` and in the folder's last upload, so nothing sends
     // the person to push it again.
     let session_upload = || {
-        let status = agit(
+        let status = sqln(
             &[
                 "--json",
                 "--json-version",
@@ -12133,7 +12133,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
             .clone()
     };
     let last_upload = || {
-        let listed = agit(&["--json", "project", "list"], None, &[]);
+        let listed = sqln(&["--json", "project", "list"], None, &[]);
         let listed: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
         listed["result"]["value"]["folders"]
             .as_array()
@@ -12149,7 +12149,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     assert_eq!(record(&pushed).unwrap()["reason"], "hub");
     assert_eq!(session_upload(), "not_uploaded");
     assert_eq!(last_upload()["ok"], false);
-    agit(
+    sqln(
         &["--yes", "push", &format!("alice/app@{pushed}")],
         None,
         &[],
@@ -12161,7 +12161,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     );
     assert_eq!(session_upload(), "uploaded");
     assert!(last_upload().is_null(), "{}", last_upload());
-    let listed = agit(&["project", "list"], None, &[]);
+    let listed = sqln(&["project", "list"], None, &[]);
     assert!(
         !String::from_utf8_lossy(&listed.stdout).contains("the last upload failed"),
         "{}",
@@ -12176,23 +12176,23 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let failure = record(&local_only).unwrap();
     let local_retry_at = stop_retry_at(&failure);
     let local_request =
-        agit::domain::stop_requests::RequestId::parse(failure["stop"]["request"].as_str().unwrap())
+        sqln::domain::stop_requests::RequestId::parse(failure["stop"]["request"].as_str().unwrap())
             .unwrap();
     let captured = hold("capture");
-    agit(
+    sqln(
         &["config", "--repo", "alice/app", "push.auto", "false"],
         None,
-        &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+        &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
     );
     drop(captured);
     let posts = hub.posts.load(Ordering::Acquire);
     wait_with_diagnostic(
         "the local-only Stop's retirement before its retry is due",
         &|| {
-            agit(
+            sqln(
                 &["project", "recover", "."],
                 None,
-                &[("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")],
+                &[("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")],
             );
             project_queue
                 .read_completed::<serde_json::Value>(&local_request)
@@ -12210,7 +12210,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     assert!(record(&local_only).unwrap()["stop_retry_after"].is_null());
     assert!(on_hub(&local_only).is_empty());
     assert_eq!(hub.posts.load(Ordering::Acquire), posts);
-    agit(
+    sqln(
         &["config", "--repo", "alice/app", "push.auto", "true"],
         None,
         &[],
@@ -12218,7 +12218,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
 
     // Cut off, and the computer off before the folder's next try: its worker is gone. The worker
     // here reads a clock that stands still before the try, so it never acts, as one a shutdown
-    // ended. Once the try is due, the folder's next agit command starts a worker of its own, which
+    // ended. Once the try is due, the folder's next sqln command starts a worker of its own, which
     // uploads it; that worker's clock is set back after, so it takes no later try.
     let frozen = temp.path().join("frozen-clock");
     fs::write(&frozen, START.to_string()).unwrap();
@@ -12226,7 +12226,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let asleep = upload(
         ASLEEP,
         "hotel asleep",
-        &[("AGIT_TEST_CLOCK_FILE", frozen.to_str().unwrap())],
+        &[("SQLN_TEST_CLOCK_FILE", frozen.to_str().unwrap())],
     );
     let asleep_at = git(repo.root(), &["rev-parse", &asleep]);
     let pending = record(&asleep).unwrap();
@@ -12234,10 +12234,10 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let due = stop_retry_at(&pending);
     let restarted = temp.path().join("restarted-clock");
     fs::write(&restarted, (due.max(local_retry_at) + 1).to_string()).unwrap();
-    agit(
+    sqln(
         &["status"],
         None,
-        &[("AGIT_TEST_CLOCK_FILE", restarted.to_str().unwrap())],
+        &[("SQLN_TEST_CLOCK_FILE", restarted.to_str().unwrap())],
     );
     wait("the retry the folder's next command started", &|| {
         record(&asleep).is_some_and(|record| record["state"] == "uploaded")
@@ -12256,13 +12256,13 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
     let retry_at = stop_retry_at(&pending);
     let posts = hub.posts.load(Ordering::Acquire);
     let previews = hub.previews.lock().unwrap().len();
-    agit(&["off"], None, &[]);
+    sqln(&["off"], None, &[]);
     assert_eq!(record(&turned_off), None);
     fs::write(&later_clock, (retry_at + 1).to_string()).unwrap();
-    agit(
+    sqln(
         &["--quiet", "project", "capture", work.to_str().unwrap()],
         None,
-        &[("AGIT_TEST_CLOCK_FILE", later_clock.to_str().unwrap())],
+        &[("SQLN_TEST_CLOCK_FILE", later_clock.to_str().unwrap())],
     );
     assert!(on_hub(&turned_off).is_empty());
     assert_eq!(hub.posts.load(Ordering::Acquire), posts);
@@ -12281,7 +12281,7 @@ fn an_automatic_upload_the_hub_did_not_answer_is_tried_again_by_its_folder() {
 #[test]
 fn a_diverged_file_line_is_offered_pull_and_told_when_the_files_match() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -12304,7 +12304,7 @@ fn a_diverged_file_line_is_offered_pull_and_told_when_the_files_match() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -12313,13 +12313,13 @@ fn a_diverged_file_line_is_offered_pull_and_told_when_the_files_match() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -12367,12 +12367,12 @@ fn a_diverged_file_line_is_offered_pull_and_told_when_the_files_match() {
     let said = String::from_utf8_lossy(&refused.stderr).into_owned();
     for expected in [
         "remote branch main has diverged from this checkout (each side has commits the other does not;",
-        "→ bring the Hub's changes in: `agit pull alice/app@main` (it merges the files and stops only where both sides changed the same lines), then `agit push alice/app@main`",
+        "→ bring the Hub's changes in: `sqln pull alice/app@main` (it merges the files and stops only where both sides changed the same lines), then `sqln push alice/app@main`",
     ] {
         assert!(said.contains(expected), "{expected}: {said}");
     }
     assert!(!said.contains("same files"), "{said}");
-    assert!(!said.contains("agit fork"), "{said}");
+    assert!(!said.contains("sqln fork"), "{said}");
 
     assert_success(&run(&["fetch", "alice/app"]));
     let refused = run(&["--yes", "push", "alice/app@main"]);
@@ -12381,7 +12381,7 @@ fn a_diverged_file_line_is_offered_pull_and_told_when_the_files_match() {
     for expected in [
         "(local +1 / Hub +1; Hub tip ",
         ", but both sides hold the same files; local unpublished commits are kept",
-        "→ bring the Hub's line in: `agit pull alice/app@main`, then `agit push alice/app@main`",
+        "→ bring the Hub's line in: `sqln pull alice/app@main`, then `sqln push alice/app@main`",
     ] {
         assert!(said.contains(expected), "{expected}: {said}");
     }
@@ -12399,7 +12399,7 @@ fn a_diverged_file_line_is_offered_pull_and_told_when_the_files_match() {
 
 /// A turn published without the records plain publication leaves out reaches the Hub as another
 /// commit on the same parent, and the accepted publication record names the turn it publishes.
-/// `agit run`, `agit resume` and `agit pull` take that Hub tip as the turn: the branch continues as
+/// `sqln run`, `sqln resume` and `sqln pull` take that Hub tip as the turn: the branch continues as
 /// it is and reads as up to date. Compared as raw tips, the turn and its published form count as
 /// one turn here and one on the Hub, and the session is refused right after its own upload. The
 /// Hub tip stands for the turn only on a branch that holds it: a branch started again under the
@@ -12407,7 +12407,7 @@ fn a_diverged_file_line_is_offered_pull_and_told_when_the_files_match() {
 /// the branch holds the turn continues the new branch over the published one. A branch that tracks
 /// the Hub's is held to have integrated its tracking ref when that ref is the published form of a
 /// turn it holds; read as a commit to merge in, the uploader is told to merge its own turn.
-/// `agit merge` of the Hub tip into the branch says there is nothing to merge.
+/// `sqln merge` of the Hub tip into the branch says there is nothing to merge.
 #[test]
 fn run_resume_and_pull_take_a_published_form_as_the_turn_it_publishes() {
     const NATIVE: &str = "eeeeeeee-0000-4000-8000-000000000005";
@@ -12417,7 +12417,7 @@ fn run_resume_and_pull_take_a_published_form_as_the_turn_it_publishes() {
         &["run", "alice/app@talk", "--no-launch"],
     ];
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -12443,7 +12443,7 @@ fn run_resume_and_pull_take_a_published_form_as_the_turn_it_publishes() {
     let work = work.canonicalize().unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -12452,13 +12452,13 @@ fn run_resume_and_pull_take_a_published_form_as_the_turn_it_publishes() {
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -12487,7 +12487,7 @@ fn run_resume_and_pull_take_a_published_form_as_the_turn_it_publishes() {
     // Settles the first turn of session `id` on a `talk` started from main.
     let settle = |id: char, records: &[serde_json::Value]| {
         let mut session = meta::Meta::new(
-            format!("agit-{}", id.to_string().repeat(40)),
+            format!("sqln-{}", id.to_string().repeat(40)),
             "claude-code".into(),
             work.to_string_lossy().into_owned(),
         );
@@ -12577,8 +12577,8 @@ fn run_resume_and_pull_take_a_published_form_as_the_turn_it_publishes() {
     repo.git(&["branch", "--quiet", "--unset-upstream", "talk"])
         .unwrap();
 
-    // `talk` deleted here and started again under its name, as `agit branch rm` and
-    // `agit new -b talk` leave it: the Hub tip publishes a turn this branch does not hold.
+    // `talk` deleted here and started again under its name, as `sqln branch rm` and
+    // `sqln new -b talk` leave it: the Hub tip publishes a turn this branch does not hold.
     let remade = settle(
         'e',
         &[
@@ -12618,7 +12618,7 @@ fn a_newer_turn_from_another_computer_is_brought_over_as_the_hub_holds_it() {
     const NATIVE: &str = "eeeeeeee-0000-4000-8000-000000000007";
     const PROTECTED: &str = "laptop-deploy-key-7f3a9c41d2";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -12644,7 +12644,7 @@ fn a_newer_turn_from_another_computer_is_brought_over_as_the_hub_holds_it() {
     let work = work.canonicalize().unwrap();
     let command = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -12653,13 +12653,13 @@ fn a_newer_turn_from_another_computer_is_brought_over_as_the_hub_holds_it() {
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .args(args);
@@ -12685,7 +12685,7 @@ fn a_newer_turn_from_another_computer_is_brought_over_as_the_hub_holds_it() {
     repo.commit("File line").unwrap();
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
 
-    let session_id = format!("agit-{}", "f".repeat(40));
+    let session_id = format!("sqln-{}", "f".repeat(40));
     let lines = |records: &[serde_json::Value]| {
         let text: String = records.iter().map(|record| format!("{record}\n")).collect();
         transcript::wrap_lines(&text, "claude-code", &session_id)
@@ -12838,7 +12838,7 @@ fn a_newer_turn_from_another_computer_is_brought_over_as_the_hub_holds_it() {
     assert!(
         refusal.contains(
             "the Hub has a newer turn from another computer on top of what this checkout uploaded"
-        ) && refusal.contains("bring it over: `agit pull alice/app@talk`")
+        ) && refusal.contains("bring it over: `sqln pull alice/app@talk`")
             && refusal.contains("clone alice/app into a separate checkout")
             && !refusal.contains("encrypted"),
         "{refusal}"
@@ -12984,7 +12984,7 @@ fn a_newer_turn_from_another_computer_is_brought_over_as_the_hub_holds_it() {
 fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tail() {
     const NATIVE: &str = "eeeeeeee-0000-4000-8000-000000000008";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     let claude = temp.path().join("claude");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
@@ -13011,7 +13011,7 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
     let work = work.canonicalize().unwrap();
     let command = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -13020,14 +13020,14 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CLAUDE_CONFIG_DIR", &claude)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .args(args);
@@ -13053,7 +13053,7 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
     repo.commit("File line").unwrap();
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
 
-    let session_id = format!("agit-{}", "f".repeat(40));
+    let session_id = format!("sqln-{}", "f".repeat(40));
     let raw = |records: &[serde_json::Value]| -> String {
         records.iter().map(|record| format!("{record}\n")).collect()
     };
@@ -13105,7 +13105,7 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
     // Code 2.1.311 writes after a turn, repeating the prompt settled last.
     let native = claude
         .join("projects")
-        .join(agit::adapter::claude_code::slug_for(&work))
+        .join(sqln::adapter::claude_code::slug_for(&work))
         .join(format!("{NATIVE}.jsonl"));
     fs::create_dir_all(native.parent().unwrap()).unwrap();
     let tail = include_str!("fixtures/cc-2.1.311-trailing-records.jsonl").replace(
@@ -13114,12 +13114,12 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
     );
     let transcript_text = format!("{}{tail}", raw(&records));
     fs::write(&native, &transcript_text).unwrap();
-    let store = agit::domain::store::Store::at(home.join("store"));
-    let mut claim = agit::domain::link::Link::new("claude-code", NATIVE, Some(&work));
+    let store = sqln::domain::store::Store::at(home.join("store"));
+    let mut claim = sqln::domain::link::Link::new("claude-code", NATIVE, Some(&work));
     claim.owner = Some("alice".into());
     claim.agent = Some("app".into());
     claim.branch = Some("talk".into());
-    agit::domain::link::write(&store, &claim).unwrap();
+    sqln::domain::link::write(&store, &claim).unwrap();
 
     // Another computer adds turn 3 on the Hub's branch.
     let laptop = temp.path().join("laptop");
@@ -13178,7 +13178,7 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
         uploaded
     );
     assert_eq!(fs::read_to_string(&native).unwrap(), transcript_text);
-    let old = agit::domain::link::get(&store, "claude-code", NATIVE).unwrap();
+    let old = sqln::domain::link::get(&store, "claude-code", NATIVE).unwrap();
     let successor = old
         .superseded_by
         .clone()
@@ -13187,13 +13187,13 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
         .strip_prefix("claude-code/")
         .unwrap_or_else(|| panic!("a Claude Code successor: {successor}"))
         .to_owned();
-    let new = agit::domain::link::get(&store, "claude-code", &continued).unwrap();
+    let new = sqln::domain::link::get(&store, "claude-code", &continued).unwrap();
     assert_eq!(new.branch.as_deref(), Some("talk"));
     assert!(new.baseline_bytes.is_some());
     let handed = fs::read_to_string(
         claude
             .join("projects")
-            .join(agit::adapter::claude_code::slug_for(&work))
+            .join(sqln::adapter::claude_code::slug_for(&work))
             .join(format!("{continued}.jsonl")),
     )
     .unwrap();
@@ -13230,7 +13230,7 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
     assert_eq!(head(), brought, "{}", said(&settled));
     // Its turn's end says so, and so does its next start, instead of naming an upload.
     let superseded = format!(
-        "agit: this conversation continues as another session ({}), so its turns here stay on this computer and aren't uploaded. To continue alice/app@talk: `agit resume alice/app@talk`.",
+        "sqln: this conversation continues as another session ({}), so its turns here stay on this computer and aren't uploaded. To continue alice/app@talk: `sqln resume alice/app@talk`.",
         &continued[..8]
     );
     assert!(
@@ -13279,7 +13279,7 @@ fn a_claimed_session_continues_from_a_brought_over_turn_past_its_bookkeeping_tai
 fn a_merge_from_the_hubs_copy_records_the_shared_turn_once() {
     const NATIVE: &str = "eeeeeeee-0000-4000-8000-000000000007";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -13305,7 +13305,7 @@ fn a_merge_from_the_hubs_copy_records_the_shared_turn_once() {
     let work = work.canonicalize().unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -13314,13 +13314,13 @@ fn a_merge_from_the_hubs_copy_records_the_shared_turn_once() {
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -13339,7 +13339,7 @@ fn a_merge_from_the_hubs_copy_records_the_shared_turn_once() {
     repo.add_all().unwrap();
     repo.commit("File line").unwrap();
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
-    let claim = format!("agit-{}", "f".repeat(40));
+    let claim = format!("sqln-{}", "f".repeat(40));
     let wrap = |records: &[serde_json::Value]| {
         let text: String = records.iter().map(|record| format!("{record}\n")).collect();
         transcript::wrap_lines(&text, "claude-code", &claim)
@@ -13382,7 +13382,7 @@ fn a_merge_from_the_hubs_copy_records_the_shared_turn_once() {
             "+refs/heads/talk:refs/remotes/origin/talk",
         ],
     );
-    let pairs = agit::domain::privacy_git::published_events(&repo, "talk", &published)
+    let pairs = sqln::domain::privacy_git::published_events(&repo, "talk", &published)
         .unwrap()
         .expect("the accepted record maps the Hub's copy");
     assert_eq!(pairs.len(), 2, "the left-out record has no public event");
@@ -13405,10 +13405,10 @@ fn a_merge_from_the_hubs_copy_records_the_shared_turn_once() {
         ]);
     let source = settle(&desktop, &desktop, 2);
     repo.git(&["checkout", "--quiet", "talk"]).unwrap();
-    agit::domain::mergetx::lock(
+    sqln::domain::mergetx::lock(
         repo.root(),
-        &agit::domain::mergetx::Tx {
-            mode: Some(agit::domain::mergetx::Mode::Manual),
+        &sqln::domain::mergetx::Tx {
+            mode: Some(sqln::domain::mergetx::Mode::Manual),
             exploration: None,
             generation: None,
             target: "talk".into(),
@@ -13449,7 +13449,7 @@ fn a_merge_from_the_hubs_copy_records_the_shared_turn_once() {
 fn a_merge_from_another_computers_line_records_this_computers_turns_once() {
     const NATIVE: &str = "eeeeeeee-0000-4000-8000-000000000008";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -13475,7 +13475,7 @@ fn a_merge_from_another_computers_line_records_this_computers_turns_once() {
     let work = work.canonicalize().unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -13484,13 +13484,13 @@ fn a_merge_from_another_computers_line_records_this_computers_turns_once() {
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -13509,7 +13509,7 @@ fn a_merge_from_another_computers_line_records_this_computers_turns_once() {
     repo.add_all().unwrap();
     repo.commit("File line").unwrap();
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
-    let claim = format!("agit-{}", "f".repeat(40));
+    let claim = format!("sqln-{}", "f".repeat(40));
     let wrap = |records: &[serde_json::Value]| {
         let text: String = records.iter().map(|record| format!("{record}\n")).collect();
         transcript::wrap_lines(&text, "claude-code", &claim)
@@ -13585,10 +13585,10 @@ fn a_merge_from_another_computers_line_records_this_computers_turns_once() {
     other.add_all().unwrap();
     other.commit("Turn 4").unwrap();
     let source = git(other.root(), &["rev-parse", "HEAD"]);
-    agit::domain::mergetx::lock(
+    sqln::domain::mergetx::lock(
         repo.root(),
-        &agit::domain::mergetx::Tx {
-            mode: Some(agit::domain::mergetx::Mode::Manual),
+        &sqln::domain::mergetx::Tx {
+            mode: Some(sqln::domain::mergetx::Mode::Manual),
             exploration: None,
             generation: None,
             target: "talk".into(),
@@ -13626,7 +13626,7 @@ fn a_merge_from_another_computers_line_records_this_computers_turns_once() {
 #[test]
 fn an_upload_says_once_which_records_keep_parts_left_out() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let hub = Hub::start(&remote_root, [28; 32]);
@@ -13648,7 +13648,7 @@ fn an_upload_says_once_which_records_keep_parts_left_out() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -13657,13 +13657,13 @@ fn an_upload_says_once_which_records_keep_parts_left_out() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -13684,7 +13684,7 @@ fn an_upload_says_once_which_records_keep_parts_left_out() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "d".repeat(40)),
+        format!("sqln-{}", "d".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -13738,7 +13738,7 @@ fn an_upload_says_once_which_records_keep_parts_left_out() {
 #[test]
 fn a_repository_that_appears_before_its_creation_is_asked_about_again() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -13761,7 +13761,7 @@ fn a_repository_that_appears_before_its_creation_is_asked_about_again() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -13770,13 +13770,13 @@ fn a_repository_that_appears_before_its_creation_is_asked_about_again() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -13796,7 +13796,7 @@ fn a_repository_that_appears_before_its_creation_is_asked_about_again() {
     repo.commit("File line").unwrap();
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "e".repeat(40)),
+        format!("sqln-{}", "e".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -13820,7 +13820,7 @@ fn a_repository_that_appears_before_its_creation_is_asked_about_again() {
     let said = String::from_utf8_lossy(&refused.stderr).into_owned();
     assert!(
         said.contains("alice/app already exists on the Hub, so this push did not create it and published nothing")
-            && said.contains("run `agit push` again at a terminal"),
+            && said.contains("run `sqln push` again at a terminal"),
         "{refused:?}"
     );
     assert!(git(&remote, &["for-each-ref"]).is_empty(), "{refused:?}");
@@ -13842,7 +13842,7 @@ fn a_repository_that_appears_before_its_creation_is_asked_about_again() {
 #[test]
 fn a_push_whose_answer_was_lost_finds_the_branch_on_the_hub() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -13865,7 +13865,7 @@ fn a_push_whose_answer_was_lost_finds_the_branch_on_the_hub() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -13874,13 +13874,13 @@ fn a_push_whose_answer_was_lost_finds_the_branch_on_the_hub() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -13908,7 +13908,7 @@ fn a_push_whose_answer_was_lost_finds_the_branch_on_the_hub() {
     repo.commit("File line").unwrap();
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "e".repeat(40)),
+        format!("sqln-{}", "e".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -13982,7 +13982,7 @@ fn a_main_push_after_a_distill_sends_nothing_of_a_session() {
     main_push_after_a_distill(false);
 }
 
-/// The same with the never-pushed turn tagged, by `agit tag`, by an annotated tag and by a
+/// The same with the never-pushed turn tagged, by `sqln tag`, by an annotated tag and by a
 /// lightweight one: a main push names those tags as left out and sends none of them, nor the turn
 /// they point at.
 #[test]
@@ -13993,7 +13993,7 @@ fn a_main_push_after_a_distill_sends_no_tag_of_an_unpushed_turn() {
 fn main_push_after_a_distill(tagged: bool) {
     const MARKER: &str = "session-only-marker-7f3a";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -14016,7 +14016,7 @@ fn main_push_after_a_distill(tagged: bool) {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -14025,13 +14025,13 @@ fn main_push_after_a_distill(tagged: bool) {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -14062,12 +14062,12 @@ fn main_push_after_a_distill(tagged: bool) {
     // A session branch with a memory file, never pushed.
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let mut session = meta::Meta::new(
-        format!("agit-{}", "e".repeat(40)),
+        format!("sqln-{}", "e".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     session.committer_account =
-        Some(agit::domain::session_privacy::AccountIdentity::new(&hub.base, "account-1").unwrap());
+        Some(sqln::domain::session_privacy::AccountIdentity::new(&hub.base, "account-1").unwrap());
     let log = transcript::wrap_lines(
         &format!(
             "{}\n",
@@ -14202,7 +14202,7 @@ fn main_push_after_a_distill(tagged: bool) {
 #[test]
 fn a_distill_against_a_main_the_hub_moved_past_stops_until_pulled() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -14226,7 +14226,7 @@ fn a_distill_against_a_main_the_hub_moved_past_stops_until_pulled() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -14235,13 +14235,13 @@ fn a_distill_against_a_main_the_hub_moved_past_stops_until_pulled() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -14288,12 +14288,12 @@ fn a_distill_against_a_main_the_hub_moved_past_stops_until_pulled() {
     // This session changes decision 2 and adds a file of its own.
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let mut session = meta::Meta::new(
-        format!("agit-{}", "e".repeat(40)),
+        format!("sqln-{}", "e".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
     session.committer_account =
-        Some(agit::domain::session_privacy::AccountIdentity::new(&base, "account-1").unwrap());
+        Some(sqln::domain::session_privacy::AccountIdentity::new(&base, "account-1").unwrap());
     let log = transcript::wrap_lines(
         &format!(
             "{}\n",
@@ -14364,7 +14364,7 @@ fn a_distill_against_a_main_the_hub_moved_past_stops_until_pulled() {
     for expected in [
         "alice/app's main on the Hub has changes this clone doesn't have (local +",
         "so nothing was distilled",
-        "→ bring them in: `agit pull alice/app@main`, then distill again",
+        "→ bring them in: `sqln pull alice/app@main`, then distill again",
     ] {
         assert!(said.contains(expected), "{expected}: {said}");
     }
@@ -14394,13 +14394,13 @@ fn a_distill_against_a_main_the_hub_moved_past_stops_until_pulled() {
             &["distill", "decisions.md", "--into", "alice/app@talk"],
             &[
                 "carry memory/decisions.md into alice/app's main",
-                "publish alice/app's main on the Hub now (`agit push alice/app@main`)?",
+                "publish alice/app's main on the Hub now (`sqln push alice/app@main`)?",
             ],
         );
         assert_eq!(code, 0, "{said}");
         for expected in [
             "memory/decisions.md: merged; the changes alice/app's main had made to it are kept",
-            "publish it: `agit push alice/app@main`",
+            "publish it: `sqln push alice/app@main`",
         ] {
             assert!(said.contains(expected), "{expected}: {said}");
         }
@@ -14445,7 +14445,7 @@ fn a_main_push_in_a_repository_of_many_sessions_sends_only_main() {
     const LATER: &str = "unpushed-later-turn-marker-3e4f";
     const LOCAL: &str = "never-pushed-branch-marker-5a6b";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -14468,7 +14468,7 @@ fn a_main_push_in_a_repository_of_many_sessions_sends_only_main() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -14477,13 +14477,13 @@ fn a_main_push_in_a_repository_of_many_sessions_sends_only_main() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -14512,10 +14512,10 @@ fn a_main_push_in_a_repository_of_many_sessions_sends_only_main() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
 
     let account =
-        agit::domain::session_privacy::AccountIdentity::new(&hub.base, "account-1").unwrap();
+        sqln::domain::session_privacy::AccountIdentity::new(&hub.base, "account-1").unwrap();
     let turn = |branch: &str, id: char, texts: &[&str], memory: Option<&str>| {
         let mut session = meta::Meta::new(
-            format!("agit-{}", id.to_string().repeat(40)),
+            format!("sqln-{}", id.to_string().repeat(40)),
             "claude-code".into(),
             String::new(),
         );
@@ -14539,7 +14539,7 @@ fn a_main_push_in_a_repository_of_many_sessions_sends_only_main() {
         repo.add_all().unwrap();
         repo.commit(&format!("turn on {branch}")).unwrap();
         let oid = git(repo.root(), &["rev-parse", "HEAD"]);
-        repo.git(&["tag", &format!("agit-{oid}"), &oid]).unwrap();
+        repo.git(&["tag", &format!("sqln-{oid}"), &oid]).unwrap();
         oid
     };
 
@@ -14549,7 +14549,7 @@ fn a_main_push_in_a_repository_of_many_sessions_sends_only_main() {
     repo.git(&["checkout", "main"]).unwrap();
     assert_success(&run(&["--yes", "push", "alice/app@pub1"]));
     // Past Git's own maintenance threshold, run in the foreground so a repack would be done by the
-    // time the fetch returns: a fetch agit runs leaves the checkout's packs to agit, which rolls up
+    // time the fetch returns: a fetch sqln runs leaves the checkout's packs to sqln, which rolls up
     // only small ones, instead of letting Git rewrite the whole store.
     for config in [["gc.autoPackLimit", "1"], ["gc.autoDetach", "false"]] {
         repo.git(&["config", config[0], config[1]]).unwrap();
@@ -14570,7 +14570,7 @@ fn a_main_push_in_a_repository_of_many_sessions_sends_only_main() {
     repo.git(&["repack", "-q"]).unwrap();
     // A repack without `-a` packs only reachable loose objects, so the second pack holds one a
     // ref reaches while it is written.
-    let loose = repo.root().join(".git/agit-test-loose-object");
+    let loose = repo.root().join(".git/sqln-test-loose-object");
     fs::write(&loose, "a loose object\n").unwrap();
     let blob = repo
         .git(&["hash-object", "-w", loose.to_str().unwrap()])
@@ -14586,7 +14586,7 @@ fn a_main_push_in_a_repository_of_many_sessions_sends_only_main() {
     assert_success(&run(&["fetch", "alice/app"]));
     assert!(
         packs() >= before,
-        "Git repacked the checkout after agit's fetch"
+        "Git repacked the checkout after sqln's fetch"
     );
     git(repo.root(), &["rev-parse", "refs/remotes/origin/pub1"]);
     // A later turn on it, never pushed.
@@ -14719,7 +14719,7 @@ fn a_file_lines_record_is_published_as_it_is() {
     const ACCOUNT: &str = "acct-7f3a9c2e5b1d4a6f80c2";
     const FLAGGED: &str = "password=Sup3rS3cretValue42";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -14742,7 +14742,7 @@ fn a_file_lines_record_is_published_as_it_is() {
     .unwrap();
     let command = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -14751,13 +14751,13 @@ fn a_file_lines_record_is_published_as_it_is() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .args(args);
@@ -14802,7 +14802,7 @@ fn a_file_lines_record_is_published_as_it_is() {
     // A distill writes this computer's account into main's record, and main still goes up.
     repo.git(&["checkout", "-b", "talk"]).unwrap();
     let session = meta::Meta::new(
-        format!("agit-{}", "e".repeat(40)),
+        format!("sqln-{}", "e".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -14871,14 +14871,14 @@ fn a_file_lines_record_is_published_as_it_is() {
     }
 }
 
-/// `agit on --repo` moves a folder that is on to another repository: its terminal sessions go
+/// `sqln on --repo` moves a folder that is on to another repository: its terminal sessions go
 /// there from then on, and so does the folder's destination record, which the conversations
 /// started for it on the web follow. A web binding by the device's own account moves a folder the
 /// same way, through this command.
 #[test]
 fn turning_a_folder_on_for_another_repository_moves_it() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let hub = Hub::start(&remote_root, [38; 32]);
@@ -14909,7 +14909,7 @@ fn turning_a_folder_on_for_another_repository_moves_it() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -14919,13 +14919,13 @@ fn turning_a_folder_on_for_another_repository_moves_it() {
         command
             .current_dir(temp.path())
             .env("PATH", &path)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -14951,7 +14951,7 @@ fn turning_a_folder_on_for_another_repository_moves_it() {
     fs::create_dir(&folder).unwrap();
     let folder = folder.canonicalize().unwrap();
     let folder_arg = folder.to_str().unwrap();
-    // The folder is on for another repository, as `agit on` records it.
+    // The folder is on for another repository, as `sqln on` records it.
     {
         use sha2::{Digest, Sha256};
         let digest = hex::encode(Sha256::digest(folder.to_string_lossy().as_bytes()));
@@ -15037,7 +15037,7 @@ fn a_gemini_session_publishes_each_part_once_and_only_the_persons_words() {
     const PATCHED: &str = "CANARY-GEMINI-PATCH-CONTENT-3f8c";
     const SMUGGLED: &str = "CANARY-GEMINI-SMUGGLED-IN-AN-ID-d71e";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -15060,7 +15060,7 @@ fn a_gemini_session_publishes_each_part_once_and_only_the_persons_words() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -15069,13 +15069,13 @@ fn a_gemini_session_publishes_each_part_once_and_only_the_persons_words() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -15096,7 +15096,7 @@ fn a_gemini_session_publishes_each_part_once_and_only_the_persons_words() {
     assert_success(&run(&["--yes", "push", "alice/app@main"]));
 
     let session = meta::Meta::new(
-        format!("agit-{}", "e".repeat(40)),
+        format!("sqln-{}", "e".repeat(40)),
         "gemini-cli".into(),
         String::new(),
     );
@@ -15272,7 +15272,7 @@ fn a_gemini_session_publishes_each_part_once_and_only_the_persons_words() {
         .map(|record| {
             assert_eq!(record.source, "gemini-cli");
             assert_eq!(
-                agit::domain::publication_records::published("gemini-cli", &record.content),
+                sqln::domain::publication_records::published("gemini-cli", &record.content),
                 Some(record.content.clone()),
                 "the Hub's judgement changes a published record"
             );
@@ -15345,7 +15345,7 @@ fn a_gemini_session_publishes_each_part_once_and_only_the_persons_words() {
         .iter()
         .map(|record| format!("{record}\n"))
         .collect();
-    let said: Vec<String> = agit::adapter::get("gemini-cli")
+    let said: Vec<String> = sqln::adapter::get("gemini-cli")
         .unwrap()
         .parse(&copy)
         .unwrap()
@@ -15387,7 +15387,7 @@ fn a_gemini_session_publishes_each_part_once_and_only_the_persons_words() {
 /// The published copy, which has no session header, is what another computer shows and resumes:
 /// a reader that required the header would refuse it. A privacy export projects the same words,
 /// replies and tool results; a projection that did not know Pi's messages would replace each one
-/// with a notice. Another computer, with an agit home and a Pi folder of its own, clones the
+/// with a notice. Another computer, with an sqln home and a Pi folder of its own, clones the
 /// repository and resumes the conversation: the session it installs carries a uuid as Pi mints
 /// one and the moment it was created, and resume reads it back by that id. A resume that took the
 /// id from the file name, whose time comes first, looks for a session that doesn't exist.
@@ -15401,7 +15401,7 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
     const COMPACTION: &str = "CANARY-PI-COMPACTION-SUMMARY-42ce";
     const DETAILS: &str = "CANARY-PI-TOOL-DETAILS-9f17";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -15424,7 +15424,7 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -15433,13 +15433,13 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -15512,7 +15512,7 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
         ),
     ];
     let session = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "pi".into(),
         String::new(),
     );
@@ -15539,7 +15539,7 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
         .map(|record| {
             assert_eq!(record.source, "pi");
             assert_eq!(
-                agit::domain::publication_records::published("pi", &record.content),
+                sqln::domain::publication_records::published("pi", &record.content),
                 Some(record.content.clone()),
                 "the Hub's judgement changes a published record"
             );
@@ -15572,7 +15572,7 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
         json!([{"type":"text","text":"[File content excluded by policy]"},{"type":"text","text":"use these notes"}])
     );
 
-    let pi = agit::adapter::get("pi").unwrap();
+    let pi = sqln::adapter::get("pi").unwrap();
     let copy: String = published
         .iter()
         .map(|record| format!("{record}\n"))
@@ -15609,7 +15609,7 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
         assert!(!exported.contains(canary), "{canary}: {exported}");
     }
 
-    // The same person on another computer, with an agit home and a Pi folder of its own, resumes
+    // The same person on another computer, with an sqln home and a Pi folder of its own, resumes
     // the published conversation.
     let laptop = temp.path().join("laptop");
     let laptop_pi = temp.path().join("laptop-pi");
@@ -15632,7 +15632,7 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
     .unwrap();
     let on_laptop = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -15641,14 +15641,14 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &laptop)
+            .env("SQLN_HOME", &laptop)
             .env("PI_CODING_AGENT_DIR", &laptop_pi)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -15702,7 +15702,7 @@ fn a_pi_session_publishes_only_the_persons_words_and_the_agents_work() {
 #[test]
 fn a_push_names_each_session_it_published_with_its_page() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -15725,7 +15725,7 @@ fn a_push_names_each_session_it_published_with_its_page() {
     .unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -15734,13 +15734,13 @@ fn a_push_names_each_session_it_published_with_its_page() {
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -15778,7 +15778,7 @@ fn a_push_names_each_session_it_published_with_its_page() {
     );
 
     let session = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -15807,7 +15807,7 @@ fn a_push_names_each_session_it_published_with_its_page() {
         );
         assert_eq!(code, 0, "{screen}");
         let why = screen
-            .find("asked although the repository and branch are named: it confirms the preview above before anything is published; `agit push alice/app --branch=talk --yes` answers it ahead of time")
+            .find("asked although the repository and branch are named: it confirms the preview above before anything is published; `sqln push alice/app --branch=talk --yes` answers it ahead of time")
             .unwrap_or_else(|| panic!("{screen}"));
         assert!(
             screen.find(QUESTION).is_some_and(|asked| why < asked),
@@ -15851,7 +15851,7 @@ fn the_folder_answer_counts_the_turns_the_hub_has_not_received() {
     use sha2::{Digest, Sha256};
     const NATIVE: &str = "eeeeeeee-0000-4000-8000-000000000503";
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let remote_root = temp.path().join("remote");
     let remote = remote_root.join("alice/app.git");
@@ -15877,7 +15877,7 @@ fn the_folder_answer_counts_the_turns_the_hub_has_not_received() {
     let work = work.canonicalize().unwrap();
     let run = |args: &[&str]| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -15886,13 +15886,13 @@ fn the_folder_answer_counts_the_turns_the_hub_has_not_received() {
         }
         command
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub.base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .stdin(Stdio::null())
@@ -15921,14 +15921,14 @@ fn the_folder_answer_counts_the_turns_the_hub_has_not_received() {
         serde_json::to_vec(&json!({"dir": work, "repo": "alice/app"})).unwrap(),
     )
     .unwrap();
-    let store = agit::domain::store::Store::at(home.join("store"));
-    let mut claim = agit::domain::link::Link::new("claude-code", NATIVE, Some(&work));
+    let store = sqln::domain::store::Store::at(home.join("store"));
+    let mut claim = sqln::domain::link::Link::new("claude-code", NATIVE, Some(&work));
     claim.owner = Some("alice".into());
     claim.agent = Some("app".into());
     claim.branch = Some("talk".into());
-    agit::domain::link::write(&store, &claim).unwrap();
+    sqln::domain::link::write(&store, &claim).unwrap();
 
-    let session_id = format!("agit-{}", "5".repeat(40));
+    let session_id = format!("sqln-{}", "5".repeat(40));
     let mut records = String::new();
     let mut settle = |turn: u32| {
         records.push_str(&format!(
@@ -16028,7 +16028,7 @@ fn the_folder_answer_counts_the_turns_the_hub_has_not_received() {
     // its name, and the Hub head its tracking ref names, are on no history of this one: no older
     // copy is claimed, and nothing is counted, with the tracking ref or without it.
     let mut other = meta::Meta::new(
-        format!("agit-{}", "6".repeat(40)),
+        format!("sqln-{}", "6".repeat(40)),
         "claude-code".into(),
         work.to_string_lossy().into_owned(),
     );
@@ -16072,7 +16072,7 @@ fn the_folder_answer_counts_the_turns_the_hub_has_not_received() {
     );
     // Without its Hub identity pin the checkout's record can't be read, and that proves nothing
     // about what was published: no count.
-    repo.git(&["config", "--unset", "agit.remoteIdentity"])
+    repo.git(&["config", "--unset", "sqln.remoteIdentity"])
         .unwrap();
     unknown("alice/app@talk:");
 }
@@ -16107,7 +16107,7 @@ fn synchronized_blocks_protect_new_capture_without_rewriting_or_gating_plain_pub
     }
     let command = |directory: &Path| {
         let environment = git_command(temp.path());
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in environment.get_envs() {
             if let Some(value) = value {
@@ -16116,12 +16116,12 @@ fn synchronized_blocks_protect_new_capture_without_rewriting_or_gating_plain_pub
         }
         command
             .current_dir(temp.path())
-            .env("AGIT_HOME", directory)
-            .env("AGIT_HUB_URL", &hub.base)
-            .env("AGIT_SKIP_SETUP", "1")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_HOME", directory)
+            .env("SQLN_HUB_URL", &hub.base)
+            .env("SQLN_SKIP_SETUP", "1")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env("CI", "1")
-            .env("AGIT_TUI", "0");
+            .env("SQLN_TUI", "0");
         command
     };
     let run = |directory: &Path, args: &[&str]| {
@@ -16194,7 +16194,7 @@ fn synchronized_blocks_protect_new_capture_without_rewriting_or_gating_plain_pub
     assert_success(&run(&home, &["--yes", "push", "alice/app@main"]));
     repo.git(&["checkout", "-b", "work"]).unwrap();
     let metadata = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -16249,7 +16249,7 @@ fn synchronized_blocks_protect_new_capture_without_rewriting_or_gating_plain_pub
 }
 
 /// A folder bound to alice/app with automatic upload on, whose Claude Code conversations each
-/// settle onto a branch of their own and upload at their turn ends, for `agit project undrop`.
+/// settle onto a branch of their own and upload at their turn ends, for `sqln project undrop`.
 /// A turn's capture and upload run detached and may still be talking to the Hub when a test ends,
 /// so the Hub is declared first and stops before the home and its sign-in are removed: a request
 /// that late is refused, never sent without a token.
@@ -16265,7 +16265,7 @@ struct UndropLab {
 impl UndropLab {
     fn new(seed: u8) -> Self {
         let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("agit");
+        let home = temp.path().join("sqln");
         startup_cache::seed(&home);
         let remote_root = temp.path().join("remote");
         let remote = remote_root.join("alice/app.git");
@@ -16294,7 +16294,7 @@ impl UndropLab {
             ("http.userAgent", TRANSPORT_USER_AGENT),
             ("user.name", "Source Writer"),
             ("user.email", "source@example.invalid"),
-            ("agit.autoPush", "true"),
+            ("sqln.autoPush", "true"),
         ] {
             repo.git(&["config", key, value]).unwrap();
         }
@@ -16338,21 +16338,21 @@ impl UndropLab {
         child.wait_with_output().unwrap()
     }
 
-    /// `agit args` started in the folder, its stdin, stdout and stderr piped.
+    /// `sqln args` started in the folder, its stdin, stdout and stderr piped.
     fn spawn(&self, args: &[&str]) -> std::process::Child {
         self.spawn_with(args, &[])
     }
 
-    /// `agit args` as a folder's worker starts a background child: marked so.
+    /// `sqln args` as a folder's worker starts a background child: marked so.
     fn run_background(&self, args: &[&str]) -> Output {
-        self.spawn_with(args, &[("AGIT_AUTO_PUSH", "1")])
+        self.spawn_with(args, &[("SQLN_AUTO_PUSH", "1")])
             .wait_with_output()
             .unwrap()
     }
 
     /// [`Self::spawn`] with `env` added.
     fn spawn_with(&self, args: &[&str], env: &[(&str, &str)]) -> std::process::Child {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in git_command(self.temp.path()).get_envs() {
             if let Some(value) = value {
@@ -16364,12 +16364,12 @@ impl UndropLab {
         }
         command
             .current_dir(&self.work)
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.hub.base)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .envs(env.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -16486,7 +16486,7 @@ impl UndropLab {
             .temp
             .path()
             .join(".claude/projects")
-            .join(agit::domain::store::slug_for(&self.work))
+            .join(sqln::domain::store::slug_for(&self.work))
             .join(format!("{session}.jsonl"));
         fs::create_dir_all(transcript.parent().unwrap()).unwrap();
         let cwd = self.work.to_string_lossy();
@@ -16537,7 +16537,7 @@ impl UndropLab {
     }
 }
 
-/// `agit project undrop` puts back exactly what `agit project drop` of a branch took: the same
+/// `sqln project undrop` puts back exactly what `sqln project drop` of a branch took: the same
 /// claim, byte for byte, on the same branch, and the folder's exclusion. A second drop keeps the
 /// record the first wrote, so after a whole drop, with no claim left, the undo still has it. The
 /// conversation's next turn settles onto its old branch and uploads by itself. An undo that wrote
@@ -16683,9 +16683,9 @@ fn a_background_fetch_refreshes_only_its_branch_and_requires_sign_in() {
 /// - the conversation saved into a new branch since the drop: refused, the new claim untouched;
 /// - a branch held back because its conversation started outside the folder before the drop: the
 ///   claim comes back, the hold stays and the output names it;
-/// - a drop made before agit kept a record: with a conversation, nothing changes; without one, only
+/// - a drop made before sqln kept a record: with a conversation, nothing changes; without one, only
 ///   the drop is lifted.
-/// - signed out: the undo says the turns upload again after `agit login`, not that they do now;
+/// - signed out: the undo says the turns upload again after `sqln login`, not that they do now;
 /// - the folder bound to another repository since the drop: a drop run again and the undo leave
 ///   that repository's settings as they are, and say so.
 /// An undo that overwrote a newer claim, cleared another hold, or guessed at an old drop would
@@ -16757,7 +16757,7 @@ fn undrop_finishes_its_own_work_and_changes_nothing_that_moved() {
             .any(|r| r["branch"] == branch && r["reason"] == "started_outside")
     );
 
-    // Dropped before agit kept a record.
+    // Dropped before sqln kept a record.
     let mut held = lab.withheld();
     held.push(json!({"repository":"alice/app","branch":"old-with",
         "session":"claude-code:e5e5e5e5-0000-4000-8000-000000000491","reason":"dropped","announced":true}));
@@ -16771,7 +16771,7 @@ fn undrop_finishes_its_own_work_and_changes_nothing_that_moved() {
     let kept = lab.run(&["project", "undrop", "alice/app@old-with"], None);
     assert!(!kept.status.success(), "{kept:?}");
     assert!(
-        UndropLab::said(&kept).contains("was dropped before agit kept what it needs to bring the conversation back; nothing changed"),
+        UndropLab::said(&kept).contains("was dropped before sqln kept what it needs to bring the conversation back; nothing changed"),
         "{}",
         UndropLab::said(&kept)
     );
@@ -16786,7 +16786,7 @@ fn undrop_finishes_its_own_work_and_changes_nothing_that_moved() {
         "{left:?}"
     );
 
-    // Signed out: the undo says the turns upload again only after `agit login`, as the start
+    // Signed out: the undo says the turns upload again only after `sqln login`, as the start
     // notice does.
     const SIGNED_OUT: &str = "f6f6f6f6-0000-4000-8000-000000000491";
     let branch = lab.first_turn(SIGNED_OUT);
@@ -16802,7 +16802,7 @@ fn undrop_finishes_its_own_work_and_changes_nothing_that_moved() {
     assert_success(&undone);
     let said = UndropLab::said(&undone);
     assert!(
-        said.contains("agit isn't signed in: after `agit login` its turns are saved and upload to alice/app by themselves again.")
+        said.contains("sqln isn't signed in: after `sqln login` its turns are saved and upload to alice/app by themselves again.")
             && !said.contains("Its turns upload by themselves again."),
         "{said}"
     );
@@ -16884,7 +16884,7 @@ fn a_drop_waiting_for_a_folder_holds_no_branch_lock() {
         for line in std::io::BufReader::new(stderr).lines() {
             let line = line.unwrap();
             if line
-                .contains("waiting for another agit process to release the project operation lock")
+                .contains("waiting for another sqln process to release the project operation lock")
             {
                 let _ = waiting.send(());
             }
@@ -16899,13 +16899,13 @@ fn a_drop_waiting_for_a_folder_holds_no_branch_lock() {
 
     // The import the capture waits on takes the branch's lock.
     let (store, repository, wanted) = (
-        agit::domain::store::Store::at(lab.home.join("store")),
+        sqln::domain::store::Store::at(lab.home.join("store")),
         "alice/app".to_owned(),
         branch.clone(),
     );
     let (taken, takes) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let guard = agit::domain::link::lock_branch(&store, &repository, &wanted);
+        let guard = sqln::domain::link::lock_branch(&store, &repository, &wanted);
         let _ = taken.send(guard.is_ok());
     });
     let took = takes.recv_timeout(std::time::Duration::from_secs(20));

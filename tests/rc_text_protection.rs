@@ -5,7 +5,7 @@
 //! not process are withheld, never passed through. Remote control is not on that path: a
 //! session's history reaches its viewers as it is.
 
-use agit::domain::redact::{Persona, Redactor, WITHHELD};
+use sqln::domain::redact::{Persona, Redactor, WITHHELD};
 use std::path::Path;
 
 /// A named check that runs against the worker this binary hosts.
@@ -19,15 +19,15 @@ const BODY: [&str; 3] = [
 
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    if let Some(code) = agit::domain::privacy::worker::entry(&args) {
+    if let Some(code) = sqln::domain::privacy::worker::entry(&args) {
         std::process::exit(code);
     }
     let home = tempfile::tempdir().unwrap();
     // SAFETY: the cases below run on this thread before any other thread starts, and the
     // privacy workers this process spawns inherit the variables.
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path());
-        std::env::set_var("AGIT_HUB_URL", "http://127.0.0.1:1");
+        std::env::set_var("SQLN_HOME", home.path());
+        std::env::set_var("SQLN_HUB_URL", "http://127.0.0.1:1");
         std::env::set_var("CLAUDE_CONFIG_DIR", home.path().join("claude"));
     }
     // A cold worker that misses its first foreground budget backs off; wait until it serves, so
@@ -80,21 +80,21 @@ fn key() -> String {
 /// Omitting an unscanned container changes stored content even without credential replacements.
 /// Reusing the original envelope would restore unchecked secrets and its obsolete content hash.
 fn omitted_containers_stay_omitted_in_stored_envelopes(_home: &Path) {
-    use agit::domain::{
+    use sqln::domain::{
         privacy::{projector::Mode, service},
         storage, transcript,
     };
     let row = "ordinary report output ".repeat(8);
     let mut rows =
-        vec![row.clone(); agit::domain::privacy::projector::MAX_UNIT_BYTES / row.len() + 1];
+        vec![row.clone(); sqln::domain::privacy::projector::MAX_UNIT_BYTES / row.len() + 1];
     let secret = "c7Zq4xR2mNv8LpT3wYb6Ks1Hd9Fg5Jt0";
     rows[0] = format!("PASSWORD={secret}");
     let native = serde_json::json!({"type":"response_item", "payload": {
         "type":"function_call_output", "call_id":"omitted-call", "output":{"rows":rows}
     }});
     let line = format!("{native}\n");
-    assert!(line.len() > agit::domain::privacy::projector::MAX_UNIT_BYTES);
-    let input = transcript::wrap_lines(&line, "codex", &format!("agit-{}", "a".repeat(40)));
+    assert!(line.len() > sqln::domain::privacy::projector::MAX_UNIT_BYTES);
+    let input = transcript::wrap_lines(&line, "codex", &format!("sqln-{}", "a".repeat(40)));
     let outcome = service::transform(None, &input, Mode::ProtectEnvelopes);
     assert!(service::passed(&outcome), "{:?}", outcome.reason);
     assert_eq!(outcome.replacements, 0);
@@ -122,7 +122,7 @@ fn omitted_containers_stay_omitted_in_stored_envelopes(_home: &Path) {
 /// so a restoration that skipped text showing no placeholder would hand the protected attachment
 /// back as if it were restored.
 fn an_attachments_placeholder_is_restored_through_the_service(_home: &Path) {
-    use agit::domain::privacy::{projector::Mode, service};
+    use sqln::domain::privacy::{projector::Mode, service};
     use base64::Engine as _;
     let secret = "c7Zq4xR2mNv8LpT3wYb6Ks1Hd9Fg5Jt0";
     let file = base64::engine::general_purpose::STANDARD.encode(format!("API_KEY={secret}\n"));
@@ -141,7 +141,7 @@ fn an_attachments_placeholder_is_restored_through_the_service(_home: &Path) {
 /// Crossing the frame boundary cannot downgrade encoded tool data to plain-text scanning.
 /// Small carriers protect decoded keys; carriers that cannot be checked refuse durable capture.
 fn encoded_credentials_require_a_complete_semantic_check(_home: &Path) {
-    use agit::domain::{
+    use sqln::domain::{
         privacy::{
             projector::{Mode, Reason},
             service,
@@ -167,10 +167,10 @@ fn encoded_credentials_require_a_complete_semantic_check(_home: &Path) {
     );
 
     let line = "ordinary report output ";
-    let padding = line.repeat(agit::domain::privacy::projector::MAX_UNIT_BYTES / line.len() + 1);
+    let padding = line.repeat(sqln::domain::privacy::projector::MAX_UNIT_BYTES / line.len() + 1);
     let large = format!("{}\n", record(&padding));
-    assert!(large.len() > agit::domain::privacy::projector::MAX_UNIT_BYTES);
-    let envelope = transcript::wrap_lines(&large, "codex", &format!("agit-{}", "a".repeat(40)));
+    assert!(large.len() > sqln::domain::privacy::projector::MAX_UNIT_BYTES);
+    let envelope = transcript::wrap_lines(&large, "codex", &format!("sqln-{}", "a".repeat(40)));
     for (mode, text) in [
         (Mode::ProtectJsonl, large.as_str()),
         (Mode::ProtectEnvelopes, envelope.as_str()),
@@ -193,7 +193,7 @@ fn assert_one_placeholder(protected: &str, before: &str, after: &str) {
         .strip_prefix(before)
         .and_then(|rest| rest.strip_suffix(after))
         .unwrap_or_else(|| panic!("{protected}"));
-    let tokens: Vec<_> = agit::domain::privacy::projector::tokens(inner).collect();
+    let tokens: Vec<_> = sqln::domain::privacy::projector::tokens(inner).collect();
     assert_eq!(tokens.len(), 1, "{protected}");
     assert_eq!((tokens[0].0, tokens[0].1), (0, inner.len()), "{protected}");
 }
@@ -230,8 +230,8 @@ fn a_key_in_one_text_is_one_placeholder(_home: &Path) {
 /// privacy check again would hide the phrase, or refuse while the rules can't load.
 fn a_sessions_history_goes_as_it_is(home: &Path) {
     let phrase = "cedar lantern";
-    let repo = agit::domain::repo::Repo::init(&home.join("repos/alice/notes")).unwrap();
-    agit::domain::secret_filter::RepositoryDictionary::open(repo.root())
+    let repo = sqln::domain::repo::Repo::init(&home.join("repos/alice/notes")).unwrap();
+    sqln::domain::secret_filter::RepositoryDictionary::open(repo.root())
         .unwrap()
         .block_add(
             "Private phrase",
@@ -241,15 +241,15 @@ fn a_sessions_history_goes_as_it_is(home: &Path) {
         .unwrap();
     let work = home.join("work");
     std::fs::create_dir_all(&work).unwrap();
-    let store = agit::domain::store::Store::open_or_init().unwrap();
+    let store = sqln::domain::store::Store::open_or_init().unwrap();
     let native = "6b3f2c1e-0000-4000-8000-000000000001";
-    let mut link = agit::domain::link::Link::new("claude-code", native, Some(&work));
+    let mut link = sqln::domain::link::Link::new("claude-code", native, Some(&work));
     link.owner = Some("alice".into());
     link.agent = Some("notes".into());
-    let link_path = agit::domain::link::write(&store, &link).unwrap();
+    let link_path = sqln::domain::link::write(&store, &link).unwrap();
     let project = home
         .join("claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&work));
+        .join(sqln::adapter::claude_code::slug_for(&work));
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(
         project.join(format!("{native}.jsonl")),
@@ -260,14 +260,14 @@ fn a_sessions_history_goes_as_it_is(home: &Path) {
     )
     .unwrap();
     let history = || {
-        agit::rc::local_history::read(
+        sqln::rc::local_history::read(
             serde_json::json!({"session_id":native,"runtime":"claude-code","cwd":work}),
         )
     };
     assert!(history().unwrap().to_string().contains(phrase));
     std::fs::write(&link_path, "{invalid link").unwrap();
     assert!(history().unwrap().to_string().contains(phrase));
-    agit::domain::link::write(&store, &link).unwrap();
+    sqln::domain::link::write(&store, &link).unwrap();
     let moved = home.join("unavailable-notes");
     std::fs::rename(repo.root(), &moved).unwrap();
     assert!(history().unwrap().to_string().contains(phrase));
@@ -283,8 +283,8 @@ fn unprocessed_text_is_withheld(home: &Path) {
     let blocked = home.join("blocked-home");
     std::fs::write(&blocked, "not a directory").unwrap();
     // SAFETY: as in `main`; nothing else runs while this case changes the variable.
-    unsafe { std::env::set_var("AGIT_HOME", &blocked) };
-    agit::domain::privacy::service::invalidate();
+    unsafe { std::env::set_var("SQLN_HOME", &blocked) };
+    sqln::domain::privacy::service::invalidate();
     let redactor = Redactor::new(Persona::default());
     let prompt = format!("deploy with this key:\n{}\n", key());
     assert_eq!(redactor.scrub(&prompt).text, WITHHELD);
@@ -295,6 +295,6 @@ fn unprocessed_text_is_withheld(home: &Path) {
     assert!(!withheld.to_string().contains(BODY[0]));
     assert!(redactor.try_scrub_json(&value).is_err());
     // SAFETY: as above.
-    unsafe { std::env::set_var("AGIT_HOME", home) };
-    agit::domain::privacy::service::invalidate();
+    unsafe { std::env::set_var("SQLN_HOME", home) };
+    sqln::domain::privacy::service::invalidate();
 }

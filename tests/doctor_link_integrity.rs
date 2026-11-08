@@ -1,9 +1,9 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::meta::{self, Meta};
-use agit::domain::repo::Repo;
-use agit::domain::{link, store::Store};
+use sqln::domain::meta::{self, Meta};
+use sqln::domain::repo::Repo;
+use sqln::domain::{link, store::Store};
 use lab_env::LabEnv;
 use sha2::{Digest as _, Sha256};
 use std::collections::BTreeMap;
@@ -20,7 +20,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         let work = root.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
@@ -50,7 +50,7 @@ impl Lab {
     }
 
     fn doctor_command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .arg("doctor")
             .args(args)
@@ -58,9 +58,9 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self._root.path())
             .env("USERPROFILE", self._root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_TUI", "0")
             .env("NO_COLOR", "1")
             .env("CI", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -107,7 +107,7 @@ impl Lab {
         meta::write(
             repo.root(),
             &Meta::new(
-                format!("agit-{}", "a".repeat(40)),
+                format!("sqln-{}", "a".repeat(40)),
                 "claude-code".into(),
                 self.work.to_string_lossy().into_owned(),
             ),
@@ -121,7 +121,7 @@ impl Lab {
             ._root
             .path()
             .join(".claude/projects")
-            .join(agit::adapter::claude_code::slug_for(&self.work));
+            .join(sqln::adapter::claude_code::slug_for(&self.work));
         fs::create_dir_all(&native).unwrap();
         let content = b"{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Synthetic baseline\"}}\n";
         fs::write(native.join("healthy.jsonl"), content).unwrap();

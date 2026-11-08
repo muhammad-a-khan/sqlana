@@ -1,8 +1,8 @@
-//! `agit scan` reports entropy-only values only when asked, and then only those in what push
+//! `sqln scan` reports entropy-only values only when asked, and then only those in what push
 //! publishes: a session's records as publication keeps them, files and commit messages. A record
 //! publication leaves out is never read, and neither are the ids a record is chained by.
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::{fs, process::Command};
@@ -20,14 +20,14 @@ const SESSION: &str = "5a7c9e1b-3d5f-4a6c-8e0b-2c4d6f8a0b1d";
 const NOT_AN_ID: &str = "Zq8Rk2Lm9Vx4Tb7Nw3Hj6Pc1";
 
 /// An Agent repo whose `talk` session holds one runtime context record and three conversation
-/// records; returns `AGIT_HOME`.
+/// records; returns `SQLN_HOME`.
 fn fixture(tmp: &Path) -> PathBuf {
-    let home = tmp.join("agit");
+    let home = tmp.join("sqln");
     let repo = Repo::init(&home.join("repos/alice/app")).unwrap();
     for (key, value) in [
         ("commit.gpgsign", "false"),
-        ("user.name", "agit"),
-        ("user.email", "agit@localhost"),
+        ("user.name", "sqln"),
+        ("user.email", "sqln@localhost"),
     ] {
         repo.git(&["config", key, value]).unwrap();
     }
@@ -50,7 +50,7 @@ fn fixture(tmp: &Path) -> PathBuf {
                 "content":format!("job {PUBLISHED} started after {QUOTED}")}]}}),
     ];
     let session = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -70,20 +70,20 @@ fn scan(home: &Path, flags: &[&str]) -> (String, String) {
 }
 
 fn scan_with_status(home: &Path, flags: &[&str], expected: i32) -> (String, String) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .args(["scan", TARGET, "--secrets"])
         .args(flags)
         .current_dir(home.parent().unwrap())
-        .env("AGIT_HOME", home)
+        .env("SQLN_HOME", home)
         .env("CI", "1")
-        .env("AGIT_TUI", "0")
+        .env("SQLN_TUI", "0")
         .env(
-            "AGIT_SECRETS_KEYSTORE",
+            "SQLN_SECRETS_KEYSTORE",
             if cfg!(unix) { "file" } else { "os" },
         )
-        .env_remove("AGIT_SESSION");
-    for (name, _) in agit::infra::runtime_session::ENV_SESSIONS {
+        .env_remove("SQLN_SESSION");
+    for (name, _) in sqln::infra::runtime_session::ENV_SESSIONS {
         command.env_remove(name);
     }
     let out = command.output().unwrap();
@@ -119,7 +119,7 @@ fn history_findings_advise_not_publishing_and_allow_only_ones_own_value() {
     let text = format!("{stdout}{stderr}");
     for advice in [
         "don't publish this branch",
-        "only if you know the value is yours and it is not a credential: `agit secrets allow",
+        "only if you know the value is yours and it is not a credential: `sqln secrets allow",
     ] {
         assert!(text.contains(advice), "missing {advice}: {text}");
     }
@@ -127,7 +127,7 @@ fn history_findings_advise_not_publishing_and_allow_only_ones_own_value() {
 }
 
 fn preview(value: &str) -> String {
-    agit::domain::secrets::redact(value)
+    sqln::domain::secrets::redact(value)
 }
 
 /// The report inside the JSON envelope, or the document itself when it is not wrapped.

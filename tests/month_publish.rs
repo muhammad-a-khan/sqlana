@@ -1,11 +1,11 @@
-//! `agit month publish` puts each section with the version of the section its draft read.
+//! `sqln month publish` puts each section with the version of the section its draft read.
 
 #![cfg(all(unix, feature = "rc"))]
 
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::infra::credentials::{HubCredential, save_at};
+use sqln::infra::credentials::{HubCredential, save_at};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::fs;
@@ -152,15 +152,15 @@ impl Lab {
         let path = root.path().canonicalize().unwrap();
         let lab = Self {
             home: path.join("home"),
-            store: path.join("agit"),
-            session: format!("agit-{}", "a".repeat(40)),
+            store: path.join("sqln"),
+            session: format!("sqln-{}", "a".repeat(40)),
             _root: root,
         };
         fs::create_dir_all(&lab.home).unwrap();
         save_at(
             &lab.store.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(base).unwrap()
+                sqln::infra::config::hub_host_key(base).unwrap()
             )),
             &HubCredential {
                 account_id: None,
@@ -203,17 +203,17 @@ impl Lab {
         self.store.join("month").join("acme").join("2026-10")
     }
 
-    /// Runs `agit month publish acme 2026-10` at a terminal, confirms the question, and returns
+    /// Runs `sqln month publish acme 2026-10` at a terminal, confirms the question, and returns
     /// the exit code and what the terminal showed.
     fn publish(&self, base: &str) -> (u32, String) {
-        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         command.env("PATH", std::env::var_os("PATH").unwrap_or_default());
         command.env("HOME", &self.home);
-        command.env("AGIT_HOME", &self.store);
-        command.env("AGIT_HUB_URL", base);
-        command.env("AGIT_TELEMETRY_DISABLED", "1");
-        command.env("AGIT_SECRETS_KEYSTORE", "file");
+        command.env("SQLN_HOME", &self.store);
+        command.env("SQLN_HUB_URL", base);
+        command.env("SQLN_TELEMETRY_DISABLED", "1");
+        command.env("SQLN_SECRETS_KEYSTORE", "file");
         command.env("GIT_CONFIG_NOSYSTEM", "1");
         command.env("NO_COLOR", "1");
         command.env("TERM", "xterm-256color");
@@ -311,7 +311,7 @@ fn publish_sends_the_drafted_version_and_redrafts_on_a_changed_section() {
     let requests = hub.finish();
     assert_eq!(code, 4, "{shown}");
     assert!(
-        shown.contains("agit month draft acme 2026-10"),
+        shown.contains("sqln month draft acme 2026-10"),
         "the refusal names the way out: {shown}"
     );
     assert_eq!(month_reads(&requests), Vec::<&str>::new());

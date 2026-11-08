@@ -34,7 +34,7 @@ impl Lab {
     fn new() -> Self {
         let temporary = tempfile::tempdir().unwrap();
         let home = temporary.path().join("home");
-        let store = temporary.path().join("agit");
+        let store = temporary.path().join("sqln");
         let work = temporary.path().join("work");
         fs::create_dir_all(&work).unwrap();
         let native = home
@@ -58,9 +58,9 @@ impl Lab {
             work,
             native,
         };
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &lab.credential(),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -88,16 +88,16 @@ impl Lab {
     }
 
     fn command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .current_dir(&self.work)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", HUB)
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", HUB)
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
@@ -105,7 +105,7 @@ impl Lab {
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_YES", "1");
+            .env("SQLN_YES", "1");
         #[cfg(windows)]
         {
             for name in ["SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec"] {
@@ -130,7 +130,7 @@ impl Lab {
     fn credential(&self) -> PathBuf {
         self.store.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(HUB).unwrap()
+            sqln::infra::config::hub_host_key(HUB).unwrap()
         ))
     }
     fn link(&self) -> PathBuf {
@@ -159,16 +159,16 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         for path in [
             self.store.join("secret-filter/vault.json"),
-            self.repo().join(".git/agit/secret-dictionary/vault.json"),
+            self.repo().join(".git/sqln/secret-dictionary/vault.json"),
         ] {
             if let Ok(bytes) = fs::read(path)
                 && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes)
                 && let Some(id) = value.get("vault_id").and_then(serde_json::Value::as_str)
             {
-                let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+                let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
             }
         }
     }
@@ -279,7 +279,7 @@ fn incomplete_or_unverifiable_claims_refuse_before_opening_a_merge() {
         let native = fs::read(&lab.native).ok();
         let out = lab.merge();
         assert!(!out.status.success(), "{change}: {out:?}");
-        assert!(!lab.repo().join(".git/AGIT_MERGE_TX").exists(), "{change}");
+        assert!(!lab.repo().join(".git/SQLN_MERGE_TX").exists(), "{change}");
         assert_eq!(
             lab.git(&["rev-parse", "refs/heads/work"]),
             before,
@@ -315,7 +315,7 @@ fn settled_claims_and_claimless_manual_merges_do_not_require_credentials() {
         let out = lab.merge();
         assert!(out.status.success(), "{kind}: {out:?}");
         assert_eq!(lab.git(&["rev-parse", "refs/heads/work"]), head);
-        assert!(lab.repo().join(".git/AGIT_MERGE_TX").exists());
+        assert!(lab.repo().join(".git/SQLN_MERGE_TX").exists());
     }
 }
 
@@ -370,10 +370,10 @@ fn native_settlement_survives_privacy_timeout_and_recovery_loss() {
     );
     fs::write(&lab.native, &native).unwrap();
     lab.success(&["commit", "me/qa@work"]);
-    let saved = agit::domain::storage::materialize_at(
+    let saved = sqln::domain::storage::materialize_at(
         &lab.repo(),
         "refs/heads/work",
-        agit::domain::meta::LOG_FILE,
+        sqln::domain::meta::LOG_FILE,
     )
     .unwrap();
     assert!(saved.contains("\u{2039}secret:"));
@@ -418,10 +418,10 @@ fn native_settlement_survives_privacy_timeout_and_recovery_loss() {
     drop(lock);
     // The stand-in vault exists only to be held locked; privacy recovers once it is gone.
     fs::remove_file(legacy.join("vault.json")).unwrap();
-    let degraded = agit::domain::storage::materialize_at(
+    let degraded = sqln::domain::storage::materialize_at(
         &lab.repo(),
         "refs/heads/work",
-        agit::domain::meta::LOG_FILE,
+        sqln::domain::meta::LOG_FILE,
     )
     .unwrap();
     assert_eq!(degraded, saved);
@@ -432,10 +432,10 @@ fn native_settlement_survives_privacy_timeout_and_recovery_loss() {
     );
     fs::write(&lab.native, &native).unwrap();
     lab.success(&["commit", "me/qa@work"]);
-    let recovered = agit::domain::storage::materialize_at(
+    let recovered = sqln::domain::storage::materialize_at(
         &lab.repo(),
         "refs/heads/work",
-        agit::domain::meta::LOG_FILE,
+        sqln::domain::meta::LOG_FILE,
     )
     .unwrap();
     assert!(recovered.starts_with(&degraded));
@@ -454,9 +454,9 @@ fn native_settlement_survives_privacy_timeout_and_recovery_loss() {
 #[test]
 #[ignore]
 fn transaction_control_child_probe() {
-    let ready = std::env::var_os("AGIT_TEST_CONTROL_READY").expect("probe readiness path");
+    let ready = std::env::var_os("SQLN_TEST_CONTROL_READY").expect("probe readiness path");
     let release =
-        PathBuf::from(std::env::var_os("AGIT_TEST_CONTROL_RELEASE").expect("probe release path"));
+        PathBuf::from(std::env::var_os("SQLN_TEST_CONTROL_RELEASE").expect("probe release path"));
     fs::write(ready, "ready").unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     while !release.exists() {
@@ -470,7 +470,7 @@ fn transaction_control_child_probe() {
 
 #[test]
 fn transaction_control_is_not_inherited_by_a_running_child() {
-    use agit::domain::mergetx::ControlGuard;
+    use sqln::domain::mergetx::ControlGuard;
     use std::time::{Duration, Instant};
 
     let directory = tempfile::tempdir().unwrap();
@@ -483,8 +483,8 @@ fn transaction_control_is_not_inherited_by_a_running_child() {
         .args(["--ignored", "--exact", "transaction_control_child_probe"])
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-        .env("AGIT_TEST_CONTROL_READY", &ready)
-        .env("AGIT_TEST_CONTROL_RELEASE", &release)
+        .env("SQLN_TEST_CONTROL_READY", &ready)
+        .env("SQLN_TEST_CONTROL_RELEASE", &release)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     #[cfg(windows)]
@@ -594,7 +594,7 @@ fn an_aborted_merge_is_not_revived_after_summary_input_finishes() {
         let replacement = if replace_transaction && aborted.is_some_and(|status| status.success()) {
             let reopened = lab.merge();
             assert!(reopened.status.success(), "{reopened:?}");
-            Some(fs::read(lab.repo().join(".git/AGIT_MERGE_TX")).unwrap())
+            Some(fs::read(lab.repo().join(".git/SQLN_MERGE_TX")).unwrap())
         } else {
             None
         };
@@ -613,11 +613,11 @@ fn an_aborted_merge_is_not_revived_after_summary_input_finishes() {
         );
         if let Some(replacement) = replacement {
             assert_eq!(
-                fs::read(lab.repo().join(".git/AGIT_MERGE_TX")).unwrap(),
+                fs::read(lab.repo().join(".git/SQLN_MERGE_TX")).unwrap(),
                 replacement
             );
         } else {
-            assert!(!lab.repo().join(".git/AGIT_MERGE_TX").exists());
+            assert!(!lab.repo().join(".git/SQLN_MERGE_TX").exists());
         }
     }
 }
@@ -625,7 +625,7 @@ fn an_aborted_merge_is_not_revived_after_summary_input_finishes() {
 #[test]
 fn transaction_status_does_not_create_mutation_control() {
     let lab = Lab::new();
-    let control = lab.repo().join(".git/AGIT_MERGE_TX.control");
+    let control = lab.repo().join(".git/SQLN_MERGE_TX.control");
     assert!(!control.exists());
     let absent = lab
         .command()
@@ -636,7 +636,7 @@ fn transaction_status_does_not_create_mutation_control() {
     assert!(!control.exists());
     assert!(lab.merge().status.success());
     fs::remove_file(&control).unwrap();
-    let transaction_path = lab.repo().join(".git/AGIT_MERGE_TX");
+    let transaction_path = lab.repo().join(".git/SQLN_MERGE_TX");
     let before = fs::read(&transaction_path).unwrap();
     lab.success(&["merge", "--status", "--into", "me/qa@work"]);
     assert!(!control.exists());
@@ -676,14 +676,14 @@ fn settlement_recovery_hint_preserves_the_literal_branch_argument() {
         let diagnostic = String::from_utf8(output.stderr).unwrap();
         let recovery = diagnostic
             .split('`')
-            .find(|part| part.starts_with("agit commit "))
+            .find(|part| part.starts_with("sqln commit "))
             .unwrap();
         let bin = lab.work.join("bin");
         fs::create_dir_all(&bin).unwrap();
-        let executable = bin.join("agit");
+        let executable = bin.join("sqln");
         fs::write(
             &executable,
-            "#!/bin/sh\nprintf '%s\\0' \"$@\" > \"$AGIT_TEST_RECOVERY_ARGS\"\n",
+            "#!/bin/sh\nprintf '%s\\0' \"$@\" > \"$SQLN_TEST_RECOVERY_ARGS\"\n",
         )
         .unwrap();
         fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
@@ -693,7 +693,7 @@ fn settlement_recovery_hint_preserves_the_literal_branch_argument() {
             .current_dir(&lab.work)
             .env_clear_local()
             .env("PATH", &bin)
-            .env("AGIT_TEST_RECOVERY_ARGS", &capture)
+            .env("SQLN_TEST_RECOVERY_ARGS", &capture)
             .output()
             .unwrap();
         assert!(result.status.success(), "{recovery}: {result:?}");
@@ -734,7 +734,7 @@ fn a_landed_merge_is_pushed_automatically() {
         "{output}"
     );
     assert!(
-        output.contains("retry with `agit push me/qa@work`"),
+        output.contains("retry with `sqln push me/qa@work`"),
         "{output}"
     );
 }
@@ -744,7 +744,7 @@ fn a_landed_merge_is_pushed_automatically() {
 fn merge_agent_generation_cannot_modify_a_replacement_transaction() {
     let lab = Lab::new();
     assert!(lab.merge().status.success());
-    let transaction_path = lab.repo().join(".git/AGIT_MERGE_TX");
+    let transaction_path = lab.repo().join(".git/SQLN_MERGE_TX");
     let original: serde_json::Value =
         serde_json::from_slice(&fs::read(&transaction_path).unwrap()).unwrap();
     let previous_generation = original["generation"].as_str().unwrap();
@@ -771,8 +771,8 @@ fn merge_agent_generation_cannot_modify_a_replacement_transaction() {
         let output = lab
             .command()
             .args(&arguments)
-            .env("AGIT_MERGE_TX", "me/qa@work")
-            .env("AGIT_MERGE_GENERATION", previous_generation)
+            .env("SQLN_MERGE_TX", "me/qa@work")
+            .env("SQLN_MERGE_GENERATION", previous_generation)
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(4), "{arguments:?}: {output:?}");
@@ -790,9 +790,9 @@ fn merge_agent_generation_cannot_modify_a_replacement_transaction() {
             "-m",
             "current runtime intent",
         ])
-        .env("AGIT_MERGE_TX", "me/qa@work")
+        .env("SQLN_MERGE_TX", "me/qa@work")
         .env(
-            "AGIT_MERGE_GENERATION",
+            "SQLN_MERGE_GENERATION",
             current["generation"].as_str().unwrap(),
         )
         .output()
@@ -863,7 +863,7 @@ impl ArchiveTerminal {
             } else {
                 runtime
             });
-            let mut script = "#!/bin/sh\nset -eu\nprintf '%s\\n' \"$AGIT_SESSION\" \"$AGIT_MERGE_TX\" \"$AGIT_MERGE_GENERATION\" \"$*\" > \"$ARCHIVE_LAUNCH_RECEIPT\"\n".to_owned();
+            let mut script = "#!/bin/sh\nset -eu\nprintf '%s\\n' \"$SQLN_SESSION\" \"$SQLN_MERGE_TX\" \"$SQLN_MERGE_GENERATION\" \"$*\" > \"$ARCHIVE_LAUNCH_RECEIPT\"\n".to_owned();
             if file_mode.is_some() {
                 script.push_str("exec \"$ARCHIVE_TEST_EXECUTABLE\" --exact file_merge_runtime_probe --nocapture\n");
             } else {
@@ -879,16 +879,16 @@ impl ArchiveTerminal {
             ));
         } else {
             for tool in ["git", "sh"] {
-                std::os::unix::fs::symlink(agit::adapter::which(tool).unwrap(), bin.join(tool))
+                std::os::unix::fs::symlink(sqln::adapter::which(tool).unwrap(), bin.join(tool))
                     .unwrap();
             }
         }
         let template = lab.command();
-        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (key, value) in template.get_envs() {
             if key != "CI"
-                && (yes || key != "AGIT_YES")
+                && (yes || key != "SQLN_YES")
                 && let Some(value) = value
             {
                 command.env(key, value);
@@ -1033,7 +1033,7 @@ impl Drop for ArchiveTerminal {
 #[test]
 #[cfg(unix)]
 fn session_agent_start_settles_old_content_then_activates_archive_before_spawn() {
-    use agit::domain::{link, merge_archive, mergetx, meta, repo::Repo, storage, store::Store};
+    use sqln::domain::{link, merge_archive, mergetx, meta, repo::Repo, storage, store::Store};
     for pending in [false, true] {
         let lab = Lab::new();
         let original = lab.git(&["rev-parse", "refs/heads/work"]);
@@ -1140,7 +1140,7 @@ fn session_agent_start_settles_old_content_then_activates_archive_before_spawn()
 #[test]
 #[cfg(unix)]
 fn a_credential_in_the_merge_message_is_replaced_in_the_settled_opening() {
-    use agit::domain::{merge_opening, meta, repo::Repo, storage};
+    use sqln::domain::{merge_opening, meta, repo::Repo, storage};
     let lab = Lab::new();
     let credential = "ghp_7Kd2mQ9xR4vB1nT8sW3zY6cL5jH0gF2aE4pU";
     let instruction = format!("call the API with {credential} only");
@@ -1201,7 +1201,7 @@ fn a_credential_in_the_merge_message_is_replaced_in_the_settled_opening() {
 #[test]
 #[cfg(unix)]
 fn failed_archive_runtime_keeps_installed_authority_for_explicit_abort() {
-    use agit::domain::{merge_archive, mergetx, repo::Repo};
+    use sqln::domain::{merge_archive, mergetx, repo::Repo};
     let lab = Lab::new();
     let head = lab.git(&["rev-parse", "refs/heads/work"]);
     let (status, output) = ArchiveTerminal::start(&lab, 7).finish();
@@ -1247,7 +1247,7 @@ fn failed_archive_runtime_keeps_installed_authority_for_explicit_abort() {
 #[test]
 #[cfg(unix)]
 fn archive_start_preflight_refusals_preserve_old_pending_authority() {
-    use agit::domain::{mergetx, repo::Repo};
+    use sqln::domain::{mergetx, repo::Repo};
     for change in ["unavailable", "in-flight", "malformed", "declined"] {
         let lab = Lab::new();
         let original = fs::read(&lab.native).unwrap();
@@ -1276,7 +1276,7 @@ fn archive_start_preflight_refusals_preserve_old_pending_authority() {
             assert_eq!(status.exit_code(), 0, "{status:?}: {output}");
             for said in [
                 "next: Codex takes over this terminal as the merge agent",
-                "to merge without an agent: `agit merge me/qa@source --into me/qa@work --manual`",
+                "to merge without an agent: `sqln merge me/qa@source --into me/qa@work --manual`",
                 "nothing started; no merge is open.",
             ] {
                 assert!(output.contains(said), "{said}: {output}");
@@ -1321,7 +1321,7 @@ fn archive_start_preflight_refusals_preserve_old_pending_authority() {
 #[test]
 #[cfg(unix)]
 fn file_merge_runtime_probe() {
-    use agit::domain::{link, merge_archive, mergetx, repo::Repo, store::Store};
+    use sqln::domain::{link, merge_archive, mergetx, repo::Repo, store::Store};
     use std::io::Write;
     let Ok(mode) = std::env::var("ARCHIVE_FILE_MODE") else {
         return;
@@ -1337,15 +1337,15 @@ fn file_merge_runtime_probe() {
     let tx = mergetx::read(repo.root()).unwrap().unwrap();
     let binding = tx.exploration.as_ref().unwrap();
     assert_eq!(tx.mode, Some(mergetx::Mode::FileAgent));
-    assert_eq!(std::env::var("AGIT_MERGE_TX").unwrap(), "me/qa@main");
+    assert_eq!(std::env::var("SQLN_MERGE_TX").unwrap(), "me/qa@main");
     assert_eq!(
-        std::env::var("AGIT_SESSION").unwrap(),
+        std::env::var("SQLN_SESSION").unwrap(),
         format!("me/qa@{}", binding.role.branch)
     );
     let native_key: merge_archive::RuntimeLinkKey =
-        serde_json::from_str(&std::env::var("AGIT_SETTLEMENT_NATIVE").unwrap()).unwrap();
+        serde_json::from_str(&std::env::var("SQLN_SETTLEMENT_NATIVE").unwrap()).unwrap();
     assert_eq!(native_key, binding.native);
-    let store = Store::at(PathBuf::from(std::env::var_os("AGIT_HOME").unwrap()).join("store"));
+    let store = Store::at(PathBuf::from(std::env::var_os("SQLN_HOME").unwrap()).join("store"));
     let selected =
         link::read_archive_link_snapshot(&store, &native_key.runtime, &native_key.session_id)
             .unwrap()
@@ -1353,7 +1353,7 @@ fn file_merge_runtime_probe() {
     let native = if native_key.runtime == "claude-code" {
         let path = PathBuf::from(std::env::var_os("HOME").unwrap())
             .join(".claude/projects")
-            .join(agit::adapter::claude_code::slug_for(&cwd))
+            .join(sqln::adapter::claude_code::slug_for(&cwd))
             .join(format!("{}.jsonl", native_key.session_id));
         assert!(
             !path.exists(),
@@ -1368,7 +1368,7 @@ fn file_merge_runtime_probe() {
         selected.link.resolve().unwrap()
     };
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .output()
             .unwrap()
@@ -1393,17 +1393,17 @@ fn file_merge_runtime_probe() {
         .git(&["for-each-ref", "--format=%(refname) %(objectname)"])
         .unwrap();
     let hook = |legacy: bool, fault: &str| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         if legacy {
             command.args(["commit", "--from-hook"]);
         } else {
             command.args(["hooks", "settle", "--runtime", native_key.runtime.as_str()]);
         }
-        command.env("AGIT_SESSION", "me/qa@work");
+        command.env("SQLN_SESSION", "me/qa@work");
         if fault == "generation" {
-            command.env("AGIT_MERGE_GENERATION", uuid::Uuid::now_v7().to_string());
+            command.env("SQLN_MERGE_GENERATION", uuid::Uuid::now_v7().to_string());
         } else if fault == "route" {
-            command.env("AGIT_MERGE_TX", format!("me/qa@{}", binding.role.branch));
+            command.env("SQLN_MERGE_TX", format!("me/qa@{}", binding.role.branch));
         }
         let mut child = command
             .stdin(std::process::Stdio::piped())
@@ -1459,7 +1459,7 @@ fn file_merge_runtime_probe() {
     let continue_args = if mode == "keep-target" {
         let target_text = fs::read(target_path.join("AGENTS.md")).unwrap();
         let refs = repo.git(&["show-ref"]).unwrap();
-        let tx_path = agit::domain::repo::common_git_dir(repo.root()).join(mergetx::LOCK_FILE);
+        let tx_path = sqln::domain::repo::common_git_dir(repo.root()).join(mergetx::LOCK_FILE);
         let tx_bytes = fs::read(&tx_path).unwrap();
         for extra in [
             vec![],
@@ -1487,9 +1487,9 @@ fn file_merge_runtime_probe() {
             markers
         );
         fs::write(target_path.join("AGENTS.md"), &target_text).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let output = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(["merge", "--continue", "--resolved", "AGENTS.md"])
-            .env("AGIT_MERGE_GENERATION", uuid::Uuid::now_v7().to_string())
+            .env("SQLN_MERGE_GENERATION", uuid::Uuid::now_v7().to_string())
             .output()
             .unwrap();
         assert!(!output.status.success(), "{output:?}");
@@ -1528,7 +1528,7 @@ fn file_merge_runtime_probe() {
 #[test]
 #[cfg(unix)]
 fn file_agent_public_launch_lands_and_captures_only_the_visible_session_branch() {
-    use agit::domain::{link, merge_archive, meta, repo::Repo, storage, store::Store};
+    use sqln::domain::{link, merge_archive, meta, repo::Repo, storage, store::Store};
     for (runtime, mode) in [
         ("codex", "land"),
         ("claude-code", "land"),
@@ -1663,7 +1663,7 @@ fn file_agent_public_launch_lands_and_captures_only_the_visible_session_branch()
 #[test]
 #[cfg(unix)]
 fn file_agent_public_failed_launch_remains_abortable_without_a_native_file() {
-    use agit::domain::{merge_archive, mergetx, repo::Repo};
+    use sqln::domain::{merge_archive, mergetx, repo::Repo};
     for mode in ["open", "abort-missing"] {
         let lab = Lab::new();
         let main = lab.git(&["rev-parse", "refs/heads/main"]);

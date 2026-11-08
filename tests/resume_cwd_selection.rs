@@ -1,7 +1,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use std::collections::BTreeMap;
 use std::fs;
@@ -27,7 +27,7 @@ impl Lab {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path().canonicalize().unwrap();
         let home = directory.join("home");
-        let store = directory.join("agit");
+        let store = directory.join("sqln");
         let work = directory.join("work");
         for path in [&home, &work, &directory.join("git-template")] {
             fs::create_dir_all(path).unwrap();
@@ -49,7 +49,7 @@ impl Lab {
         let repo = Repo::open(lab.store.join("repos/local/qa")).unwrap();
         lab.git(repo.root(), &["switch", "-c", "session"]);
         let mut snapshot = meta::Meta::new(
-            format!("agit-{}", "b".repeat(40)),
+            format!("sqln-{}", "b".repeat(40)),
             "claude-code".into(),
             lab.work.to_string_lossy().into_owned(),
         );
@@ -77,8 +77,8 @@ impl Lab {
         lab.git(repo.root(), &["add", "."]);
         lab.git(repo.root(), &["commit", "-m", "Seed saved cwd observation"]);
         success(
-            lab.command(env!("CARGO_BIN_EXE_agit"))
-                .env("AGIT_SESSION", TARGET)
+            lab.command(env!("CARGO_BIN_EXE_sqln"))
+                .env("SQLN_SESSION", TARGET)
                 .arg("tag")
                 .output()
                 .unwrap(),
@@ -97,8 +97,8 @@ impl Lab {
             .env("USERPROFILE", &self.home)
             .env("CLAUDE_CONFIG_DIR", self.home.join(".claude"))
             .env("CODEX_HOME", self.home.join(".codex"))
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", self.home.join("absent-gitconfig"))
             .env(
@@ -112,7 +112,7 @@ impl Lab {
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_OPTIONAL_LOCKS", "0")
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .env("NO_COLOR", "1")
             .current_dir(&self.work)
             .stdin(Stdio::null());
@@ -137,20 +137,20 @@ impl Lab {
     }
 
     fn run(&self, args: &[&str]) -> Output {
-        self.command(env!("CARGO_BIN_EXE_agit"))
+        self.command(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .output()
             .unwrap()
     }
 
-    /// Runs agit at a terminal, presses Enter once `prompt` shows, and returns the screen and
+    /// Runs sqln at a terminal, presses Enter once `prompt` shows, and returns the screen and
     /// whether the command succeeded. A command still waiting a minute later fails the test.
     #[cfg(all(unix, feature = "rc"))]
     fn at_terminal(&self, args: &[&str], prompt: &str) -> (String, bool) {
         use std::io::{Read, Write};
         use std::sync::{Arc, Mutex};
         use std::time::{Duration, Instant};
-        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear();
         for (name, value) in [
             ("PATH", std::env::var_os("PATH").unwrap_or_default()),
@@ -160,17 +160,17 @@ impl Lab {
                 self.home.join(".claude").into_os_string(),
             ),
             ("CODEX_HOME", self.home.join(".codex").into_os_string()),
-            ("AGIT_HOME", self.store.clone().into_os_string()),
-            ("AGIT_HUB_URL", "http://127.0.0.1:1".into()),
+            ("SQLN_HOME", self.store.clone().into_os_string()),
+            ("SQLN_HUB_URL", "http://127.0.0.1:1".into()),
             ("GIT_CONFIG_NOSYSTEM", "1".into()),
             (
                 "GIT_CONFIG_GLOBAL",
                 self.home.join("absent-gitconfig").into_os_string(),
             ),
             ("GIT_TERMINAL_PROMPT", "0".into()),
-            ("AGIT_TUI", "0".into()),
+            ("SQLN_TUI", "0".into()),
             // The setup offer an unset computer gets at a terminal is a question of its own.
-            ("AGIT_SKIP_SETUP", "1".into()),
+            ("SQLN_SKIP_SETUP", "1".into()),
             ("NO_COLOR", "1".into()),
             ("TERM", "xterm-256color".into()),
         ] {
@@ -326,18 +326,18 @@ fn a_changed_cwd_and_a_lossy_conversion_are_one_decision() {
     assert!(!screen.contains("cancelled"), "{screen}");
 }
 
-/// A runtime agit launches writes to the output agit itself was given, so what agit does with its
+/// A runtime sqln launches writes to the output sqln itself was given, so what sqln does with its
 /// inherited handles at start-up leaves that output with the runtime. The launch goes through `sh`,
 /// so a machine without one fails here, as a launch there would.
 #[test]
-fn a_launched_runtime_writes_to_the_output_agit_inherited() {
+fn a_launched_runtime_writes_to_the_output_sqln_inherited() {
     const MARK: &str = "launched-runtime-output";
     let lab = Lab::new(false);
     let bin = lab.home.join("fake-bin");
     fs::create_dir_all(&bin).unwrap();
     let runtime = bin.join("claude");
     fs::write(&runtime, format!("#!/bin/sh\necho {MARK}\n")).unwrap();
-    // Windows finds an executable by its extension before agit hands the launch to `sh`.
+    // Windows finds an executable by its extension before sqln hands the launch to `sh`.
     fs::write(bin.join("claude.cmd"), format!("@echo {MARK}\r\n")).unwrap();
     #[cfg(unix)]
     {
@@ -365,7 +365,7 @@ fn a_launched_runtime_writes_to_the_output_agit_inherited() {
     )
     .unwrap();
     let output = lab
-        .command(env!("CARGO_BIN_EXE_agit"))
+        .command(env!("CARGO_BIN_EXE_sqln"))
         .env("PATH", path)
         .args(["resume", TARGET, "--yes"])
         .output()

@@ -45,15 +45,15 @@ fn output(command: &mut Command) -> Output {
 }
 
 fn command(root: &Path, sink: &TcpListener) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .env_clear_local()
         .env("HOME", root.join("native-home"))
         .env("USERPROFILE", root.join("native-home"))
-        .env("AGIT_HOME", root.join("unselected-home"))
+        .env("SQLN_HOME", root.join("unselected-home"))
         .env("PATH", root.join("no-programs"))
         .env(
-            "AGIT_HUB_URL",
+            "SQLN_HUB_URL",
             format!("http://{}", sink.local_addr().unwrap()),
         )
         .telemetry_sink(sink.local_addr().unwrap().port())
@@ -93,11 +93,11 @@ fn explicit_storage_reports_observed_categories_without_reading_or_changing_payl
     let samples = [
         ("repos/alice/sample/.git/objects/ab/object", 13),
         (
-            "repos/alice/sample/.git/agit/privacy-publication/scope/.git/objects/object",
+            "repos/alice/sample/.git/sqln/privacy-publication/scope/.git/objects/object",
             29,
         ),
         (
-            "repos/alice/sample/.git/agit/privacy-recovery/commit/manifest.json",
+            "repos/alice/sample/.git/sqln/privacy-recovery/commit/manifest.json",
             31,
         ),
         ("repos/alice/sample/.git/lfs/objects/object", 37),
@@ -207,7 +207,7 @@ fn explicit_storage_reports_observed_categories_without_reading_or_changing_payl
             output(command(&root, &sink).args(["doctor", "--storage=selected", "--json"]));
         assert_eq!(
             partial.status.code(),
-            Some(agit::ExitCode::Precondition.as_i32())
+            Some(sqln::ExitCode::Precondition.as_i32())
         );
         let doc: Value = serde_json::from_slice(&partial.stdout).unwrap();
         let partial = &doc["result"]["value"];
@@ -234,7 +234,7 @@ fn explicit_storage_reports_observed_categories_without_reading_or_changing_payl
     assert_eq!(doc["result"]["value"]["gaps"]["io_errors"], 1);
     let invalid =
         output(command(&root, &sink).args(["--json", "doctor", "--storage", "selected", "--deep"]));
-    assert_eq!(invalid.status.code(), Some(agit::ExitCode::Usage.as_i32()));
+    assert_eq!(invalid.status.code(), Some(sqln::ExitCode::Usage.as_i32()));
     assert!(!root.join("unselected-home").exists());
     assert_eq!(snapshot(&root), before);
     assert_eq!(sink.accept().unwrap_err().kind(), io::ErrorKind::WouldBlock);

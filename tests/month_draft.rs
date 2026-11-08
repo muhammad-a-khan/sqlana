@@ -1,9 +1,9 @@
-//! `agit month draft` puts in the bundle only what the Hub published, within the days it keeps.
+//! `sqln month draft` puts in the bundle only what the Hub published, within the days it keeps.
 
 #![cfg(unix)]
 
-use agit::domain::activity::SCHEMA_VERSION;
-use agit::infra::credentials::{HubCredential, save_at};
+use sqln::domain::activity::SCHEMA_VERSION;
+use sqln::infra::credentials::{HubCredential, save_at};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -158,7 +158,7 @@ fn a_draft_reads_only_published_turns_of_the_kept_days() {
     save_at(
         &home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&base).unwrap()
+            sqln::infra::config::hub_host_key(&base).unwrap()
         )),
         &HubCredential {
             account_id: None,
@@ -175,8 +175,8 @@ fn a_draft_reads_only_published_turns_of_the_kept_days() {
 
     // A published turn, then a clone of the repository with a turn saved on top of it that was
     // never pushed, both on the kept day.
-    let sid = format!("agit-{}", "a".repeat(40));
-    let other = format!("agit-{}", "b".repeat(40));
+    let sid = format!("sqln-{}", "a".repeat(40));
+    let other = format!("sqln-{}", "b".repeat(40));
     let old_hub = Arc::new(AtomicBool::new(false));
     let asked = Arc::new(Mutex::new(Vec::<String>::new()));
     let seed = home.join("seed");
@@ -184,8 +184,8 @@ fn a_draft_reads_only_published_turns_of_the_kept_days() {
     git(&seed, &["init", "-q", "--initial-branch=main"], None);
     identify(&seed);
     let mut meta =
-        agit::domain::meta::Meta::new(sid.clone(), "claude-code".into(), "/fixture".into());
-    let mut log = agit::domain::transcript::wrap_lines(
+        sqln::domain::meta::Meta::new(sid.clone(), "claude-code".into(), "/fixture".into());
+    let mut log = sqln::domain::transcript::wrap_lines(
         "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"SEED-published\"}}\n",
         "claude-code",
         &sid,
@@ -196,7 +196,7 @@ fn a_draft_reads_only_published_turns_of_the_kept_days() {
         serde_json::to_vec(&meta).unwrap(),
     )
     .unwrap();
-    agit::domain::storage::write_snapshot(&seed, &log, &log).unwrap();
+    sqln::domain::storage::write_snapshot(&seed, &log, &log).unwrap();
     git(&seed, &["add", "-A"], None);
     git(
         &seed,
@@ -231,13 +231,13 @@ fn a_draft_reads_only_published_turns_of_the_kept_days() {
         ],
         None,
     );
-    let local_repo = agit::domain::repo::Repo::open(&local).unwrap();
-    agit::hub::identity::pin(
+    let local_repo = sqln::domain::repo::Repo::open(&local).unwrap();
+    sqln::hub::identity::pin(
         &local_repo,
-        &agit::hub::identity::RemoteIdentity::new(&base, ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&base, ID).unwrap(),
     )
     .unwrap();
-    log += &agit::domain::transcript::wrap_lines(
+    log += &sqln::domain::transcript::wrap_lines(
         "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"LOCAL-unpublished\"}}\n",
         "claude-code",
         &sid,
@@ -248,7 +248,7 @@ fn a_draft_reads_only_published_turns_of_the_kept_days() {
         serde_json::to_vec(&meta).unwrap(),
     )
     .unwrap();
-    agit::domain::storage::write_snapshot(&local, &log, &log).unwrap();
+    sqln::domain::storage::write_snapshot(&local, &log, &log).unwrap();
     git(&local, &["add", "-A"], None);
     git(
         &local,
@@ -404,21 +404,21 @@ fn a_draft_reads_only_published_turns_of_the_kept_days() {
 
     std::fs::create_dir_all(home.join("h")).unwrap();
     let draft = |extra: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .current_dir(&home)
             .env("HOME", home.join("h"))
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &base)
-            .env("AGIT_TELEMETRY_DISABLED", "1")
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &base)
+            .env("SQLN_TELEMETRY_DISABLED", "1")
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env_remove("AGIT_SESSION")
-            .env_remove("AGIT_SESSION_ID")
-            .env_remove("AGIT_MERGE_TX")
-            .env_remove("AGIT_RC")
-            .env_remove("AGIT_EXPECTED_AGENT_ID")
-            .env_remove("AGIT_EXPECTED_HUB")
+            .env_remove("SQLN_SESSION")
+            .env_remove("SQLN_SESSION_ID")
+            .env_remove("SQLN_MERGE_TX")
+            .env_remove("SQLN_RC")
+            .env_remove("SQLN_EXPECTED_AGENT_ID")
+            .env_remove("SQLN_EXPECTED_HUB")
             .args(["month", "draft", "acme", MONTH])
             .args(extra)
             .stdin(Stdio::null())

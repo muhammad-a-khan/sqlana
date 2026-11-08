@@ -5,7 +5,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, privacy::PrivacyPolicy, repo::Repo, storage, transcript};
+use sqln::domain::{meta, privacy::PrivacyPolicy, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use serde_json::json;
 use std::process::Command;
@@ -20,7 +20,7 @@ mod startup_cache;
 #[test]
 fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget_failure() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let workspace = temp.path().join("workspace");
     std::fs::create_dir_all(workspace.join("src")).unwrap();
@@ -30,7 +30,7 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
     repo.git(&["config", "user.email", "synthetic@example.invalid"])
         .unwrap();
     repo.git(&["checkout", "-b", "work"]).unwrap();
-    let session = format!("agit-{}", "a".repeat(40));
+    let session = format!("sqln-{}", "a".repeat(40));
     let raw = [
         json!({"type":"user", "cwd":workspace, "message":{"role":"user", "content":format!("Read {}", workspace.join("src/main.rs").display())}}),
         json!({"type":"assistant", "message":{"role":"assistant", "content":[{"type":"tool_use", "id":"call", "name":"Read", "input":{"file_path":workspace.join("private.txt")}}]}}),
@@ -45,7 +45,7 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
     let peer = transcript::wrap_lines(&format!("{peer}\n{reply}\n"), "codex", &session);
     let before_selected_reply = log.len() - log.lines().next_back().unwrap().len() - 1;
     log.insert_str(before_selected_reply, &peer);
-    let dictionary = agit::domain::secret_filter::RepositoryDictionary::open(repo.root()).unwrap();
+    let dictionary = sqln::domain::secret_filter::RepositoryDictionary::open(repo.root()).unwrap();
     dictionary
         .block_add(
             "Synthetic private reply",
@@ -54,7 +54,7 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
         )
         .unwrap();
     let saved = dictionary
-        .protect_envelopes(&log, &agit::domain::secret_filter::Matcher::empty())
+        .protect_envelopes(&log, &sqln::domain::secret_filter::Matcher::empty())
         .unwrap()
         .text;
     let saved_view = saved.split_inclusive('\n').next_back().unwrap();
@@ -92,7 +92,7 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
     .unwrap();
 
     let run = |args: &[&str]| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for name in ["PATH", "SystemRoot", "TEMP", "TMP"] {
             if let Some(value) = std::env::var_os(name) {
@@ -103,10 +103,10 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
             .current_dir(&workspace)
             .env("HOME", temp.path())
             .env("USERPROFILE", temp.path())
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .args(args)
             .output()
@@ -164,7 +164,7 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
         .find(|line| line.contains("Assistant canary:"))
         .unwrap();
     assert!(!reply.contains(canary));
-    assert!(agit::domain::privacy::detector::placeholder::contains_token(reply));
+    assert!(sqln::domain::privacy::detector::placeholder::contains_token(reply));
     assert!(!public_log.contains(canary));
     assert!(!String::from_utf8_lossy(&exported.stdout).contains(workspace.to_str().unwrap()));
     let selected = run(&["export", "alice/app@work", "--privacy", "--view-only"]);
@@ -174,7 +174,7 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
         String::from_utf8_lossy(&selected.stderr)
     );
     let selected = String::from_utf8(selected.stdout).unwrap();
-    assert!(agit::domain::privacy::detector::placeholder::contains_token(&selected));
+    assert!(sqln::domain::privacy::detector::placeholder::contains_token(&selected));
     assert!(!selected.contains("Read"));
     for args in [
         vec![
@@ -254,13 +254,13 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
         String::from_utf8_lossy(&replaced.stdout),
         String::from_utf8_lossy(&replaced.stderr)
     );
-    for words in ["plain push does not apply it", "`agit secrets add <label>`"] {
+    for words in ["plain push does not apply it", "`sqln secrets add <label>`"] {
         assert!(said.contains(words), "{words}: {said}");
     }
     let help = run(&["privacy", "policy", "replace", "--help"]);
     let help = String::from_utf8_lossy(&help.stdout);
     assert!(
-        help.contains("plain push does not apply") && help.contains("agit secrets add"),
+        help.contains("plain push does not apply") && help.contains("sqln secrets add"),
         "{help}"
     );
     assert_eq!(repo.git(&["rev-parse", "HEAD"]).unwrap(), before);
@@ -310,11 +310,11 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
     let line = "Ordinary report output remains readable.\n";
     let report = format!(
         "Report start\n{}api_key=\"{canary}\"\nReport end\n",
-        line.repeat(agit::domain::privacy::projector::MAX_UNIT_BYTES / line.len() + 1)
+        line.repeat(sqln::domain::privacy::projector::MAX_UNIT_BYTES / line.len() + 1)
     );
     let native = json!({"type":"assistant","message":{"role":"assistant","content":report}});
     let large = transcript::wrap_lines(&format!("{native}\n"), "claude-code", &metadata.session);
-    assert!(large.len() > agit::domain::privacy::projector::MAX_UNIT_BYTES);
+    assert!(large.len() > sqln::domain::privacy::projector::MAX_UNIT_BYTES);
     storage::write_snapshot(repo.root(), &large, &large).unwrap();
     repo.git(&["add", "."]).unwrap();
     repo.git(&["commit", "-m", "Large native export fixture"])
@@ -339,7 +339,7 @@ fn privacy_export_sanitizes_the_selected_snapshot_and_preserves_output_on_budget
         .as_str()
         .or_else(|| content[0]["text"].as_str())
         .unwrap();
-    let tokens: Vec<_> = agit::domain::privacy::projector::tokens(text).collect();
+    let tokens: Vec<_> = sqln::domain::privacy::projector::tokens(text).collect();
     assert_eq!(tokens.len(), 1);
     assert!(
         text.replace(tokens[0].2, canary) == report,

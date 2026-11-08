@@ -7,23 +7,23 @@ use std::process::{Command, Stdio};
 mod startup_cache;
 
 fn command(home: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     // A daemon installs Claude Code's native integration into the Claude profile under HOME, so
     // the test's own home keeps every daemon it starts out of the real one.
     command
         .current_dir(home)
-        .env("AGIT_HOME", home)
+        .env("SQLN_HOME", home)
         .env("HOME", home)
         .env_remove("CLAUDE_CONFIG_DIR")
-        .env("AGIT_HUB_URL", "http://127.0.0.1:9")
-        .env("AGIT_TELEMETRY", "off")
+        .env("SQLN_HUB_URL", "http://127.0.0.1:9")
+        .env("SQLN_TELEMETRY", "off")
         .env("CI", "1")
         .env(
-            "AGIT_SECRETS_KEYSTORE",
+            "SQLN_SECRETS_KEYSTORE",
             if cfg!(windows) { "os" } else { "file" },
         )
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_RC")
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_RC")
         .stdin(Stdio::null());
     command
 }
@@ -34,12 +34,12 @@ impl Drop for Stop<'_> {
         let _ = command(self.0).args(["rc", "stop"]).output();
         #[cfg(windows)]
         {
-            use agit::domain::secret_filter::KeyStore;
+            use sqln::domain::secret_filter::KeyStore;
             if let Ok(bytes) = std::fs::read(self.0.join("secret-filter/vault.json"))
                 && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes)
                 && let Some(id) = value["vault_id"].as_str()
             {
-                let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+                let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
             }
         }
     }
@@ -69,13 +69,13 @@ async fn stopped_legacy_socket_requires_explicit_recovery_before_restart() {
     startup_cache::seed(home);
     let rc = home.join("desktop-rc");
     std::fs::create_dir_all(&rc).unwrap();
-    let socket = agit::rc::control::socket_path_for(&rc);
+    let socket = sqln::rc::control::socket_path_for(&rc);
     let rpc = socket.with_extension("rpc");
     drop(UnixListener::bind(&socket).unwrap());
     drop(UnixListener::bind(&rpc).unwrap());
     let inode = std::fs::metadata(&socket).unwrap().ino();
     let pid = std::process::id().to_string();
-    std::fs::write(rc.join("agitd.pid"), &pid).unwrap();
+    std::fs::write(rc.join("sqlnd.pid"), &pid).unwrap();
     let project = home.join("project");
     std::fs::create_dir(&project).unwrap();
     let bindings = serde_json::to_vec(&serde_json::json!({
@@ -85,7 +85,7 @@ async fn stopped_legacy_socket_requires_explicit_recovery_before_restart() {
     std::fs::write(rc.join("workspaces.json"), &bindings).unwrap();
     let other_rc = home.join("rc");
     std::fs::create_dir(&other_rc).unwrap();
-    let other_socket = agit::rc::control::socket_path_for(&other_rc);
+    let other_socket = sqln::rc::control::socket_path_for(&other_rc);
     let other_listener = UnixListener::bind(&other_socket).unwrap();
     let other_inode = std::fs::metadata(&other_socket).unwrap().ino();
 
@@ -113,11 +113,11 @@ async fn stopped_legacy_socket_requires_explicit_recovery_before_restart() {
             diagnostic.contains("recover --confirm-stopped"),
             "{diagnostic}"
         );
-        assert!(diagnostic.contains("AGIT_HOME="), "{diagnostic}");
+        assert!(diagnostic.contains("SQLN_HOME="), "{diagnostic}");
         assert_eq!(std::fs::metadata(&socket).unwrap().ino(), inode);
-        assert_eq!(std::fs::read_to_string(rc.join("agitd.pid")).unwrap(), pid);
+        assert_eq!(std::fs::read_to_string(rc.join("sqlnd.pid")).unwrap(), pid);
     }
-    let lock = rc.join("agitd.lock");
+    let lock = rc.join("sqlnd.lock");
     let lock_inode = std::fs::metadata(&lock).unwrap().ino();
     assert!(std::fs::read(&lock).unwrap().is_empty());
     let unconfirmed = command(home)
@@ -139,7 +139,7 @@ async fn stopped_legacy_socket_requires_explicit_recovery_before_restart() {
     assert!(rpc.exists());
     assert_eq!(std::fs::metadata(&lock).unwrap().ino(), lock_inode);
     assert!(std::fs::read(&lock).unwrap().is_empty());
-    assert_eq!(std::fs::read_to_string(rc.join("agitd.pid")).unwrap(), pid);
+    assert_eq!(std::fs::read_to_string(rc.join("sqlnd.pid")).unwrap(), pid);
     assert_eq!(std::fs::read(rc.join("workspaces.json")).unwrap(), bindings);
     assert_eq!(std::fs::metadata(&other_socket).unwrap().ino(), other_inode);
 
@@ -196,7 +196,7 @@ async fn stopped_legacy_socket_requires_explicit_recovery_before_restart() {
             .success()
     );
     let deadline = Instant::now() + Duration::from_secs(15);
-    while agit::rc::control::presence_in(&rc) != agit::rc::control::Presence::Absent {
+    while sqln::rc::control::presence_in(&rc) != sqln::rc::control::Presence::Absent {
         assert!(Instant::now() < deadline, "recovered daemon did not stop");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -211,7 +211,7 @@ async fn stopped_legacy_socket_requires_explicit_recovery_before_restart() {
 #[cfg(unix)]
 #[tokio::test]
 async fn crashed_owner_recovers_with_a_reused_live_pid() {
-    use agit::rc::control::{Presence, presence_in, socket_path_for};
+    use sqln::rc::control::{Presence, presence_in, socket_path_for};
     use std::time::{Duration, Instant};
 
     let directory = tempfile::tempdir().unwrap();
@@ -245,7 +245,7 @@ async fn crashed_owner_recovers_with_a_reused_live_pid() {
     original.0.wait().unwrap();
 
     let mut unrelated = OwnedChild(Command::new("sleep").arg("60").spawn().unwrap());
-    std::fs::write(rc.join("agitd.pid"), unrelated.0.id().to_string()).unwrap();
+    std::fs::write(rc.join("sqlnd.pid"), unrelated.0.id().to_string()).unwrap();
     assert!(socket_path_for(&rc).exists());
     assert_eq!(presence_in(&rc), Presence::Absent);
     let _cleanup = Stop(home);
@@ -322,7 +322,7 @@ fn environment_names(pid: u64) -> Vec<String> {
 /// An explicit start brings the owner daemon up outbound only and later starts reuse it. The
 /// daemon keeps none of the flags of the command that started it: every RC runtime it starts runs
 /// the agent's tools in its environment, for other people's turns too, so a daemon that kept
-/// `AGIT_YES` from `agit -y …` would confirm every agit command those agents run.
+/// `SQLN_YES` from `sqln -y …` would confirm every sqln command those agents run.
 #[cfg(unix)]
 #[tokio::test]
 async fn explicit_start_enables_inbound_without_pairing_and_reuses_the_owner_daemon() {
@@ -356,8 +356,8 @@ async fn explicit_start_enables_inbound_without_pairing_and_reuses_the_owner_dae
     };
     let before = status();
     let names = environment_names(before["pid"].as_u64().expect("the daemon's pid"));
-    assert!(names.iter().any(|name| name == "AGIT_HOME"), "{names:?}");
-    for flag in ["AGIT_YES", "AGIT_QUIET", "AGIT_TUI"] {
+    assert!(names.iter().any(|name| name == "SQLN_HOME"), "{names:?}");
+    for flag in ["SQLN_YES", "SQLN_QUIET", "SQLN_TUI"] {
         assert!(!names.iter().any(|name| name == flag), "{names:?}");
     }
     let pending = || {
@@ -390,12 +390,12 @@ async fn explicit_start_enables_inbound_without_pairing_and_reuses_the_owner_dae
     assert!(!pending(), "no sign-in: no Cloud inbound request");
     // Signed in to that Hub, start turns Cloud access on as before.
     let hub = "http://127.0.0.1:9";
-    agit::infra::credentials::save_at(
+    sqln::infra::credentials::save_at(
         &home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(hub).unwrap()
+            sqln::infra::config::hub_host_key(hub).unwrap()
         )),
-        &agit::infra::credentials::HubCredential {
+        &sqln::infra::credentials::HubCredential {
             account_id: Some("account-owner".into()),
             username: "owner".into(),
             email: None,
@@ -429,8 +429,8 @@ async fn explicit_start_enables_inbound_without_pairing_and_reuses_the_owner_dae
     let stopped = command(home).args(["rc", "stop"]).output().unwrap();
     assert!(stopped.status.success());
     assert_eq!(
-        agit::rc::control::presence_in(&home.join("desktop-rc")),
-        agit::rc::control::Presence::Absent,
+        sqln::rc::control::presence_in(&home.join("desktop-rc")),
+        sqln::rc::control::Presence::Absent,
         "a completed stop must release the daemon's lifetime ownership"
     );
     let restarted = command(home)
@@ -452,11 +452,11 @@ async fn explicit_start_enables_inbound_without_pairing_and_reuses_the_owner_dae
     );
 }
 
-/// A command that becomes the daemon itself (`agit -y rc start` with no daemon running) keeps none
+/// A command that becomes the daemon itself (`sqln -y rc start` with no daemon running) keeps none
 /// of its flags for the runtimes the daemon starts. A stand-in Claude Code notes the flag variables
 /// each time it is asked for its version: first by the command, which still holds `-y`, `-q` and
 /// `--no-tui`, then by the daemon the command has become. A daemon that kept them would confirm
-/// every agit command its sessions' agents run.
+/// every sqln command its sessions' agents run.
 #[cfg(unix)]
 #[test]
 fn a_command_that_becomes_the_daemon_drops_its_flags() {
@@ -473,7 +473,7 @@ fn a_command_that_becomes_the_daemon_drops_its_flags() {
         &claude,
         format!(
             "#!/bin/sh\nif [ \"$1\" = --version ]; then\n  \
-             echo \"yes=${{AGIT_YES-}} quiet=${{AGIT_QUIET-}} tui=${{AGIT_TUI-}}\" >> '{}'\n  \
+             echo \"yes=${{SQLN_YES-}} quiet=${{SQLN_QUIET-}} tui=${{SQLN_TUI-}}\" >> '{}'\n  \
              echo '2.1.310 (Claude Code)'\nfi\n",
             asked.display()
         ),
@@ -600,7 +600,7 @@ fn a_daemon_that_exits_at_start_ends_the_start_with_its_last_words() {
     let home = tempfile::tempdir().unwrap();
     let out = command(home.path())
         .args(["rc", "local", "start", "--detach"])
-        .env("AGIT_TEST_DAEMON_EXIT_AT_START", "1")
+        .env("SQLN_TEST_DAEMON_EXIT_AT_START", "1")
         .output()
         .unwrap();
     assert!(!out.status.success(), "{out:?}");
@@ -610,22 +610,22 @@ fn a_daemon_that_exits_at_start_ends_the_start_with_its_last_words() {
         "{stderr}"
     );
     assert!(
-        stderr.contains("agitd: exiting at start as AGIT_TEST_DAEMON_EXIT_AT_START asks"),
+        stderr.contains("sqlnd: exiting at start as SQLN_TEST_DAEMON_EXIT_AT_START asks"),
         "{stderr}"
     );
 }
 
-/// A child started by another agit build refuses before it reads, writes or sends anything, with
+/// A child started by another sqln build refuses before it reads, writes or sends anything, with
 /// its own exit status; one started by this build runs. A child that ignored the parent's build
 /// would take another build's arguments and replies as its own.
 #[test]
 fn a_child_of_another_build_refuses_before_doing_anything() {
     let home = tempfile::tempdir().unwrap();
-    let refused = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let refused = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["rc", "local", "status"])
-        .env("AGIT_HOME", home.path())
+        .env("SQLN_HOME", home.path())
         .env("HOME", home.path())
-        .env("AGIT_RC_PARENT_BUILD", "another-build")
+        .env("SQLN_RC_PARENT_BUILD", "another-build")
         .output()
         .unwrap();
     assert_eq!(refused.status.code(), Some(75), "{refused:?}");
@@ -634,23 +634,23 @@ fn a_child_of_another_build_refuses_before_doing_anything() {
         0,
         "nothing was written"
     );
-    let own = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let own = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .arg("--version")
-        .env("AGIT_HOME", home.path())
+        .env("SQLN_HOME", home.path())
         .env("HOME", home.path())
-        .env("AGIT_RC_PARENT_BUILD", agit::infra::own_image::BUILD)
+        .env("SQLN_RC_PARENT_BUILD", sqln::infra::own_image::BUILD)
         .output()
         .unwrap();
     assert!(own.status.success(), "{own:?}");
 }
 
-/// SIGTERM, which a service manager or `kill` sends, stops the daemon the way `agit rc stop`
+/// SIGTERM, which a service manager or `kill` sends, stops the daemon the way `sqln rc stop`
 /// does: it exits by itself. Left unhandled, the signal ends the process the way a crash does,
 /// and a running turn is cut without an interrupt and nothing settles.
 #[cfg(unix)]
 #[tokio::test]
 async fn sigterm_stops_the_daemon_by_its_own_exit() {
-    use agit::rc::control::{Presence, presence_in, socket_path_for};
+    use sqln::rc::control::{Presence, presence_in, socket_path_for};
     use std::time::{Duration, Instant};
 
     let directory = tempfile::tempdir().unwrap();

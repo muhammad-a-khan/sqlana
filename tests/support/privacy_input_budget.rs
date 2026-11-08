@@ -1,4 +1,4 @@
-use agit::domain::{meta, privacy_publication::MAX_INPUT_BYTES, repo::Repo};
+use sqln::domain::{meta, privacy_publication::MAX_INPUT_BYTES, repo::Repo};
 
 /// The malformed body must be rejected from its object size before envelope parsing.
 pub fn commit_oversized_event(repo: &Repo) {
@@ -14,7 +14,7 @@ pub fn commit_oversized_event(repo: &Repo) {
     meta::write(
         repo.root(),
         &meta::Meta::new(
-            format!("agit-{}", "b".repeat(40)),
+            format!("sqln-{}", "b".repeat(40)),
             "claude-code".into(),
             String::new(),
         ),

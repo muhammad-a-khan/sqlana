@@ -1,13 +1,13 @@
 #![cfg(feature = "cli")]
 
-//! `agit repair placeholders` against the real privacy worker this binary starts.
+//! `sqln repair placeholders` against the real privacy worker this binary starts.
 
-use agit::domain::privacy::{
+use sqln::domain::privacy::{
     dictionary::{Origin, Record},
     keys,
     storage::Store,
 };
-use agit::domain::{meta, repo::Repo};
+use sqln::domain::{meta, repo::Repo};
 use std::process::Command;
 
 #[path = "support/startup_cache.rs"]
@@ -15,12 +15,12 @@ mod startup_cache;
 
 const HUB: &str = "http://127.0.0.1:1";
 
-/// Files an older agit published with placeholders in place of a checksum and a font data URI
+/// Files an older sqln published with placeholders in place of a checksum and a font data URI
 /// get those values back from the dictionary, while a GitHub token stays replaced, as the current
 /// policy replaces it, now in the current placeholder spelling; the repair is one forward commit
 /// that touches only files that held an older placeholder. A repair that wrote the dictionary's
 /// values back without protecting them again would publish the token; one that left a file
-/// holding only credentials in the older spelling would leave `agit push` pointing at it for good;
+/// holding only credentials in the older spelling would leave `sqln push` pointing at it for good;
 /// one that rewrote every file would touch a file that held no placeholder; one that printed a
 /// value, or didn't ask for a look before pushing, would put back an unknown key form unseen; one
 /// that read git's quoted spelling of a non-ASCII name would stop at that file; and one that wrote
@@ -32,7 +32,7 @@ const HUB: &str = "http://127.0.0.1:1";
 #[test]
 fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let repo = Repo::init(&home.join("repos/alice/app")).unwrap();
     for config in [
@@ -46,7 +46,7 @@ fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     std::fs::write(
         repo.root().join(".gitattributes"),
-        agit::domain::storage::attributes_text(None),
+        sqln::domain::storage::attributes_text(None),
     )
     .unwrap();
 
@@ -58,7 +58,7 @@ fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
         "AAEAAAALAIAAAwAwT1MvMg8SBf".repeat(20)
     );
     let token = "ghp_Z9xY8wV7uT6sR5qP4oN3mL2kJ1iH0gF9eD8c";
-    // Placeholders in the spelling an older agit wrote.
+    // Placeholders in the spelling an older sqln wrote.
     let quoted = "printf \"hello\"\\n\nnext line";
     let config_token = "ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
     let blocked = "vault \"repair-canary\" C:\\keys\\synthetic-blocked-value";
@@ -76,7 +76,7 @@ fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
     ];
     let records = originals.map(|value| Record {
         token: format!(
-            "{{{{AGIT_SECRET_V2:{}:{}}}}}",
+            "{{{{SQLN_SECRET_V2:{}:{}}}}}",
             dictionary.dictionary_id,
             uuid::Uuid::new_v4()
         ),
@@ -129,12 +129,12 @@ fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
         std::fs::write(path, content).unwrap();
     }
     repo.git(&["add", "."]).unwrap();
-    repo.git(&["commit", "-m", "Published by an older agit"])
+    repo.git(&["commit", "-m", "Published by an older sqln"])
         .unwrap();
     let before = repo.git(&["rev-parse", "main"]).unwrap();
 
-    let agit = || {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let sqln = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear();
         for name in ["PATH", "SystemRoot", "TEMP", "TMP"] {
             if let Some(value) = std::env::var_os(name) {
@@ -145,11 +145,11 @@ fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
             .current_dir(temp.path())
             .env("HOME", temp.path())
             .env("USERPROFILE", temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", HUB)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", HUB)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1");
         command
     };
@@ -160,14 +160,14 @@ fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
         let mut input = tempfile::tempfile().unwrap();
         std::io::Write::write_all(&mut input, value.as_bytes()).unwrap();
         std::io::Seek::rewind(&mut input).unwrap();
-        let added = agit()
+        let added = sqln()
             .args(["secrets", "add", name, "--stdin"])
             .stdin(input)
             .output()
             .unwrap();
         assert!(added.status.success(), "{added:?}");
     }
-    let repaired = agit()
+    let repaired = sqln()
         .args(["repair", "placeholders", "alice/app"])
         .output()
         .unwrap();
@@ -188,7 +188,7 @@ fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
     );
     assert_eq!(
         repo.git(&["log", "-1", "--format=%s", "main"]).unwrap(),
-        "agit: restore values an earlier agit replaced"
+        "sqln: restore values an earlier sqln replaced"
     );
     assert_eq!(
         repo.git(&["diff", "--name-only", "main~1", "main"])
@@ -232,5 +232,5 @@ fn repair_restores_what_is_no_credential_and_keeps_credentials_replaced() {
     let deploy = show("deploy.sh");
     assert!(!deploy.contains(token));
     assert!(deploy.contains("‹secret:"), "{deploy}");
-    assert!(!deploy.contains("{{AGIT_SECRET_V"), "{deploy}");
+    assert!(!deploy.contains("{{SQLN_SECRET_V"), "{deploy}");
 }

@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 fn command(root: &Path, args: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command.env_clear_local();
     for name in ["SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec"] {
         if let Some(value) = std::env::var_os(name) {
@@ -21,8 +21,8 @@ fn command(root: &Path, args: &[&str]) -> Command {
         .env("HOME", root)
         .env("USERPROFILE", root)
         .env("CODEX_HOME", root.join("codex"))
-        .env("AGIT_HOME", root.join("agit"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_HOME", root.join("sqln"))
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
         .env("NO_COLOR", "1")
         .env("CI", "1")
         .current_dir(project(root))
@@ -196,7 +196,7 @@ fn mixed_setup_routes_child_notices_to_stderr_and_bash_can_source_the_result() {
             "--noprofile",
             "--norc",
             "-c",
-            "source \"$1\" && complete -p agit",
+            "source \"$1\" && complete -p sqln",
             "bash",
         ])
         .arg(script)
@@ -204,5 +204,5 @@ fn mixed_setup_routes_child_notices_to_stderr_and_bash_can_source_the_result() {
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
-    assert!(String::from_utf8_lossy(&output.stdout).contains("-F _agit agit"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("-F _sqln sqln"));
 }

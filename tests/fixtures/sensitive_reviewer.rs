@@ -47,13 +47,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     if std::env::vars_os().any(|(key, _)| {
         let key = key.to_string_lossy().to_ascii_uppercase();
-        key == "AGIT_SESSION" || key == "AGIT_MERGE_TX" || key.starts_with("GIT_")
+        key == "SQLN_SESSION" || key == "SQLN_MERGE_TX" || key.starts_with("GIT_")
     }) {
         return Err("workspace identity reached the reviewer".into());
     }
     let root = PathBuf::from(std::env::var_os("CLAUDE_CONFIG_DIR").ok_or("no fixture root")?);
     let cwd = std::env::current_dir()?;
-    let home = PathBuf::from(std::env::var_os("AGIT_HOME").ok_or("no private agent home")?);
+    let home = PathBuf::from(std::env::var_os("SQLN_HOME").ok_or("no private agent home")?);
     if home.parent() != Some(cwd.as_path()) || !home.is_dir() {
         return Err("agent state is not isolated inside the review directory".into());
     }
@@ -62,7 +62,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::write(root.join("input"), input)?;
     std::fs::write(root.join("cwd"), cwd.to_str().ok_or("non-Unicode cwd")?)?;
     std::fs::write(
-        root.join("agit-home"),
+        root.join("sqln-home"),
         home.to_str().ok_or("non-Unicode home")?,
     )?;
     std::fs::write(root.join("schema"), &args[expected.len()])?;

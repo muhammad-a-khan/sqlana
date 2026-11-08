@@ -46,7 +46,7 @@ class Release:
     def __init__(self, binary):
         archive = io.BytesIO()
         with tarfile.open(fileobj=archive, mode="w:gz") as bundle:
-            bundle.add(binary, arcname="package/bin/agit")
+            bundle.add(binary, arcname="package/bin/sqln")
         payload = archive.getvalue()
         integrity = "sha512-" + base64.b64encode(hashlib.sha512(payload).digest()).decode()
 
@@ -54,8 +54,8 @@ class Release:
             def do_GET(self):
                 base = f"http://127.0.0.1:{self.server.server_port}"
                 if self.path == "/api/cli/version":
-                    body = json.dumps(dict(version=self.server.release_version, tag="v" + self.server.release_version, url=base, repo="fixture/agit",
-                                           stale=False, npm_package="@fixture/agit")).encode()
+                    body = json.dumps(dict(version=self.server.release_version, tag="v" + self.server.release_version, url=base, repo="fixture/sqln",
+                                           stale=False, npm_package="@fixture/sqln")).encode()
                 elif self.path == "/fixture.tgz":
                     body = payload
                 else:
@@ -119,8 +119,8 @@ def run(binary):
         harness.write_text(HARNESS)
         harness.chmod(0o700)
         trace = root / "launches.jsonl"
-        env = dict(os.environ, AGIT_HOME=str(home), HOME=str(user), SHELL="/bin/sh", AGIT_TELEMETRY_DEFER="1",
-                   AGIT_INTERNAL_UPDATE_RESTART="1", CODEX_HOME=str(root / "codex"), AGIT_TEST_LAUNCH_LOG=str(trace),
+        env = dict(os.environ, SQLN_HOME=str(home), HOME=str(user), SHELL="/bin/sh", SQLN_TELEMETRY_DEFER="1",
+                   SQLN_INTERNAL_UPDATE_RESTART="1", CODEX_HOME=str(root / "codex"), SQLN_TEST_LAUNCH_LOG=str(trace),
                    PATH=str(fixtures) + os.pathsep + os.environ["PATH"])
         with (root / "daemon.log").open("w") as log:
             daemon = subprocess.Popen([binary, "rc", "local", "start"], env=env, stdout=log, stderr=log)
@@ -200,19 +200,19 @@ def replacement_checks(binary, old_binary, legacy_binary):
             user.mkdir()
             project = root / "project"
             project.mkdir()
-            installed = root / "agit"
+            installed = root / "sqln"
             install(old_binary, installed)
-            env = dict(os.environ, AGIT_HOME=str(home), HOME=str(user), SHELL="/bin/sh",
-                       AGIT_TELEMETRY_DEFER="1", AGIT_INTERNAL_UPDATE_RESTART="1",
-                       AGIT_HUB_URL=release.url, AGIT_NPM_REGISTRY=release.url)
-            other_env = dict(env, AGIT_HOME=str(unrelated))
+            env = dict(os.environ, SQLN_HOME=str(home), HOME=str(user), SHELL="/bin/sh",
+                       SQLN_TELEMETRY_DEFER="1", SQLN_INTERNAL_UPDATE_RESTART="1",
+                       SQLN_HUB_URL=release.url, SQLN_NPM_REGISTRY=release.url)
+            other_env = dict(env, SQLN_HOME=str(unrelated))
             processes, bridges, clients = [], [], []
             log = (root / "daemon.log").open("w")
 
             def start(executable, environment):
                 process = subprocess.Popen([executable, "rc", "local", "start"], env=environment, stdout=log, stderr=log)
                 processes.append(process)
-                endpoint = Path(environment["AGIT_HOME"]) / "desktop-rc" / "control.rpc"
+                endpoint = Path(environment["SQLN_HOME"]) / "desktop-rc" / "control.rpc"
                 def connected():
                     if process.poll() is not None:
                         raise AssertionError((root / "daemon.log").read_text())
@@ -253,15 +253,15 @@ def replacement_checks(binary, old_binary, legacy_binary):
                 assert projects[0]["local_path"] == str(project.resolve())
                 assert other.request("machine.describe", {})["instance_id"] == other_identity
 
-                invalid_env = dict(env, AGIT_HOME=str(root / "unsupported"))
+                invalid_env = dict(env, SQLN_HOME=str(root / "unsupported"))
                 invalid = subprocess.run([binary, "rc", "local", "bridge", "--ensure", "--require-feature", "unsupported-fixture"],
                                          env=invalid_env, input=b"", capture_output=True, timeout=10)
                 assert invalid.returncode != 0 and not invalid.stdout
-                assert not (root / "unsupported" / "desktop-rc" / "agitd.pid").exists()
+                assert not (root / "unsupported" / "desktop-rc" / "sqlnd.pid").exists()
 
-                absent_env = dict(env, AGIT_HOME=str(root / "absent"))
+                absent_env = dict(env, SQLN_HOME=str(root / "absent"))
                 upgrade(absent_env)
-                assert not (root / "absent" / "desktop-rc" / "agitd.pid").exists()
+                assert not (root / "absent" / "desktop-rc" / "sqlnd.pid").exists()
 
                 subprocess.run([binary, "rc", "local", "stop"], env=env, check=True, capture_output=True)
                 wait_for(lambda: has_stopped(binary, env))
@@ -361,8 +361,8 @@ def replacement_checks(binary, old_binary, legacy_binary):
 def startup_failure_check(binary, old_binary):
     with tempfile.TemporaryDirectory(prefix="ag-failed-up-", dir="/tmp") as directory:
         home = Path(directory)
-        env = dict(os.environ, AGIT_HOME=directory, HOME=directory,
-                   AGIT_TELEMETRY_DEFER="1", AGIT_INTERNAL_UPDATE_RESTART="1")
+        env = dict(os.environ, SQLN_HOME=directory, HOME=directory,
+                   SQLN_TELEMETRY_DEFER="1", SQLN_INTERNAL_UPDATE_RESTART="1")
         with (home / "old.log").open("w") as log:
             daemon = subprocess.Popen([old_binary, "rc", "local", "start"], env=env, stdout=log, stderr=log)
             client = None
@@ -383,13 +383,13 @@ def startup_failure_check(binary, old_binary):
                 result = subprocess.run([binary, "rc", "local", "restart", "--if-idle"], env=env,
                                         capture_output=True, text=True, timeout=40)
                 assert result.returncode != 0 and "did not become ready" in result.stderr, result
-                assert "agitd-*.log" in result.stderr and not result.stdout
+                assert "sqlnd-*.log" in result.stderr and not result.stdout
                 daemon.wait(timeout=5)
                 assert daemon.returncode == 0
                 assert has_stopped(binary, env)
                 assert bindings.read_bytes() == before
                 assert vault.read_text() == "invalid fixture vault\n"
-                logs = list((home / "desktop-rc").glob("agitd-*.log"))
+                logs = list((home / "desktop-rc").glob("sqlnd-*.log"))
                 assert len(logs) == 1, "a failed replacement must not enter a spawn loop"
                 assert logs[0].read_text().strip()
                 print("PASS: failed replacement reports diagnostics, preserves state, and does not respawn repeatedly")

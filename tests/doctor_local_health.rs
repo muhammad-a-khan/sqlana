@@ -1,8 +1,8 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::meta::{self, Meta};
-use agit::domain::repo::Repo;
+use sqln::domain::meta::{self, Meta};
+use sqln::domain::repo::Repo;
 use lab_env::LabEnv;
 use std::fs;
 use std::path::PathBuf;
@@ -18,7 +18,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         let work = root.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
@@ -50,16 +50,16 @@ impl Lab {
     }
 
     fn doctor_command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(["doctor", "--repo", "alice/chosen"])
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self._root.path())
             .env("USERPROFILE", self._root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_TUI", "0")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env(
@@ -144,7 +144,7 @@ fn doctor_distinguishes_local_credential_expiry_without_printing_or_changing_tok
 fn doctor_reports_an_open_merge_and_target_movement_without_changing_the_transaction() {
     let lab = Lab::new();
     let head = lab.repo.git(&["rev-parse", "refs/heads/work"]).unwrap();
-    let tx = agit::domain::mergetx::Tx {
+    let tx = sqln::domain::mergetx::Tx {
         mode: None,
         exploration: None,
         generation: None,
@@ -158,12 +158,12 @@ fn doctor_reports_an_open_merge_and_target_movement_without_changing_the_transac
         picked: Vec::new(),
         summary: None,
     };
-    agit::domain::mergetx::lock(lab.repo.root(), &tx).unwrap();
+    sqln::domain::mergetx::lock(lab.repo.root(), &tx).unwrap();
     let path = lab
         .repo
         .common_dir()
         .unwrap()
-        .join(agit::domain::mergetx::LOCK_FILE);
+        .join(sqln::domain::mergetx::LOCK_FILE);
     let before = fs::read(&path).unwrap();
     let output = lab.doctor();
     let rendered = text(&output);
@@ -193,7 +193,7 @@ fn inherited_git_repository_routing_cannot_redirect_doctor_to_a_foreign_transact
     let chosen = Lab::new();
     let foreign = Lab::new();
     let head = foreign.repo.git(&["rev-parse", "HEAD"]).unwrap();
-    let tx = agit::domain::mergetx::Tx {
+    let tx = sqln::domain::mergetx::Tx {
         mode: None,
         exploration: None,
         generation: None,
@@ -207,9 +207,9 @@ fn inherited_git_repository_routing_cannot_redirect_doctor_to_a_foreign_transact
         picked: Vec::new(),
         summary: None,
     };
-    agit::domain::mergetx::lock(foreign.repo.root(), &tx).unwrap();
+    sqln::domain::mergetx::lock(foreign.repo.root(), &tx).unwrap();
     let directory = foreign.repo.common_dir().unwrap();
-    let record = directory.join(agit::domain::mergetx::LOCK_FILE);
+    let record = directory.join(sqln::domain::mergetx::LOCK_FILE);
     let before = fs::read(&record).unwrap();
     for name in ["GIT_DIR", "GIT_COMMON_DIR"] {
         let output = chosen
@@ -236,17 +236,17 @@ fn a_duplicate_branch_registration_cannot_hide_the_primary_worktree_view() {
     let lab = Lab::new();
     lab.repo.git(&["checkout", "work"]).unwrap();
     let snapshot = Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         lab.work.to_string_lossy().into_owned(),
     );
     meta::write(lab.repo.root(), &snapshot).unwrap();
-    let log = agit::domain::transcript::wrap_lines(
+    let log = sqln::domain::transcript::wrap_lines(
         "{\"message\":\"Synthetic history\"}\n",
         &snapshot.runtime,
         &snapshot.session,
     );
-    agit::domain::storage::write_snapshot(lab.repo.root(), &log, &log).unwrap();
+    sqln::domain::storage::write_snapshot(lab.repo.root(), &log, &log).unwrap();
     lab.repo.add_all().unwrap();
     lab.repo
         .commit("Synthetic session for duplicate registration")

@@ -16,7 +16,7 @@ async def run(args):
     matrix = json.loads(path.read_text())
     root = path.parent
     binary = str(Path(args.binary).resolve())
-    env = dict(os.environ, AGIT_HOME=matrix.get('agit_home', str(root / 'agit')))
+    env = dict(os.environ, SQLN_HOME=matrix.get('sqln_home', str(root / 'sqln')))
     if args.gateway:
         key = sys.stdin.readline().strip()
         if not key: raise RuntimeError('Gateway credential required on stdin')
@@ -30,10 +30,10 @@ async def run(args):
         expected = {s['info']['session_id'] for s in matrix['sessions']}
         assert all(s['session_id'] in expected for s in live['sessions']), 'A non-test session exists; refusing daemon restart'
         old = (await client.rpc('machine.describe'))['instance_id']
-        old_pid = int((Path(env['AGIT_HOME']) / 'desktop-rc/agitd.pid').read_text().strip())
+        old_pid = int((Path(env['SQLN_HOME']) / 'desktop-rc/sqlnd.pid').read_text().strip())
         await client.disconnect()
         subprocess.run([binary,'rc','local','stop'],env=env,check=True,capture_output=True,timeout=45)
-        endpoint = Path(env['AGIT_HOME']) / 'desktop-rc/control.rpc'
+        endpoint = Path(env['SQLN_HOME']) / 'desktop-rc/control.rpc'
         for _ in range(300):
             try: _, writer = await asyncio.open_unix_connection(str(endpoint))
             except (ConnectionRefusedError,FileNotFoundError): break
@@ -93,7 +93,7 @@ async def run(args):
                     result=await client.turn(sid,prompt,nonce if index==2 else f'ROUND_{index+1}_OK',replay=index==0)
                     value=json.loads((Path(item['path'])/name).read_text())
                     assert value==dict(values=[2,3,5] if index==0 else [2,3,5,7],round=1 if index==0 else 2)
-                    repo=Path(env['AGIT_HOME'])/'repos'/s['agent']
+                    repo=Path(env['SQLN_HOME'])/'repos'/s['agent']
                     head=subprocess.check_output(['git','-C',str(repo),'rev-parse','refs/heads/'+s['branch']],text=True).strip()
                     assert head==result['settled']['commit_sha']
                     rounds.append(result);print('PASS:',item['project'],runtime,'round',index+1,flush=True)

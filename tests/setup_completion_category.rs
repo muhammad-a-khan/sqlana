@@ -38,7 +38,7 @@ fn invalid_completion_shells_refuse_before_startup_or_integration_writes() {
             fs::write(home.join(".claude/settings.json"), "{\"synthetic\":true}\n").unwrap();
             fs::write(work.join("AGENTS.md"), "Synthetic project instructions.\n").unwrap();
             let before = inventory(root.path());
-            let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+            let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
             command.env_clear_local();
             for name in ["SystemRoot", "WINDIR", "ComSpec", "PATHEXT"] {
                 if let Some(value) = std::env::var_os(name) {
@@ -51,8 +51,8 @@ fn invalid_completion_shells_refuse_before_startup_or_integration_writes() {
                 .env("USERPROFILE", &home)
                 .env("CODEX_HOME", home.join(".codex"))
                 .env("XDG_CONFIG_HOME", home.join(".config"))
-                .env("AGIT_HOME", root.path().join("agit"))
-                .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+                .env("SQLN_HOME", root.path().join("sqln"))
+                .env("SQLN_HUB_URL", "http://127.0.0.1:1")
                 .env("CI", "1")
                 .env("NO_COLOR", "1")
                 .current_dir(&work)
@@ -105,7 +105,7 @@ fn invalid_completion_shells_refuse_before_startup_or_integration_writes() {
                 before,
                 "{mode}/{mixed}: files changed"
             );
-            assert!(!root.path().join("agit").exists(), "startup must not run");
+            assert!(!root.path().join("sqln").exists(), "startup must not run");
         }
     }
 }

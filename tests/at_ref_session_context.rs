@@ -1,14 +1,14 @@
 //! `@` is shorthand for "the current session branch" and reads only the session environment
-//! (`AGIT_SESSION`).
+//! (`SQLN_SESSION`).
 //!
 //! The resolver does not read the environment: turning `@` into a branch name is the command
-//! layer's job. This pins two things from the CLI entry point — with `AGIT_SESSION` carried, `@`
+//! layer's job. This pins two things from the CLI entry point — with `SQLN_SESSION` carried, `@`
 //! is that branch; without it, `@` does not guess the pinned branch, even when the directory
 //! happens to pin one. An implementation that hands `@` straight to the resolver errors on the
 //! former; one that hands `@` to the full context chain silently points at the pinned branch on
 //! the latter.
 
-use agit::domain::repo::Repo;
+use sqln::domain::repo::Repo;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::{fs, process::Command};
@@ -16,14 +16,14 @@ use std::{fs, process::Command};
 const REPO: &str = "drh/qa";
 const BRANCH: &str = "first-session";
 
-/// A local Agent repo with one turn commit, on branch [`BRANCH`]; returns `AGIT_HOME`. The commit
+/// A local Agent repo with one turn commit, on branch [`BRANCH`]; returns `SQLN_HOME`. The commit
 /// carries a fixed identity, so the host's global Git identity never enters the scanned history.
 fn fixture(tmp: &Path) -> PathBuf {
     let home = tmp.join("home");
     let repo = Repo::init(&home.join("repos").join(REPO)).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-    repo.git(&["config", "user.name", "agit"]).unwrap();
-    repo.git(&["config", "user.email", "agit@localhost"])
+    repo.git(&["config", "user.name", "sqln"]).unwrap();
+    repo.git(&["config", "user.email", "sqln@localhost"])
         .unwrap();
     fs::write(repo.root().join("README.md"), "fixture").unwrap();
     repo.add_all().unwrap();
@@ -50,30 +50,30 @@ fn pin_workspace(home: &Path, work: &Path) {
     .unwrap();
 }
 
-fn agit(home: &Path, work: &Path, session: Option<&str>, args: &[&str]) -> std::process::Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_agit"));
+fn sqln(home: &Path, work: &Path, session: Option<&str>, args: &[&str]) -> std::process::Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_sqln"));
     cmd.args(args)
         .current_dir(work)
-        .env("AGIT_HOME", home)
-        .env_remove("AGIT_SESSION");
-    for (name, _) in agit::infra::runtime_session::ENV_SESSIONS {
+        .env("SQLN_HOME", home)
+        .env_remove("SQLN_SESSION");
+    for (name, _) in sqln::infra::runtime_session::ENV_SESSIONS {
         cmd.env_remove(name);
     }
     if let Some(session) = session {
-        cmd.env("AGIT_SESSION", session);
+        cmd.env("SQLN_SESSION", session);
     }
     cmd.output().unwrap()
 }
 
 #[test]
-fn at_names_the_branch_carried_by_agit_session() {
+fn at_names_the_branch_carried_by_sqln_session() {
     let tmp = tempfile::tempdir().unwrap();
     let home = fixture(tmp.path());
     let work = tmp.path().join("work");
     fs::create_dir_all(&work).unwrap();
     let session = format!("{REPO}@{BRANCH}");
 
-    let out = agit(&home, &work, Some(&session), &["log", "@", "--oneline"]);
+    let out = sqln(&home, &work, Some(&session), &["log", "@", "--oneline"]);
     assert!(
         out.status.success(),
         "log @: {}",
@@ -81,7 +81,7 @@ fn at_names_the_branch_carried_by_agit_session() {
     );
     assert!(String::from_utf8_lossy(&out.stdout).contains("first turn"));
 
-    let out = agit(&home, &work, Some(&session), &["show", "@:README.md"]);
+    let out = sqln(&home, &work, Some(&session), &["show", "@:README.md"]);
     assert!(
         out.status.success(),
         "show @:path: {}",
@@ -91,7 +91,7 @@ fn at_names_the_branch_carried_by_agit_session() {
 
     // `scan` validates the ref before it scans the whole repo: `@` has to become a branch
     // name before that validation.
-    let out = agit(&home, &work, Some(&session), &["scan", "@", "--secrets"]);
+    let out = sqln(&home, &work, Some(&session), &["scan", "@", "--secrets"]);
     assert!(
         out.status.success(),
         "scan @ --secrets: {}",
@@ -111,10 +111,10 @@ fn missing_context_branch_does_not_fall_back_to_head() {
     let missing = format!("{REPO}@absent");
 
     for args in [&["log", "--oneline"][..], &["log", "@", "--oneline"][..]] {
-        let output = agit(&home, &work, Some(&missing), args);
+        let output = sqln(&home, &work, Some(&missing), args);
         assert_eq!(
             output.status.code(),
-            Some(agit::ExitCode::Ref.as_i32()),
+            Some(sqln::ExitCode::Ref.as_i32()),
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
@@ -127,7 +127,7 @@ fn missing_context_branch_does_not_fall_back_to_head() {
     assert!(!repo.has_ref("refs/heads/absent"));
 
     let target = format!("{REPO}@{BRANCH}");
-    let explicit = agit(&home, &work, Some(&missing), &["log", &target, "--oneline"]);
+    let explicit = sqln(&home, &work, Some(&missing), &["log", &target, "--oneline"]);
     assert!(explicit.status.success());
     assert!(String::from_utf8_lossy(&explicit.stdout).contains("first turn"));
 }
@@ -154,10 +154,10 @@ fn at_requires_a_local_branch_even_when_other_names_resolve() {
             vec!["scan", "@", "--secrets"],
             vec!["fork", "@", "-b", "must-not-exist"],
         ] {
-            let output = agit(&home, &work, Some(&session), &args);
+            let output = sqln(&home, &work, Some(&session), &args);
             assert_eq!(
                 output.status.code(),
-                Some(agit::ExitCode::Ref.as_i32()),
+                Some(sqln::ExitCode::Ref.as_i32()),
                 "{args:?}: {}{}",
                 String::from_utf8_lossy(&output.stdout),
                 String::from_utf8_lossy(&output.stderr)
@@ -193,21 +193,21 @@ fn at_keeps_its_branch_when_tags_and_object_names_collide() {
 
     for branch in [BRANCH, first.as_str()] {
         let session = format!("{REPO}@{branch}");
-        let shown = agit(&home, &work, Some(&session), &["show", "@:README.md"]);
+        let shown = sqln(&home, &work, Some(&session), &["show", "@:README.md"]);
         assert!(
             shown.status.success(),
             "{}",
             String::from_utf8_lossy(&shown.stderr)
         );
         assert_eq!(shown.stdout, b"selected branch");
-        let log = agit(&home, &work, Some(&session), &["log", "@", "--oneline"]);
+        let log = sqln(&home, &work, Some(&session), &["log", "@", "--oneline"]);
         assert!(
             log.status.success(),
             "{}",
             String::from_utf8_lossy(&log.stderr)
         );
         assert!(String::from_utf8_lossy(&log.stdout).contains("selected history"));
-        let parent = agit(&home, &work, Some(&session), &["log", "@~1", "--oneline"]);
+        let parent = sqln(&home, &work, Some(&session), &["log", "@~1", "--oneline"]);
         assert!(
             parent.status.success(),
             "{}",
@@ -228,11 +228,11 @@ fn at_never_falls_back_to_the_workspace_pin() {
     pin_workspace(&home, &work);
 
     // Persisted directory state cannot supply any part of an omitted session target.
-    let out = agit(&home, &work, None, &["log", "@", "--oneline"]);
+    let out = sqln(&home, &work, None, &["log", "@", "--oneline"]);
     assert!(!out.status.success(), "`@` resolved without a session");
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("AGIT_SESSION"),
+        stderr.contains("SQLN_SESSION"),
         "the error must say what `@` needs: {stderr}"
     );
     assert!(
@@ -240,16 +240,16 @@ fn at_never_falls_back_to_the_workspace_pin() {
         "`@` silently took the pinned branch"
     );
 
-    let out = agit(&home, &work, None, &["scan", "@", "--secrets"]);
+    let out = sqln(&home, &work, None, &["scan", "@", "--secrets"]);
     assert!(!out.status.success(), "scan `@` resolved without a session");
     assert!(
-        String::from_utf8_lossy(&out.stderr).contains("AGIT_SESSION"),
+        String::from_utf8_lossy(&out.stderr).contains("SQLN_SESSION"),
         "scan must say what `@` needs"
     );
 
     // A fully qualified target supplies the repository without consulting directory state.
     let target = format!("{REPO}@{BRANCH}");
-    let out = agit(&home, &work, None, &["log", &target, "--oneline"]);
+    let out = sqln(&home, &work, None, &["log", &target, "--oneline"]);
     assert!(
         out.status.success(),
         "{}",
@@ -280,9 +280,9 @@ fn ordinary_commands_ignore_legacy_pins_and_adopted_cwd() {
     .unwrap();
 
     for args in [vec!["log", "--oneline"], vec!["log", BRANCH]] {
-        let out = agit(&home, &work, None, &args);
+        let out = sqln(&home, &work, None, &args);
         assert!(!out.status.success(), "directory state selected {args:?}");
-        assert!(String::from_utf8_lossy(&out.stderr).contains("AGIT_SESSION"));
+        assert!(String::from_utf8_lossy(&out.stderr).contains("SQLN_SESSION"));
     }
 }
 
@@ -310,17 +310,17 @@ fn a_native_runtime_identity_can_only_veto_an_explicit_environment_target() {
         )
         .unwrap();
         for injected in [None, Some("drh/qa@another-session")] {
-            let mut cmd = Command::new(env!("CARGO_BIN_EXE_agit"));
+            let mut cmd = Command::new(env!("CARGO_BIN_EXE_sqln"));
             cmd.args(["log", "--oneline"])
                 .current_dir(&work)
-                .env("AGIT_HOME", &home)
-                .env_remove("AGIT_SESSION");
-            for (name, _) in agit::infra::runtime_session::ENV_SESSIONS {
+                .env("SQLN_HOME", &home)
+                .env_remove("SQLN_SESSION");
+            for (name, _) in sqln::infra::runtime_session::ENV_SESSIONS {
                 cmd.env_remove(name);
             }
             cmd.env("CODEX_SESSION_ID", "explicit-context-session");
             if let Some(value) = injected {
-                cmd.env("AGIT_SESSION", value);
+                cmd.env("SQLN_SESSION", value);
             }
             let out = cmd.output().unwrap();
             assert!(!out.status.success(), "runtime identity selected a target");
@@ -335,7 +335,7 @@ fn branch_governance_accepts_an_explicit_repo_without_session_inference() {
     let home = fixture(tmp.path());
     let work = tmp.path().join("work");
     fs::create_dir_all(&work).unwrap();
-    let out = agit(&home, &work, None, &["branch", "--repo", REPO]);
+    let out = sqln(&home, &work, None, &["branch", "--repo", REPO]);
     assert!(
         out.status.success(),
         "{}",
@@ -343,7 +343,7 @@ fn branch_governance_accepts_an_explicit_repo_without_session_inference() {
     );
     assert!(String::from_utf8_lossy(&out.stdout).contains(BRANCH));
 
-    let out = agit(
+    let out = sqln(
         &home,
         &work,
         Some("unknown/repo@missing"),

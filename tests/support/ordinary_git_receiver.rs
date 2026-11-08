@@ -53,13 +53,13 @@ pub fn respond(
                 if request["operation"] == "download" {
                     json!({"oid":oid,"size":object["size"],"actions":{"download":{
                         "href":format!("{base}/alice/demo.git/info/lfs/objects/{oid}"),
-                        "header":{"Authorization":"Bearer synthetic-access","X-AgentGit-Expected-Agent-Id":crate::ID}
+                        "header":{"Authorization":"Bearer synthetic-access","X-Sqlana-Expected-Agent-Id":crate::ID}
                     }}})
                 } else { object.clone() }
             } else if request["operation"] == "download" {
                 json!({"oid":oid,"size":object["size"],"error":{"code":404,"message":"not found"}})
             } else {
-                let headers = json!({"Authorization":"Bearer synthetic-access","X-AgentGit-Expected-Agent-Id":crate::ID});
+                let headers = json!({"Authorization":"Bearer synthetic-access","X-Sqlana-Expected-Agent-Id":crate::ID});
                 json!({"oid":oid,"size":object["size"],"authenticated":true,"actions":{
                     "upload":{"href":format!("{base}/alice/demo.git/info/lfs/objects/{oid}"),"header":headers},
                     "verify":{"href":format!("{base}/alice/demo.git/info/lfs/objects/{oid}/verify"),"header":headers}

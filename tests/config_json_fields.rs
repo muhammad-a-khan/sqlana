@@ -5,13 +5,13 @@ use lab_env::LabEnv;
 use std::process::Command;
 
 fn run(root: &std::path::Path, args: &[&str], environment: &[(&str, &str)]) -> serde_json::Value {
-    let output = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let output = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["--json", "config"])
         .args(args)
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", root)
-        .env("AGIT_HOME", root.join("agit"))
+        .env("SQLN_HOME", root.join("sqln"))
         .env("CI", "1")
         .envs(environment.iter().copied())
         .current_dir(root)
@@ -41,7 +41,7 @@ fn config_json_distinguishes_persisted_values_from_effective_defaults() {
     assert_eq!(automatic["effective"], "true");
     assert_eq!(automatic["source"], "default");
     assert!(automatic["stored"].is_null());
-    assert!(!root.path().join("agit/config.json").exists());
+    assert!(!root.path().join("sqln/config.json").exists());
 
     let changed = run(root.path(), &["commit.auto", "false"], &[]);
     assert_eq!(changed["operation"], "set");
@@ -63,23 +63,23 @@ fn overridden_settings_report_both_the_saved_request_and_active_environment() {
     let value = run(
         root.path(),
         &["secrets.keystore", "os"],
-        &[("AGIT_SECRETS_KEYSTORE", "file")],
+        &[("SQLN_SECRETS_KEYSTORE", "file")],
     );
     assert_eq!(value["setting"]["stored"], "os");
     assert_eq!(value["setting"]["effective"], "file");
     assert_eq!(value["setting"]["source"], "environment");
     assert_eq!(
         value["setting"]["environment_name"],
-        "AGIT_SECRETS_KEYSTORE"
+        "SQLN_SECRETS_KEYSTORE"
     );
 }
 
 #[test]
 fn repository_auto_push_overrides_are_private_and_inherit_user_changes() {
     let root = tempfile::tempdir().unwrap();
-    let path = root.path().join("agit/repos/alice/demo");
+    let path = root.path().join("sqln/repos/alice/demo");
     std::fs::create_dir_all(&path).unwrap();
-    let repo = agit::domain::repo::Repo::init(&path).unwrap();
+    let repo = sqln::domain::repo::Repo::init(&path).unwrap();
     let read = || run(root.path(), &["--repo", "alice/demo", "push.auto"], &[]);
     assert_eq!(read()["setting"]["effective"], "false");
     assert_eq!(read()["setting"]["source"], "inherited");

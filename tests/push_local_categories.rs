@@ -11,7 +11,7 @@ mod publication_http;
 #[path = "support/startup_cache.rs"]
 mod startup_cache;
 
-use agit::domain::meta;
+use sqln::domain::meta;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
@@ -29,7 +29,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         startup_cache::seed(&home);
         for name in ["work", "tmp", "templates"] {
             fs::create_dir(root.path().join(name)).unwrap();
@@ -44,12 +44,12 @@ impl Lab {
             base,
         };
         let output = lab
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(["config", "hub.url"])
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "alice".into(),
             email: None,
@@ -59,10 +59,10 @@ impl Lab {
             refresh_token: "synthetic-publication-refresh".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &lab.home.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(&lab.base).unwrap()
+                sqln::infra::config::hub_host_key(&lab.base).unwrap()
             )),
             &credential,
         )
@@ -81,9 +81,9 @@ impl Lab {
         command
             .env("HOME", self.root.path())
             .env("USERPROFILE", self.root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.base)
-            .env("AGIT_SKIP_SETUP", "1")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.base)
+            .env("SQLN_SKIP_SETUP", "1")
             .env("TMP", self.root.path().join("tmp"))
             .env("TEMP", self.root.path().join("tmp"))
             .env("TMPDIR", self.root.path().join("tmp"))
@@ -95,12 +95,12 @@ impl Lab {
             .env("GIT_COMMITTER_NAME", "Publication category fixture")
             .env("GIT_COMMITTER_EMAIL", "publication@example.invalid")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(self.root.path().join("work"))
             .stdin(Stdio::null());
         command
@@ -145,7 +145,7 @@ impl Lab {
     }
 
     fn push_command(&self, target: &str, mode: &str, supervised: bool) -> Command {
-        let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+        let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
         if mode == "quiet" {
             command.arg("--quiet");
         }
@@ -153,7 +153,7 @@ impl Lab {
             command.args(["--json", "--json-version", version]);
         }
         if supervised {
-            command.env(agit::rc::harness::SUPERVISED_HOOK_ENV, "1");
+            command.env(sqln::rc::harness::SUPERVISED_HOOK_ENV, "1");
         }
         command.args(["push", target, "--all", "--dry-run"]);
         command
@@ -228,7 +228,7 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
             ("alice/not-a-repo", false, 4, "no local repo"),
             ("alice/broken", false, 4, "no readable session metadata"),
             ("qa", false, 8, "name it in full"),
-            ("alice/qa", true, 4, "let agitd push"),
+            ("alice/qa", true, 4, "let sqlnd push"),
             ("alice/qa@main", false, 2, "cannot be combined"),
         ] {
             assert_output(&lab.push(target, mode, supervised), mode, code, message);
@@ -251,7 +251,7 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
         let logged_out = Lab::new();
         let credential = logged_out.home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&logged_out.base).unwrap()
+            sqln::infra::config::hub_host_key(&logged_out.base).unwrap()
         ));
         fs::remove_file(credential).unwrap();
         let before = logged_out.state();
@@ -268,10 +268,10 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
         let refused = lab.seed("alice", "refused", true);
         lab.git(&refused, &["checkout", "-b", "work"]);
         let native = "aaaaaaaa-0000-4000-8000-000000000001";
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let header = serde_json::json!({"type":"session_meta","payload":{"id":native,"cwd":lab.root.path().join("work")}});
-        let log = agit::domain::transcript::wrap_lines(&format!("{header}\n"), "codex", &session);
-        agit::domain::storage::write_snapshot(&refused, &log, &log).unwrap();
+        let log = sqln::domain::transcript::wrap_lines(&format!("{header}\n"), "codex", &session);
+        sqln::domain::storage::write_snapshot(&refused, &log, &log).unwrap();
         meta::write(
             &refused,
             &meta::Meta::new(session, "codex".into(), String::new()),
@@ -279,13 +279,13 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
         .unwrap();
         lab.git(&refused, &["add", "."]);
         lab.git(&refused, &["commit", "-m", "Save synthetic session"]);
-        let store = agit::domain::store::Store::at(lab.home.join("store"));
-        let mut claim = agit::domain::link::Link::new("codex", native, None);
+        let store = sqln::domain::store::Store::at(lab.home.join("store"));
+        let mut claim = sqln::domain::link::Link::new("codex", native, None);
         claim.owner = Some("alice".into());
         claim.agent = Some("refused".into());
         claim.branch = Some("work".into());
-        claim.claimed_by = Some(agit::domain::link::launch::CONFIRMED.into());
-        agit::domain::link::write(&store, &claim).unwrap();
+        claim.claimed_by = Some(sqln::domain::link::launch::CONFIRMED.into());
+        sqln::domain::link::write(&store, &claim).unwrap();
         let directory = lab.root.path().join(".codex/sessions/2026/11/01");
         fs::create_dir_all(&directory).unwrap();
         fs::write(
@@ -294,10 +294,10 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
         )
         .unwrap();
         let before = lab.state();
-        let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+        let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
         let diagnose = |verdict, reason| {
             let result = lab
-                .command(env!("CARGO_BIN_EXE_agit"))
+                .command(env!("CARGO_BIN_EXE_sqln"))
                 .args(["project", "diagnose-source", "alice/refused@work"])
                 .output()
                 .unwrap();
@@ -322,7 +322,7 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
         command.args(["push", "alice/refused@work"]);
         let output = lab.push_output(&mut command);
         assert_output(&output, mode, 7, "could not verify this session");
-        assert_output(&output, mode, 7, "retry `agit push alice/refused@work`");
+        assert_output(&output, mode, 7, "retry `sqln push alice/refused@work`");
         assert_output(
             &output,
             mode,
@@ -339,14 +339,14 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
         let cwd = lab.root.path().join("work");
         let parent_header =
             serde_json::json!({"type":"session_meta","payload":{"id":parent,"cwd":cwd}});
-        let parent_session = format!("agit-{}", "b".repeat(40));
-        let parent_log = agit::domain::transcript::wrap_lines(
+        let parent_session = format!("sqln-{}", "b".repeat(40));
+        let parent_log = sqln::domain::transcript::wrap_lines(
             &format!("{parent_header}\n"),
             "codex",
             &parent_session,
         );
         lab.git(&refused, &["checkout", "-b", "parent", "main"]);
-        agit::domain::storage::write_snapshot(&refused, &parent_log, &parent_log).unwrap();
+        sqln::domain::storage::write_snapshot(&refused, &parent_log, &parent_log).unwrap();
         meta::write(
             &refused,
             &meta::Meta::new(parent_session, "codex".into(), cwd.display().to_string()),
@@ -356,12 +356,12 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
         lab.git(&refused, &["commit", "-m", "Save synthetic parent"]);
         lab.git(&refused, &["checkout", "work"]);
         let parent_refs = lab.git(&refused, &["show-ref"]);
-        let mut parent_claim = agit::domain::link::Link::new("codex", parent, Some(&cwd));
+        let mut parent_claim = sqln::domain::link::Link::new("codex", parent, Some(&cwd));
         parent_claim.owner = Some("alice".into());
         parent_claim.agent = Some("refused".into());
         parent_claim.branch = Some("parent".into());
-        parent_claim.claimed_by = Some(agit::domain::link::launch::CONFIRMED.into());
-        agit::domain::link::write(&store, &parent_claim).unwrap();
+        parent_claim.claimed_by = Some(sqln::domain::link::launch::CONFIRMED.into());
+        sqln::domain::link::write(&store, &parent_claim).unwrap();
         fs::write(
             directory.join(format!("rollout-2026-11-01T00-00-00-{parent}.jsonl")),
             format!("{parent_header}\n"),
@@ -376,7 +376,7 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
         // Let drop finish startup bookkeeping before the refusal's immutable-state snapshot.
         fs::create_dir_all(lab.home.join("projects")).unwrap();
         let dropped = lab
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(["project", "drop", "alice/refused@parent"])
             .output()
             .unwrap();
@@ -386,11 +386,11 @@ fn local_push_refusals_keep_identity_credentials_and_repository_bytes() {
             diagnose("parent_policy_denied", "parent_recorded_hold");
         }
         let output = lab.push_output(&mut command);
-        assert_output(&output, mode, 7, "agit project undrop alice/refused@parent");
+        assert_output(&output, mode, 7, "sqln project undrop alice/refused@parent");
         assert_eq!(lab.state(), before, "{mode}: parent held");
         lab.no_requests();
         let restored = lab
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(["project", "undrop", "alice/refused@parent"])
             .output()
             .unwrap();

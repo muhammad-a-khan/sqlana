@@ -3,17 +3,17 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo};
+use sqln::domain::{meta, repo::Repo};
 use lab_env::LabEnv;
 use std::{path::Path, process::Command};
 
 fn show(home: &Path, target: &str) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_agit"))
+    Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["show", target])
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", home)
-        .env("AGIT_HOME", home)
+        .env("SQLN_HOME", home)
         .env("CI", "1")
         .env("NO_COLOR", "1")
         .output()

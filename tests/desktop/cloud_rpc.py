@@ -146,9 +146,9 @@ async def run(binary, hub, account, token):
     project = root / "project"
     project.mkdir()
     base = dict(os.environ, PATH=str(root / "bin") + os.pathsep + os.environ["PATH"], SHELL="/bin/bash")
-    for key in ("AGIT_SESSION", "AGIT_MERGE_TX", "AGIT_RC"):
+    for key in ("SQLN_SESSION", "SQLN_MERGE_TX", "SQLN_RC"):
         base.pop(key, None)
-    environments = [dict(base, AGIT_HOME=str(root / name), CODEX_HOME=str(root / (name + "-codex")))
+    environments = [dict(base, SQLN_HOME=str(root / name), CODEX_HOME=str(root / (name + "-codex")))
                     for name in ("controller", "executor")]
     daemons, clients, logs = [], [], []
     try:
@@ -164,7 +164,7 @@ async def run(binary, hub, account, token):
             daemons.append(daemon)
             async def ready():
                 assert daemon.returncode is None, "isolated daemon exited"
-                return (Path(env["AGIT_HOME"]) / "desktop-rc" / "control.rpc").exists()
+                return (Path(env["SQLN_HOME"]) / "desktop-rc" / "control.rpc").exists()
             await eventually(ready, "owner endpoint did not open")
             journal = (root / (name + "-events.jsonl")).open("w")
             logs.append(journal)
@@ -228,7 +228,7 @@ async def run(binary, hub, account, token):
         async def replayed():
             return len(controller.events(session, "turn.completed")) > before
         await eventually(replayed, "session replay did not survive worker replacement")
-        if desktop_test := os.environ.get("AGIT_PEER_DESKTOP_TEST"):
+        if desktop_test := os.environ.get("SQLN_PEER_DESKTOP_TEST"):
             desktop_env = dict(environments[0],
                 AGD_TEST_CLOUD_MACHINE=json.dumps(dict(id="desktop-cloud-test", name="Cloud fixture", kind="cloud",
                     binary="@bundled", cloud=dict(hub=hub, target=device))),
@@ -262,7 +262,7 @@ async def run(binary, hub, account, token):
                 daemon.kill()
                 await daemon.wait()
         for env in environments:
-            home = Path(env["AGIT_HOME"])
+            home = Path(env["SQLN_HOME"])
             for diagnostic in home.glob("desktop-rc/*.jsonl"):
                 shutil.copy2(diagnostic, root / (home.name + "-" + diagnostic.name))
             shutil.rmtree(home, ignore_errors=True)

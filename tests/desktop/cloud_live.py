@@ -71,16 +71,16 @@ async def run(args, login):
     os.umask(0o077)
     root = Path(tempfile.mkdtemp(prefix="agd-cloud-live-", dir="/tmp")).resolve()
     remote_root = args.remote_root.rstrip("/")
-    environment = dict(os.environ, AGIT_HOME=str(root / "agit"), AGIT_HUB_URL=args.hub, SHELL="/bin/bash")
-    for name in ("AGIT_SESSION", "AGIT_MERGE_TX", "AGIT_RC"):
+    environment = dict(os.environ, SQLN_HOME=str(root / "sqln"), SQLN_HUB_URL=args.hub, SHELL="/bin/bash")
+    for name in ("SQLN_SESSION", "SQLN_MERGE_TX", "SQLN_RC"):
         environment.pop(name, None)
     native_home = args.remote_codex_home or remote_root + "/codex"
     fixture_path = PurePosixPath(remote_root)
     native_path = PurePosixPath(native_home)
     assert fixture_path.is_absolute() and ".." not in fixture_path.parts, "remote fixture root must be an absolute path"
     assert native_path.is_relative_to(fixture_path) and ".." not in native_path.parts, "native home must stay inside the remote fixture"
-    target_env = dict(AGIT_HOME=remote_root + "/agit", CODEX_HOME=native_home,
-                      AGIT_HUB_URL=args.hub, SHELL="/bin/bash")
+    target_env = dict(SQLN_HOME=remote_root + "/sqln", CODEX_HOME=native_home,
+                      SQLN_HUB_URL=args.hub, SHELL="/bin/bash")
     response = await asyncio.to_thread(api, args.hub, "/api/auth/login", data=login)
     login.clear()
     token = response["access_token"]
@@ -102,7 +102,7 @@ async def run(args, login):
                 remote_root, native_home)
             await remote(args, {}, "test", "-f", native_home + "/config.toml")
         # A live test must never attach to or replace an existing daemon namespace.
-        await remote(args, {}, "test", "!", "-e", remote_root + "/agit")
+        await remote(args, {}, "test", "!", "-e", remote_root + "/sqln")
         await remote(args, target_env, args.remote_binary, "login", "--hub", args.hub, "--with-token", input=token.encode())
         target_login = True
         await remote(args, target_env, args.remote_binary, "rc", "start", "--detach")
@@ -118,7 +118,7 @@ async def run(args, login):
         local_daemon = await asyncio.create_subprocess_exec(args.binary, "rc", "local", "start", env=environment, stdout=log, stderr=log)
         async def source_ready():
             assert local_daemon.returncode is None, "local daemon exited"
-            return (root / "agit/desktop-rc/control.rpc").exists()
+            return (root / "sqln/desktop-rc/control.rpc").exists()
         await eventually(source_ready, "local controller did not become ready")
         controller = await Client().connect(args.binary, environment, journal)
         source = await controller.rpc("machine.describe")

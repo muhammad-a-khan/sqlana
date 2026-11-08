@@ -251,7 +251,7 @@ impl Device {
 
     fn signed_out(hub: &str) -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         Self {
             _root: root,
             home,
@@ -262,7 +262,7 @@ impl Device {
     /// Save the credential a login saves; a real login's carries the account id.
     fn sign_in(&self, account_id: Option<&str>) {
         let hub = &self.hub;
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: account_id.map(str::to_owned),
             username: "fixture".into(),
             email: None,
@@ -272,10 +272,10 @@ impl Device {
             access_expires_at: "2099-01-01T00:00:00Z".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &self.home.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(hub).unwrap()
+                sqln::infra::config::hub_host_key(hub).unwrap()
             )),
             &credential,
         )
@@ -283,17 +283,17 @@ impl Device {
     }
 
     fn command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .env_clear_local()
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.hub)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.hub)
             .env("HOME", self._root.path())
             .env("USERPROFILE", self._root.path())
             .env("CI", "1")
             .env("NO_COLOR", "1")
             // A long wait for a state lock says which lock, where and in which process.
-            .env("AGIT_DIAGNOSE_LOCK_WAITS", "1")
+            .env("SQLN_DIAGNOSE_LOCK_WAITS", "1")
             // Doctor asks every runtime it finds about itself; these tests aren't about them.
             .env("PATH", lab_env::path_without_runtimes());
         for name in ["SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "TEMP", "TMP"] {
@@ -427,7 +427,7 @@ fn output_held_after_the_command_exits_fails_at_the_limit() {
 fn forward_lock_waits(stderr: &[u8]) {
     for line in String::from_utf8_lossy(stderr)
         .lines()
-        .filter(|line| line.starts_with("agit lock wait:"))
+        .filter(|line| line.starts_with("sqln lock wait:"))
     {
         eprintln!("{line}");
     }
@@ -481,7 +481,7 @@ fn paged_hydration_bounds_expansion_and_keeps_recovery_tokens() {
     let protected = worker.protect(&original);
     assert_eq!(protected["status"], "complete");
     let token = protected["content"].as_str().unwrap();
-    assert!(agit::domain::privacy::detector::placeholder::contains_token(token));
+    assert!(sqln::domain::privacy::detector::placeholder::contains_token(token));
     let input = json!([token, token]).to_string();
     for (operation, maximum, complete) in [
         ("bounded", original.len() + 2 * input.len(), false),
@@ -640,7 +640,7 @@ fn a_rule_registered_on_this_device_protects_under_any_sign_in() {
     assert_eq!(running.protect(&text)["content"], text);
     let mut add = device
         .command()
-        .env("AGIT_HUB_URL", "http://127.0.0.1:9")
+        .env("SQLN_HUB_URL", "http://127.0.0.1:9")
         .args(["secrets", "add", "heron", "--stdin"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -663,7 +663,7 @@ fn a_rule_registered_on_this_device_protects_under_any_sign_in() {
 }
 
 /// A journal of rules this device registered under another account, which the device can no
-/// longer read, leaves every check incomplete with the reason `device_rules`, and `agit doctor`
+/// longer read, leaves every check incomplete with the reason `device_rules`, and `sqln doctor`
 /// names the account to sign in to; journals that cannot even be listed do the same, and doctor
 /// warns instead of reporting every rule readable. A worker that skipped the unreadable journal
 /// would pass the value it blocks through as Complete; one that reported the generic reason would
@@ -683,7 +683,7 @@ fn an_unreadable_journal_of_rules_withholds_and_names_its_account() {
     let mut add = device
         .command()
         // Signed in, the CLI would also ask the Hub for its latest version; that is not this test.
-        .env("AGIT_QUIET", "1")
+        .env("SQLN_QUIET", "1")
         .args(["secrets", "add", "finch", "--stdin"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -703,8 +703,8 @@ fn an_unreadable_journal_of_rules_withholds_and_names_its_account() {
     device.sync();
     step("sync");
     let text = format!("the value is {value}");
-    let owner = agit::domain::privacy::keys::owner(&hub.url, "fixture-account").unwrap();
-    let keys = agit::domain::privacy::keys::owner_directory(&device.home.join("privacy"), &owner)
+    let owner = sqln::domain::privacy::keys::owner(&hub.url, "fixture-account").unwrap();
+    let keys = sqln::domain::privacy::keys::owner_directory(&device.home.join("privacy"), &owner)
         .join("keys");
     let saved_keys = device._root.path().join("saved-keys");
     std::fs::rename(&keys, &saved_keys).unwrap();
@@ -750,7 +750,7 @@ fn an_unreadable_journal_of_rules_withholds_and_names_its_account() {
     let doctor = device.doctor();
     step("doctor");
     assert!(doctor.contains("fixture-account"), "{doctor}");
-    assert!(doctor.contains("agit login"), "{doctor}");
+    assert!(doctor.contains("sqln login"), "{doctor}");
 
     // Journals that cannot even be listed hold content back too, and doctor says so rather than
     // reporting every rule readable.
@@ -773,7 +773,7 @@ fn an_unreadable_journal_of_rules_withholds_and_names_its_account() {
     );
 }
 
-/// Inspecting a device writes no privacy state: `agit doctor` starts the privacy worker to ask its
+/// Inspecting a device writes no privacy state: `sqln doctor` starts the privacy worker to ask its
 /// status, and a device that has no journal yet still has none afterwards. A worker that opened
 /// its journal at start-up would create one, so a read-only command would change the device.
 #[test]
@@ -798,7 +798,7 @@ fn a_worker_that_cannot_start_is_reported_in_the_output_that_was_captured() {
     let mut doctor = device.command();
     doctor
         .env(
-            "AGIT_TEST_PRIVACY_WORKER",
+            "SQLN_TEST_PRIVACY_WORKER",
             device.home.join("no-such-privacy-worker"),
         )
         .arg("doctor");
@@ -1024,7 +1024,7 @@ fn the_test_path_holds_git_and_no_agent_runtime() {
 
 /// A refusal that an immediate retry would meet again is paced and reported by cause. A sync
 /// that treats it like a transient failure re-sends the outbox on every run; one that reports
-/// every 403 as an account problem sends the user to `agit login` for a block that no sign-in
+/// every 403 as an account problem sends the user to `sqln login` for a block that no sign-in
 /// can lift.
 #[test]
 fn refused_dictionary_uploads_back_off_and_name_their_cause() {
@@ -1061,7 +1061,7 @@ fn refused_dictionary_uploads_back_off_and_name_their_cause() {
         report.contains("blocked before it reached the Hub"),
         "{report}"
     );
-    assert!(!report.contains("agit login`, then push"), "{report}");
+    assert!(!report.contains("sqln login`, then push"), "{report}");
 
     hub.state.lock().unwrap().refuse_upload = Some((
         403,
@@ -1076,7 +1076,7 @@ fn refused_dictionary_uploads_back_off_and_name_their_cause() {
         report.contains("privacy storage is disabled for this account"),
         "{report}"
     );
-    assert!(report.contains("agit login`, then push"), "{report}");
+    assert!(report.contains("sqln login`, then push"), "{report}");
     assert!(hub.state.lock().unwrap().packages.is_empty());
 }
 
@@ -1275,7 +1275,7 @@ fn explicit_blocks_converge_without_gating_capture_or_stalling_revocations() {
 /// Lookup failures preserve verified protection, and linked worktrees retain independent selectors.
 #[test]
 fn repository_blocks_follow_verified_selectors_and_recreated_identities() {
-    use agit::{
+    use sqln::{
         domain::repo::Repo,
         hub::identity::{self, RemoteIdentity},
     };
@@ -1530,10 +1530,10 @@ fn repository_blocks_follow_verified_selectors_and_recreated_identities() {
     repo.git(&["config", "user.email", "fixture@example.invalid"])
         .unwrap();
     repo.git(&["checkout", "-b", "work"]).unwrap();
-    agit::domain::meta::write(
+    sqln::domain::meta::write(
         repo.root(),
-        &agit::domain::meta::Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+        &sqln::domain::meta::Meta::new(
+            format!("sqln-{}", "a".repeat(40)),
             "claude-code".into(),
             String::new(),
         ),

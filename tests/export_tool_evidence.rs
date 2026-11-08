@@ -4,7 +4,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::{collections::HashMap, process::Command};
@@ -50,15 +50,15 @@ fn source(runtime: &str) -> String {
 }
 
 fn export(home: &std::path::Path, format: &str, view_only: bool) -> String {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .args(["export", "me/evidence@main", "--format", format])
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", home)
-        .env("AGIT_HOME", home)
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-        .env("AGIT_YES", "1")
+        .env("SQLN_HOME", home)
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_YES", "1")
         .env("GIT_CONFIG_NOSYSTEM", "1");
     if view_only {
         command.arg("--view-only");
@@ -163,14 +163,14 @@ fn native_exports_keep_arguments_and_outputs_paired_without_widening_the_view() 
             assert_eq!(paired["cat empty.txt"].0, "");
             assert_eq!(
                 paired["cat pending.txt"].0,
-                agit::adapter::codex::CROSS_RUNTIME_OUTPUT_PLACEHOLDER
+                sqln::adapter::codex::CROSS_RUNTIME_OUTPUT_PLACEHOLDER
             );
             if matches!(runtime, "claude-code" | "claude-desktop") && target == "claude-code" {
                 assert!(paired["cat beta.txt"].1);
             }
             assert!(!native.contains("ORPHAN-RESULT"));
             assert!(
-                agit::adapter::get(target)
+                sqln::adapter::get(target)
                     .unwrap()
                     .open_tool_calls(&native)
                     .is_empty()
@@ -179,7 +179,7 @@ fn native_exports_keep_arguments_and_outputs_paired_without_widening_the_view() 
             let selected = export(home, target, true);
             let paired = pairs(&selected, target);
             assert!(paired.values().all(|(output, _)| {
-                output == agit::adapter::codex::CROSS_RUNTIME_OUTPUT_PLACEHOLDER
+                output == sqln::adapter::codex::CROSS_RUNTIME_OUTPUT_PLACEHOLDER
             }));
             assert!(!selected.contains("ALPHA-RESULT") && !selected.contains("BETA-RESULT"));
         }

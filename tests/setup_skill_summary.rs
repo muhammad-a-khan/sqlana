@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 fn setup(root: &Path) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command.env_clear_local();
     for name in ["SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec"] {
         if let Some(value) = std::env::var_os(name) {
@@ -21,8 +21,8 @@ fn setup(root: &Path) -> Output {
         .env("HOME", root)
         .env("USERPROFILE", root)
         .env("CODEX_HOME", root.join("codex"))
-        .env("AGIT_HOME", root.join("agit"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_HOME", root.join("sqln"))
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
         .env("NO_COLOR", "1")
         .current_dir(root)
         .stdin(Stdio::null())
@@ -55,7 +55,7 @@ fn summary(output: Output, status: &str) {
 fn install_repeat_and_stale_cleanup_use_one_runtime_summary() {
     let root = tempfile::tempdir().unwrap();
     summary(setup(root.path()), "updated");
-    let skill = root.path().join("codex/skills/agit");
+    let skill = root.path().join("codex/skills/sqln");
     assert_eq!(
         std::fs::read_to_string(skill.join("SKILL.md")).unwrap(),
         include_str!("../src/commands/setup_skill.md")
@@ -77,7 +77,7 @@ fn install_repeat_and_stale_cleanup_use_one_runtime_summary() {
 fn failed_file_keeps_its_path_and_does_not_report_bundle_success() {
     let root = tempfile::tempdir().unwrap();
     summary(setup(root.path()), "updated");
-    let entrypoint = root.path().join("codex/skills/agit/SKILL.md");
+    let entrypoint = root.path().join("codex/skills/sqln/SKILL.md");
     std::fs::remove_file(&entrypoint).unwrap();
     std::fs::create_dir(&entrypoint).unwrap();
     let output = setup(root.path());

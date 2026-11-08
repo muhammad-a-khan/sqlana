@@ -5,7 +5,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
+use sqln::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::io::{Read, Seek, Write};
@@ -154,7 +154,7 @@ fn envelope(text: &str) -> String {
         "{}\n",
         json!({"type":"user","sessionId":"native-fixture","message":{"role":"user","content":text}})
     );
-    transcript::wrap_lines(&raw, "claude-code", &format!("agit-{}", "b".repeat(40)))
+    transcript::wrap_lines(&raw, "claude-code", &format!("sqln-{}", "b".repeat(40)))
 }
 
 #[path = "support/privacy_input_budget.rs"]
@@ -165,7 +165,7 @@ mod startup_cache;
 #[test]
 fn public_and_encrypted_shares_contain_the_same_sanitized_records() {
     use aes_gcm::{Aes256Gcm, KeyInit, Nonce, aead::Aead};
-    use agit::domain::privacy::PrivacyPolicy;
+    use sqln::domain::privacy::PrivacyPolicy;
     use base64::Engine;
 
     let f = Fixture::new("unselected");
@@ -174,7 +174,7 @@ fn public_and_encrypted_shares_contain_the_same_sanitized_records() {
         .into_iter()
         .map(|record| format!("{record}\n"))
         .collect::<String>();
-    let log = transcript::wrap_lines(&raw, "claude-code", &format!("agit-{}", "b".repeat(40)));
+    let log = transcript::wrap_lines(&raw, "claude-code", &format!("sqln-{}", "b".repeat(40)));
     f.repo.git(&["checkout", "chosen"]).unwrap();
     storage::write_snapshot(f.repo.root(), &log, &log).unwrap();
     f.repo.add_all().unwrap();
@@ -237,7 +237,7 @@ fn oversized_saved_and_live_sources_fail_before_upload() {
         .write(true)
         .open(native)
         .unwrap()
-        .set_len(agit::domain::privacy_publication::MAX_INPUT_BYTES as u64 + 1)
+        .set_len(sqln::domain::privacy_publication::MAX_INPUT_BYTES as u64 + 1)
         .unwrap();
     let result = f.run(&["oversized-native", "--public"], None);
     assert!(!result.status.success());
@@ -254,7 +254,7 @@ impl Fixture {
         let home = temporary.path();
         startup_cache::seed(home);
         let hub = Hub::start();
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -264,8 +264,8 @@ impl Fixture {
             access_expires_at: "2099-01-01T00:00:00Z".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(&hub.url).unwrap();
-        agit::infra::credentials::save_at(
+        let key = sqln::infra::config::hub_host_key(&hub.url).unwrap();
+        sqln::infra::credentials::save_at(
             &home.join("credentials").join(format!("{key}.json")),
             &credential,
         )
@@ -284,7 +284,7 @@ impl Fixture {
         )
         .unwrap();
         let mut snapshot = meta::Meta::new(
-            format!("agit-{}", "b".repeat(40)),
+            format!("sqln-{}", "b".repeat(40)),
             "claude-code".into(),
             home.to_string_lossy().into(),
         );
@@ -312,27 +312,27 @@ impl Fixture {
     }
 
     fn run_command(&self, subcommand: &str, args: &[&str], session: Option<&str>) -> Output {
-        self.run_agit(&["-y", subcommand], args, session)
+        self.run_sqln(&["-y", subcommand], args, session)
     }
 
-    fn run_agit(&self, leading: &[&str], args: &[&str], session: Option<&str>) -> Output {
-        let session = session.map(|session| ("AGIT_SESSION", session));
+    fn run_sqln(&self, leading: &[&str], args: &[&str], session: Option<&str>) -> Output {
+        let session = session.map(|session| ("SQLN_SESSION", session));
         self.run_env(leading, args, session.as_slice())
     }
 
     fn run_env(&self, leading: &[&str], args: &[&str], envs: &[(&str, &str)]) -> Output {
         let mut stdout = tempfile::tempfile().unwrap();
         let mut stderr = tempfile::tempfile().unwrap();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(leading)
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.home())
-            .env("AGIT_HOME", self.home())
-            .env("AGIT_HUB_URL", &self.hub.url)
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_HOME", self.home())
+            .env("SQLN_HUB_URL", &self.hub.url)
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .current_dir(self.home())
@@ -505,9 +505,9 @@ fn sharing_main_says_it_is_no_conversation_and_how_to_name_one() {
         );
         for expected in [
             format!(
-                "{named}, not a conversation, and `agit share` shares a saved conversation; no share was created"
+                "{named}, not a conversation, and `sqln share` shares a saved conversation; no share was created"
             ),
-            "share a conversation by its branch: `agit share me/paper@<session branch>`; `agit log me/paper` lists them".to_owned(),
+            "share a conversation by its branch: `sqln share me/paper@<session branch>`; `sqln log me/paper` lists them".to_owned(),
         ] {
             assert!(said.contains(&expected), "{target}: {expected}\n---\n{said}");
         }
@@ -628,25 +628,25 @@ fn shares_require_the_versioned_privacy_endpoint() {
 
 #[test]
 fn saved_and_live_shares_apply_the_same_scope_rewrites_and_aliases() {
-    use agit::domain::privacy::{BranchRestriction, PrivacyPolicy, ReplacementRule};
+    use sqln::domain::privacy::{BranchRestriction, PrivacyPolicy, ReplacementRule};
 
     let f = Fixture::new("EXCLUDED-LOG");
     let source_hub = Hub::start();
     let credential_path = |url: &str| {
         f.home().join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(url).unwrap()
+            sqln::infra::config::hub_host_key(url).unwrap()
         ))
     };
-    let mut credential = agit::infra::credentials::load_at(&credential_path(&f.hub.url)).unwrap();
+    let mut credential = sqln::infra::credentials::load_at(&credential_path(&f.hub.url)).unwrap();
     credential.hub = Some(source_hub.url.clone());
-    agit::infra::credentials::save_at(&credential_path(&source_hub.url), &credential).unwrap();
+    sqln::infra::credentials::save_at(&credential_path(&source_hub.url), &credential).unwrap();
     f.repo
         .set_remote_named("origin", &format!("{}/me/paper.git", source_hub.url))
         .unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &f.repo,
-        &agit::hub::identity::RemoteIdentity::new(
+        &sqln::hub::identity::RemoteIdentity::new(
             &source_hub.url,
             "00000000-0000-0000-0000-000000000001",
         )
@@ -674,7 +674,7 @@ fn saved_and_live_shares_apply_the_same_scope_rewrites_and_aliases() {
         json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"read-public","content":allowed_output}]}}),
         json!({"type":"assistant","message":{"role":"assistant","content":"VISIBLE-SAVED"}}),
     ].into_iter().map(|record| format!("{record}\n")).collect::<String>();
-    let claim = format!("agit-{}", "b".repeat(40));
+    let claim = format!("sqln-{}", "b".repeat(40));
     let view = transcript::wrap_lines(&raw, "claude-code", &claim);
     f.repo.git(&["checkout", "chosen"]).unwrap();
     storage::write_snapshot(f.repo.root(), &(envelope("HIDDEN_HISTORY") + &view), &view).unwrap();
@@ -843,7 +843,7 @@ fn saved_views_require_balanced_markers_in_each_layout() {
                 json!({"type":"system","subtype":subtype,"source":"me/source","content":"saved boundary"})
             ),
             "claude-code",
-            &format!("agit-{}", "b".repeat(40)),
+            &format!("sqln-{}", "b".repeat(40)),
         )
     }
     for legacy in [false, true] {
@@ -868,13 +868,13 @@ fn saved_views_require_balanced_markers_in_each_layout() {
             f.repo.git(&["checkout", "main"]).unwrap();
         };
         let visible = envelope("VISIBLE-SAVED");
-        let end = marker("agit:__merge_end__");
+        let end = marker("sqln:__merge_end__");
         save("invalid-marker", &(visible.clone() + &end));
         f.refuse_without_upload(&["me/paper@invalid-marker", "--public"], None);
         f.success(&["me/paper@invalid-marker", "--public", "--full-log"], None);
         save(
             "valid-marker",
-            &(marker("agit:__merge_start__") + &visible + &end),
+            &(marker("sqln:__merge_start__") + &visible + &end),
         );
         f.success(&["me/paper@valid-marker", "--public"], None);
         let request = f.hub.payloads().pop().unwrap();
@@ -891,9 +891,9 @@ fn saved_views_require_balanced_markers_in_each_layout() {
 fn legacy_view_only_synthetic_lines_require_the_writer_shape() {
     let f = Fixture::new("EXCLUDED-LOG");
     let visible = envelope("VISIBLE-SAVED");
-    let claim = format!("agit-{}", "b".repeat(40));
+    let claim = format!("sqln-{}", "b".repeat(40));
     let marker =
-        |kind| agit::commands::merge::marker_envelope(kind, "claude-code", &claim, "me/source#1");
+        |kind| sqln::commands::merge::marker_envelope(kind, "claude-code", &claim, "me/source#1");
     let save = |tag: &str, view: &str| {
         f.repo.git(&["checkout", "--detach", &f.sha]).unwrap();
         let mut snapshot = meta::read(f.repo.root()).unwrap();
@@ -914,7 +914,7 @@ fn legacy_view_only_synthetic_lines_require_the_writer_shape() {
         + &marker("__cherry_pick_start__")
         + &visible
         + &marker("__cherry_pick_end__")
-        + &agit::commands::merge::summary_envelope("Saved summary", "claude-code", &claim)
+        + &sqln::commands::merge::summary_envelope("Saved summary", "claude-code", &claim)
         + &marker("__merge_end__")
         + &marker("__revert__");
     save("legacy-synthetic", &valid);
@@ -927,10 +927,10 @@ fn legacy_view_only_synthetic_lines_require_the_writer_shape() {
     );
 
     for (index, content) in [
-        json!({"type":"system","subtype":"agit:__unknown__","source":"me/source#1"}),
-        json!({"type":"system","subtype":"agit:__revert__","source":"me/source#1","content":"extra payload"}),
-        json!({"type":"user","agit":"merge_summary","message":{"role":"user","content":[{"type":"tool_use","name":"hidden"}]}}),
-        json!({"type":"user","agit":"merge_summary","message":{"role":"assistant","content":"wrong role"}}),
+        json!({"type":"system","subtype":"sqln:__unknown__","source":"me/source#1"}),
+        json!({"type":"system","subtype":"sqln:__revert__","source":"me/source#1","content":"extra payload"}),
+        json!({"type":"user","sqln":"merge_summary","message":{"role":"user","content":[{"type":"tool_use","name":"hidden"}]}}),
+        json!({"type":"user","sqln":"merge_summary","message":{"role":"assistant","content":"wrong role"}}),
     ]
     .into_iter()
     .enumerate()
@@ -959,7 +959,7 @@ fn legacy_view_only_synthetic_lines_require_the_writer_shape() {
 #[test]
 fn a_repaired_copy_of_a_merged_session_shares() {
     let f = Fixture::new("unselected");
-    let claim = format!("agit-{}", "b".repeat(40));
+    let claim = format!("sqln-{}", "b".repeat(40));
     let record = |raw: Value| transcript::wrap_lines(&format!("{raw}\n"), "claude-code", &claim);
     let prompt = |text: &str| {
         record(
@@ -994,13 +994,13 @@ fn a_repaired_copy_of_a_merged_session_shares() {
     let desktop = shared.clone() + &prompt("DESKTOP-TURN");
     settle(&desktop, &desktop, 3, "desktop turn");
     let source = head(&f.repo);
-    // A merge as an earlier agit wrote it: the whole source LOG inside the block.
+    // A merge as an earlier sqln wrote it: the whole source LOG inside the block.
     f.repo.git(&["checkout", "merged"]).unwrap();
     let start =
-        agit::commands::merge::marker_envelope("__merge_start__", "claude-code", &claim, "desktop");
+        sqln::commands::merge::marker_envelope("__merge_start__", "claude-code", &claim, "desktop");
     let end =
-        agit::commands::merge::marker_envelope("__merge_end__", "claude-code", &claim, "desktop");
-    let summary = agit::commands::merge::summary_envelope("both computers", "claude-code", &claim);
+        sqln::commands::merge::marker_envelope("__merge_end__", "claude-code", &claim, "desktop");
+    let summary = sqln::commands::merge::summary_envelope("both computers", "claude-code", &claim);
     let log = format!("{laptop}{start}{desktop}{summary}{end}");
     let view = format!("{laptop}{start}{summary}{end}");
     storage::write_snapshot(f.repo.root(), &log, &view).unwrap();
@@ -1023,7 +1023,7 @@ fn a_repaired_copy_of_a_merged_session_shares() {
             "-p",
             &source,
             "-m",
-            "agit: merge desktop → merged",
+            "sqln: merge desktop → merged",
         ])
         .unwrap();
     f.repo
@@ -1035,7 +1035,7 @@ fn a_repaired_copy_of_a_merged_session_shares() {
     assert!(!refused.status.success(), "{refused:?}");
     let said = String::from_utf8_lossy(&refused.stderr);
     assert!(
-        said.contains("agit repair merges me/paper@merged --dry-run"),
+        said.contains("sqln repair merges me/paper@merged --dry-run"),
         "{said}"
     );
 
@@ -1152,7 +1152,7 @@ fn a_share_during_a_running_turn_is_refused_when_empty_and_says_where_it_stops()
     f.repo.git(&["checkout", "-b", "talk", "main"]).unwrap();
     storage::write_snapshot(f.repo.root(), "", "").unwrap();
     let mut snapshot = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         f.home().to_string_lossy().into(),
     );
@@ -1161,7 +1161,7 @@ fn a_share_during_a_running_turn_is_refused_when_empty_and_says_where_it_stops()
     f.repo.commit("new session talk").unwrap();
     f.repo.git(&["checkout", "main"]).unwrap();
 
-    let session_share = format!("agit share {id}");
+    let session_share = format!("sqln share {id}");
     for (args, session) in [
         (vec![], Some("me/paper@talk")),
         (vec!["me/paper@talk"], None),
@@ -1211,7 +1211,7 @@ fn a_share_during_a_running_turn_is_refused_when_empty_and_says_where_it_stops()
         assert!(copy.contains("SETTLED-REPLY") && !copy.contains("RUNNING-SECOND-TURN"));
     }
     let before = f.hub.payloads().len();
-    let unconfirmed = f.run_agit(&["share"], &[], Some("me/paper@talk"));
+    let unconfirmed = f.run_sqln(&["share"], &[], Some("me/paper@talk"));
     let stderr = String::from_utf8_lossy(&unconfirmed.stderr);
     let stops = stderr.find("up to turn 1; the turn in progress is not in it");
     let asks = stderr.find("requires confirmation");
@@ -1219,14 +1219,14 @@ fn a_share_during_a_running_turn_is_refused_when_empty_and_says_where_it_stops()
     assert_eq!(f.hub.payloads().len(), before);
 }
 
-/// A bare `agit share` in an agent's own turn, with the runtime's session variable and no
-/// `AGIT_SESSION`, shares that conversation's branch as `agit share <owner>/<repo>@<branch>` would,
+/// A bare `sqln share` in an agent's own turn, with the runtime's session variable and no
+/// `SQLN_SESSION`, shares that conversation's branch as `sqln share <owner>/<repo>@<branch>` would,
 /// with the mid-turn note. A conversation with no branch yet, or several conversations, are refused
-/// before anything reaches the Hub with a command that works as printed, whether or not agit has a
+/// before anything reaches the Hub with a command that works as printed, whether or not sqln has a
 /// record of the conversation; no conversation at all gets copyable targets, not an environment
 /// variable. By default the confirmation follows the
 /// privacy summary, the record count and the note, and the records' text appears only with
-/// `--show-preview`, before the note. An implementation that still demands `AGIT_SESSION`, picks
+/// `--show-preview`, before the note. An implementation that still demands `SQLN_SESSION`, picks
 /// one of several conversations, or prints the records ahead of the question by default fails.
 #[test]
 fn a_bare_share_in_an_agents_turn_shares_its_own_conversation() {
@@ -1271,7 +1271,7 @@ fn a_bare_share_in_an_agents_turn_shares_its_own_conversation() {
 
     f.repo.git(&["checkout", "-b", "talk", "main"]).unwrap();
     let mut snapshot = meta::Meta::new(
-        format!("agit-{}", "d".repeat(40)),
+        format!("sqln-{}", "d".repeat(40)),
         "claude-code".into(),
         f.home().to_string_lossy().into(),
     );
@@ -1324,7 +1324,7 @@ fn a_bare_share_in_an_agents_turn_shares_its_own_conversation() {
         let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
         assert!(!out.status.success(), "{stderr}");
         assert_eq!(f.hub.payloads().len(), sent, "{stderr}");
-        assert!(!stderr.contains("AGIT_SESSION"), "{stderr}");
+        assert!(!stderr.contains("SQLN_SESSION"), "{stderr}");
         stderr
     };
     // One conversation the SessionStart hook recorded, and one it never saw: the pointer works
@@ -1347,7 +1347,7 @@ fn a_bare_share_in_an_agents_turn_shares_its_own_conversation() {
             "{stderr}"
         );
         assert!(
-            stderr.contains(&format!("`agit share {session}` makes a read-only copy")),
+            stderr.contains(&format!("`sqln share {session}` makes a read-only copy")),
             "{stderr}"
         );
         let live = f.success(&[session], None);
@@ -1380,23 +1380,23 @@ fn a_bare_share_in_an_agents_turn_shares_its_own_conversation() {
         stderr.contains("more than one agent conversation"),
         "{stderr}"
     );
-    assert!(stderr.contains(&format!("`agit share {id}`")), "{stderr}");
+    assert!(stderr.contains(&format!("`sqln share {id}`")), "{stderr}");
     assert!(
-        stderr.contains(&format!("`agit share {unsaved}`")),
+        stderr.contains(&format!("`sqln share {unsaved}`")),
         "{stderr}"
     );
     let stderr = refused(&[]);
     assert!(
-        stderr.contains("`agit share <owner>/<repo>@<branch>` or `agit share <session-id>`"),
+        stderr.contains("`sqln share <owner>/<repo>@<branch>` or `sqln share <session-id>`"),
         "{stderr}"
     );
 }
 
-/// On a computer where agit has recorded nothing yet, so its session store does not exist, the
+/// On a computer where sqln has recorded nothing yet, so its session store does not exist, the
 /// pointer a bare share prints for the agent's conversation works as printed, and neither command
 /// creates the store. An implementation that looks the ID up only among stored records refuses it.
 #[test]
-fn a_share_by_session_id_works_before_agit_has_a_session_store() {
+fn a_share_by_session_id_works_before_sqln_has_a_session_store() {
     let f = Fixture::new("EXCLUDED-LOG");
     let store = f.home().join("store");
     assert!(!store.exists());
@@ -1415,7 +1415,7 @@ fn a_share_by_session_id_works_before_agit_has_a_session_store() {
     let stderr = String::from_utf8_lossy(&refused.stderr);
     assert!(!refused.status.success(), "{stderr}");
     assert!(
-        stderr.contains(&format!("`agit share {id}` makes a read-only copy")),
+        stderr.contains(&format!("`sqln share {id}` makes a read-only copy")),
         "{stderr}"
     );
     let live = f.success(&[id], None);
@@ -1780,9 +1780,9 @@ fn a_share_says_what_kinds_of_records_it_leaves_out() {
     let stderr = String::from_utf8_lossy(&shared.stderr);
     for said in [
         "  4 Claude Code bookkeeping records left out, not part of the conversation: ",
-        "  1 record of the conversation left out, in a format agit can't show: 1 assistant\n",
+        "  1 record of the conversation left out, in a format sqln can't show: 1 assistant\n",
         "  Source LOG record 6: omitted from public content\n    | unsupported native record (assistant), a record of the conversation\n",
-        "this link leaves out 1 record of the conversation that agit can't show; the preview above names it",
+        "this link leaves out 1 record of the conversation that sqln can't show; the preview above names it",
     ] {
         assert!(stderr.contains(said), "{said}: {stderr}");
     }
@@ -1815,7 +1815,7 @@ fn two_conversations(f: &Fixture) -> [&'static str; 2] {
     ids
 }
 
-/// `agit --json -y share <id>` run inside conversation `inside`: the envelope, and stdout.
+/// `sqln --json -y share <id>` run inside conversation `inside`: the envelope, and stdout.
 fn json_share(f: &Fixture, id: &str, inside: &str) -> (Value, String) {
     let out = f.run_env(
         &["--json", "-y", "share"],
@@ -1830,7 +1830,7 @@ fn json_share(f: &Fixture, id: &str, inside: &str) -> (Value, String) {
 const ENDS_AT_THIS_COMMAND: &str = "this link ends at this command: what this conversation writes after it, the agent's answer included, is not in it";
 
 /// A link an agent makes of its own conversation from inside its turn ends at that command, so
-/// the answer it then writes is not in it (Hub #453): agit says so, and the JSON result says so
+/// the answer it then writes is not in it (Hub #453): sqln says so, and the JSON result says so
 /// for the agent to tell the person.
 #[test]
 fn a_link_made_inside_its_own_conversation_says_it_ends_at_that_command() {
@@ -1847,7 +1847,7 @@ fn a_link_made_inside_its_own_conversation_says_it_ends_at_that_command() {
     );
     assert!(stdout.contains(ENDS_AT_THIS_COMMAND), "{stdout}");
     assert!(
-        stdout.contains(&format!("`agit share {own}` again once the turn has ended")),
+        stdout.contains(&format!("`sqln share {own}` again once the turn has ended")),
         "{stdout}"
     );
 }

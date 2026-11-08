@@ -44,21 +44,21 @@ mod unix {
         }
 
         fn command(&self, args: &[&str]) -> Command {
-            let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+            let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
             command
                 .args(args)
                 .env_clear_local()
                 .env("PATH", std::env::var_os("PATH").unwrap_or_default())
                 .env("HOME", &self.home)
-                .env("AGIT_HOME", &self.store)
-                .env("AGIT_HUB_URL", HUB)
-                .env("AGIT_SECRETS_KEYSTORE", "file")
+                .env("SQLN_HOME", &self.store)
+                .env("SQLN_HUB_URL", HUB)
+                .env("SQLN_SECRETS_KEYSTORE", "file")
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("GIT_TERMINAL_PROMPT", "0")
                 .env("CI", "1")
                 .env("NO_COLOR", "1")
-                .env("AGIT_FIX_TEST_SECRET", "SYNTHETIC-DO-NOT-SERIALIZE")
+                .env("SQLN_FIX_TEST_SECRET", "SYNTHETIC-DO-NOT-SERIALIZE")
                 .current_dir(&self.work);
             command
         }
@@ -90,12 +90,12 @@ mod unix {
         }
 
         fn seed_session(&self, branch: &str) {
-            agit::infra::credentials::save_at(
+            sqln::infra::credentials::save_at(
                 &self.store.join("credentials").join(format!(
                     "{}.json",
-                    agit::infra::config::hub_host_key(HUB).unwrap()
+                    sqln::infra::config::hub_host_key(HUB).unwrap()
                 )),
-                &agit::infra::credentials::HubCredential {
+                &sqln::infra::credentials::HubCredential {
                     account_id: None,
                     username: "me".into(),
                     email: None,
@@ -139,12 +139,12 @@ mod unix {
         assert_eq!(v2["schema_version"], 2);
         assert_eq!(
             v2["fix"][0]["argv"],
-            serde_json::json!(["agit", "login", "--hub", HUB])
+            serde_json::json!(["sqln", "login", "--hub", HUB])
         );
         assert_eq!(v2["fix"][0]["cwd"], lab.work.to_str().unwrap());
         assert_eq!(
             v2["fix"][0]["env"],
-            serde_json::json!({"AGIT_HOME":lab.store,"AGIT_HUB_URL":HUB})
+            serde_json::json!({"SQLN_HOME":lab.store,"SQLN_HUB_URL":HUB})
         );
         assert_eq!(v2["fix"][0]["requires_interaction"], true);
         assert!(!String::from_utf8_lossy(&output.stdout).contains("SYNTHETIC-DO-NOT-SERIALIZE"));
@@ -171,7 +171,7 @@ mod unix {
         assert_eq!(output.status.code(), Some(3));
         assert_eq!(
             value["fix"][0]["argv"],
-            serde_json::json!(["agit", "clone", "--no-bind", "--", "alice/research@work"])
+            serde_json::json!(["sqln", "clone", "--no-bind", "--", "alice/research@work"])
         );
         assert!(!lab.store.join("repos/alice/research").exists());
         assert_eq!(value["fix"][0]["requires_interaction"], false);
@@ -192,7 +192,7 @@ mod unix {
         );
         assert_eq!(
             value["fix"][0]["argv"],
-            serde_json::json!(["agit", "resume", "--no-launch", "--as=codex", "--", target])
+            serde_json::json!(["sqln", "resume", "--no-launch", "--as=codex", "--", target])
         );
         let action = &value["fix"][0];
         let args: Vec<_> = action["argv"]
@@ -224,7 +224,7 @@ mod unix {
                 let bare = tail.is_empty();
                 args.extend(tail);
                 let (output, value) = lab.json(&args);
-                // Bare `agit` answers with the overview; the others are rejections.
+                // Bare `sqln` answers with the overview; the others are rejections.
                 assert_eq!(output.status.success(), bare, "{value}");
                 assert_eq!(value["schema_version"], version.parse::<u32>().unwrap());
                 assert_eq!(value.get("fix").is_some(), has_fix);
@@ -258,7 +258,7 @@ mod unix {
         assert_eq!(
             value["fix"][0]["argv"],
             serde_json::json!([
-                "agit",
+                "sqln",
                 "resume",
                 "--no-launch",
                 "--yes",
@@ -277,9 +277,9 @@ mod unix {
             .map(|value| value.as_str().unwrap())
             .collect();
         use clap::Parser as _;
-        let parsed = agit::commands::Cli::try_parse_from(argv).unwrap();
+        let parsed = sqln::commands::Cli::try_parse_from(argv).unwrap();
         assert!(parsed.yes && parsed.quiet && parsed.no_color && parsed.no_tui);
-        let agit::commands::Commands::Resume(args) = parsed.command.unwrap() else {
+        let sqln::commands::Commands::Resume(args) = parsed.command.unwrap() else {
             panic!("expected resume");
         };
         assert_eq!(args.cwd.as_deref(), Some(std::path::Path::new("-C")));
@@ -349,7 +349,7 @@ mod unix {
             let mut command =
                 lab.command(&["--json", "resume", "me/qa@work", "--as=claude", "--force"]);
             if let Some(value) = confirmation {
-                command.env("AGIT_YES", value);
+                command.env("SQLN_YES", value);
             }
             let output = command.output().unwrap();
             assert_eq!(output.status.code(), Some(8), "{output:?}");
@@ -359,7 +359,7 @@ mod unix {
             assert_eq!(
                 action["argv"],
                 serde_json::json!([
-                    "agit",
+                    "sqln",
                     "resume",
                     "--no-launch",
                     "--as=claude",
@@ -368,7 +368,7 @@ mod unix {
                     "me/qa@work"
                 ])
             );
-            assert!(action["env"].get("AGIT_YES").is_none());
+            assert!(action["env"].get("SQLN_YES").is_none());
         }
     }
 
@@ -377,7 +377,7 @@ mod unix {
         let lab = Lab::new();
         let schema: Value =
             serde_json::from_str(include_str!("../docs/cli-json-schema-v2.json")).unwrap();
-        let pattern = schema["$defs"]["fix_command"]["properties"]["env"]["properties"]["AGIT_HUB_URL"]["pattern"].as_str().unwrap();
+        let pattern = schema["$defs"]["fix_command"]["properties"]["env"]["properties"]["SQLN_HUB_URL"]["pattern"].as_str().unwrap();
         let allowed = regex::Regex::new(pattern).unwrap();
         for (args, code) in [
             (vec!["--json", "resume", "me/qa@work"], 8),
@@ -398,7 +398,7 @@ mod unix {
             ] {
                 let output = lab
                     .command(&args)
-                    .env("AGIT_HUB_URL", hub)
+                    .env("SQLN_HUB_URL", hub)
                     .output()
                     .unwrap();
                 assert_eq!(output.status.code(), Some(code), "{output:?}");
@@ -406,7 +406,7 @@ mod unix {
                 let actions = value["fix"].as_array().unwrap();
                 assert_eq!(actions.len(), count, "{hub}: {value}");
                 for action in actions {
-                    let emitted = action["env"]["AGIT_HUB_URL"].as_str().unwrap();
+                    let emitted = action["env"]["SQLN_HUB_URL"].as_str().unwrap();
                     assert_eq!(emitted, hub);
                     assert!(
                         allowed.is_match(emitted),
@@ -438,25 +438,25 @@ mod unix {
                 "runtime path\nwith \\",
                 "--force",
             ])
-            .env_remove("AGIT_HUB_URL")
-            .env("AGIT_HOME", "relative-store")
+            .env_remove("SQLN_HUB_URL")
+            .env("SQLN_HOME", "relative-store")
             .output()
             .unwrap();
         let value: Value = serde_json::from_slice(&output.stdout).unwrap();
         let action = &value["fix"][0];
         assert_eq!(action["cwd"], selected.to_str().unwrap());
         assert_eq!(
-            action["env"]["AGIT_HOME"],
+            action["env"]["SQLN_HOME"],
             selected.join("relative-store").to_str().unwrap()
         );
         assert_eq!(
-            action["env"]["AGIT_HUB_URL"],
+            action["env"]["SQLN_HUB_URL"],
             "https://example.invalid/prefix"
         );
         assert_eq!(
             action["argv"],
             serde_json::json!([
-                "agit",
+                "sqln",
                 "resume",
                 "--no-launch",
                 "--cwd=runtime path\nwith \\",

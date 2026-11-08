@@ -106,7 +106,7 @@ fn resume_restores_large_tool_values_and_exact_encoded_arguments() {
             format!("{record}\n")
         })
         .collect::<String>();
-    assert!(text.len() > agit::domain::privacy::projector::MAX_UNIT_BYTES);
+    assert!(text.len() > sqln::domain::privacy::projector::MAX_UNIT_BYTES);
     fs::write(&native, text).unwrap();
     lab.run(&["import", LATER, "--into", "alice/qa@large", "--independent"]);
     lab.run(&["fork", "alice/qa@large", "-b", "large-copy"]);
@@ -164,12 +164,12 @@ impl Lab {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
-        let store = dir.path().join("agit");
+        let store = dir.path().join("sqln");
         let work = dir.path().join("work");
         fs::create_dir_all(&work).unwrap();
         let project = home
             .join(".claude/projects")
-            .join(agit::domain::store::slug_for(&work.canonicalize().unwrap()));
+            .join(sqln::domain::store::slug_for(&work.canonicalize().unwrap()));
         fs::create_dir_all(&project).unwrap();
         fs::create_dir_all(store.join("credentials")).unwrap();
         fs::write(
@@ -198,14 +198,14 @@ impl Lab {
     }
 
     fn command(&self) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_sqln"));
         cmd.env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("CI", "1")
-            .env("AGIT_YES", "1")
+            .env("SQLN_YES", "1")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")

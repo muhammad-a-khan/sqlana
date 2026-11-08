@@ -4,12 +4,12 @@
 //! v0 does not reserve the root names `LOG` / `VIEW`, so the tree of a v0 session line can carry
 //! both a `LOG` user file the author committed and the real transcript `session/log.jsonl`. Once
 //! two leaves are squeezed into one return value, one of the two directions must break: either
-//! `agit export` exports plain text, or `agit show <ref>:LOG` prints the whole session record.
+//! `sqln export` exports plain text, or `sqln show <ref>:LOG` prints the whole session record.
 //! This pins the wiring on both CLI sides at once.
 
-use agit::domain::meta::{self, LayoutVersion, Meta};
-use agit::domain::repo::Repo;
-use agit::domain::transcript;
+use sqln::domain::meta::{self, LayoutVersion, Meta};
+use sqln::domain::repo::Repo;
+use sqln::domain::transcript;
 use std::{fs, process::Command};
 
 const USER_LOG: &str = "this is a user file named LOG, not a transcript\n";
@@ -42,9 +42,9 @@ fn explicit_ref_path_reads_the_tree_blob_while_export_reads_the_transcript() {
     let branch = repo.current_branch().unwrap();
 
     let run = |args: &[&str]| {
-        let out = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let out = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .output()
             .unwrap();
         assert!(

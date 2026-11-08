@@ -116,7 +116,7 @@ impl Lab {
     fn new(protected: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
-        let store = dir.path().join("agit");
+        let store = dir.path().join("sqln");
         let work = dir.path().join("work");
         let project = home.join(".claude/projects/fixture");
         fs::create_dir_all(&project).unwrap();
@@ -171,7 +171,7 @@ impl Lab {
     }
 
     fn command(&self) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_sqln"));
         self.configure(&mut cmd);
         cmd
     }
@@ -180,10 +180,10 @@ impl Lab {
         cmd.env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("CI", "1")
-            .env("AGIT_YES", "1")
+            .env("SQLN_YES", "1")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -567,7 +567,7 @@ fn doctor_handles_later_secret_mappings_and_missing_reconstruction_evidence() {
     lab.assert_status("rewritten");
 }
 
-/// Plain `agit doctor` reads each session branch's metadata but not its saved LOG and VIEW: it says
+/// Plain `sqln doctor` reads each session branch's metadata but not its saved LOG and VIEW: it says
 /// the VIEWs and committed history were not read and names `--deep`, which still compares every
 /// branch's VIEW with its LOG. A plain run that kept reading every LOG and VIEW grows with the
 /// saved conversations; one that dropped the check without saying so reads as "VIEWs verified".
@@ -577,7 +577,7 @@ fn plain_doctor_skips_the_view_check_and_deep_still_checks_every_view() {
     let plain = lab.run(&["doctor"]);
     assert!(
         plain.contains(
-            "session VIEWs and committed history were not read; `agit doctor --deep` checks them"
+            "session VIEWs and committed history were not read; `sqln doctor --deep` checks them"
         ),
         "{plain}"
     );

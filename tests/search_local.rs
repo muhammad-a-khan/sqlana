@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -55,12 +55,12 @@ impl Lab {
                 }
             }
         });
-        for dir in ["home", "agit/credentials", "native", "work"] {
+        for dir in ["home", "sqln/credentials", "native", "work"] {
             std::fs::create_dir_all(temp.path().join(dir)).unwrap();
         }
         std::fs::write(
             temp.path()
-                .join(format!("agit/credentials/127.0.0.1_{port}.json")),
+                .join(format!("sqln/credentials/127.0.0.1_{port}.json")),
             serde_json::to_vec(&json!({
                 "username":"alice", "hub":base, "access_token":"fixture-only",
                 "access_expires_at":"2001-01-01T00:00:00Z", "refresh_token":"fixture-only",
@@ -84,14 +84,14 @@ impl Lab {
     }
 
     fn command(&self, mode: &str) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_sqln"));
         cmd.current_dir(self.temp.path().join("work"))
             .env("HOME", self.temp.path().join("home"))
             .env("USERPROFILE", self.temp.path().join("home"))
-            .env("AGIT_HOME", self.temp.path().join("agit"))
-            .env("AGIT_HUB_URL", &self.base)
+            .env("SQLN_HOME", self.temp.path().join("sqln"))
+            .env("SQLN_HUB_URL", &self.base)
             .env("CODEX_HOME", self.temp.path().join("native"))
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1");
         for (key, _) in std::env::vars_os() {
@@ -101,13 +101,13 @@ impl Lab {
         }
         cmd.env("GIT_CONFIG_NOSYSTEM", "1");
         for key in [
-            "AGIT_SESSION",
-            "AGIT_SESSION_ID",
-            "AGIT_MERGE_TX",
-            "AGIT_RC",
-            "AGIT_RUNTIME",
-            "AGIT_ROLE",
-            "AGIT_TURN_ID",
+            "SQLN_SESSION",
+            "SQLN_SESSION_ID",
+            "SQLN_MERGE_TX",
+            "SQLN_RC",
+            "SQLN_RUNTIME",
+            "SQLN_ROLE",
+            "SQLN_TURN_ID",
             "CLAUDECODE",
         ] {
             cmd.env_remove(key);
@@ -138,9 +138,9 @@ impl Lab {
         runtime: &str,
         contents: &[Value],
     ) -> Repo {
-        let path = self.temp.path().join("agit/repos/alice").join(name);
+        let path = self.temp.path().join("sqln/repos/alice").join(name);
         let repo = Repo::init(&path).unwrap();
-        let sid = format!("agit-{}", "a".repeat(40));
+        let sid = format!("sqln-{}", "a".repeat(40));
         let raw: String = contents.iter().map(|v| format!("{v}\n")).collect();
         let log = transcript::wrap_lines(&raw, runtime, &sid);
         let mut metadata = meta::Meta::new(sid, runtime.into(), "/synthetic".into());
@@ -165,8 +165,8 @@ impl Lab {
             0,
             "local mode must not send any request, including refresh"
         );
-        assert!(!self.temp.path().join("agit/store").exists());
-        assert!(!self.temp.path().join("agit/layout-v1.lock").exists());
+        assert!(!self.temp.path().join("sqln/store").exists());
+        assert!(!self.temp.path().join("sqln/layout-v1.lock").exists());
     }
 
     fn commit_at(&self, repo: &Repo, second: u8) {
@@ -278,7 +278,7 @@ fn mcp(lab: &Lab, requests: &[Value], session: Option<&str>, quiet: bool) -> Vec
     let mut command = lab.command(if quiet { "quiet" } else { "plain" });
     command.arg("mcp").stdin(input);
     if let Some(session) = session {
-        command.env("AGIT_SESSION", session);
+        command.env("SQLN_SESSION", session);
     }
     let output = command.output().unwrap();
     assert!(output.status.success(), "{output:?}");
@@ -303,14 +303,14 @@ fn mcp_local_search_preserves_uninitialized_v0_storage_and_login_refusals() {
         let lab = Lab::new();
         let repo = lab.seed("demo", meta::LayoutVersion::V0, &[prompt("saved needle")]);
         if !authenticated {
-            std::fs::remove_dir_all(lab.temp.path().join("agit/credentials")).unwrap();
+            std::fs::remove_dir_all(lab.temp.path().join("sqln/credentials")).unwrap();
         }
         let old = repo.git(&["rev-parse", "HEAD"]).unwrap();
         assert_eq!(
             meta::read_at_ref(&repo, &old).unwrap().layout,
             meta::LayoutVersion::V0
         );
-        assert!(!lab.temp.path().join("agit/layout-v1.complete").exists());
+        assert!(!lab.temp.path().join("sqln/layout-v1.complete").exists());
         let requests = [
             json!({"jsonrpc":"2.0", "id":1, "method":"initialize"}),
             json!({"jsonrpc":"2.0", "id":2, "method":"tools/list"}),
@@ -320,7 +320,7 @@ fn mcp_local_search_preserves_uninitialized_v0_storage_and_login_refusals() {
         let before = inventory(lab.temp.path());
         for quiet in [false, true] {
             let responses = mcp(&lab, &requests, None, quiet);
-            assert_eq!(responses[0]["result"]["serverInfo"]["name"], "agit");
+            assert_eq!(responses[0]["result"]["serverInfo"]["name"], "sqln");
             assert!(
                 responses[1]["result"]["tools"]
                     .as_array()
@@ -357,12 +357,12 @@ fn mcp_local_search_preserves_uninitialized_v0_storage_and_login_refusals() {
 /// The dispatcher must not disable the mutating child command's startup or settlement.
 #[test]
 fn mcp_commit_migrates_v0_and_settles_the_selected_claim() {
-    use agit::domain::{
+    use sqln::domain::{
         link::{self, Link},
         store::Store,
     };
     let lab = Lab::new();
-    startup_cache::seed(&lab.temp.path().join("agit"));
+    startup_cache::seed(&lab.temp.path().join("sqln"));
     let cwd = lab.temp.path().join("work");
     let native_id = "aaaaaaaa-0000-4000-8000-000000000091";
     let events: Vec<Value> = (1..=2).flat_map(|turn| [
@@ -377,18 +377,18 @@ fn mcp_commit_migrates_v0_and_settles_the_selected_claim() {
         .temp
         .path()
         .join("home/.claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&cwd));
+        .join(sqln::adapter::claude_code::slug_for(&cwd));
     std::fs::create_dir_all(&native_dir).unwrap();
     let native_path = native_dir.join(format!("{native_id}.jsonl"));
     let native: String = events.iter().map(|event| format!("{event}\n")).collect();
     std::fs::write(&native_path, &native).unwrap();
-    let store = Store::at(lab.temp.path().join("agit/store"));
+    let store = Store::at(lab.temp.path().join("sqln/store"));
     let mut claim = Link::new("claude-code", native_id, Some(&cwd));
     claim.owner = Some("alice".into());
     claim.agent = Some("demo".into());
     claim.branch = Some("work".into());
     link::write(&store, &claim).unwrap();
-    assert!(!lab.temp.path().join("agit/layout-v1.complete").exists());
+    assert!(!lab.temp.path().join("sqln/layout-v1.complete").exists());
     let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{"name":"commit", "arguments":{}}});
     let responses = mcp(&lab, &[request], Some("alice/demo@work"), false);
     assert_eq!(responses[0]["result"]["isError"], false, "{responses:?}");
@@ -415,7 +415,7 @@ fn mcp_commit_migrates_v0_and_settles_the_selected_claim() {
     let view = storage::materialize_at(repo.root(), &head, meta::VIEW_FILE).unwrap();
     assert!(view.contains("saved question 2") && view.contains("saved answer 2"));
     assert!(
-        lab.temp.path().join("agit/layout-v1.complete").is_file(),
+        lab.temp.path().join("sqln/layout-v1.complete").is_file(),
         "startup migration did not finish: {result}"
     );
     let current = link::get(&store, "claude-code", native_id).unwrap();
@@ -575,7 +575,7 @@ fn small_saved_versions_return_hits_after_accounting_for_actual_reads() {
     for layout in [meta::LayoutVersion::V0, meta::LayoutVersion::V1] {
         let lab = Lab::new();
         let repo = lab.seed("demo", layout, &[prompt("needle original")]);
-        let sid = format!("agit-{}", "a".repeat(40));
+        let sid = format!("sqln-{}", "a".repeat(40));
         for version in 1..8 {
             let log = transcript::wrap_lines(
                 &format!("{}\n", prompt(&format!("needle version {version}"))),
@@ -619,7 +619,7 @@ fn transcript_sized_versions_are_all_searched() {
     let mut records = vec![prompt("needle saved prompt")];
     records.extend(std::iter::repeat_n(reply, 600));
     let repo = lab.seed("ordinary", meta::LayoutVersion::V1, &records);
-    let sid = format!("agit-{}", "a".repeat(40));
+    let sid = format!("sqln-{}", "a".repeat(40));
     for version in 1..=3 {
         records.push(prompt(&format!("follow-up {version}")));
         let raw: String = records.iter().map(|v| format!("{v}\n")).collect();
@@ -651,7 +651,7 @@ fn exhausted_scan_budget_keeps_verified_partial_hits() {
         .unwrap();
         lab.commit_at(&repo, version);
     }
-    let sid = format!("agit-{}", "a".repeat(40));
+    let sid = format!("sqln-{}", "a".repeat(40));
     let log = transcript::wrap_lines(
         &format!("{}\n", prompt("latest needle")),
         "claude-code",
@@ -783,8 +783,8 @@ fn offline_batch_filters_run_before_deduplication_and_retain_input_order() {
 #[test]
 fn unsupported_local_requests_fail_before_login_or_corpus_inspection() {
     let lab = Lab::new();
-    std::fs::remove_dir_all(lab.temp.path().join("agit/credentials")).unwrap();
-    std::fs::write(lab.temp.path().join("agit/repos"), "not a directory").unwrap();
+    std::fs::remove_dir_all(lab.temp.path().join("sqln/credentials")).unwrap();
+    std::fs::write(lab.temp.path().join("sqln/repos"), "not a directory").unwrap();
     let before = inventory(lab.temp.path());
     for mode in ["plain", "quiet", "json1", "json2"] {
         for args in [
@@ -818,7 +818,7 @@ fn remote_scope_combinations_refuse_before_git_login_or_local_inspection() {
         let lab = Lab::new();
         lab.seed("demo", meta::LayoutVersion::V1, &[prompt("saved needle")]);
         if !logged_in {
-            std::fs::remove_dir_all(lab.temp.path().join("agit/credentials")).unwrap();
+            std::fs::remove_dir_all(lab.temp.path().join("sqln/credentials")).unwrap();
         }
         let trace = lab.temp.path().join("unexpected-git-trace");
         let before = inventory(lab.temp.path());
@@ -885,7 +885,7 @@ fn missing_local_login_and_absent_corpus_never_create_state_or_refresh() {
     assert_eq!(result["total"], 0);
     assert_eq!(result["incomplete"], false);
     assert_eq!(before, inventory(lab.temp.path()));
-    std::fs::remove_dir_all(lab.temp.path().join("agit/credentials")).unwrap();
+    std::fs::remove_dir_all(lab.temp.path().join("sqln/credentials")).unwrap();
     let before = inventory(lab.temp.path());
     let output = lab
         .command("json2")
@@ -944,7 +944,7 @@ fn raw_saved_parent_history_survives_local_shallow_and_graft_views() {
         meta::LayoutVersion::V1,
         &[prompt("parent-only-needle")],
     );
-    let sid = format!("agit-{}", "a".repeat(40));
+    let sid = format!("sqln-{}", "a".repeat(40));
     let raw = format!("{}\n", prompt("different tip"));
     let log = transcript::wrap_lines(&raw, "claude-code", &sid);
     storage::write_snapshot(repo.root(), &log, "").unwrap();
@@ -997,10 +997,10 @@ fn a_carrierless_repo_name_cannot_relabel_parent_history() {
         meta::LayoutVersion::V0,
         &[prompt("parent-only-needle")],
     );
-    let nested_home = outer.root().join("nested-agit");
+    let nested_home = outer.root().join("nested-sqln");
     std::fs::create_dir_all(nested_home.join("repos/alice/phantom")).unwrap();
     std::fs::create_dir_all(nested_home.join("credentials")).unwrap();
-    let credentials = std::fs::read_dir(lab.temp.path().join("agit/credentials"))
+    let credentials = std::fs::read_dir(lab.temp.path().join("sqln/credentials"))
         .unwrap()
         .next()
         .unwrap()
@@ -1016,7 +1016,7 @@ fn a_carrierless_repo_name_cannot_relabel_parent_history() {
     for mode in ["plain", "quiet", "json1", "json2"] {
         let output = lab
             .command(mode)
-            .env("AGIT_HOME", &nested_home)
+            .env("SQLN_HOME", &nested_home)
             .args([
                 "search",
                 "--local",

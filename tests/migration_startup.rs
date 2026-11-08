@@ -1,7 +1,7 @@
 #[cfg(unix)]
 mod unix {
-    use agit::domain::meta::{self, LayoutVersion, Meta};
-    use agit::domain::repo::Repo;
+    use sqln::domain::meta::{self, LayoutVersion, Meta};
+    use sqln::domain::repo::Repo;
     use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
     use std::process::Command;
@@ -22,7 +22,7 @@ mod unix {
     }
 
     #[test]
-    fn agit_status_survives_clean_readonly_and_denied_repos() {
+    fn sqln_status_survives_clean_readonly_and_denied_repos() {
         let fixture = tempfile::tempdir().unwrap();
         let home = fixture.path().join("home");
         let denied = repo_with_layout(&home.join("repos/owner/a-denied"), LayoutVersion::V0);
@@ -34,10 +34,10 @@ mod unix {
         fs::set_permissions(&denied_git, fs::Permissions::from_mode(0o555)).unwrap();
         fs::set_permissions(&git_dir, fs::Permissions::from_mode(0o555)).unwrap();
 
-        let output = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let output = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .arg("status")
             .current_dir(fixture.path())
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .output()
             .unwrap();
 
@@ -49,8 +49,8 @@ mod unix {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(!git_dir.join("agit-layout-v1-spool.lock").exists());
-        assert!(!git_dir.join("agit-checkout-transaction.lock").exists());
+        assert!(!git_dir.join("sqln-layout-v1-spool.lock").exists());
+        assert!(!git_dir.join("sqln-checkout-transaction.lock").exists());
     }
 
     #[test]
@@ -73,9 +73,9 @@ mod unix {
             .unwrap();
         repo.git(&["reset", "--hard", &current]).unwrap();
 
-        let startup = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let startup = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(["config", "hub.url"])
-            .env("AGIT_HOME", &home)
+            .env("SQLN_HOME", &home)
             .output()
             .unwrap();
         assert!(startup.status.success());
@@ -84,9 +84,9 @@ mod unix {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let agent_id = "00000000-0000-0000-0000-000000000001";
-        agit::hub::identity::pin(
+        sqln::hub::identity::pin(
             &repo,
-            &agit::hub::identity::RemoteIdentity::new(&base, agent_id).unwrap(),
+            &sqln::hub::identity::RemoteIdentity::new(&base, agent_id).unwrap(),
         )
         .unwrap();
         let hub = std::thread::spawn(move || {
@@ -135,8 +135,8 @@ mod unix {
             )
             .unwrap();
         });
-        let output = Command::new(env!("CARGO_BIN_EXE_agit"))
-            .args(agit::commands::rc::land_argv(
+        let output = Command::new(env!("CARGO_BIN_EXE_sqln"))
+            .args(sqln::commands::rc::land_argv(
                 "owner/history",
                 agent_id,
                 "session",
@@ -145,10 +145,10 @@ mod unix {
                 fixture.path().to_str().unwrap(),
             ))
             .current_dir(fixture.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &base)
-            .env_remove("AGIT_SESSION")
-            .env_remove("AGIT_EXPECTED_AGENT_ID")
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &base)
+            .env_remove("SQLN_SESSION")
+            .env_remove("SQLN_EXPECTED_AGENT_ID")
             .output()
             .unwrap();
         hub.join().unwrap();

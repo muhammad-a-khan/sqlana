@@ -65,7 +65,7 @@ def fixtures(root):
 
 
 async def run(binary, evidence=None, serve=False):
-    with tempfile.TemporaryDirectory(prefix="agit-history-", dir="/tmp") as directory:
+    with tempfile.TemporaryDirectory(prefix="sqln-history-", dir="/tmp") as directory:
         root = Path(directory).resolve()
         project, sources = fixtures(root)
         binaries = root / "bin"
@@ -74,9 +74,9 @@ async def run(binary, evidence=None, serve=False):
             executable = binaries / name
             executable.write_text('#!/bin/sh\nif [ "$1" = "--version" ]; then echo "fixture 1.0.0"; exit 0; fi\nexit 77\n')
             executable.chmod(0o700)
-        env = dict(os.environ, PATH=str(binaries) + os.pathsep + os.environ["PATH"], AGIT_HOME=str(root / "agit"), CODEX_HOME=str(root / "codex"),
+        env = dict(os.environ, PATH=str(binaries) + os.pathsep + os.environ["PATH"], SQLN_HOME=str(root / "sqln"), CODEX_HOME=str(root / "codex"),
                    CLAUDE_CONFIG_DIR=str(root / "claude"), XDG_DATA_HOME=str(root / "xdg"))
-        endpoint = root / "agit" / "desktop-rc" / "control.rpc"
+        endpoint = root / "sqln" / "desktop-rc" / "control.rpc"
         client = None
         result = []
         with (root / "daemon.log").open("w") as log:

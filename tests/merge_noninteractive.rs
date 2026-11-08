@@ -13,7 +13,7 @@ use std::process::{Command, Output};
 
 struct Lab {
     _tmp: tempfile::TempDir,
-    agit_home: PathBuf,
+    sqln_home: PathBuf,
     home: PathBuf,
     work: PathBuf,
 }
@@ -21,26 +21,26 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();
-        let agit_home = tmp.path().join("agit");
+        let sqln_home = tmp.path().join("sqln");
         let home = tmp.path().join("home");
         let work = tmp.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
         Self {
             _tmp: tmp,
-            agit_home,
+            sqln_home,
             home,
             work,
         }
     }
 
-    fn agit(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+    fn sqln(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&self.work)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.agit_home)
+            .env("SQLN_HOME", &self.sqln_home)
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_TERMINAL_PROMPT", "0")
@@ -49,7 +49,7 @@ impl Lab {
     }
 
     fn repo(&self) -> PathBuf {
-        self.agit_home.join("repos").join("local").join("repo")
+        self.sqln_home.join("repos").join("local").join("repo")
     }
 }
 
@@ -77,10 +77,10 @@ fn noninteractive_merge_refuses_before_opening_transaction() {
         ["new", "local/repo", "-b", "target", "--no-launch"].as_slice(),
         ["new", "local/repo", "-b", "source", "--no-launch"].as_slice(),
     ] {
-        let out = lab.agit(args);
+        let out = lab.sqln(args);
         assert!(
             out.status.success(),
-            "`agit {}` failed:\n{}{}",
+            "`sqln {}` failed:\n{}{}",
             args.join(" "),
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
@@ -89,10 +89,10 @@ fn noninteractive_merge_refuses_before_opening_transaction() {
 
     let repo = lab.repo();
     let target_before = git(&repo, &["rev-parse", "refs/heads/target"]);
-    let out = lab.agit(&["merge", "local/repo@source", "--into", "local/repo@target"]);
+    let out = lab.sqln(&["merge", "local/repo@source", "--into", "local/repo@target"]);
     assert_eq!(
         out.status.code(),
-        Some(agit::ExitCode::Interactive.as_i32()),
+        Some(sqln::ExitCode::Interactive.as_i32()),
         "merge should refuse before launching in a non-TTY environment: {}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -102,7 +102,7 @@ fn noninteractive_merge_refuses_before_opening_transaction() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(
-        !repo.join(".git").join("AGIT_MERGE_TX").exists(),
+        !repo.join(".git").join("SQLN_MERGE_TX").exists(),
         "the merge transaction must not be opened when launch preflight fails"
     );
     assert_eq!(

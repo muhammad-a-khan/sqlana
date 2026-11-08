@@ -1,6 +1,6 @@
 """Real model test through the owner daemon, with process-only gateway credentials.
 
-Usage: model_rpc.py AGIT_BINARY RUNTIME MODEL [GATEWAY_BASE]
+Usage: model_rpc.py SQLN_BINARY RUNTIME MODEL [GATEWAY_BASE]
 A gateway credential, when needed, is read from stdin and never printed.
 """
 import json
@@ -21,7 +21,7 @@ if base and not key: raise SystemExit('Gateway credential is required on stdin')
 root = Path(tempfile.mkdtemp(prefix="agd-model-", dir="/tmp"))
 work = root / "project"
 work.mkdir()
-env = dict(os.environ, AGIT_HOME=str(root / "agit"))
+env = dict(os.environ, SQLN_HOME=str(root / "sqln"))
 if base:
     env.update(ANTHROPIC_BASE_URL=base.removesuffix('/v1').rstrip('/'), ANTHROPIC_AUTH_TOKEN=key,
                CLAUDE_CONFIG_DIR=str(root/'claude'), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
@@ -30,7 +30,7 @@ if base:
     (root/'claude').mkdir()
 log = (root / 'daemon.log').open('w')
 daemon = subprocess.Popen([binary, 'rc', 'local', 'start'], env=env, stdout=log, stderr=log)
-endpoint = root/'agit/desktop-rc/control.rpc'
+endpoint = root/'sqln/desktop-rc/control.rpc'
 client = None
 reader = None
 frames = []
@@ -93,7 +93,7 @@ try:
     assert any('AGENTGIT_DESKTOP_OK' in json.dumps(f.get('params',{})) for f in frames), 'model response not observed'
     settled = [f for f in frames if f.get('method')=='commit.settled']
     assert settled, 'completed turn did not settle locally'
-    repository = root/'agit/repos'/session['agent']
+    repository = root/'sqln/repos'/session['agent']
     branch = session['branch']
     head = subprocess.check_output(['git','-C',str(repository),'rev-parse',f'refs/heads/{branch}'],text=True).strip()
     assert settled[-1]['params']['commit_sha'] == head

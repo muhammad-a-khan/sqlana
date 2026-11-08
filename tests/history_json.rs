@@ -1,8 +1,8 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::meta::{self, Kind, Meta};
-use agit::domain::repo::Repo;
+use sqln::domain::meta::{self, Kind, Meta};
+use sqln::domain::repo::Repo;
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::{
@@ -14,7 +14,7 @@ use std::{
 
 const SLUG: &str = "organization/history";
 const BRANCH: &str = "topic/claude";
-const SESSION: &str = "agit-1234567890abcdef1234567890abcdef12345678";
+const SESSION: &str = "sqln-1234567890abcdef1234567890abcdef12345678";
 const CODE_ANCHOR: &str = "https://example.test/team/source.git@1234567890abcdef";
 const OLD: u64 = 946_684_800;
 
@@ -30,7 +30,7 @@ impl Lab {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().join("home");
-        let store = temp.path().join("agit");
+        let store = temp.path().join("sqln");
         let cwd = temp.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&cwd).unwrap();
@@ -51,16 +51,16 @@ impl Lab {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .current_dir(&self.cwd)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_SESSION", format!("{SLUG}@{BRANCH}"))
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_SESSION", format!("{SLUG}@{BRANCH}"))
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1");
         command
@@ -205,7 +205,7 @@ impl History {
             .unwrap();
         metadata.kind = Kind::Merge;
         metadata.code = Some(CODE_ANCHOR.into());
-        fs::write(lab.repo.root().join(".agit-sealed"), "Review complete\n").unwrap();
+        fs::write(lab.repo.root().join(".sqln-sealed"), "Review complete\n").unwrap();
         let head = lab.commit(&metadata, "Merge the codex session", recent + 1);
         Self {
             lab,
@@ -496,7 +496,7 @@ fn graph_uses_an_explicit_repository_without_session_context() {
         history
             .lab
             .command(&["log", SLUG, "--graph", "--json"])
-            .env_remove("AGIT_SESSION")
+            .env_remove("SQLN_SESSION")
             .output()
             .unwrap(),
     );
@@ -505,7 +505,7 @@ fn graph_uses_an_explicit_repository_without_session_context() {
     let human = history
         .lab
         .command(&["log", SLUG, "--graph"])
-        .env_remove("AGIT_SESSION")
+        .env_remove("SQLN_SESSION")
         .output()
         .unwrap();
     assert!(human.status.success(), "{human:?}");
@@ -517,7 +517,7 @@ fn graph_uses_an_explicit_repository_without_session_context() {
         history
             .lab
             .command(&["log", SLUG, "--json"])
-            .env_remove("AGIT_SESSION")
+            .env_remove("SQLN_SESSION")
             .output()
             .unwrap(),
     );
@@ -532,7 +532,7 @@ fn graph_and_branch_overview_are_incompatible_views() {
             .command(&["log", SLUG, flags[0], flags[1], "--json"])
             .output()
             .unwrap();
-        assert_eq!(output.status.code(), Some(agit::ExitCode::Usage.as_i32()));
+        assert_eq!(output.status.code(), Some(sqln::ExitCode::Usage.as_i32()));
         let document: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(document["ok"], false);
         let diagnostics = document["diagnostics"].to_string();
@@ -628,7 +628,7 @@ fn only_metadata_of_branches_in_the_requested_view_can_block_that_view() {
 
 #[test]
 fn opening_subject_belongs_to_the_first_numbered_turn_of_the_current_session() {
-    const FORK_SESSION: &str = "agit-abcdef1234567890abcdef1234567890abcdef12";
+    const FORK_SESSION: &str = "sqln-abcdef1234567890abcdef1234567890abcdef12";
     let lab = Lab::new();
     let file_meta = Meta::new_file_line();
     lab.commit(&file_meta, "Shared instructions", OLD);
@@ -637,7 +637,7 @@ fn opening_subject_belongs_to_the_first_numbered_turn_of_the_current_session() {
     lab.repo.git(&["checkout", "-q", "-b", BRANCH]).unwrap();
     let mut source = Meta::new(SESSION.into(), "claude-code".into(), "/source".into());
     source.kind = Kind::File;
-    lab.commit(&source, "agit: new session topic/claude", OLD + 3);
+    lab.commit(&source, "sqln: new session topic/claude", OLD + 3);
     lab.repo.git(&["branch", "newborn"]).unwrap();
     source.kind = Kind::Turn;
     lab.commit(&source, "Unnumbered handoff marker", OLD + 4);
@@ -656,7 +656,7 @@ fn opening_subject_belongs_to_the_first_numbered_turn_of_the_current_session() {
     let mut fork = Meta::new(FORK_SESSION.into(), "claude-code".into(), "/source".into());
     fork.kind = Kind::File;
     fork.turn = Some(2);
-    lab.commit(&fork, "agit: fork topic/fork from topic/claude", OLD + 8);
+    lab.commit(&fork, "sqln: fork topic/fork from topic/claude", OLD + 8);
     lab.repo.git(&["branch", "newborn-fork"]).unwrap();
 
     let value = lab.run(&["branch", "--json", "--repo", SLUG]);
@@ -854,7 +854,7 @@ fn history_inspection_does_not_open_live_transcript_pipes() {
         .lab
         .home
         .join(".claude/projects")
-        .join(agit::domain::store::slug_for(&history.lab.cwd))
+        .join(sqln::domain::store::slug_for(&history.lab.cwd))
         .join(format!("{runtime_id}.jsonl"));
     fs::create_dir_all(transcript.parent().unwrap()).unwrap();
     assert!(
@@ -929,8 +929,8 @@ fn metadata_history_does_not_read_saved_log_or_event_bodies() {
         metadata.turn = Some(4);
         meta::write(lab.repo.root(), &metadata).unwrap();
         let native = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Saved event body\"}}\n";
-        let envelopes = agit::domain::transcript::wrap_lines(native, "claude-code", SESSION);
-        agit::domain::storage::write_snapshot(lab.repo.root(), &envelopes, &envelopes).unwrap();
+        let envelopes = sqln::domain::transcript::wrap_lines(native, "claude-code", SESSION);
+        sqln::domain::storage::write_snapshot(lab.repo.root(), &envelopes, &envelopes).unwrap();
         lab.repo.add_all().unwrap();
         lab.repo
             .git(&[
@@ -970,7 +970,7 @@ fn metadata_history_does_not_read_saved_log_or_event_bodies() {
         let text = lab.command(&["log", "-n", "1"]).output().unwrap();
         assert_eq!(
             text.status.code(),
-            Some(agit::ExitCode::Precondition.as_i32())
+            Some(sqln::ExitCode::Precondition.as_i32())
         );
         assert!(
             String::from_utf8_lossy(&text.stderr).contains("cannot read this branch's history")

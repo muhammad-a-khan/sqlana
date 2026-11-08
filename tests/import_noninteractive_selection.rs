@@ -29,18 +29,18 @@ fn ordinary_windows_path(path: &std::path::Path) -> PathBuf {
 fn powershell_retry_script(tail: &str) -> String {
     format!(
         r#"$ErrorActionPreference = 'Stop';
-$fixture = ConvertFrom-Json -InputObject ([Environment]::GetEnvironmentVariable('AGIT_IMPORT_TEST_ENV', 'Process'));
+$fixture = ConvertFrom-Json -InputObject ([Environment]::GetEnvironmentVariable('SQLN_IMPORT_TEST_ENV', 'Process'));
 foreach ($name in [Environment]::GetEnvironmentVariables('Process').Keys) {{
     [Environment]::SetEnvironmentVariable($name, $null, 'Process');
 }}
 foreach ($property in $fixture.PSObject.Properties) {{
     [Environment]::SetEnvironmentVariable($property.Name, [string]$property.Value, 'Process');
 }}
-if ([Environment]::GetEnvironmentVariable('AGIT_IMPORT_TEST_HOST_ONLY', 'Process') -or [Environment]::GetEnvironmentVariable('AGIT_SESSION', 'Process')) {{
+if ([Environment]::GetEnvironmentVariable('SQLN_IMPORT_TEST_HOST_ONLY', 'Process') -or [Environment]::GetEnvironmentVariable('SQLN_SESSION', 'Process')) {{
     throw 'the native retry inherited host-only context';
 }}
 [Console]::Out.WriteLine('SYNTHETIC-RETRY-HOST-READY');
-& $env:AGIT_IMPORT_TEST_BINARY import {tail};
+& $env:SQLN_IMPORT_TEST_BINARY import {tail};
 exit $LASTEXITCODE"#
     )
 }
@@ -49,7 +49,7 @@ impl Lab {
     fn new(count: usize) -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
-        let store = tmp.path().join("agit");
+        let store = tmp.path().join("sqln");
         let work = tmp.path().join("work");
         fs::create_dir_all(&work).unwrap();
         let work = work.canonicalize().unwrap();
@@ -57,7 +57,7 @@ impl Lab {
         let work = ordinary_windows_path(&work);
         let project = home
             .join(".claude/projects")
-            .join(agit::adapter::claude_code::slug_for(&work));
+            .join(sqln::adapter::claude_code::slug_for(&work));
         fs::create_dir_all(&project).unwrap();
         let sources = (0..count)
             .map(|i| {
@@ -75,12 +75,12 @@ impl Lab {
                 (id, path)
             })
             .collect();
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &store.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(HUB).unwrap()
+                sqln::infra::config::hub_host_key(HUB).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -105,15 +105,15 @@ impl Lab {
     }
 
     fn command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", HUB)
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", HUB)
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
@@ -161,10 +161,10 @@ impl Lab {
             .get_envs()
             .filter_map(|(key, value)| value.map(|v| (key.to_owned(), v.to_owned())))
             .collect();
-        let binary = PathBuf::from(env!("CARGO_BIN_EXE_agit"));
+        let binary = PathBuf::from(env!("CARGO_BIN_EXE_sqln"));
         #[cfg(windows)]
         let binary = ordinary_windows_path(&binary);
-        environment.push(("AGIT_IMPORT_TEST_BINARY".into(), binary.into_os_string()));
+        environment.push(("SQLN_IMPORT_TEST_BINARY".into(), binary.into_os_string()));
         let mut shell = if cfg!(windows) {
             let mut shell = Command::new("powershell");
             shell
@@ -179,11 +179,11 @@ impl Lab {
             // the native child, so an existing session identity cannot select another target.
             shell
                 .env(
-                    "AGIT_IMPORT_TEST_ENV",
+                    "SQLN_IMPORT_TEST_ENV",
                     serde_json::to_string(&fixture).unwrap(),
                 )
-                .env("AGIT_IMPORT_TEST_HOST_ONLY", "SYNTHETIC-HOST-CONTEXT")
-                .env("AGIT_SESSION", "SYNTHETIC-HOST-SESSION");
+                .env("SQLN_IMPORT_TEST_HOST_ONLY", "SYNTHETIC-HOST-CONTEXT")
+                .env("SQLN_SESSION", "SYNTHETIC-HOST-SESSION");
             shell
         } else {
             let mut shell = Command::new("sh");
@@ -191,7 +191,7 @@ impl Lab {
                 .arg("-c")
                 .arg(format!("exec \"$1\" import {tail}"))
                 .arg("import-retry")
-                .arg(env!("CARGO_BIN_EXE_agit"));
+                .arg(env!("CARGO_BIN_EXE_sqln"));
             shell.env_clear_local().envs(environment);
             shell
         };
@@ -209,13 +209,13 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -256,12 +256,12 @@ fn fallback_candidates_share_activity_order_across_runtimes_without_adoption() {
         if adopted {
             for (index, (id, _)) in lab.sources.iter().enumerate() {
                 let runtime = if index == 2 { "codex" } else { "claude-code" };
-                let mut link = agit::domain::link::Link::new(runtime, id, Some(&lab.work));
+                let mut link = sqln::domain::link::Link::new(runtime, id, Some(&lab.work));
                 link.owner = Some("me".into());
                 link.agent = Some("qa".into());
                 link.branch = Some(format!("line-{index}"));
-                agit::domain::link::write(
-                    &agit::domain::store::Store::at(lab.store.join("store")),
+                sqln::domain::link::write(
+                    &sqln::domain::store::Store::at(lab.store.join("store")),
                     &link,
                 )
                 .unwrap();
@@ -342,7 +342,7 @@ fn all_noninteractive_candidates_are_actionable_without_adoption() {
         for (id, _) in &lab.sources {
             assert!(stderr.contains(id), "candidate {id} missing: {stderr}");
         }
-        assert!(stderr.contains("agit import <session-id> --into me/qa@work"));
+        assert!(stderr.contains("sqln import <session-id> --into me/qa@work"));
         assert_eq!(lab.state(), before);
     }
 }
@@ -354,7 +354,7 @@ fn workbuddy_candidates_defer_content_until_selected_identity_validation() {
     let project = lab
         .home
         .join(".workbuddy-ai/projects")
-        .join(agit::adapter::workbuddy::slug_for(&lab.work));
+        .join(sqln::adapter::workbuddy::slug_for(&lab.work));
     fs::create_dir_all(&project).unwrap();
     let path = project.join(format!("{id}.jsonl"));
     let mut record = serde_json::json!({
@@ -476,15 +476,15 @@ fn a_missing_explicit_native_id_is_a_reference_error_without_adoption() {
     }
 }
 
-/// A conversation its runtime lists but agit can't read is named, by id, with what is wrong, and
-/// nothing is adopted. OpenCode lists the sessions here: one whose record agit can't turn into a
+/// A conversation its runtime lists but sqln can't read is named, by id, with what is wrong, and
+/// nothing is adopted. OpenCode lists the sessions here: one whose record sqln can't turn into a
 /// transcript, as for a storage format it doesn't read, and one it reads but can't write its copy
-/// of, because agit's cache folder is blocked. Carried on, the import opens the transcript file
+/// of, because sqln's cache folder is blocked. Carried on, the import opens the transcript file
 /// that was never written and fails with the system's bare "No such file or directory", which
 /// names neither the conversation nor the cause; told alike, a cache this computer can fix reads
-/// as a wait for another agit. `agit save` shows these lines for the conversation.
+/// as a wait for another sqln. `sqln save` shows these lines for the conversation.
 #[test]
-fn a_listed_conversation_agit_cannot_read_is_named_without_adoption() {
+fn a_listed_conversation_sqln_cannot_read_is_named_without_adoption() {
     let lab = Lab::new(0);
     let data = lab.home.join(".local/share/opencode");
     fs::create_dir_all(&data).unwrap();
@@ -531,13 +531,13 @@ fn a_listed_conversation_agit_cannot_read_is_named_without_adoption() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(
         stderr.contains(
-            "agit can't read OpenCode conversation ses_unreadable: it's listed, but its record can't be opened."
+            "sqln can't read OpenCode conversation ses_unreadable: it's listed, but its record can't be opened."
         ) && !stderr.contains("os error"),
         "{stderr}"
     );
     assert_eq!(lab.state(), before);
 
-    // A file where agit's cache folder belongs: the record reads, its copy can't be written.
+    // A file where sqln's cache folder belongs: the record reads, its copy can't be written.
     let cache = lab.store.join("cache/opencode");
     fs::create_dir_all(cache.parent().unwrap()).unwrap();
     fs::write(&cache, "not a folder").unwrap();
@@ -547,7 +547,7 @@ fn a_listed_conversation_agit_cannot_read_is_named_without_adoption() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(
         stderr.contains(&format!(
-            "agit can't save OpenCode conversation ses_readable: it couldn't write its copy to {}",
+            "sqln can't save OpenCode conversation ses_readable: it couldn't write its copy to {}",
             cache.display()
         )) && !stderr.contains("format"),
         "{stderr}"
@@ -713,8 +713,8 @@ fn a_longer_or_exact_native_id_selects_only_the_named_source() {
             .store
             .join("store/claude-code")
             .join(format!("{selected}.json"));
-        let link = agit::domain::link::get(
-            &agit::domain::store::Store::at(lab.store.join("store")),
+        let link = sqln::domain::link::get(
+            &sqln::domain::store::Store::at(lab.store.join("store")),
             "claude-code",
             selected,
         )
@@ -876,7 +876,7 @@ fn a_historical_import_dates_its_turns_and_places_the_milestone_on_the_named_tur
     );
     assert!(turns.iter().all(|turn| turn.1 > epoch(second_end)), "{log}");
     let milestone = |rev: &str| -> Option<String> {
-        serde_json::from_str::<agit::domain::meta::Meta>(&target_git(
+        serde_json::from_str::<sqln::domain::meta::Meta>(&target_git(
             &lab,
             &repo,
             &["show", &format!("{rev}:session/meta.json")],
@@ -991,7 +991,7 @@ fn a_link_only_retry_preserves_its_mode_without_inventing_a_target() {
     assert!(output.stdout.is_empty(), "{output:?}");
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(
-        stderr.contains("agit import <session-id> --from <runtime> --link-only"),
+        stderr.contains("sqln import <session-id> --from <runtime> --link-only"),
         "{stderr}"
     );
     assert!(!stderr.contains("--into"), "{stderr}");
@@ -1005,15 +1005,15 @@ fn retry_templates_preserve_known_options_and_request_only_missing_target_parts(
     for (args, expected) in [
         (
             vec!["import", "-b", "work"],
-            "agit import <session-id> -b work --from <runtime> --into <owner/repo>",
+            "sqln import <session-id> -b work --from <runtime> --into <owner/repo>",
         ),
         (
             vec!["import", "--repo", "me/qa"],
-            "agit import <session-id> --into me/qa --from <runtime> -b <branch>",
+            "sqln import <session-id> --into me/qa --from <runtime> -b <branch>",
         ),
         (
             vec!["import", "-n", "qa"],
-            "agit import <session-id> -n qa --from <runtime> --into <owner/repo>@<branch>",
+            "sqln import <session-id> -n qa --from <runtime> --into <owner/repo>@<branch>",
         ),
         (
             vec![
@@ -1028,7 +1028,7 @@ fn retry_templates_preserve_known_options_and_request_only_missing_target_parts(
                 "me/qa@base",
                 "--privacy",
             ],
-            "agit import <session-id> -n qa -b work --from cc --onto me/qa@base --privacy",
+            "sqln import <session-id> -n qa -b work --from cc --onto me/qa@base --privacy",
         ),
     ] {
         let output = lab.command().args(args).output().unwrap();
@@ -1144,7 +1144,7 @@ fn filling_the_runtime_and_id_from_the_candidate_table_selects_only_that_source(
         assert_eq!(lab.state(), before);
         let template = stderr
             .lines()
-            .find_map(|line| line.split_once("agit import ").map(|(_, rest)| rest))
+            .find_map(|line| line.split_once("sqln import ").map(|(_, rest)| rest))
             .unwrap();
         assert!(template.contains("--from <runtime>"), "{template}");
         let output = lab.retry(template, &id, runtime);
@@ -1182,7 +1182,7 @@ fn the_retry_template_preserves_shell_sensitive_known_arguments() {
         let stderr = String::from_utf8(output.stderr).unwrap();
         let template = stderr
             .lines()
-            .find_map(|line| line.split_once("agit import ").map(|(_, rest)| rest))
+            .find_map(|line| line.split_once("sqln import ").map(|(_, rest)| rest))
             .unwrap();
         let output = lab.retry(
             &format!("{template} --independent"),
@@ -1222,7 +1222,7 @@ fn an_explicit_independent_decision_survives_the_no_id_retry() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     let template = stderr
         .lines()
-        .find_map(|line| line.split_once("agit import ").map(|(_, rest)| rest))
+        .find_map(|line| line.split_once("sqln import ").map(|(_, rest)| rest))
         .unwrap();
     assert!(template.ends_with("--independent"), "{template}");
     assert_eq!(lab.state(), before);
@@ -1479,8 +1479,8 @@ fn import_branch_preflight_accepts_hierarchical_names_for_new_repositories() {
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
-    let store = agit::domain::store::Store::at(lab.store.join("store"));
-    let link = agit::domain::link::get(&store, "claude-code", &lab.sources[0].0).unwrap();
+    let store = sqln::domain::store::Store::at(lab.store.join("store"));
+    let link = sqln::domain::link::get(&store, "claude-code", &lab.sources[0].0).unwrap();
     assert_eq!(
         (
             link.owner.as_deref(),
@@ -1519,8 +1519,8 @@ fn legacy_import_consumes_the_explicit_checkout_with_a_competing_name() {
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
-    let store = agit::domain::store::Store::at(lab.store.join("store"));
-    let link = agit::domain::link::get(&store, "claude-code", &lab.sources[0].0).unwrap();
+    let store = sqln::domain::store::Store::at(lab.store.join("store"));
+    let link = sqln::domain::link::get(&store, "claude-code", &lab.sources[0].0).unwrap();
     assert_eq!(
         (
             link.owner.as_deref(),
@@ -1577,7 +1577,7 @@ fn legacy_import_onto_scope_refusals_preserve_all_source_and_destination_data() 
                     onto,
                 ]);
                 if let Some(session) = session {
-                    command.env("AGIT_SESSION", session);
+                    command.env("SQLN_SESSION", session);
                 }
                 if privacy {
                     command.arg("--privacy");
@@ -1655,7 +1655,7 @@ fn legacy_import_onto_accepts_qualified_session_and_historic_commit_targets() {
             onto,
         ]);
         if let Some(session) = session {
-            command.env("AGIT_SESSION", session);
+            command.env("SQLN_SESSION", session);
         }
         let output = command.stdin(std::process::Stdio::null()).output().unwrap();
         assert!(output.status.success(), "{onto}: {output:?}");
@@ -1664,8 +1664,8 @@ fn legacy_import_onto_accepts_qualified_session_and_historic_commit_targets() {
             history.lines().any(|oid| oid == expected),
             "{onto}: {history}"
         );
-        let store = agit::domain::store::Store::at(lab.store.join("store"));
-        let link = agit::domain::link::get(&store, "claude-code", &lab.sources[0].0).unwrap();
+        let store = sqln::domain::store::Store::at(lab.store.join("store"));
+        let link = sqln::domain::link::get(&store, "claude-code", &lab.sources[0].0).unwrap();
         assert_eq!(
             (
                 link.owner.as_deref(),
@@ -1698,7 +1698,7 @@ fn device_policy_precedence_applies_during_import() {
     );
     fs::write(source, &content).unwrap();
     fs::write(
-        lab.store.join(".agit-allow-secrets"),
+        lab.store.join(".sqln-allow-secrets"),
         format!("{entropy}\n{provider}\n{registered}\n"),
     )
     .unwrap();
@@ -1739,7 +1739,7 @@ fn device_policy_precedence_applies_during_import() {
     let log: String = ids
         .lines()
         .map(|id| {
-            let path = agit::domain::meta::event_path(id).unwrap();
+            let path = sqln::domain::meta::event_path(id).unwrap();
             target_git(&lab, &repo, &["show", &format!("allowed:{path}")])
         })
         .collect();
@@ -1770,11 +1770,11 @@ fn imported_and_live_metadata_remain_publishable() {
     let select_account = |account: &str| {
         let path = lab.store.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(HUB).unwrap()
+            sqln::infra::config::hub_host_key(HUB).unwrap()
         ));
-        let mut credential = agit::infra::credentials::load_at(&path).unwrap();
+        let mut credential = sqln::infra::credentials::load_at(&path).unwrap();
         credential.account_id = Some(account.into());
-        agit::infra::credentials::save_at(&path, &credential).unwrap();
+        sqln::infra::credentials::save_at(&path, &credential).unwrap();
     };
     select_account("creator-a");
     let adopt = || {
@@ -1790,8 +1790,8 @@ fn imported_and_live_metadata_remain_publishable() {
             .output()
             .unwrap();
         assert!(adopted.status.success(), "{adopted:?}");
-        agit::domain::link::get(
-            &agit::domain::store::Store::at(lab.store.join("store")),
+        sqln::domain::link::get(
+            &sqln::domain::store::Store::at(lab.store.join("store")),
             "claude-code",
             &lab.sources[0].0,
         )
@@ -1803,7 +1803,7 @@ fn imported_and_live_metadata_remain_publishable() {
     assert_eq!(ownership.creator.as_deref(), Some("creator-a"));
     assert_eq!(
         ownership.scheme,
-        agit::domain::session_privacy::SessionScheme::Plain
+        sqln::domain::session_privacy::SessionScheme::Plain
     );
     select_account("committer-b");
     assert_eq!(adopt(), ownership);
@@ -1887,14 +1887,14 @@ fn imported_and_live_metadata_remain_publishable() {
         !metadata.contains(secret),
         "Code observations must be protected"
     );
-    let snapshot: agit::domain::meta::Meta = serde_json::from_str(&metadata).unwrap();
-    agit::domain::meta::validate(&snapshot).unwrap();
+    let snapshot: sqln::domain::meta::Meta = serde_json::from_str(&metadata).unwrap();
+    sqln::domain::meta::validate(&snapshot).unwrap();
     assert_eq!(snapshot.session_privacy.as_ref(), Some(&ownership));
     assert_eq!(
         snapshot.committer_account.as_ref().unwrap().account_id,
         "committer-b"
     );
-    let birth: agit::domain::meta::Meta = serde_json::from_str(&target_git(
+    let birth: sqln::domain::meta::Meta = serde_json::from_str(&target_git(
         &lab,
         &repo,
         &["show", "metadata^:session/meta.json"],
@@ -1944,8 +1944,8 @@ fn imported_and_live_metadata_remain_publishable() {
         !metadata.contains(secret),
         "Live observations and milestones must be protected"
     );
-    let snapshot: agit::domain::meta::Meta = serde_json::from_str(&metadata).unwrap();
-    agit::domain::meta::validate(&snapshot).unwrap();
+    let snapshot: sqln::domain::meta::Meta = serde_json::from_str(&metadata).unwrap();
+    sqln::domain::meta::validate(&snapshot).unwrap();
     assert_eq!(snapshot.session_privacy.as_ref(), Some(&ownership));
     assert_eq!(
         snapshot.committer_account.as_ref().unwrap().account_id,
@@ -2009,7 +2009,7 @@ fn imported_and_live_metadata_remain_publishable() {
         .output()
         .unwrap();
     assert!(repeated.status.success(), "{repeated:?}");
-    let repeated: agit::domain::meta::Meta = serde_json::from_str(&target_git(
+    let repeated: sqln::domain::meta::Meta = serde_json::from_str(&target_git(
         &lab,
         &repo,
         &["show", "metadata:session/meta.json"],
@@ -2034,7 +2034,7 @@ fn imported_and_live_metadata_remain_publishable() {
         .output()
         .unwrap();
     assert!(fresh.status.success(), "{fresh:?}");
-    let fresh: agit::domain::meta::Meta = serde_json::from_str(&target_git(
+    let fresh: sqln::domain::meta::Meta = serde_json::from_str(&target_git(
         &lab,
         &repo,
         &["show", "fresh-owner:session/meta.json"],
@@ -2153,7 +2153,7 @@ fn imported_turns_reach_a_branch_only_once_protected_with_the_whole_policy() {
     let token = "ghp_Z9xY8wV7uT6sR5qP4oN3mL2kJ1iH0gF9eD8c";
     let data = format!(
         "QUdJVE1FRElBTUFSS0VS{}",
-        "A".repeat(agit::domain::privacy::projector::MAX_UNIT_BYTES)
+        "A".repeat(sqln::domain::privacy::projector::MAX_UNIT_BYTES)
     );
     let (id, path) = &lab.sources[2];
     let mut transcript = fs::read_to_string(path).unwrap();
@@ -2198,7 +2198,7 @@ fn imported_turns_reach_a_branch_only_once_protected_with_the_whole_policy() {
     );
 
     let short = format!("CROWDED-BLOCK {}", "x".repeat(800));
-    let blocks: Vec<_> = (0..agit::domain::privacy::projector::MAX_UNIT_BYTES / short.len() + 64)
+    let blocks: Vec<_> = (0..sqln::domain::privacy::projector::MAX_UNIT_BYTES / short.len() + 64)
         .map(|_| serde_json::json!({"type":"text", "text":short}))
         .collect();
     let (id, path) = &lab.sources[3];
@@ -2220,7 +2220,7 @@ fn imported_turns_reach_a_branch_only_once_protected_with_the_whole_policy() {
     let said = String::from_utf8_lossy(&crowded.stderr);
     assert!(
         said.contains("privacy check refused a record of")
-            && said.contains("agit project drop")
+            && said.contains("sqln project drop")
             && !said.contains("tries again"),
         "{crowded:?}"
     );
@@ -2253,7 +2253,7 @@ fn imported_turns_reach_a_branch_only_once_protected_with_the_whole_policy() {
         "+PATCH-LINE short".to_owned(),
         format!("+PATCH-LINE {}", "y".repeat(4096)),
     ];
-    let sizes = vec!["1e9"; agit::domain::privacy::projector::MAX_UNIT_BYTES / 4 + 64].join(",");
+    let sizes = vec!["1e9"; sqln::domain::privacy::projector::MAX_UNIT_BYTES / 4 + 64].join(",");
     let (id, path) = &lab.sources[4];
     let mut transcript = fs::read_to_string(path).unwrap();
     let first: serde_json::Value =
@@ -2281,7 +2281,7 @@ fn imported_turns_reach_a_branch_only_once_protected_with_the_whole_policy() {
     let said = String::from_utf8_lossy(&patched.stderr);
     assert!(patched.status.success(), "{patched:?}");
     assert!(
-        said.contains("largest parts left out of what agit saves and uploads")
+        said.contains("largest parts left out of what sqln saves and uploads")
             && !said.contains("tries again"),
         "{patched:?}"
     );
@@ -2449,7 +2449,7 @@ fn a_printed_import_suggestion_runs_as_printed_and_names_a_claim_move() {
     assert!(command.contains("'-y'"), "{command}");
     let bin = lab.home.join("bin");
     fs::create_dir_all(&bin).unwrap();
-    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_agit"), bin.join("agit")).unwrap();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_sqln"), bin.join("sqln")).unwrap();
     let environment = lab.command();
     let mut shell = Command::new("sh");
     shell.env_clear_local();
@@ -2472,8 +2472,8 @@ fn a_printed_import_suggestion_runs_as_printed_and_names_a_claim_move() {
     assert!(ran.status.success(), "{command}\n{ran:?}");
     let repo = lab.store.join("repos/me/qa");
     target_git(&lab, &repo, &["rev-parse", "--verify", "refs/heads/two"]);
-    let store = agit::domain::store::Store::at(lab.store.join("store"));
-    let link = agit::domain::link::get(&store, "claude-code", &claimed).unwrap();
+    let store = sqln::domain::store::Store::at(lab.store.join("store"));
+    let link = sqln::domain::link::get(&store, "claude-code", &claimed).unwrap();
     assert_eq!(link.branch.as_deref(), Some("two"));
 
     let typed = import(&[
@@ -2509,7 +2509,7 @@ fn a_printed_import_suggestion_runs_as_printed_and_names_a_claim_move() {
     assert!(!printed(&fresh).contains("'-y'"), "{stderr}");
 }
 
-/// A transcript larger than one saved conversation can hold is refused before agit reads it, with
+/// A transcript larger than one saved conversation can hold is refused before sqln reads it, with
 /// a line that says so and what to do. Settling reads a transcript several times over, so a save
 /// left for the snapshot limit to refuse at the end runs the computer out of memory first, and
 /// the person sees the process die with nothing said.
@@ -2537,7 +2537,7 @@ fn a_transcript_past_the_snapshot_limit_is_refused_before_it_is_read() {
         .write(true)
         .open(path)
         .unwrap()
-        .set_len(agit::domain::storage::MAX_MATERIALIZED_BYTES as u64 + 1)
+        .set_len(sqln::domain::storage::MAX_MATERIALIZED_BYTES as u64 + 1)
         .unwrap();
     let refused = lab
         .command()
@@ -2547,7 +2547,7 @@ fn a_transcript_past_the_snapshot_limit_is_refused_before_it_is_read() {
     assert!(!refused.status.success(), "{refused:?}");
     let said = String::from_utf8_lossy(&refused.stderr);
     assert!(
-        said.contains("more than the 512 MB agit saves as one conversation")
+        said.contains("more than the 512 MB sqln saves as one conversation")
             && said.contains("start a new conversation"),
         "{refused:?}"
     );
@@ -2625,7 +2625,7 @@ fn git_in(lab: &Lab, repo: &std::path::Path, index: &std::path::Path, args: &[&s
     output.stdout
 }
 
-/// Moves `keep` in `repo` to a child commit made outside agit, whose tree takes `edits`: each path
+/// Moves `keep` in `repo` to a child commit made outside sqln, whose tree takes `edits`: each path
 /// with the bytes it now holds, or `None` to remove it.
 #[cfg(debug_assertions)]
 fn commit_elsewhere(lab: &Lab, repo: &std::path::Path, edits: &[(String, Option<Vec<u8>>)]) {
@@ -2815,14 +2815,14 @@ fn a_commit_building_only_what_is_new_does_what_a_full_rewrite_does() {
                 assert!(added.status.success(), "{added:?}");
                 run(&[
                     "config",
-                    agit::infra::config::PRIVACY_ENTROPY_KEY,
+                    sqln::infra::config::PRIVACY_ENTROPY_KEY,
                     "replace",
                 ]);
             }
             SinceTheBase::StrayEventFile => {
                 let content = "{\"stray\":\"SYNTHETIC-STRAY-EVENT\"}";
-                let file = agit::domain::meta::event_path(
-                    &agit::domain::storage::canonical_event_id(content),
+                let file = sqln::domain::meta::event_path(
+                    &sqln::domain::storage::canonical_event_id(content),
                 )
                 .unwrap();
                 commit_elsewhere(&lab, &repo, &[(file.clone(), Some(content.into()))]);
@@ -2841,7 +2841,7 @@ fn a_commit_building_only_what_is_new_does_what_a_full_rewrite_does() {
                 let changed = String::from_utf8(blob(&format!("keep:{file}")))
                     .unwrap()
                     .replace("SYNTHETIC-FIRST-ANSWER", "SYNTHETIC-OTHER-ANSWER");
-                let new = agit::domain::storage::canonical_event_id(&changed);
+                let new = sqln::domain::storage::canonical_event_id(&changed);
                 let sequence = |name: &str| {
                     String::from_utf8(blob(&format!("keep:{name}")))
                         .unwrap()
@@ -2854,7 +2854,7 @@ fn a_commit_building_only_what_is_new_does_what_a_full_rewrite_does() {
                     &[
                         (file.to_owned(), None),
                         (
-                            agit::domain::meta::event_path(&new).unwrap(),
+                            sqln::domain::meta::event_path(&new).unwrap(),
                             Some(changed.into_bytes()),
                         ),
                         ("LOG".into(), Some(sequence("LOG"))),
@@ -2894,7 +2894,7 @@ fn a_commit_building_only_what_is_new_does_what_a_full_rewrite_does() {
         let commit = |rewrite: bool| {
             let mut command = lab.command();
             if rewrite {
-                command.env("AGIT_TEST_REWRITE_SNAPSHOT", "1");
+                command.env("SQLN_TEST_REWRITE_SNAPSHOT", "1");
             }
             let output = command.args(["commit", "me/qa@keep"]).output().unwrap();
             if case.refuses() {

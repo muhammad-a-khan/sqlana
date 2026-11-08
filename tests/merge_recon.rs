@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{mergetx, meta, repo::Repo, storage, transcript};
+use sqln::domain::{mergetx, meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
@@ -49,15 +49,15 @@ impl Lab {
     }
 
     fn run(&self, args: &[&str]) -> std::process::Output {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .current_dir(self.temporary.path())
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.temporary.path())
-            .env("AGIT_HOME", self.temporary.path())
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", self.temporary.path())
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("CI", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env(
@@ -90,7 +90,7 @@ fn success(output: std::process::Output) -> String {
 
 fn turn(repo: &Repo, branch: &str, index: u32, content: &str) -> String {
     repo.git(&["checkout", "-B", branch]).unwrap();
-    let claim = format!("agit-{}", "a".repeat(40));
+    let claim = format!("sqln-{}", "a".repeat(40));
     let raw = format!(
         "{}\n",
         serde_json::json!({"type":"response_item","payload":{

@@ -1,7 +1,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
+use sqln::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
 use lab_env::LabEnv;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -290,10 +290,10 @@ fn status_git_object_fifos_bound_metadata_sequences_events_and_legacy_pairs() {
         // These are the actual startup prerequisites; no recovery ref may bypass their early exit.
         assert_eq!(lab.git(&["symbolic-ref", "HEAD"]), "refs/heads/main");
         assert!(
-            lab.git(&["for-each-ref", "refs/agit/layout-v0/"])
+            lab.git(&["for-each-ref", "refs/sqln/layout-v0/"])
                 .is_empty()
         );
-        assert!(!lab.root.path().join("agit/layout-v1.complete").exists());
+        assert!(!lab.root.path().join("sqln/layout-v1.complete").exists());
         let versions: &[Option<&str>] = if stage == "metadata" {
             &[None, Some("1"), Some("2")]
         } else {
@@ -345,7 +345,7 @@ impl Lab {
         command
             .env("HOME", root)
             .env("USERPROFILE", root)
-            .env("AGIT_HOME", root.join("agit"))
+            .env("SQLN_HOME", root.join("sqln"))
             .env("CODEX_HOME", root.join("codex"))
             .env("CLAUDE_CONFIG_DIR", root.join("claude"))
             .env("XDG_DATA_HOME", root.join("data"))
@@ -361,12 +361,12 @@ impl Lab {
             .env("GIT_COMMITTER_NAME", "Status fixture")
             .env("GIT_COMMITTER_EMAIL", "status@example.invalid")
             .env(
-                "AGIT_HUB_URL",
+                "SQLN_HUB_URL",
                 format!("http://{}", self.hub.local_addr().unwrap()),
             )
             .env("NO_PROXY", "127.0.0.1,localhost")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(self.cwd())
             .stdin(Stdio::null());
         command
@@ -385,11 +385,11 @@ impl Lab {
 
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        for name in ["work", "tmp", "agit/repos/alice/notes"] {
+        for name in ["work", "tmp", "sqln/repos/alice/notes"] {
             fs::create_dir_all(root.path().join(name)).unwrap();
         }
-        let repo = Repo::at(root.path().join("agit/repos/alice/notes"));
-        let store = Store::at(root.path().join("agit/store"));
+        let repo = Repo::at(root.path().join("sqln/repos/alice/notes"));
+        let store = Store::at(root.path().join("sqln/store"));
         let native = root
             .path()
             .join("codex/sessions/2026/09/10")
@@ -431,7 +431,7 @@ impl Lab {
         lab.git(&["config", "commit.gpgsign", "false"]);
         lab.git(&["config", "core.logAllRefUpdates", "false"]);
         lab.git(&["config", "gc.auto", "0"]);
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(&lab.prefix, "codex", &session);
         storage::write_snapshot(lab.repo.root(), &log, &log).unwrap();
         meta::write(
@@ -473,7 +473,7 @@ impl Lab {
             .join(format!("{SID}.jsonl"));
         fs::create_dir_all(self.native.parent().unwrap()).unwrap();
         fs::write(&self.native, format!("{settled}{pending}")).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(settled, "claude-code", &session);
         storage::write_snapshot(self.repo.root(), &log, &log).unwrap();
         let mut snapshot = meta::Meta::new(session, "claude-code".into(), "/fixture".into());
@@ -488,9 +488,9 @@ impl Lab {
         self.save();
     }
 
-    /// The pending-activity cell of the session's row in plain `agit status`.
+    /// The pending-activity cell of the session's row in plain `sqln status`.
     fn pending_cell(&self, runtime: &str) -> String {
-        let output = status_output(self.command(env!("CARGO_BIN_EXE_agit")).arg("status"));
+        let output = status_output(self.command(env!("CARGO_BIN_EXE_sqln")).arg("status"));
         assert!(output.status.success(), "{output:?}");
         let text = String::from_utf8(output.stdout).unwrap();
         native_session_row(&text, runtime, SID)
@@ -501,7 +501,7 @@ impl Lab {
     }
 
     fn commit_protected_prefix(&mut self, protected: &str) {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(protected, "codex", &session);
         storage::write_snapshot(self.repo.root(), &log, &log).unwrap();
         self.git(&["add", "-A"]);
@@ -546,7 +546,7 @@ impl Lab {
             let before = inventory(self.root.path());
             let head = self.git(&["symbolic-ref", "HEAD"]);
             let refs = self.git(&["for-each-ref", "--format=%(refname) %(objectname)"]);
-            let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+            let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
             if let Some(version) = version {
                 command.args(["--json", "--json-version", version]);
             }
@@ -646,7 +646,7 @@ impl Lab {
     fn expect_project(&self, expected: &str) {
         for version in [None, Some("default"), Some("1"), Some("2")] {
             let before = inventory(self.root.path());
-            let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+            let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
             if let Some(version) = version {
                 command.arg("--json");
                 if version != "default" {
@@ -682,7 +682,7 @@ impl Lab {
                 let fields = row.split('\t').collect::<Vec<_>>();
                 assert_eq!(fields.len(), 9, "{text}");
                 assert_eq!(fields[7], expected, "{text}");
-                assert!(text.contains("no session target supplied through AGIT_SESSION"));
+                assert!(text.contains("no session target supplied through SQLN_SESSION"));
             }
             assert_eq!(
                 inventory(self.root.path()),
@@ -716,7 +716,7 @@ impl Lab {
             let before = read_inventory(self.root.path());
             let head = self.git(&["symbolic-ref", "HEAD"]);
             let refs = self.git(&["for-each-ref", "--format=%(refname) %(objectname)"]);
-            let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+            let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
             command.envs(env.iter().copied());
             if quiet {
                 command.arg("--quiet");
@@ -857,7 +857,7 @@ fn check_carrier(lab: &Lab, complete: bool) {
             let before = inventory(lab.root.path());
             let head = lab.git(&["symbolic-ref", "HEAD"]);
             let refs = lab.git(&["for-each-ref", "--format=%(refname) %(objectname)"]);
-            let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+            let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
             if quiet {
                 command.arg("--quiet");
             }
@@ -930,8 +930,8 @@ fn unreadable_store_retains_unknown_claims_without_reading_runtime_indexes() {
         let before = inventory(lab.root.path());
         let refs = lab.git(&["for-each-ref", "--format=%(refname) %(objectname)"]);
         fs::set_permissions(&store, fs::Permissions::from_mode(0o0)).unwrap();
-        let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
-        command.env("AGIT_HOME", &home);
+        let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
+        command.env("SQLN_HOME", &home);
         // A privileged test runner must not bypass the carrier's read permission boundary.
         if unsafe { libc::geteuid() } == 0 {
             command.gid(65534).uid(65534);
@@ -1044,7 +1044,7 @@ fn default_status_never_creates_runtime_database_sidecars() {
     fs::create_dir_all(database.parent().unwrap()).unwrap();
     close_in_wal_mode(&database);
     let metadata = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "opencode".into(),
         "/fixture".into(),
     );
@@ -1067,15 +1067,15 @@ fn status_context_uses_the_bounded_claim_snapshot_for_runtime_vetoes() {
     let mut oversized = lab.claim.to_json().unwrap();
     oversized.extend(std::iter::repeat_n(' ', 1024 * 1024));
     fs::write(lab.store.root().join("codex/unrelated.json"), oversized).unwrap();
-    lab.check_status(&[], &[("AGIT_SESSION", "alice/notes@topic")], |text| {
+    lab.check_status(&[], &[("SQLN_SESSION", "alice/notes@topic")], |text| {
         assert!(text.contains("alice/notes @ topic"), "{text}");
-        assert!(text.contains("via: AGIT_SESSION"), "{text}");
+        assert!(text.contains("via: SQLN_SESSION"), "{text}");
         assert!(text.contains("incomplete inventory"), "{text}");
     });
     lab.check_status(
         &[],
         &[
-            ("AGIT_SESSION", "alice/notes@topic"),
+            ("SQLN_SESSION", "alice/notes@topic"),
             ("CODEX_SESSION_ID", SID),
         ],
         |text| {
@@ -1098,14 +1098,14 @@ fn status_context_does_not_bypass_the_entry_budget_for_explicit_session_identity
         )
         .unwrap();
     }
-    lab.check_status(&[], &[("AGIT_SESSION", "alice/notes@topic")], |text| {
+    lab.check_status(&[], &[("SQLN_SESSION", "alice/notes@topic")], |text| {
         assert!(text.contains("alice/notes @ topic"), "{text}");
         assert!(text.contains("incomplete inventory"), "{text}");
     });
     lab.check_status(
         &[],
         &[
-            ("AGIT_SESSION", "alice/notes@topic"),
+            ("SQLN_SESSION", "alice/notes@topic"),
             ("CODEX_SESSION_ID", SID),
         ],
         |text| {
@@ -1123,7 +1123,7 @@ fn status_runtime_claims_veto_but_never_replace_the_explicit_target() {
     let mut lab = Lab::new();
     lab.check_status(&[], &[("CODEX_SESSION_ID", SID)], |text| {
         assert!(
-            text.contains("no session target supplied through AGIT_SESSION"),
+            text.contains("no session target supplied through SQLN_SESSION"),
             "{text}"
         );
         assert!(!text.contains("alice/notes @ topic"), "{text}");
@@ -1131,7 +1131,7 @@ fn status_runtime_claims_veto_but_never_replace_the_explicit_target() {
     lab.check_status(
         &[],
         &[
-            ("AGIT_SESSION", "alice/notes@topic"),
+            ("SQLN_SESSION", "alice/notes@topic"),
             ("CODEX_SESSION_ID", SID),
         ],
         |text| assert!(text.contains("alice/notes @ topic"), "{text}"),
@@ -1139,13 +1139,13 @@ fn status_runtime_claims_veto_but_never_replace_the_explicit_target() {
     for target in ["alice/notes@other", "bob/notes@topic"] {
         lab.check_status(
             &[],
-            &[("AGIT_SESSION", target), ("CODEX_SESSION_ID", SID)],
+            &[("SQLN_SESSION", target), ("CODEX_SESSION_ID", SID)],
             |text| {
                 assert!(
-                    text.contains("no session target supplied through AGIT_SESSION"),
+                    text.contains("no session target supplied through SQLN_SESSION"),
                     "{text}"
                 );
-                assert!(!text.contains("via: AGIT_SESSION"), "{text}");
+                assert!(!text.contains("via: SQLN_SESSION"), "{text}");
             },
         );
     }
@@ -1154,7 +1154,7 @@ fn status_runtime_claims_veto_but_never_replace_the_explicit_target() {
     lab.check_status(
         &[],
         &[
-            ("AGIT_SESSION", "bob/notes@topic"),
+            ("SQLN_SESSION", "bob/notes@topic"),
             ("CODEX_SESSION_ID", SID),
         ],
         |text| assert!(text.contains("bob/notes @ topic"), "{text}"),
@@ -1164,7 +1164,7 @@ fn status_runtime_claims_veto_but_never_replace_the_explicit_target() {
     lab.check_status(
         &[],
         &[
-            ("AGIT_SESSION", "bob/notes@topic"),
+            ("SQLN_SESSION", "bob/notes@topic"),
             ("CODEX_SESSION_ID", SID),
         ],
         |text| {
@@ -1172,7 +1172,7 @@ fn status_runtime_claims_veto_but_never_replace_the_explicit_target() {
                 text.contains("session target unavailable: runtime claim identity is incomplete"),
                 "{text}"
             );
-            assert!(!text.contains("via: AGIT_SESSION"), "{text}");
+            assert!(!text.contains("via: SQLN_SESSION"), "{text}");
         },
     );
 }
@@ -1262,7 +1262,7 @@ fn status_observes_codex_fork_history_without_opening_indexes_or_changing_carrie
     lab.commit_protected_prefix(&captured_prefix);
     let pending = "2 events, 1 user turns with pending activity (1 newly started), 0 ToolUse calls";
     let check = |expected: &str| {
-        lab.check_status(&[], &[("AGIT_SESSION", "alice/notes@topic")], |text| {
+        lab.check_status(&[], &[("SQLN_SESSION", "alice/notes@topic")], |text| {
             assert!(text.contains("alice/notes @ topic"), "{text}");
             let row = native_session_row(text, "codex", SID);
             assert!(row.contains(expected), "expected {expected}: {text}");
@@ -1310,7 +1310,7 @@ fn status_rejects_ancestor_repository_evidence_and_accepts_gitfiles() {
     );
     for version in ["1", "2"] {
         let before = inventory(lab.root.path());
-        let output = status_output(lab.command(env!("CARGO_BIN_EXE_agit")).args([
+        let output = status_output(lab.command(env!("CARGO_BIN_EXE_sqln")).args([
             "--json",
             "--json-version",
             version,
@@ -1355,12 +1355,12 @@ fn status_rejects_ancestor_repository_evidence_and_accepts_gitfiles() {
 }
 
 #[test]
-fn status_branch_listing_accepts_relative_agit_home() {
+fn status_branch_listing_accepts_relative_sqln_home() {
     let lab = Lab::new();
     for version in [None, Some("1"), Some("2")] {
         let before = inventory(lab.root.path());
-        let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
-        command.env("AGIT_HOME", "../agit");
+        let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
+        command.env("SQLN_HOME", "../sqln");
         if let Some(version) = version {
             command.args(["--json", "--json-version", version]);
         }
@@ -1449,12 +1449,12 @@ fn status_distinguishes_busy_stale_superseded_and_missing_claim_evidence() {
 #[test]
 fn status_distinguishes_merge_exploration_from_superseded_instances() {
     let mut lab = Lab::new();
-    let role = agit::domain::merge_archive::MergeArchiveRole {
+    let role = sqln::domain::merge_archive::MergeArchiveRole {
         generation: uuid::Uuid::now_v7().to_string(),
         slug: "alice/notes".into(),
         branch: "topic".into(),
         origin_head: lab.head.clone(),
-        logical_session: format!("agit-{}", "a".repeat(40)),
+        logical_session: format!("sqln-{}", "a".repeat(40)),
     };
     role.validate(lab.head.len()).unwrap();
     lab.claim.merge_archive = Some(role);
@@ -1710,13 +1710,13 @@ fn malformed_claim_inventory_keeps_pending_counts_unavailable() {
 #[test]
 fn protected_pending_history_remains_available_with_an_unreadable_legacy_dictionary() {
     let mut lab = Lab::new();
-    let placeholder = format!("{{{{AGIT_SECRET_V1:{SID}:sec_{}}}}}", "a".repeat(32));
+    let placeholder = format!("{{{{SQLN_SECRET_V1:{SID}:sec_{}}}}}", "a".repeat(32));
     let protected = lab.prefix.replace("PRIVATE_SETTLED_PROMPT", &placeholder);
     lab.commit_protected_prefix(&protected);
     let path = lab
         .repo
         .root()
-        .join(".git/agit/secret-dictionary/vault.json");
+        .join(".git/sqln/secret-dictionary/vault.json");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, b"unavailable private dictionary").unwrap();
     lab.expect(
@@ -1738,7 +1738,7 @@ fn pagination_preserves_identity_rows_and_bounds_native_detail_inspection() {
         for (offset, limit) in [(0, 9), (8, 1)] {
             let before = inventory(lab.root.path());
             let refs = lab.git(&["for-each-ref", "--format=%(refname) %(objectname)"]);
-            let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+            let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
             if let Some(version) = version {
                 command.args(["--json", "--json-version", version]);
             }
@@ -1839,7 +1839,7 @@ fn every_status_row_says_whether_the_hub_has_it_without_inspecting_the_transcrip
         };
         let refs = lab.git(&["for-each-ref", "--format=%(refname) %(objectname)"]);
         for json in [false, true] {
-            let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+            let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
             if json {
                 command.args(["--json", "--json-version", "2"]);
             }
@@ -1915,7 +1915,7 @@ fn the_upload_column_reads_no_commit() {
         let path = std::ffi::CString::new(object.as_os_str().as_bytes()).unwrap();
         assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
     }
-    let output = status_output(lab.command(env!("CARGO_BIN_EXE_agit")).args([
+    let output = status_output(lab.command(env!("CARGO_BIN_EXE_sqln")).args([
         "--json",
         "--json-version",
         "2",
@@ -1987,12 +1987,12 @@ fn status_project_badges_match_code_origins_without_selecting_or_mutating_sessio
     lab.expect_project("here");
     lab.claim.cwd = previous_cwd.clone();
     lab.claim.superseded_by = None;
-    lab.claim.merge_archive = Some(agit::domain::merge_archive::MergeArchiveRole {
+    lab.claim.merge_archive = Some(sqln::domain::merge_archive::MergeArchiveRole {
         generation: uuid::Uuid::now_v7().to_string(),
         slug: "alice/notes".into(),
         branch: "topic".into(),
         origin_head: lab.head.clone(),
-        logical_session: format!("agit-{}", "a".repeat(40)),
+        logical_session: format!("sqln-{}", "a".repeat(40)),
     });
     lab.claim
         .merge_archive
@@ -2030,7 +2030,7 @@ fn status_project_badges_match_code_origins_without_selecting_or_mutating_sessio
     fs::remove_file(&expected_git).unwrap();
     fs::rename(&separate_git, &expected_git).unwrap();
 
-    // agit refuses to write metadata over its limit, so this is metadata an older agit or a hand
+    // sqln refuses to write metadata over its limit, so this is metadata an older sqln or a hand
     // edit left behind: status reports it unavailable instead of reading it.
     snapshot.milestone = Some("x".repeat(meta::MAX_BYTES));
     fs::write(
@@ -2080,9 +2080,9 @@ mod opencode_status {
 
     const SESSION: &str = "ses_status_selected";
     #[cfg(unix)]
-    const INVENTORY_ROOT: &str = "AGIT_STATUS_TEST_INVENTORY_ROOT";
+    const INVENTORY_ROOT: &str = "SQLN_STATUS_TEST_INVENTORY_ROOT";
     #[cfg(unix)]
-    const INVENTORY_PREFIX: &str = "AGIT_STATUS_TEST_INVENTORY=";
+    const INVENTORY_PREFIX: &str = "SQLN_STATUS_TEST_INVENTORY=";
 
     // Closing a read alias in the writer process releases its POSIX SQLite locks.
     #[cfg(unix)]
@@ -2255,7 +2255,7 @@ mod opencode_status {
             transaction.commit().unwrap();
         }
         fn save_log(&mut self, rows: &[Value]) {
-            let session = format!("agit-{}", "b".repeat(40));
+            let session = format!("sqln-{}", "b".repeat(40));
             let log = transcript::wrap_lines(&canonical(rows), "opencode", &session);
             storage::write_snapshot(self.lab.repo.root(), &log, &log).unwrap();
             meta::write(
@@ -2311,7 +2311,7 @@ mod opencode_status {
         fn check(&self, expected: &[&str], forbidden: &[&str]) {
             self.lab.check_status_using_inventory(
                 &[],
-                &[("AGIT_SESSION", "alice/notes@topic")],
+                &[("SQLN_SESSION", "alice/notes@topic")],
                 |_| self.isolated_inventory(),
                 |text| {
                     assert!(text.contains("alice/notes @ topic"), "{text}");
@@ -2484,7 +2484,7 @@ mod opencode_status {
     }
 }
 
-/// In a folder bound to a repository, `agit status` answers first whether the folder's
+/// In a folder bound to a repository, `sqln status` answers first whether the folder's
 /// conversations are uploaded, with the same verdict as each row's upload cell, and names each
 /// one that isn't with why and what to run (#498). It reports only that repository; the rest of
 /// the computer is behind `--all`, which still lists it. When a session record can't be read, it
@@ -2494,7 +2494,7 @@ fn status_answers_first_whether_the_folders_conversations_are_uploaded() {
     use sha2::{Digest, Sha256};
     let mut lab = Lab::new();
     let work = lab.cwd();
-    let bindings = lab.root.path().join("agit/workspaces");
+    let bindings = lab.root.path().join("sqln/workspaces");
     fs::create_dir_all(&bindings).unwrap();
     let id = &hex::encode(Sha256::digest(work.to_string_lossy().as_bytes()))[..16];
     fs::write(
@@ -2505,7 +2505,7 @@ fn status_answers_first_whether_the_folders_conversations_are_uploaded() {
     lab.claim.cwd = Some(work.to_string_lossy().into_owned());
     lab.save();
     // A second repository on this computer, which a bare status leaves to `--all`.
-    let other = Repo::at(lab.root.path().join("agit/repos/bob/other"));
+    let other = Repo::at(lab.root.path().join("sqln/repos/bob/other"));
     fs::create_dir_all(other.root()).unwrap();
     for args in [
         &["init", "--quiet", "--initial-branch=main"][..],
@@ -2523,7 +2523,7 @@ fn status_answers_first_whether_the_folders_conversations_are_uploaded() {
     }
     let status = |args: &[&str]| {
         let output = lab
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .output()
             .unwrap();
@@ -2540,12 +2540,12 @@ fn status_answers_first_whether_the_folders_conversations_are_uploaded() {
         ),
         (
             Some(older),
-            "Not uploaded yet (1 of this folder's 1 in alice/notes):\n  alice/notes@topic: the Hub has an older copy of it\n    → `agit push alice/notes@topic`".to_owned(),
+            "Not uploaded yet (1 of this folder's 1 in alice/notes):\n  alice/notes@topic: the Hub has an older copy of it\n    → `sqln push alice/notes@topic`".to_owned(),
             "waiting",
         ),
         (
             None,
-            "Not uploaded yet (1 of this folder's 1 in alice/notes):\n  alice/notes@topic: the Hub has no copy of it yet\n    → `agit push alice/notes@topic`".to_owned(),
+            "Not uploaded yet (1 of this folder's 1 in alice/notes):\n  alice/notes@topic: the Hub has no copy of it yet\n    → `sqln push alice/notes@topic`".to_owned(),
             "not_uploaded",
         ),
     ] {
@@ -2557,7 +2557,7 @@ fn status_answers_first_whether_the_folders_conversations_are_uploaded() {
         assert!(text.starts_with(&first), "{first}\n---\n{text}");
         assert!(!text.contains("bob/other") && !text.contains("bob-branch"), "{text}");
         assert!(
-            text.contains("1 other repository on this computer: `agit status --all` reports it"),
+            text.contains("1 other repository on this computer: `sqln status --all` reports it"),
             "{text}"
         );
         // The answer and the row read the same cell.
@@ -2609,7 +2609,7 @@ fn status_answers_first_whether_the_folders_conversations_are_uploaded() {
     );
 }
 
-/// In a folder bound to a repository, `agit status --json` without `--repo` or `--all` reports
+/// In a folder bound to a repository, `sqln status --json` without `--repo` or `--all` reports
 /// only that repository, as the text view does, and counts what it leaves out without naming it:
 /// another repository's checkout and its saved session appear nowhere in the document. `--all
 /// --json` still names them. A report that narrowed the session rows but kept the repository
@@ -2619,7 +2619,7 @@ fn status_json_in_a_bound_folder_reports_only_its_repository() {
     use sha2::{Digest, Sha256};
     let mut lab = Lab::new();
     let work = lab.cwd();
-    let bindings = lab.root.path().join("agit/workspaces");
+    let bindings = lab.root.path().join("sqln/workspaces");
     fs::create_dir_all(&bindings).unwrap();
     let id = &hex::encode(Sha256::digest(work.to_string_lossy().as_bytes()))[..16];
     fs::write(
@@ -2630,7 +2630,7 @@ fn status_json_in_a_bound_folder_reports_only_its_repository() {
     lab.claim.cwd = Some(work.to_string_lossy().into_owned());
     lab.save();
     // Another repository on this computer, with a saved session of its own.
-    let other = Repo::at(lab.root.path().join("agit/repos/bob/other"));
+    let other = Repo::at(lab.root.path().join("sqln/repos/bob/other"));
     fs::create_dir_all(other.root()).unwrap();
     for args in [
         &["init", "--quiet", "--initial-branch=main"][..],
@@ -2652,12 +2652,12 @@ fn status_json_in_a_bound_folder_reports_only_its_repository() {
     elsewhere.branch = Some("bob-branch".into());
     link::write(&lab.store, &elsewhere).unwrap();
     let hub = format!("http://{}", lab.hub.local_addr().unwrap());
-    agit::infra::credentials::save_at(
-        &lab.root.path().join("agit/credentials").join(format!(
+    sqln::infra::credentials::save_at(
+        &lab.root.path().join("sqln/credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&hub).unwrap()
+            sqln::infra::config::hub_host_key(&hub).unwrap()
         )),
-        &agit::infra::credentials::HubCredential {
+        &sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "alice".into(),
             email: None,
@@ -2671,7 +2671,7 @@ fn status_json_in_a_bound_folder_reports_only_its_repository() {
     .unwrap();
     // Parent-folder receipts retain their own destination when a child selects another one.
     let parent = work.parent().unwrap().canonicalize().unwrap();
-    let requests = lab.root.path().join("agit/projects").join(format!(
+    let requests = lab.root.path().join("sqln/projects").join(format!(
         "{}.save-requests",
         &hex::encode(Sha256::digest(parent.to_string_lossy().as_bytes()))[..24]
     ));
@@ -2693,7 +2693,7 @@ fn status_json_in_a_bound_folder_reports_only_its_repository() {
     .unwrap();
     let status = |args: &[&str]| -> serde_json::Value {
         let output = lab
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .output()
             .unwrap();
@@ -2728,7 +2728,7 @@ fn status_json_in_a_bound_folder_reports_only_its_repository() {
     );
     assert_eq!(value["left_out"]["repositories"], 1, "{value:#}");
     assert_eq!(value["left_out"]["sessions"], 1, "{value:#}");
-    assert_eq!(value["left_out"]["command"], "agit status --all --json");
+    assert_eq!(value["left_out"]["command"], "sqln status --all --json");
     assert_eq!(value["save_requests"]["items"], json!([]));
     assert_eq!(value["save_requests"]["omitted"], 1);
     assert!(!text.contains("parent-only") && !text.contains("parent-request"));
@@ -2736,7 +2736,7 @@ fn status_json_in_a_bound_folder_reports_only_its_repository() {
     assert_eq!(explicit["result"]["value"]["save_requests"]["omitted"], 1);
     assert!(!explicit.to_string().contains("parent-only"));
     let text = success(
-        lab.command(env!("CARGO_BIN_EXE_agit"))
+        lab.command(env!("CARGO_BIN_EXE_sqln"))
             .arg("status")
             .output()
             .unwrap(),

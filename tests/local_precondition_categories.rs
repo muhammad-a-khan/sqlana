@@ -19,7 +19,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         startup_cache::seed(&home);
         for name in ["work", "tmp", "bin"] {
             fs::create_dir(root.path().join(name)).unwrap();
@@ -36,7 +36,7 @@ impl Lab {
     }
 
     fn command(&self, mode: &str, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear();
         for name in ["PATH", "SystemRoot", "WINDIR", "ComSpec", "PATHEXT"] {
             if let Some(value) = std::env::var_os(name) {
@@ -46,9 +46,9 @@ impl Lab {
         command
             .env("HOME", self.root.path())
             .env("USERPROFILE", self.root.path())
-            .env("AGIT_HOME", &self.home)
+            .env("SQLN_HOME", &self.home)
             .env(
-                "AGIT_HUB_URL",
+                "SQLN_HUB_URL",
                 format!("http://{}", self.hub.local_addr().unwrap()),
             )
             .env("TMP", self.root.path().join("tmp"))
@@ -61,12 +61,12 @@ impl Lab {
             )
             .env("GIT_TERMINAL_PROMPT", "0")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(self.root.path().join("work"))
             .stdin(Stdio::null());
         if mode == "quiet" {
@@ -111,12 +111,12 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         if let Ok(bytes) = fs::read(self.home.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -251,7 +251,7 @@ fn rc_landing_runtime_input_is_validated_before_remote_lookup() {
     for mode in ["human", "quiet", "json1", "json2"] {
         let lab = Lab::new();
         let before = lab.state();
-        let args = agit::commands::rc::land_argv(
+        let args = sqln::commands::rc::land_argv(
             "alice/qa",
             "aaaaaaaa-0000-4000-8000-000000000152",
             "work",
@@ -309,7 +309,7 @@ fn memory_targets_distinguish_explicit_input_from_execution_failures() {
 }
 
 /// Lineage arguments an import cannot use are refused as usage, before anything local changes.
-/// The lab holds a Claude Code folder and no agit Skill, a computer where agit was never set up,
+/// The lab holds a Claude Code folder and no sqln Skill, a computer where sqln was never set up,
 /// so a not-set-up notice shown ahead of the refusal leaves its record and changes the state.
 #[test]
 fn lineage_arguments_keep_usage_and_git_failures_keep_their_unclassified_cause() {
@@ -438,7 +438,7 @@ fn supervised_commit_refuses_before_identity_and_hook_settlement_stays_a_noop() 
         let before = lab.state();
         for from_hook in [false, true] {
             let mut command = lab.command(mode, &["commit"]);
-            command.env(agit::rc::harness::SUPERVISED_HOOK_ENV, "1");
+            command.env(sqln::rc::harness::SUPERVISED_HOOK_ENV, "1");
             if from_hook {
                 command.arg("--from-hook");
             }
@@ -478,7 +478,7 @@ fn doctor_reports_missing_git_as_a_local_precondition_without_changing_health_po
             .output()
             .unwrap();
         let text = output_text(&output, mode, "doctor", 4);
-        assert!(text.contains("unavailable — agit depends on git"), "{text}");
+        assert!(text.contains("unavailable — sqln depends on git"), "{text}");
         assert_eq!(lab.state(), before);
         lab.no_requests();
         let output = lab.command(mode, &["doctor"]).output().unwrap();
@@ -522,8 +522,8 @@ fn setup_storage_failures_preserve_completion_output_and_allow_an_explicit_retry
         assert!(text.contains("complete -F"), "{text}");
         assert!(!text.contains("Setup incomplete"), "{text}");
         let contents = fs::read_to_string(&path).unwrap();
-        assert!(contents.contains("<!-- agit:begin -->"));
-        assert!(contents.contains("<!-- agit:end -->"));
+        assert!(contents.contains("<!-- sqln:begin -->"));
+        assert!(contents.contains("<!-- sqln:end -->"));
         let installed = lab.state();
         let mut otherwise = installed.clone();
         assert!(
@@ -662,7 +662,7 @@ fn grant_mutations_preserve_unusable_data_and_unrelated_authorizations() {
 
 fn seed_login(lab: &Lab) {
     let hub = format!("http://{}", lab.hub.local_addr().unwrap());
-    let credential = agit::infra::credentials::HubCredential {
+    let credential = sqln::infra::credentials::HubCredential {
         account_id: None,
         username: "alice".into(),
         email: None,
@@ -672,10 +672,10 @@ fn seed_login(lab: &Lab) {
         refresh_token: "synthetic-claim-refresh".into(),
         refresh_expires_at: "2000-01-01T00:00:00Z".into(),
     };
-    agit::infra::credentials::save_at(
+    sqln::infra::credentials::save_at(
         &lab.home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&hub).unwrap()
+            sqln::infra::config::hub_host_key(&hub).unwrap()
         )),
         &credential,
     )
@@ -752,7 +752,7 @@ fn commit_store_blockers_keep_auth_and_ordinary_hook_boundaries() {
 
 #[test]
 fn show_selected_native_payload_failures_preserve_evidence_and_allow_retry() {
-    use agit::domain::{link, store::Store};
+    use sqln::domain::{link, store::Store};
     const ID: &str = "ed152006-1111-4444-8888-123456789abc";
     const PROMPT: &str = "owned native payload canary";
     for mode in ["human", "quiet", "json1", "json2"] {
@@ -863,7 +863,7 @@ fn show_selected_native_payload_failures_preserve_evidence_and_allow_retry() {
 
 #[test]
 fn superseded_implicit_claims_are_policy_refusals_without_reading_native_state() {
-    use agit::domain::{link, store::Store};
+    use sqln::domain::{link, store::Store};
     for mode in ["human", "quiet", "json1", "json2"] {
         for ownerless in [false, true] {
             let lab = Lab::new();
@@ -882,7 +882,7 @@ fn superseded_implicit_claims_are_policy_refusals_without_reading_native_state()
             let before = lab.state();
             let unauthenticated = lab
                 .command(mode, &["commit"])
-                .env("AGIT_SESSION", "alice/claim@work")
+                .env("SQLN_SESSION", "alice/claim@work")
                 .env("CODEX_SESSION_ID", &stale.session_id)
                 .output()
                 .unwrap();
@@ -912,7 +912,7 @@ fn superseded_implicit_claims_are_policy_refusals_without_reading_native_state()
                             command.arg("--from-hook");
                         }
                         command
-                            .env("AGIT_SESSION", "alice/claim@work")
+                            .env("SQLN_SESSION", "alice/claim@work")
                             .env("CODEX_SESSION_ID", &stale.session_id);
                         if multiple {
                             command.env("CLAUDE_CODE_SESSION_ID", "superseded-claude");
@@ -989,14 +989,14 @@ fn rc_fixture_command(lab: &Lab, action: &str) -> Command {
         )
         .current_dir(template.get_current_dir().unwrap())
         .args(["--exact", "rc_category_fixture_child", "--nocapture"])
-        .env("AGIT_RC_CATEGORY_FIXTURE", action)
+        .env("SQLN_RC_CATEGORY_FIXTURE", action)
         .stdin(Stdio::null());
     command
 }
 
 #[test]
 fn rc_category_fixture_child() {
-    let Ok(action) = std::env::var("AGIT_RC_CATEGORY_FIXTURE") else {
+    let Ok(action) = std::env::var("SQLN_RC_CATEGORY_FIXTURE") else {
         return;
     };
     if action.starts_with("serve-") {
@@ -1004,8 +1004,8 @@ fn rc_category_fixture_child() {
         return;
     }
     assert_eq!(action, "seed");
-    agit::rc::select_local_authority();
-    agit::rc::identity::identity().unwrap();
+    sqln::rc::select_local_authority();
+    sqln::rc::identity::identity().unwrap();
 }
 
 #[test]
@@ -1038,7 +1038,7 @@ fn foreground_rc_preserves_unusable_local_roster_evidence_and_refuses_before_net
                 assert!(text.contains("fail-closed roster snapshot"), "{text}");
             }
             assert!(!text.contains("not signed in"), "{text}");
-            assert!(!lab.home.join("desktop-rc/agitd.pid").exists());
+            assert!(!lab.home.join("desktop-rc/sqlnd.pid").exists());
             assert_eq!(lab.state(), before);
             lab.no_requests();
         }
@@ -1046,14 +1046,14 @@ fn foreground_rc_preserves_unusable_local_roster_evidence_and_refuses_before_net
 }
 
 fn serve_rc_status(action: &str) {
-    use agit::rc::control::{self, Reply, Request, Status};
-    agit::rc::select_local_authority();
+    use sqln::rc::control::{self, Reply, Request, Status};
+    sqln::rc::select_local_authority();
     assert!(matches!(action, "serve-busy" | "serve-offline"));
     let listener = control::listen().unwrap();
     #[cfg(windows)]
     control::write_pidfile().unwrap();
     fs::write(
-        std::env::var_os("AGIT_RC_CATEGORY_READY").unwrap(),
+        std::env::var_os("SQLN_RC_CATEGORY_READY").unwrap(),
         b"ready",
     )
     .unwrap();
@@ -1061,11 +1061,11 @@ fn serve_rc_status(action: &str) {
         let mut stop = false;
         control::serve_one(&mut stream.unwrap(), |request| match request {
             Request::Status if action == "serve-busy" => Reply::Error {
-                message: "the daemon is busy and did not answer within 2s; retry, or `agit rc stop` if it stays wedged".into(),
+                message: "the daemon is busy and did not answer within 2s; retry, or `sqln rc stop` if it stays wedged".into(),
             },
             Request::Status => Reply::Status(Status {
                 pid: std::process::id(),
-                hub: std::env::var("AGIT_HUB_URL").unwrap(),
+                hub: std::env::var("SQLN_HUB_URL").unwrap(),
                 online: false,
                 ..Default::default()
             }),
@@ -1091,7 +1091,7 @@ impl RcFixture {
         let ready = lab.root.path().join("rc-ready");
         let mut fixture = Self(
             rc_fixture_command(lab, action)
-                .env("AGIT_RC_CATEGORY_READY", &ready)
+                .env("SQLN_RC_CATEGORY_READY", &ready)
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .spawn()

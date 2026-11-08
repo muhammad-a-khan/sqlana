@@ -6,17 +6,17 @@ mod unix {
     fn base_command(root: &Path, args: &[&str]) -> Command {
         let cwd = root.join("workspace");
         std::fs::create_dir_all(&cwd).unwrap();
-        let home = root.join("agit-home");
+        let home = root.join("sqln-home");
         std::fs::create_dir_all(&home).unwrap();
         // `main` takes this migration lock before dispatching any subcommand.
         // Seed the empty lock so the assertions below measure the requested
         // command, not that process-wide startup preflight.
         std::fs::write(home.join("layout-v1.lock"), []).unwrap();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .current_dir(&cwd)
-            .env("AGIT_HOME", home)
+            .env("SQLN_HOME", home)
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0");
         command
@@ -25,7 +25,7 @@ mod unix {
     fn run_args(root: &Path, args: &[&str], supervised: bool) -> std::process::Output {
         let mut command = base_command(root, args);
         if supervised {
-            command.env("AGIT_RC_SUPERVISED_HOOK", "1");
+            command.env("SQLN_RC_SUPERVISED_HOOK", "1");
         }
         command.output().unwrap()
     }
@@ -44,7 +44,7 @@ mod unix {
             let output = run(root.path(), command);
             assert!(
                 !output.status.success(),
-                "`agit {command}` unexpectedly wrote"
+                "`sqln {command}` unexpectedly wrote"
             );
             let text = format!(
                 "{}{}",
@@ -53,12 +53,12 @@ mod unix {
             );
             assert!(
                 text.contains("owned by the RC supervisor"),
-                "`agit {command}` reached a different path: {text}"
+                "`sqln {command}` reached a different path: {text}"
             );
             assert!(
-                !root.path().join("agit-home/repos").exists()
-                    && !root.path().join("agit-home/store").exists(),
-                "`agit {command}` touched repository state before refusing"
+                !root.path().join("sqln-home/repos").exists()
+                    && !root.path().join("sqln-home/store").exists(),
+                "`sqln {command}` touched repository state before refusing"
             );
         }
     }
@@ -87,8 +87,8 @@ mod unix {
             "strict settlement reached a later path: {text}"
         );
         assert!(
-            !root.path().join("agit-home/repos").exists()
-                && !root.path().join("agit-home/store").exists(),
+            !root.path().join("sqln-home/repos").exists()
+                && !root.path().join("sqln-home/store").exists(),
             "a disabled strict settlement touched repository state"
         );
     }
@@ -96,14 +96,14 @@ mod unix {
     /// Exercise the complete private settlement contract, not merely the
     /// predicate that consumes its stdout. The supervisor relies on this exact
     /// child command to create a real turn commit and atomically report the
-    /// resulting SHA through `AGIT_RC_SUPERVISOR_COMMIT_RESULT`.
+    /// resulting SHA through `SQLN_RC_SUPERVISOR_COMMIT_RESULT`.
     #[test]
     fn strict_supervisor_commit_writes_the_real_new_head_to_its_result_file() {
         let root = tempfile::tempdir().unwrap();
         let cwd = root.path().canonicalize().unwrap().join("workspace");
-        let agit_home = root.path().join("agit-home");
+        let sqln_home = root.path().join("sqln-home");
         let runtime_home = root.path().join("runtime-home");
-        let repo = agit_home.join("repos/alice/photo");
+        let repo = sqln_home.join("repos/alice/photo");
         let session_id = "8d5c2a51-8af0-4e5f-9f9e-731acee20c17";
         let agent_id = "6f35cd22-85ae-4ed5-a106-2d9069d6b346";
         let branch = "s/integration";
@@ -136,7 +136,7 @@ mod unix {
             "agent_id": agent_id,
         })
         .to_string();
-        git(&["config", "agit.remoteIdentity", &remote_identity]);
+        git(&["config", "sqln.remoteIdentity", &remote_identity]);
 
         let credentials = serde_json::json!({
             "username": "alice",
@@ -147,7 +147,7 @@ mod unix {
             "refresh_token": "test-refresh-token",
             "refresh_expires_at": "2100-01-01T00:00:00Z",
         });
-        let credentials_path = agit_home.join("credentials/hub.test.json");
+        let credentials_path = sqln_home.join("credentials/hub.test.json");
         std::fs::create_dir_all(credentials_path.parent().unwrap()).unwrap();
         std::fs::write(
             &credentials_path,
@@ -155,7 +155,7 @@ mod unix {
         )
         .unwrap();
 
-        let link_path = agit_home
+        let link_path = sqln_home
             .join("store/claude-code")
             .join(format!("{session_id}.json"));
         std::fs::create_dir_all(link_path.parent().unwrap()).unwrap();
@@ -172,7 +172,7 @@ mod unix {
 
         let transcript_dir = runtime_home
             .join(".claude/projects")
-            .join(agit::adapter::claude_code::slug_for(&cwd));
+            .join(sqln::adapter::claude_code::slug_for(&cwd));
         std::fs::create_dir_all(&transcript_dir).unwrap();
         let user = serde_json::json!({
             "type": "user",
@@ -221,10 +221,10 @@ mod unix {
 
         let output = base_command(root.path(), &["commit", "--from-supervisor"])
             .env("HOME", &runtime_home)
-            .env("AGIT_HUB_URL", hub)
-            .env("AGIT_SESSION", format!("alice/photo@{branch}"))
-            .env("AGIT_EXPECTED_AGENT_ID", agent_id)
-            .env("AGIT_RC_SUPERVISOR_COMMIT_RESULT", &result_path)
+            .env("SQLN_HUB_URL", hub)
+            .env("SQLN_SESSION", format!("alice/photo@{branch}"))
+            .env("SQLN_EXPECTED_AGENT_ID", agent_id)
+            .env("SQLN_RC_SUPERVISOR_COMMIT_RESULT", &result_path)
             .output()
             .unwrap();
         assert!(
@@ -244,14 +244,14 @@ mod unix {
         assert_eq!(git(&["rev-list", "--count", "HEAD"]), "1");
         assert_eq!(git(&["branch", "--show-current"]), branch);
 
-        let (log, view) = agit::domain::storage::materialize_pair_at(&repo, "HEAD").unwrap();
+        let (log, view) = sqln::domain::storage::materialize_pair_at(&repo, "HEAD").unwrap();
         assert!(!log.contains(secret));
         let (restored_log, _) = {
             use std::io::{Read, Write};
             use std::process::Stdio;
             let mut worker = base_command(root.path(), &["__privacy-worker-v1"])
                 .env("HOME", &runtime_home)
-                .env("AGIT_HUB_URL", hub)
+                .env("SQLN_HUB_URL", hub)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .spawn()
@@ -283,7 +283,7 @@ mod unix {
             worker.wait().unwrap();
             pair
         };
-        let restored: Vec<_> = agit::domain::storage::parse_envelopes(&restored_log)
+        let restored: Vec<_> = sqln::domain::storage::parse_envelopes(&restored_log)
             .unwrap()
             .into_iter()
             .map(|envelope| envelope.content)
@@ -295,7 +295,7 @@ mod unix {
             &["export", &format!("alice/photo@{branch}"), "--privacy"],
         )
         .env("HOME", &runtime_home)
-        .env("AGIT_HUB_URL", hub)
+        .env("SQLN_HUB_URL", hub)
         .output()
         .unwrap();
         assert!(exported.status.success(), "{exported:?}");

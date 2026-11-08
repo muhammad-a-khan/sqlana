@@ -7,7 +7,7 @@
 //! the page before checking its version would fail on the save-time Hub's messages, which carry
 //! no send times; one that accepted any version would present fields it cannot read.
 
-use agit::domain::activity::{SAVE_TIME_SCHEMA, SCHEMA_HEADER, SCHEMA_VERSION};
+use sqln::domain::activity::{SAVE_TIME_SCHEMA, SCHEMA_HEADER, SCHEMA_VERSION};
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
@@ -34,18 +34,18 @@ fn git(path: &Path, args: &[&str]) {
 }
 
 fn command(home: &Path, base: &str) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .current_dir(home)
-        .env("AGIT_HOME", home)
-        .env("AGIT_HUB_URL", base)
+        .env("SQLN_HOME", home)
+        .env("SQLN_HUB_URL", base)
         .env("NO_COLOR", "1")
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_SESSION_ID")
-        .env_remove("AGIT_MERGE_TX")
-        .env_remove("AGIT_RC")
-        .env_remove("AGIT_EXPECTED_AGENT_ID")
-        .env_remove("AGIT_EXPECTED_HUB");
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_SESSION_ID")
+        .env_remove("SQLN_MERGE_TX")
+        .env_remove("SQLN_RC")
+        .env_remove("SQLN_EXPECTED_AGENT_ID")
+        .env_remove("SQLN_EXPECTED_HUB");
     command
 }
 
@@ -168,7 +168,7 @@ fn absent_repository_uses_hub_and_existing_repository_fetches_without_moving_loc
                     assert_eq!(header(SCHEMA_HEADER), SCHEMA_VERSION.to_string());
                     assert_eq!(
                         header("user-agent"),
-                        concat!("agit/", env!("CARGO_PKG_VERSION"))
+                        concat!("sqln/", env!("CARGO_PKG_VERSION"))
                     );
                 }
                 let version = answer.load(Ordering::Relaxed);
@@ -180,7 +180,7 @@ fn absent_repository_uses_hub_and_existing_repository_fetches_without_moving_loc
                         message["sent_at"] = "2026-10-02T00:00:00Z".into();
                         message["sent_basis"] = "recorded".into();
                     }
-                    ("200 OK".into(), "application/json".into(), json!({"schema_version":version,"repo":"alice/work","applied_filters":{"author":"alice","since":"2026-10-01T00:00:00Z","before":"2100-01-01T00:00:00Z","session":null},"contributions":[{"session":"agit-hub","commit":"c0ffee","saved_at":"2026-10-03T00:00:00Z","time_basis":"committed_at","messages":[message]}],"has_more":false,"next_cursor":null,"incomplete":false,"reasons":{},"warnings":[]}).to_string().into_bytes())
+                    ("200 OK".into(), "application/json".into(), json!({"schema_version":version,"repo":"alice/work","applied_filters":{"author":"alice","since":"2026-10-01T00:00:00Z","before":"2100-01-01T00:00:00Z","session":null},"contributions":[{"session":"sqln-hub","commit":"c0ffee","saved_at":"2026-10-03T00:00:00Z","time_basis":"committed_at","messages":[message]}],"has_more":false,"next_cursor":null,"incomplete":false,"reasons":{},"warnings":[]}).to_string().into_bytes())
                 } else if path == "/api/agents/alice/work/activity/attribution" {
                     assert_eq!(method, "POST");
                     assert_eq!(header("x-agentgit-expected-agent-id"), id);
@@ -300,10 +300,10 @@ fn absent_repository_uses_hub_and_existing_repository_fetches_without_moving_loc
     git(&work, &["config", "user.name", "alice"]);
     git(&work, &["config", "user.email", "alice@example.com"]);
     git(&work, &["config", "commit.gpgsign", "false"]);
-    let sid = format!("agit-{}", "a".repeat(40));
+    let sid = format!("sqln-{}", "a".repeat(40));
     std::fs::create_dir_all(work.join("session")).unwrap();
     let mut meta =
-        agit::domain::meta::Meta::new(sid.clone(), "claude-code".into(), "/fixture".into());
+        sqln::domain::meta::Meta::new(sid.clone(), "claude-code".into(), "/fixture".into());
     let mut log = String::new();
     let mut save = |log: &str, turn: u32| {
         meta.turn = Some(turn);
@@ -312,11 +312,11 @@ fn absent_repository_uses_hub_and_existing_repository_fetches_without_moving_loc
             serde_json::to_vec(&meta).unwrap(),
         )
         .unwrap();
-        agit::domain::storage::write_snapshot(&work, log, log).unwrap();
+        sqln::domain::storage::write_snapshot(&work, log, log).unwrap();
         git(&work, &["add", "-A"]);
         git(&work, &["commit", "-qm", "Save fixture"]);
     };
-    log += &agit::domain::transcript::wrap_lines(
+    log += &sqln::domain::transcript::wrap_lines(
         "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"original\"}}\n",
         "claude-code",
         &sid,
@@ -346,14 +346,14 @@ fn absent_repository_uses_hub_and_existing_repository_fetches_without_moving_loc
             &format!("{base}/alice/work.git"),
         ],
     );
-    let local_repo = agit::domain::repo::Repo::open(&local).unwrap();
-    agit::hub::identity::pin(
+    let local_repo = sqln::domain::repo::Repo::open(&local).unwrap();
+    sqln::hub::identity::pin(
         &local_repo,
-        &agit::hub::identity::RemoteIdentity::new(&base, id).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&base, id).unwrap(),
     )
     .unwrap();
     let old_head = local_repo.git(&["rev-parse", "HEAD"]).unwrap();
-    log += &agit::domain::transcript::wrap_lines(
+    log += &sqln::domain::transcript::wrap_lines(
         "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":\"fresh from remote\"}}\n",
         "claude-code",
         &sid,

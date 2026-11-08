@@ -43,7 +43,7 @@ impl Lab {
     fn new() -> Self {
         let temporary = tempfile::tempdir().unwrap();
         let home = temporary.path().join("home");
-        let store = temporary.path().join("agit");
+        let store = temporary.path().join("sqln");
         // These path characters are fixture data that exercise native Unicode arguments.
         let work = temporary.path().join("work 'quoted' λ 🧪");
         fs::create_dir_all(&home).unwrap();
@@ -58,16 +58,16 @@ impl Lab {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_SECRETS_KEYSTORE", "os")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_SECRETS_KEYSTORE", "os")
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
@@ -107,12 +107,12 @@ impl Lab {
     }
 
     fn save_credentials(&self, hub: &str, refresh_expires_at: &str) {
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &self.store.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(hub).unwrap()
+                sqln::infra::config::hub_host_key(hub).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -131,7 +131,7 @@ impl Lab {
         let project = self
             .home
             .join(".claude/projects")
-            .join(agit::adapter::claude_code::slug_for(&self.work));
+            .join(sqln::adapter::claude_code::slug_for(&self.work));
         fs::create_dir_all(&project).unwrap();
         // The transcript text is synthetic Unicode data, including embedded line endings.
         let records = vec![
@@ -166,13 +166,13 @@ impl Lab {
 
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -202,7 +202,7 @@ fn unicode_config_mutation_is_captured_and_survives_native_readback() {
 
     let output = lab
         .command(&["config", "hub.url", "--json"])
-        .env_remove("AGIT_HUB_URL")
+        .env_remove("SQLN_HUB_URL")
         .output()
         .unwrap();
     let document = envelope(&output);
@@ -224,12 +224,12 @@ fn unauthenticated_search_captures_diagnostics_and_typed_login_without_running_i
     assert_eq!(local["fix"].as_array().unwrap().len(), 1);
     assert_eq!(
         local["fix"][0]["argv"],
-        json!(["agit", "login", "--hub", HUB])
+        json!(["sqln", "login", "--hub", HUB])
     );
     assert_eq!(local["fix"][0]["cwd"], lab.work.to_str().unwrap());
     assert_eq!(
         local["fix"][0]["env"],
-        json!({"AGIT_HOME":lab.store, "AGIT_HUB_URL":HUB})
+        json!({"SQLN_HOME":lab.store, "SQLN_HUB_URL":HUB})
     );
     assert_eq!(local["fix"][0]["requires_interaction"], true);
     assert!(!lab.store.join("credentials").exists());
@@ -299,7 +299,7 @@ fn unauthenticated_search_captures_diagnostics_and_typed_login_without_running_i
     let before = lab.state();
     let output = lab
         .command(&["--json", "search", "SYNTHETIC-QUERY"])
-        .env("AGIT_HUB_URL", &hub)
+        .env("SQLN_HUB_URL", &hub)
         .output()
         .unwrap();
     let current = envelope(&output);
@@ -315,19 +315,19 @@ fn unauthenticated_search_captures_diagnostics_and_typed_login_without_running_i
     assert_eq!(current["fix"].as_array().unwrap().len(), 1);
     assert_eq!(
         current["fix"][0]["argv"],
-        json!(["agit", "login", "--hub", hub])
+        json!(["sqln", "login", "--hub", hub])
     );
     assert_eq!(current["fix"][0]["cwd"], lab.work.to_str().unwrap());
     assert_eq!(
         current["fix"][0]["env"],
-        json!({"AGIT_HOME":lab.store, "AGIT_HUB_URL":hub})
+        json!({"SQLN_HOME":lab.store, "SQLN_HUB_URL":hub})
     );
     assert_eq!(current["fix"][0]["requires_interaction"], true);
     assert_eq!(lab.state(), before);
 
     let output = lab
         .command(&["--json", "--json-version", "1", "search", "SYNTHETIC-QUERY"])
-        .env("AGIT_HUB_URL", &hub)
+        .env("SQLN_HUB_URL", &hub)
         .output()
         .unwrap();
     let legacy = envelope(&output);
@@ -382,7 +382,7 @@ fn parse_and_interactive_rejections_leave_local_state_untouched() {
             assert_eq!(lab.state(), before, "rejection must precede store changes");
         }
     }
-    // Bare `agit` is no rejection: it answers with the overview, whose startup update check may
+    // Bare `sqln` is no rejection: it answers with the overview, whose startup update check may
     // write its cache, so it runs apart from the snapshot above.
     let overview = Lab::new();
     for version in ["1", "2"] {

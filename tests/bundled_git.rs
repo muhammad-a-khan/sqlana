@@ -1,6 +1,6 @@
 #![cfg(feature = "bundled-git")]
 
-use agit::domain::{meta, repo::Repo};
+use sqln::domain::{meta, repo::Repo};
 use std::fs;
 use std::io::Write;
 use std::process::Command;
@@ -10,12 +10,12 @@ fn tunnel_worker_does_not_initialize_git() {
     let lab = tempfile::tempdir().unwrap();
     let unavailable_home = lab.path().join("not-a-directory");
     fs::write(&unavailable_home, b"unavailable store").unwrap();
-    let mut worker = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let mut worker = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["rc", "tunnel"])
-        .env("AGIT_HOME", &unavailable_home)
-        .env("AGIT_TELEMETRY_DISABLED", "1")
+        .env("SQLN_HOME", &unavailable_home)
+        .env("SQLN_TELEMETRY_DISABLED", "1")
         .env("PATH", lab.path().join("no-system-executables"))
-        .env_remove("AGIT_USE_SYSTEM_GIT")
+        .env_remove("SQLN_USE_SYSTEM_GIT")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -35,9 +35,9 @@ fn tunnel_worker_does_not_initialize_git() {
 #[test]
 fn copied_cli_records_and_restores_lfs_without_system_git_or_profile_changes() {
     let lab = tempfile::tempdir().unwrap();
-    let root = agit::infra::git_runtime::path_for_git(lab.path().canonicalize().unwrap());
+    let root = sqln::infra::git_runtime::path_for_git(lab.path().canonicalize().unwrap());
     let home = root.join("profile");
-    let store = home.join(".agit");
+    let store = home.join(".sqln");
     let workspace = root.join("workspace");
     let install = root.join("installation with spaces");
     for path in [&home, &workspace, &install] {
@@ -53,15 +53,15 @@ fn copied_cli_records_and_restores_lfs_without_system_git_or_profile_changes() {
         .set_remote("https://files.test/me/files.git")
         .unwrap();
     meta::write(primary.root(), &meta::Meta::new_file_line()).unwrap();
-    agit::domain::storage::ensure_attributes(primary.root()).unwrap();
+    sqln::domain::storage::ensure_attributes(primary.root()).unwrap();
     fs::write(primary.root().join("README.md"), "# Files\n").unwrap();
     primary.add_all().unwrap();
     primary.commit("Initialize file line").unwrap();
     let profile = home.join(".gitconfig");
     let profile_bytes = b"[user]\nname = Profile identity\nemail = profile@example.invalid\n[commit]\ngpgsign = true\n";
     fs::write(&profile, profile_bytes).unwrap();
-    let binary = install.join(format!("agit{}", std::env::consts::EXE_SUFFIX));
-    fs::copy(env!("CARGO_BIN_EXE_agit"), &binary).unwrap();
+    let binary = install.join(format!("sqln{}", std::env::consts::EXE_SUFFIX));
+    fs::copy(env!("CARGO_BIN_EXE_sqln"), &binary).unwrap();
     let call = |args: &[&str]| {
         let mut command = Command::new(&binary);
         command
@@ -70,15 +70,15 @@ fn copied_cli_records_and_restores_lfs_without_system_git_or_profile_changes() {
             .current_dir(&workspace)
             .env("HOME", &home)
             .env("USERPROFILE", &home)
-            .env("AGIT_HOME", &store)
-            .env("AGIT_SESSION", "me/files@main")
-            .env("AGIT_HUB_URL", "http://127.0.0.1:9")
-            .env("AGIT_TELEMETRY_DISABLED", "1")
+            .env("SQLN_HOME", &store)
+            .env("SQLN_SESSION", "me/files@main")
+            .env("SQLN_HUB_URL", "http://127.0.0.1:9")
+            .env("SQLN_TELEMETRY_DISABLED", "1")
             .env("GIT_CONFIG_GLOBAL", &profile)
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_EXEC_PATH", root.join("wrong-git-exec-path"))
             .env("PATH", root.join("no-system-executables"))
-            .env_remove("AGIT_USE_SYSTEM_GIT");
+            .env_remove("SQLN_USE_SYSTEM_GIT");
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;

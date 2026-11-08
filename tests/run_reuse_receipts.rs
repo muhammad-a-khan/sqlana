@@ -1,11 +1,11 @@
-//! `agit run` tells the Hub which session it starts from, and the run never depends on the
+//! `sqln run` tells the Hub which session it starts from, and the run never depends on the
 //! answer.
 
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
-use agit::hub::identity::{self, RemoteIdentity};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
+use sqln::hub::identity::{self, RemoteIdentity};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -152,11 +152,11 @@ impl Lab {
 
     fn with_access_until(hub: &str, access_expires_at: &str) -> Self {
         let temporary = tempfile::tempdir().unwrap();
-        let home = temporary.path().join("agit");
+        let home = temporary.path().join("sqln");
         let work = temporary.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
         let work = work.canonicalize().unwrap();
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -166,17 +166,17 @@ impl Lab {
             refresh_token: "synthetic-refresh".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &home.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(hub).unwrap()
+                sqln::infra::config::hub_host_key(hub).unwrap()
             )),
             &credential,
         )
         .unwrap();
         let repo = Repo::init(&home.join("repos/me/qa")).unwrap();
         repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let mut commits = Vec::new();
         for turn in 1..=2 {
             let raw = format!(
@@ -220,22 +220,22 @@ impl Lab {
     fn credentials(&self) -> Vec<u8> {
         std::fs::read(self.home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&self.hub).unwrap()
+            sqln::infra::config::hub_host_key(&self.hub).unwrap()
         )))
         .unwrap()
     }
 
     fn run(&self, args: &[&str]) -> Output {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.temporary.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.hub)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.hub)
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("CI", "1")
@@ -282,13 +282,13 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = std::fs::read(self.home.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }

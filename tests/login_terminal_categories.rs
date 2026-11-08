@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::infra::credentials::{HubCredential, save_at};
+use sqln::infra::credentials::{HubCredential, save_at};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -178,7 +178,7 @@ fn respond(mut stream: TcpStream, reply: Reply) {
         Reply::ExpiredToken => (
             400,
             json!({
-                "error":"this sign-in request expired or was already used; run `agit login` again",
+                "error":"this sign-in request expired or was already used; run `sqln login` again",
                 "kind":"expired_token"
             }),
         ),
@@ -258,7 +258,7 @@ impl Lab {
         let root = tempfile::tempdir().unwrap();
         let root_path = root.path().canonicalize().unwrap();
         let home = root_path.join("home");
-        let store = root_path.join("agit");
+        let store = root_path.join("sqln");
         let work = root_path.join("work");
         for path in [&home, &store, &work] {
             fs::create_dir_all(path).unwrap();
@@ -277,7 +277,7 @@ impl Lab {
     fn credential_path(&self, base: &str) -> PathBuf {
         self.store.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(base).unwrap()
+            sqln::infra::config::hub_host_key(base).unwrap()
         ))
     }
 
@@ -298,7 +298,7 @@ impl Lab {
     /// Credential and sign-in locks are persistent local carriers, independent of the login's
     /// outcome; creating them up front keeps state comparisons about the files that matter.
     fn create_locks(&self, base: &str) {
-        let key = agit::infra::config::hub_host_key(base).unwrap();
+        let key = sqln::infra::config::hub_host_key(base).unwrap();
         fs::create_dir_all(self.store.join("credentials")).unwrap();
         fs::write(self.store.join("credentials.lock"), b"").unwrap();
         fs::write(
@@ -359,16 +359,16 @@ impl Lab {
     }
 
     fn command(&self, base: &str, flags: &[&str], args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", base)
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", base)
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("GIT_CONFIG_GLOBAL", self.home.join("absent-gitconfig"))
@@ -376,7 +376,7 @@ impl Lab {
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(&self.work)
             .args(flags)
             .args(args)
@@ -396,7 +396,7 @@ impl Lab {
             .filter_entry(|entry| {
                 !entry
                     .path()
-                    .starts_with(self.root.path().join("agit/privacy"))
+                    .starts_with(self.root.path().join("sqln/privacy"))
             })
             .map(|entry| {
                 let entry = entry.unwrap();
@@ -528,13 +528,13 @@ fn pat_status_and_transport_failures_preserve_identity_and_do_not_retry() {
                 if code == 5 {
                     assert_eq!(value["fix"].as_array().unwrap().len(), 1);
                     let action = &value["fix"][0];
-                    assert_eq!(action["kind"], "agit_command");
-                    assert_eq!(action["argv"], json!(["agit", "login", "--hub", hub.base]));
-                    assert_eq!(action["env"]["AGIT_HOME"], lab.store.to_str().unwrap());
-                    assert_eq!(action["env"]["AGIT_HUB_URL"], hub.base);
+                    assert_eq!(action["kind"], "sqln_command");
+                    assert_eq!(action["argv"], json!(["sqln", "login", "--hub", hub.base]));
+                    assert_eq!(action["env"]["SQLN_HOME"], lab.store.to_str().unwrap());
+                    assert_eq!(action["env"]["SQLN_HUB_URL"], hub.base);
                     assert_eq!(
                         action["env"],
-                        json!({"AGIT_HOME":lab.store,"AGIT_HUB_URL":hub.base})
+                        json!({"SQLN_HOME":lab.store,"SQLN_HUB_URL":hub.base})
                     );
                     let cwd = lab.work.to_str().unwrap();
                     #[cfg(windows)]
@@ -801,7 +801,7 @@ fn noninteractive_login_returns_a_human_link_and_completion_claims_it() {
         assert!(!text.contains("Ask the human"));
         assert!(!text.contains("how do you want to sign in"));
         let command = [
-            "agit",
+            "sqln",
             "login",
             "--hub",
             &hub.base,
@@ -858,8 +858,8 @@ fn a_sign_in_continues_to_a_hub_link_only_when_it_has_no_fragment() {
     for flags in modes() {
         for (link, sent) in [
             (
-                "/@acme/app/s/agit-1?ref=main",
-                Some("/@acme/app/s/agit-1?ref=main"),
+                "/@acme/app/s/sqln-1?ref=main",
+                Some("/@acme/app/s/sqln-1?ref=main"),
             ),
             ("/workspaces/join/SYNTHETIC-id#token=SYNTHETIC", None),
             ("https://elsewhere.example.test/@acme/app", None),
@@ -944,7 +944,7 @@ fn device_and_poll_failures_keep_their_remote_category_and_expiry_is_interactive
                 assert!(stderr.contains("expired before it was approved"));
                 assert!(!stderr.contains("needs an interactive terminal"));
             }
-            // A poll that failed in transit leaves the request for `agit login --complete`.
+            // A poll that failed in transit leaves the request for `sqln login --complete`.
             let claimable = requests_expected == 2 && code == 6;
             assert_eq!(lab.pending_path(&hub.base).exists(), claimable);
             let _ = fs::remove_file(lab.pending_path(&hub.base));
@@ -1015,8 +1015,8 @@ fn pending_device_authorization_can_complete_without_exposing_the_token_pair() {
     }
 }
 
-/// An agent runtime stops the waiting `agit login --device` before the human approves. The
-/// request it recorded is what a later `agit login --complete` without a value claims; a device
+/// An agent runtime stops the waiting `sqln login --device` before the human approves. The
+/// request it recorded is what a later `sqln login --complete` without a value claims; a device
 /// flow that keeps its polling value only in memory leaves nothing to finish, and the agent has
 /// to start over with a new code.
 #[test]
@@ -1028,15 +1028,15 @@ fn an_interrupted_device_login_is_finished_by_a_later_complete_without_a_value()
         Reply::Json(session()),
     ]);
     let lab = Lab::new(&hub.base);
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", &lab.home)
         .env("USERPROFILE", &lab.home)
-        .env("AGIT_HOME", &lab.store)
-        .env("AGIT_HUB_URL", &hub.base)
-        .env("AGIT_SECRETS_KEYSTORE", "file")
+        .env("SQLN_HOME", &lab.store)
+        .env("SQLN_HUB_URL", &hub.base)
+        .env("SQLN_SECRETS_KEYSTORE", "file")
         .env("CI", "1")
         .env("NO_COLOR", "1")
         .current_dir(&lab.work)
@@ -1085,7 +1085,7 @@ fn an_interrupted_device_login_is_finished_by_a_later_complete_without_a_value()
     reader.join().unwrap();
     let text = String::from_utf8_lossy(&printed.lock().unwrap()).into_owned();
     assert!(text.contains("VISIBLE-CODE"), "{text}");
-    assert!(text.contains("agit login --hub"), "{text}");
+    assert!(text.contains("sqln login --hub"), "{text}");
     assert!(
         !text.contains(DEVICE) && !String::from_utf8_lossy(&interrupted.stderr).contains(DEVICE)
     );
@@ -1167,7 +1167,7 @@ fn complete_waits_for_the_approval_and_gives_up_after_its_wait() {
     assert_output(&elsewhere, &[], 8);
     let stderr = String::from_utf8_lossy(&elsewhere.stderr);
     assert!(
-        stderr.contains(&format!("agit login --hub '{}' --complete", hub.base)),
+        stderr.contains(&format!("sqln login --hub '{}' --complete", hub.base)),
         "{stderr}"
     );
     assert_eq!(lab.state(), recorded);
@@ -1217,7 +1217,7 @@ fn a_terminal_answer_forgets_the_recorded_request() {
         assert_output(&output, &[], 8);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.contains(expected), "{stderr}");
-        assert!(stderr.contains("Run `agit login --hub"), "{stderr}");
+        assert!(stderr.contains("Run `sqln login --hub"), "{stderr}");
         assert_eq!(lab.state(), before);
     }
     let requests = hub.finish();
@@ -1234,7 +1234,7 @@ fn a_terminal_answer_forgets_the_recorded_request() {
 /// A command that needs credentials and finds none claims an approved recorded request with a
 /// single poll, then proceeds signed in; while approval is missing it names the command that
 /// finishes the sign-in instead of a new login, in prose and in the machine-readable fix of
-/// `agit commit`, the command agents run most. A claim that waited for the human would hang the
+/// `sqln commit`, the command agents run most. A claim that waited for the human would hang the
 /// command, and a next step that starts a new login replaces the request the human is approving.
 #[test]
 fn a_command_without_credentials_claims_an_approved_recorded_request_once() {
@@ -1260,7 +1260,7 @@ fn a_command_without_credentials_claims_an_approved_recorded_request_once() {
     let document = assert_command_output(&commit, &flags, "commit", 5).unwrap();
     assert_eq!(
         document["fix"][0]["argv"],
-        json!(["agit", "login", "--hub", hub.base, "--complete"])
+        json!(["sqln", "login", "--hub", hub.base, "--complete"])
     );
     assert_eq!(lab.state(), recorded);
 
@@ -1284,7 +1284,7 @@ fn a_command_without_credentials_claims_an_approved_recorded_request_once() {
     assert_eq!(requests[4].authorization, format!("Bearer {ACCESS}"));
 }
 
-/// A new `agit login` claims a recorded request the human already approved instead of creating
+/// A new `sqln login` claims a recorded request the human already approved instead of creating
 /// another, and replaces one still waiting. Replacing an approved request discards the approval
 /// and asks the human to approve again, which is the loop an agent that forgets `--complete`
 /// falls into.
@@ -1350,7 +1350,7 @@ fn signing_out_everywhere_forgets_a_waiting_request_without_credentials() {
 }
 
 /// A sign-out cancels a claim whose poll is already in flight: when the approved session arrives
-/// after `agit logout --all` forgot the request, the claim saves nothing, signs that session out
+/// after `sqln logout --all` forgot the request, the claim saves nothing, signs that session out
 /// again with its own token, and the command goes on signed out. A claim that saves whatever its
 /// poll returns signs the account back in behind the sign-out, and the command that started it
 /// then uses the token.
@@ -1376,7 +1376,7 @@ fn signing_out_cancels_a_claim_whose_approval_arrives_afterward() {
         let output = wait_bounded(claiming);
         assert_command_output(&output, &[], args[0], code);
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(stderr.contains("`agit logout` cancelled it"), "{stderr}");
+        assert!(stderr.contains("`sqln logout` cancelled it"), "{stderr}");
         assert!(!lab.credential_path(&hub.base).exists());
         assert!(!lab.pending_path(&hub.base).exists());
         let requests = hub.finish();
@@ -1427,7 +1427,7 @@ fn a_completion_waits_for_a_claim_still_saving_its_session() {
         String::from_utf8_lossy(&second.stderr)
     );
     assert!(
-        text.contains("another agit process finished this sign-in"),
+        text.contains("another sqln process finished this sign-in"),
         "{text}"
     );
     let saved: Value =
@@ -1442,7 +1442,7 @@ fn a_completion_waits_for_a_claim_still_saving_its_session() {
     );
 }
 
-/// A new `agit login` waits for a claim of the recorded request that is in flight instead of
+/// A new `sqln login` waits for a claim of the recorded request that is in flight instead of
 /// replacing the request under it, and then reports the sign-in that claim finished. A login that
 /// records its own request while the claim waits for its poll answer makes the claim find the
 /// request replaced and sign out the session the human approved.
@@ -1475,7 +1475,7 @@ fn a_new_login_waits_for_a_claim_in_flight_instead_of_replacing_it() {
         String::from_utf8_lossy(&login.stderr)
     );
     assert!(
-        text.contains("another agit process finished this sign-in"),
+        text.contains("another sqln process finished this sign-in"),
         "{text}"
     );
     let saved: Value =
@@ -1568,7 +1568,7 @@ fn signing_out_forgets_a_waiting_request_before_it_revokes() {
         assert_command_output(&logout, &[], "logout", 0);
         assert_output(&claimed, &[], 8);
         let stderr = String::from_utf8_lossy(&claimed.stderr);
-        assert!(stderr.contains("`agit logout` cancelled it"), "{stderr}");
+        assert!(stderr.contains("`sqln logout` cancelled it"), "{stderr}");
         assert!(!lab.credential_path(&hub.base).exists());
         let requests = hub.finish();
         assert_eq!(requests.len(), 4, "{args:?}: {requests:?}");
@@ -1704,7 +1704,7 @@ fn signing_out_keeps_a_session_saved_while_it_revoked() {
             Box::new(Reply::Json(json!({}))),
         )]),
     ];
-    hubs.sort_by_key(|hub| agit::infra::config::hub_host_key(&hub.base).unwrap());
+    hubs.sort_by_key(|hub| sqln::infra::config::hub_host_key(&hub.base).unwrap());
     let [first, later] = hubs;
     let lab = Lab::new(&first.base);
     lab.seed(&first.base);
@@ -1713,7 +1713,7 @@ fn signing_out_keeps_a_session_saved_while_it_revoked() {
     first.wait_for(1);
     assert_eq!(later.received.load(Ordering::Acquire), 0);
     let path = lab.credential_path(&later.base);
-    let mut signed_in = agit::infra::credentials::load_at(&path).unwrap();
+    let mut signed_in = sqln::infra::credentials::load_at(&path).unwrap();
     signed_in.access_token = ACCESS.into();
     signed_in.refresh_token = REFRESH.into();
     save_at(&path, &signed_in).unwrap();
@@ -1724,7 +1724,7 @@ fn signing_out_keeps_a_session_saved_while_it_revoked() {
         + &String::from_utf8_lossy(&output.stderr);
     assert!(said.contains("still on this computer"), "{said}");
     assert!(!said.contains("removed credentials"), "{said}");
-    let saved = agit::infra::credentials::load_at(&path).unwrap();
+    let saved = sqln::infra::credentials::load_at(&path).unwrap();
     assert_eq!(saved.access_token, ACCESS);
     assert_eq!(saved.refresh_token, REFRESH);
     assert!(!lab.credential_path(&first.base).exists());
@@ -1968,14 +1968,14 @@ fn terminal_command_with(
     let pair = portable_pty::native_pty_system()
         .openpty(portable_pty::PtySize::default())
         .unwrap();
-    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
     command.args(args);
     command.env_clear_local();
     command.env("PATH", std::env::var_os("PATH").unwrap_or_default());
     command.env("HOME", &lab.home);
-    command.env("AGIT_HOME", &lab.store);
-    command.env("AGIT_HUB_URL", base);
-    command.env("AGIT_SECRETS_KEYSTORE", "file");
+    command.env("SQLN_HOME", &lab.store);
+    command.env("SQLN_HUB_URL", base);
+    command.env("SQLN_SECRETS_KEYSTORE", "file");
     command.env("GIT_CONFIG_GLOBAL", lab.home.join("absent-gitconfig"));
     command.env("GIT_CONFIG_NOSYSTEM", "1");
     command.env("NO_COLOR", "1");

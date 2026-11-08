@@ -26,7 +26,7 @@ fn main() {
         return;
     }
     assert!(
-        std::env::var_os("AGIT_TEST_CODEX_RPC_LOG").is_none(),
+        std::env::var_os("SQLN_TEST_CODEX_RPC_LOG").is_none(),
         "the fake runtime was invoked with an unexpected command"
     );
     let cases: &[(&str, fn())] = &[
@@ -92,9 +92,9 @@ fn main() {
 }
 
 fn fake_app_server() {
-    let log_path = std::env::var_os("AGIT_TEST_CODEX_RPC_LOG").expect("isolated RPC log");
+    let log_path = std::env::var_os("SQLN_TEST_CODEX_RPC_LOG").expect("isolated RPC log");
     let response_path =
-        std::env::var_os("AGIT_TEST_CODEX_RPC_RESPONSE").expect("isolated RPC response");
+        std::env::var_os("SQLN_TEST_CODEX_RPC_RESPONSE").expect("isolated RPC response");
     let mut log = fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -225,7 +225,7 @@ fn rpc_invocations_survive_pid_reuse() {
 }
 
 fn fake_thread_metadata(request: &Value, response_path: &Path) -> Value {
-    if let Some(value) = std::env::var_os("AGIT_TEST_CODEX_METADATA_RESPONSE") {
+    if let Some(value) = std::env::var_os("SQLN_TEST_CODEX_METADATA_RESPONSE") {
         return serde_json::from_str(value.to_str().unwrap()).unwrap();
     }
     let sid = request["params"]["threadId"].as_str().unwrap();
@@ -357,7 +357,7 @@ impl Lab {
         let root = ordinary_path(&temporary.path().canonicalize().unwrap());
         let home = root.join("home");
         let codex_home = home.join(".codex");
-        let store = root.join("agit");
+        let store = root.join("sqln");
         let work = root.join("workspace with spaces");
         let bin = root.join("bin");
         fs::create_dir_all(&work).unwrap();
@@ -410,12 +410,12 @@ impl Lab {
             metadata_response: None,
         };
         fs::write(&lab.response, response.to_string()).unwrap();
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &lab.store.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(HUB).unwrap()
+                sqln::infra::config::hub_host_key(HUB).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -453,12 +453,12 @@ impl Lab {
             .env("PATH", std::env::join_paths(paths).unwrap())
             .env("HOME", &self.home)
             .env("CODEX_HOME", &self.codex_home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_TEST_CODEX_RPC_LOG", &self.rpc_log)
-            .env("AGIT_TEST_CODEX_RPC_RESPONSE", &self.response)
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_TEST_CODEX_RPC_LOG", &self.rpc_log)
+            .env("SQLN_TEST_CODEX_RPC_RESPONSE", &self.response)
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
@@ -467,13 +467,13 @@ impl Lab {
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_YES", "1")
+            .env("SQLN_YES", "1")
             .current_dir(&self.work);
         if let Some(sqlite_home) = &self.sqlite_home {
             command.env("CODEX_SQLITE_HOME", sqlite_home);
         }
         if let Some(response) = &self.metadata_response {
-            command.env("AGIT_TEST_CODEX_METADATA_RESPONSE", response.to_string());
+            command.env("SQLN_TEST_CODEX_METADATA_RESPONSE", response.to_string());
         }
         #[cfg(windows)]
         {
@@ -488,7 +488,7 @@ impl Lab {
     }
 
     fn success(&self, args: &[&str]) -> Output {
-        let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+        let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
         command.args(args);
         let output = bounded_output(command);
         assert!(output.status.success(), "{args:?}: {output:?}");
@@ -699,16 +699,16 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore as _;
+        use sqln::domain::secret_filter::KeyStore as _;
         for path in [
             self.store.join("secret-filter/vault.json"),
-            self.repo().join(".git/agit/secret-dictionary/vault.json"),
+            self.repo().join(".git/sqln/secret-dictionary/vault.json"),
         ] {
             if let Ok(bytes) = fs::read(path)
                 && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
                 && let Some(id) = value.get("vault_id").and_then(Value::as_str)
             {
-                let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+                let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
             }
         }
     }
@@ -903,7 +903,7 @@ fn materialized_provider_is_local() {
 /// Missing dictionaries cannot make saved tool calls unusable. A cached materialization with
 /// invalid IDs must be replaced without changing source history or discarding appended work.
 fn legacy_call_ids_are_repaired_on_resume() {
-    let token = "{{AGIT_SECRET_V2:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222}}";
+    let token = "{{SQLN_SECRET_V2:11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222}}";
     let lab = Lab::with_call_id("openai", absent_registry(), token);
     let original = fs::read(&lab.native).unwrap();
     let source_head = lab.git(&["rev-parse", "refs/heads/work"]);
@@ -948,7 +948,7 @@ fn legacy_call_ids_are_repaired_on_resume() {
         json!({"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Keep my new prompt"}]}})
     );
     fs::write(&installed, &appended).unwrap();
-    let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+    let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
     command.args(["resume", "me/qa@portable", "--no-launch"]);
     let refused = bounded_output(command);
     assert!(!refused.status.success(), "{}", output_text(&refused));
@@ -1026,7 +1026,7 @@ fn unindexed_resume_uses_rollout_header() {
 
 /// LOG continuity cannot authorize replaying evidence excluded from the saved VIEW.
 fn archive_evidence_stays_out_of_native_resume() {
-    use agit::domain::{meta, storage, transcript};
+    use sqln::domain::{meta, storage, transcript};
 
     #[derive(Clone, Copy, Debug, Eq, PartialEq)]
     enum History {
@@ -1172,7 +1172,7 @@ fn archive_evidence_stays_out_of_native_resume() {
         assert_ne!(immutable_log, immutable_view);
         let refs_before = lab.git(&["show-ref"]);
         let success = |args: &[&str]| {
-            let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+            let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
             command.args(args);
             let output = bounded_output(with_history(command));
             assert!(output.status.success(), "{history:?} {args:?}: {output:?}");

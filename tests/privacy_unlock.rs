@@ -5,7 +5,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{
+use sqln::domain::{
     meta,
     privacy_envelope::{PrivacyEnvelope, ViewingRecipient, digest_bytes},
     privacy_layer::PrivateLayer,
@@ -16,7 +16,7 @@ use agit::domain::{
     },
     storage, transcript,
 };
-use agit::infra::{
+use sqln::infra::{
     config,
     credentials::{HubCredential, save_at},
 };
@@ -88,16 +88,16 @@ fn real_claude_loads_recovered_history_and_appends_a_turn() {
     let id = file.file_stem().unwrap().to_str().unwrap();
     let native = std::fs::read_to_string(&file).unwrap();
     let mut command =
-        Command::new(std::env::var_os("AGIT_TEST_CLAUDE").unwrap_or_else(|| "claude".into()));
-    if let Some(model) = std::env::var_os("AGIT_TEST_CLAUDE_MODEL") {
+        Command::new(std::env::var_os("SQLN_TEST_CLAUDE").unwrap_or_else(|| "claude".into()));
+    if let Some(model) = std::env::var_os("SQLN_TEST_CLAUDE_MODEL") {
         command.arg("--model").arg(model);
     }
     command
         .current_dir(&workspace)
-        .env("AGIT_HOME", temp.path().join("agit"))
+        .env("SQLN_HOME", temp.path().join("sqln"))
         .env("CLAUDE_CONFIG_DIR", &config)
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_MERGE_TX")
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_MERGE_TX")
         .stdin(std::process::Stdio::null())
         .args([
             "--bare",
@@ -141,8 +141,8 @@ fn prepare_real_claude_recovery(
 ) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
     let workspace = recovery_workspace(temp.path());
     let raw = claude_history(source_model.unwrap_or("glm-5.3"));
-    let saved = transcript::wrap_lines(&raw, "claude-code", &format!("agit-{}", "a".repeat(40)));
-    let home = temp.path().join("agit");
+    let saved = transcript::wrap_lines(&raw, "claude-code", &format!("sqln-{}", "a".repeat(40)));
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let repo = Repo::init(&home.join("repos/local/recovery")).unwrap();
     repo.git(&["config", "user.name", "Synthetic User"])
@@ -155,7 +155,7 @@ fn prepare_real_claude_recovery(
     meta::write(
         repo.root(),
         &meta::Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             "claude-code".into(),
             workspace.to_string_lossy().into_owned(),
         ),
@@ -164,7 +164,7 @@ fn prepare_real_claude_recovery(
     let account = AccountIdentity::new("http://127.0.0.1:1", "account-alice").unwrap();
     let mut metadata = meta::read(repo.root()).unwrap();
     metadata.session_privacy = Some(SessionPrivacy {
-        scheme: agit::domain::session_privacy::SessionScheme::SessionOwnerV2,
+        scheme: sqln::domain::session_privacy::SessionScheme::SessionOwnerV2,
         ..SessionPrivacy::new(Some(account.clone())).unwrap()
     });
     metadata.committer_account = Some(account.clone());
@@ -198,7 +198,7 @@ fn prepare_real_claude_recovery(
         SessionSnapshotBinding {
             repository_id: "00000000-0000-0000-0000-000000000001".into(),
             session_id: metadata.session.clone(),
-            published_session_id: format!("agit-{}", "b".repeat(40)),
+            published_session_id: format!("sqln-{}", "b".repeat(40)),
             owner_key,
             committer: CommitterAttribution::Account {
                 account_id: "account-alice".into(),
@@ -213,20 +213,20 @@ fn prepare_real_claude_recovery(
     repo.add_all().unwrap();
     repo.commit("Synthetic recovered history").unwrap();
     let head = repo.git(&["rev-parse", "HEAD"]).unwrap();
-    let parent = repo.common_dir().unwrap().join("agit/privacy-recovery");
+    let parent = repo.common_dir().unwrap().join("sqln/privacy-recovery");
     std::fs::create_dir_all(&parent).unwrap();
     let recovered = layer.restore(&parent, &workspace).unwrap();
-    agit::domain::privacy_recovery::write_manifest(recovered.path(), &publication).unwrap();
+    sqln::domain::privacy_recovery::write_manifest(recovered.path(), &publication).unwrap();
     std::fs::rename(recovered.path(), parent.join(head.trim())).unwrap();
     let config = temp.path().join("claude");
-    let prepared = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let prepared = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .current_dir(&workspace)
-        .env("AGIT_HOME", &home)
+        .env("SQLN_HOME", &home)
         .env("CLAUDE_CONFIG_DIR", &config)
-        .env("AGIT_TUI", "0")
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_MERGE_TX")
+        .env("SQLN_TUI", "0")
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_MERGE_TX")
         .stdin(std::process::Stdio::null())
         .args([
             "resume",
@@ -240,10 +240,10 @@ fn prepare_real_claude_recovery(
         .output()
         .unwrap();
     assert!(prepared.status.success(), "{prepared:?}");
-    let physical = agit::infra::git_runtime::path_for_git(workspace.canonicalize().unwrap());
+    let physical = sqln::infra::git_runtime::path_for_git(workspace.canonicalize().unwrap());
     let project = config
         .join("projects")
-        .join(agit::domain::store::slug_for(&physical));
+        .join(sqln::domain::store::slug_for(&physical));
     let file = std::fs::read_dir(project)
         .unwrap()
         .next()
@@ -282,7 +282,7 @@ fn recovery_roundtrip(
     oversized_fork: Option<OversizedFork>,
 ) {
     let temp = tempfile::tempdir().unwrap();
-    let home = temp.path().join("agit");
+    let home = temp.path().join("sqln");
     startup_cache::seed(&home);
     let workspace = recovery_workspace(temp.path());
     let repo = Repo::init(&home.join("repos/alice/app")).unwrap();
@@ -295,9 +295,9 @@ fn recovery_roundtrip(
     listener.set_nonblocking(true).unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let identity =
-        agit::hub::identity::RemoteIdentity::new(&base, "00000000-0000-0000-0000-000000000001")
+        sqln::hub::identity::RemoteIdentity::new(&base, "00000000-0000-0000-0000-000000000001")
             .unwrap();
-    agit::hub::identity::pin(&repo, &identity).unwrap();
+    sqln::hub::identity::pin(&repo, &identity).unwrap();
     repo.set_remote(&format!("{base}/alice/app.git")).unwrap();
     let synthetic_key = "m7Qp4Vn9Rx2Lw8Cs5Tb3Yh6Jd1Fz0Kae";
     let raw = if source == "claude-code" {
@@ -312,7 +312,7 @@ fn recovery_roundtrip(
             json!({"type":"response_item","payload":{"type":"function_call_output","call_id":"private-file","output":"SYNTHETIC_EXCLUDED_FILE_BODY"}}),
         ].into_iter().map(|record| format!("{record}\n")).collect::<String>()
     };
-    let original = transcript::wrap_lines(&raw, source, &format!("agit-{}", "a".repeat(40)));
+    let original = transcript::wrap_lines(&raw, source, &format!("sqln-{}", "a".repeat(40)));
     // A compacted VIEW omits bootstrap and discarded conversation; only bootstrap may return.
     let view = if source == "codex" {
         original.split_once('\n').unwrap().1.to_owned()
@@ -325,7 +325,7 @@ fn recovery_roundtrip(
         "SYNTHETIC_LOG_ONLY_EVIDENCE {} api_key=\"{synthetic_key}\"",
         if oversized_fork.is_some() {
             let line = "Ordinary report output remains readable.\n";
-            line.repeat(agit::domain::privacy::projector::MAX_UNIT_BYTES / line.len() + 1)
+            line.repeat(sqln::domain::privacy::projector::MAX_UNIT_BYTES / line.len() + 1)
         } else {
             "x".repeat(MAX_INSPECTION_OUTPUT_BYTES)
         }
@@ -333,7 +333,7 @@ fn recovery_roundtrip(
     let log_only = if oversized_fork == Some(OversizedFork::EncodedJson) {
         let line = "ordinary report output ";
         let padding =
-            line.repeat(agit::domain::privacy::projector::MAX_UNIT_BYTES / line.len() + 1);
+            line.repeat(sqln::domain::privacy::projector::MAX_UNIT_BYTES / line.len() + 1);
         let arguments = format!(
             r#"{{"api_\u006bey":"AbCdEfGhIjKlMnOp","padding":{}}}"#,
             json!(padding)
@@ -349,16 +349,16 @@ fn recovery_roundtrip(
         transcript::wrap_lines(
             &format!("{log_only}\n"),
             source,
-            &format!("agit-{}", "a".repeat(40))
+            &format!("sqln-{}", "a".repeat(40))
         )
     );
     let mut metadata = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         source.into(),
         "/source/workspace".into(),
     );
     let ownership = SessionPrivacy {
-        scheme: agit::domain::session_privacy::SessionScheme::SessionOwnerV2,
+        scheme: sqln::domain::session_privacy::SessionScheme::SessionOwnerV2,
         ..SessionPrivacy::new(Some(AccountIdentity::new(&base, "account-alice").unwrap())).unwrap()
     };
     metadata.session_privacy = Some(ownership.clone());
@@ -395,13 +395,13 @@ fn recovery_roundtrip(
         ViewingRecipient::from_base64(owner_key.recipient_id().unwrap(), &public).unwrap();
     let envelope = PrivacyEnvelope::seal_session(
         digest_bytes(b"policy"),
-        json!({"content":"sanitized", "metadata":{"session":format!("agit-{}", "b".repeat(40))}}),
+        json!({"content":"sanitized", "metadata":{"session":format!("sqln-{}", "b".repeat(40))}}),
         &serde_json::to_vec(&layer).unwrap(),
         &recipient,
         SessionSnapshotBinding {
             repository_id: identity.agent_id.clone(),
-            session_id: format!("agit-{}", "a".repeat(40)),
-            published_session_id: format!("agit-{}", "b".repeat(40)),
+            session_id: format!("sqln-{}", "a".repeat(40)),
+            published_session_id: format!("sqln-{}", "b".repeat(40)),
             owner_key,
             committer: CommitterAttribution::Account {
                 account_id: "account-bob".into(),
@@ -422,7 +422,7 @@ fn recovery_roundtrip(
     assert!(envelope_file.len() > MAX_INSPECTION_OUTPUT_BYTES);
     std::fs::create_dir_all(repo.root().join("privacy")).unwrap();
     std::fs::write(repo.root().join("privacy/envelope.json"), &envelope_file).unwrap();
-    let public_session = format!("agit-{}", "b".repeat(40));
+    let public_session = format!("sqln-{}", "b".repeat(40));
     let public_log = transcript::wrap_lines(
         "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"sanitized\"}}\n",
         "claude-code",
@@ -666,7 +666,7 @@ fn recovery_roundtrip(
         (requests, key_requests)
     });
     let command = || {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for name in ["PATH", "SystemRoot", "TEMP", "TMP"] {
             if let Some(value) = std::env::var_os(name) {
@@ -677,11 +677,11 @@ fn recovery_roundtrip(
             .current_dir(&workspace)
             .env("HOME", temp.path())
             .env("USERPROFILE", temp.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &base)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
-            .env("AGIT_USE_SYSTEM_GIT", "1")
+            .env("SQLN_TUI", "0")
+            .env("SQLN_USE_SYSTEM_GIT", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1");
         command
     };
@@ -697,11 +697,11 @@ fn recovery_roundtrip(
     assert!(!anonymous.status.success());
     assert!(String::from_utf8_lossy(&anonymous.stderr).contains("signed-in account"));
     let copy_identity =
-        agit::hub::identity::RemoteIdentity::new(&base, "00000000-0000-0000-0000-000000000002")
+        sqln::hub::identity::RemoteIdentity::new(&base, "00000000-0000-0000-0000-000000000002")
             .unwrap();
     if automatic_recovery {
         // A signed-out fork consumes only published context, even when inherited original routing is absent.
-        agit::hub::identity::rebind(&repo, &identity, &copy_identity).unwrap();
+        sqln::hub::identity::rebind(&repo, &identity, &copy_identity).unwrap();
         repo.set_remote(&format!("{base}/bob/copy.git")).unwrap();
         let forked = run(&["fork", "alice/app@encrypted", "-b", "anonymous-copy"]);
         assert!(forked.status.success(), "{forked:?}");
@@ -709,7 +709,7 @@ fn recovery_roundtrip(
         let origin = copied.fork_origin.unwrap();
         assert_eq!(
             origin.context,
-            agit::domain::session_privacy::ForkContext::Sanitized
+            sqln::domain::session_privacy::ForkContext::Sanitized
         );
         assert_eq!(
             origin.snapshot.unwrap().binding.repository_id,
@@ -726,7 +726,7 @@ fn recovery_roundtrip(
                 .is_none()
         );
         assert_eq!(repo.git(&["rev-parse", "HEAD"]).unwrap().trim(), before);
-        agit::hub::identity::rebind(&repo, &copy_identity, &identity).unwrap();
+        sqln::hub::identity::rebind(&repo, &copy_identity, &identity).unwrap();
         repo.set_remote(&format!("{base}/alice/app.git")).unwrap();
     }
     save_at(
@@ -746,7 +746,7 @@ fn recovery_roundtrip(
     )
     .unwrap();
     let check_fork = || {
-        use agit::domain::session_privacy::ForkContext;
+        use sqln::domain::session_privacy::ForkContext;
         let fork =
             |point: &str, branch: &str| run(&["fork", &format!("alice/app@{point}"), "-b", branch]);
         fork_access.store(2, Ordering::Release);
@@ -886,7 +886,7 @@ fn recovery_roundtrip(
             }
             let mut restored = String::new();
             for (index, line) in text.split_inclusive('\n').enumerate() {
-                if line.len() <= agit::domain::privacy::projector::MAX_UNIT_BYTES {
+                if line.len() <= sqln::domain::privacy::projector::MAX_UNIT_BYTES {
                     restored.push_str(request(mode, line, "")["content"].as_str().unwrap());
                     continue;
                 }
@@ -894,7 +894,7 @@ fn recovery_roundtrip(
                 let mut offset = 0;
                 for chunk in line.as_bytes().chunks(4 * 1024 * 1024) {
                     let context = if offset == 0 {
-                        json!({"phase":"begin","operation":operation,"mode":mode,"bytes":line.len(),"output_limit":agit::domain::storage::MAX_EVENT_BYTES})
+                        json!({"phase":"begin","operation":operation,"mode":mode,"bytes":line.len(),"output_limit":sqln::domain::storage::MAX_EVENT_BYTES})
                     } else {
                         json!({"phase":"append","operation":operation,"offset":offset})
                     };
@@ -960,10 +960,10 @@ fn recovery_roundtrip(
         assert_eq!(call("protect_text", allowed), allowed);
         // An imported alias may carry the local decision while replacement prefers an earlier
         // token for the same value; recovery must not introduce a block on that earlier token.
-        use agit::domain::privacy::{dictionary, keys};
+        use sqln::domain::privacy::{dictionary, keys};
         let owner = keys::owner(&base, "account-bob").unwrap();
         let route = keys::owner_directory(&home.join("privacy"), &owner).join("dictionary");
-        let mut journal = agit::domain::privacy::storage::Store::open(&route, Some(owner)).unwrap();
+        let mut journal = sqln::domain::privacy::storage::Store::open(&route, Some(owner)).unwrap();
         let alias = dictionary::Record::new(
             &journal.dictionary_id,
             allowed,
@@ -1046,11 +1046,11 @@ fn recovery_roundtrip(
     let restored = repo
         .common_dir()
         .unwrap()
-        .join("agit/privacy-recovery")
+        .join("sqln/privacy-recovery")
         .join(&before);
     if automatic_recovery {
         // Inherited ciphertext keeps source authority when the checkout publishes elsewhere.
-        agit::hub::identity::rebind(&repo, &identity, &copy_identity).unwrap();
+        sqln::hub::identity::rebind(&repo, &identity, &copy_identity).unwrap();
         repo.set_remote(&format!("{base}/bob/copy.git")).unwrap();
         source_route.store(2, Ordering::Release);
         let refused = run(&["fork", "alice/app@encrypted", "-b", "unresolved-copy"]);
@@ -1069,16 +1069,16 @@ fn recovery_roundtrip(
                 .fork_origin
                 .unwrap()
                 .context,
-            agit::domain::session_privacy::ForkContext::Sanitized
+            sqln::domain::session_privacy::ForkContext::Sanitized
         );
         assert!(!restored.exists());
         source_route.store(0, Ordering::Release);
         let nested_identity =
-            agit::hub::identity::RemoteIdentity::new(&base, "00000000-0000-0000-0000-000000000003")
+            sqln::hub::identity::RemoteIdentity::new(&base, "00000000-0000-0000-0000-000000000003")
                 .unwrap();
         for display in ["pending", "ready"] {
             if display == "ready" {
-                agit::hub::identity::rebind(&repo, &copy_identity, &nested_identity).unwrap();
+                sqln::hub::identity::rebind(&repo, &copy_identity, &nested_identity).unwrap();
                 repo.set_remote(&format!("{base}/carol/nested.git"))
                     .unwrap();
             }
@@ -1095,9 +1095,9 @@ fn recovery_roundtrip(
             assert!(!restored.exists());
             assert_eq!(repo.git(&["rev-parse", "HEAD"]).unwrap().trim(), before);
         }
-        agit::hub::identity::rebind(&repo, &nested_identity, &copy_identity).unwrap();
+        sqln::hub::identity::rebind(&repo, &nested_identity, &copy_identity).unwrap();
         repo.set_remote(&format!("{base}/bob/copy.git")).unwrap();
-        let sources = repo.common_dir().unwrap().join("agit/privacy-sources");
+        let sources = repo.common_dir().unwrap().join("sqln/privacy-sources");
         std::fs::create_dir_all(&sources).unwrap();
         std::fs::write(
             sources.join(format!("{}.json", identity.agent_id)),
@@ -1132,7 +1132,7 @@ fn recovery_roundtrip(
     assert!(resumed.status.success(), "{resumed:?}");
     if automatic_recovery {
         source_route.store(0, Ordering::Release);
-        agit::hub::identity::rebind(&repo, &copy_identity, &identity).unwrap();
+        sqln::hub::identity::rebind(&repo, &copy_identity, &identity).unwrap();
         repo.set_remote(&format!("{base}/alice/app.git")).unwrap();
     }
     assert_eq!(repo.git(&["rev-parse", "HEAD"]).unwrap().trim(), before);
@@ -1232,7 +1232,7 @@ fn recovery_roundtrip(
                 String::from_utf8_lossy(&repeated.stdout).contains("reusing the prepared runtime")
             );
             let legacy_file = runtime_root
-                .join(agit::domain::store::slug_for(&workspace))
+                .join(sqln::domain::store::slug_for(&workspace))
                 .join(format!("{id}.jsonl"));
             assert_ne!(legacy_file, runtime_file);
             std::fs::create_dir_all(legacy_file.parent().unwrap()).unwrap();
@@ -1355,7 +1355,7 @@ fn recovery_roundtrip(
         assert!(String::from_utf8_lossy(&repeated.stdout).contains("reusing the prepared runtime"));
     }
     let session_id =
-        agit::adapter::session_id_from_stem(runtime_file.file_stem().unwrap().to_str().unwrap());
+        sqln::adapter::session_id_from_stem(runtime_file.file_stem().unwrap().to_str().unwrap());
     let runtime_link = home
         .join("store")
         .join(runtime)
@@ -1474,7 +1474,7 @@ fn recovery_roundtrip(
     let mut changed: Value = serde_json::from_slice(&metadata_bytes).unwrap();
     changed["milestone"] = json!("Changed after resume");
     std::fs::write(&metadata_path, changed.to_string()).unwrap();
-    agit::domain::privacy_recovery::write_manifest(
+    sqln::domain::privacy_recovery::write_manifest(
         &restored,
         &serde_json::to_vec(&envelope).unwrap(),
     )
@@ -1563,7 +1563,7 @@ fn recovery_roundtrip(
         .find(|entry| {
             entry.path().extension().is_some_and(|ext| ext == "jsonl")
                 && entry.path().file_stem().is_some_and(|stem| {
-                    agit::adapter::session_id_from_stem(&stem.to_string_lossy()) == successor
+                    sqln::adapter::session_id_from_stem(&stem.to_string_lossy()) == successor
                 })
         })
         .unwrap()
@@ -1588,8 +1588,8 @@ fn recovery_roundtrip(
         assert!(reinstalled.contains("native-signature"));
     }
 
-    agit::domain::privacy::PrivacyPolicy {
-        tools: agit::domain::privacy::ToolPolicy {
+    sqln::domain::privacy::PrivacyPolicy {
+        tools: sqln::domain::privacy::ToolPolicy {
             omit: true,
             ..Default::default()
         },
@@ -1625,12 +1625,12 @@ fn recovery_roundtrip(
         check_fork();
     }
     if automatic_recovery {
-        agit::hub::identity::rebind(&repo, &identity, &copy_identity).unwrap();
+        sqln::hub::identity::rebind(&repo, &identity, &copy_identity).unwrap();
         repo.set_remote(&format!("{base}/bob/copy.git")).unwrap();
         std::fs::remove_file(
             repo.common_dir()
                 .unwrap()
-                .join("agit/privacy-sources")
+                .join("sqln/privacy-sources")
                 .join(format!("{}.json", identity.agent_id)),
         )
         .unwrap();
@@ -1683,8 +1683,8 @@ fn assert_native_history(
     file: &std::path::Path,
     cwd: &std::path::Path,
 ) {
-    let physical = agit::infra::git_runtime::path_for_git(cwd.canonicalize().unwrap());
-    let id = agit::adapter::session_id_from_stem(file.file_stem().unwrap().to_str().unwrap());
+    let physical = sqln::infra::git_runtime::path_for_git(cwd.canonicalize().unwrap());
+    let id = sqln::adapter::session_id_from_stem(file.file_stem().unwrap().to_str().unwrap());
     uuid::Uuid::parse_str(&id).unwrap();
     let records: Vec<Value> = raw
         .lines()
@@ -1727,7 +1727,7 @@ fn assert_native_history(
                 .unwrap()
                 .to_str()
                 .unwrap(),
-            agit::domain::store::slug_for(&physical)
+            sqln::domain::store::slug_for(&physical)
         );
     }
 }
@@ -1739,11 +1739,11 @@ fn install_legacy_baseline(
     file: &std::path::Path,
     cwd: &std::path::Path,
 ) -> (std::path::PathBuf, Value, String) {
-    let snapshot = agit::domain::privacy_recovery::RecoveredSnapshot::load(repo, commit)
+    let snapshot = sqln::domain::privacy_recovery::RecoveredSnapshot::load(repo, commit)
         .unwrap()
         .unwrap();
     let id = file.file_stem().unwrap().to_str().unwrap();
-    let physical = agit::infra::git_runtime::path_for_git(cwd.canonicalize().unwrap());
+    let physical = sqln::infra::git_runtime::path_for_git(cwd.canonicalize().unwrap());
     let legacy = transcript::display::render_native(
         &snapshot.legacy_evidence_view().unwrap(),
         "claude-code",
@@ -1766,7 +1766,7 @@ fn install_legacy_baseline(
     );
     std::fs::write(file, &legacy).unwrap();
     std::fs::write(&path, claim.to_string()).unwrap();
-    let link = agit::domain::link::read(&path).unwrap();
+    let link = sqln::domain::link::read(&path).unwrap();
     std::fs::write(&path, format!("{}\n", link.to_json().unwrap())).unwrap();
     (path, claim, legacy)
 }

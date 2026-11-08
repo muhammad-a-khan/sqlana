@@ -1,4 +1,4 @@
-//! `agit repo rename` moves a repository's linked worktrees into the new name's place, and stops
+//! `sqln repo rename` moves a repository's linked worktrees into the new name's place, and stops
 //! before the Hub hears of the rename when one of them can't move.
 
 #[path = "support/lab_env.rs"]
@@ -6,8 +6,8 @@ mod lab_env;
 #[path = "support/worktrees.rs"]
 mod worktrees;
 
-use agit::domain::repo::Repo;
-use agit::hub::identity::{self, RemoteIdentity};
+use sqln::domain::repo::Repo;
+use sqln::hub::identity::{self, RemoteIdentity};
 use lab_env::LabEnv;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -106,8 +106,8 @@ impl Drop for Hub {
 /// holds a staged edit.
 fn lab(hub: &Hub) -> (tempfile::TempDir, std::path::PathBuf) {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path().join("agit");
-    let credential = agit::infra::credentials::HubCredential {
+    let home = temporary.path().join("sqln");
+    let credential = sqln::infra::credentials::HubCredential {
         account_id: None,
         username: "me".into(),
         email: None,
@@ -117,10 +117,10 @@ fn lab(hub: &Hub) -> (tempfile::TempDir, std::path::PathBuf) {
         refresh_token: "synthetic-refresh".into(),
         refresh_expires_at: "2099-01-01T00:00:00Z".into(),
     };
-    agit::infra::credentials::save_at(
+    sqln::infra::credentials::save_at(
         &home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&hub.url).unwrap()
+            sqln::infra::config::hub_host_key(&hub.url).unwrap()
         )),
         &credential,
     )
@@ -141,13 +141,13 @@ fn lab(hub: &Hub) -> (tempfile::TempDir, std::path::PathBuf) {
 }
 
 fn rename(temporary: &Path, home: &Path, hub: &Hub) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_agit"))
+    Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["repo", "rename", "me/old", "new"])
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", temporary)
-        .env("AGIT_HOME", home)
-        .env("AGIT_HUB_URL", &hub.url)
+        .env("SQLN_HOME", home)
+        .env("SQLN_HUB_URL", &hub.url)
         .env("CI", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")

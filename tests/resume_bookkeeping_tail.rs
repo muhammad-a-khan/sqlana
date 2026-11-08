@@ -1,10 +1,10 @@
 #![cfg(unix)]
 
-//! `agit commit`, a runtime switch and a merge into the branch agree on what is unsettled.
+//! `sqln commit`, a runtime switch and a merge into the branch agree on what is unsettled.
 //! Records a runtime writes after the last settled turn without starting a new one leave commit
 //! nothing to settle, so the switch and the merge must proceed; a tail carrying a turn refuses
 //! the switch until commit settles it. If they disagree, the refusal's own advice
-//! (`agit commit`) cannot clear it.
+//! (`sqln commit`) cannot clear it.
 
 #[path = "support/lab_env.rs"]
 mod lab_env;
@@ -111,7 +111,7 @@ fn commit_a_runtime_switch_and_a_merge_agree_on_what_is_unsettled() {
             "{tail:?}: {text}"
         );
         assert!(
-            lab.repo().join(".git/AGIT_MERGE_TX").exists(),
+            lab.repo().join(".git/SQLN_MERGE_TX").exists(),
             "{tail:?}: {text}"
         );
     }
@@ -154,7 +154,7 @@ fn commit_a_runtime_switch_and_a_merge_agree_on_what_is_unsettled() {
         let text = combined(&merged);
         assert!(merged.status.success(), "{materialized}: {text}");
         assert!(
-            lab.repo().join(".git/AGIT_MERGE_TX").exists(),
+            lab.repo().join(".git/SQLN_MERGE_TX").exists(),
             "{materialized}: {text}"
         );
     }
@@ -246,7 +246,7 @@ fn commit_a_runtime_switch_and_a_merge_agree_on_what_is_unsettled() {
     let text = combined(&refused);
     assert!(!refused.status.success(), "{text}");
     assert!(text.contains("already has unsettled content"), "{text}");
-    assert!(text.contains(&format!("agit commit {SID}")), "{text}");
+    assert!(text.contains(&format!("sqln commit {SID}")), "{text}");
     assert!(walk(&lab.home.join(".codex/sessions")).is_empty(), "{text}");
     let commit = lab.output(&["commit", SID]);
     let text = combined(&commit);
@@ -322,7 +322,7 @@ fn exit_records_leave_a_merge_free(version: &str, capture: &str, records: usize)
     let text = combined(&merged);
     assert!(merged.status.success(), "{version}: {text}");
     assert!(
-        lab.repo().join(".git/AGIT_MERGE_TX").exists(),
+        lab.repo().join(".git/SQLN_MERGE_TX").exists(),
         "{version}: {text}"
     );
 
@@ -393,7 +393,7 @@ fn exit_records_leave_a_merge_free(version: &str, capture: &str, records: usize)
 }
 
 /// The start of a Codex turn after the last settled one, as Codex 0.166 writes it before the
-/// prompt (applied settings, the turn's start, its context), leaves `agit commit` nothing to
+/// prompt (applied settings, the turn's start, its context), leaves `sqln commit` nothing to
 /// settle, so a merge into the branch proceeds. An event of a payload type this build has not
 /// seen is refused by that name, says nothing changed, and names an upgrade step this install
 /// can take, showing nothing else of the record. A classification that took the events
@@ -409,7 +409,7 @@ fn a_started_codex_turn_leaves_a_merge_free_and_a_new_event_is_named() {
     let merged = lab.merge();
     let text = combined(&merged);
     assert!(merged.status.success(), "{text}");
-    assert!(lab.repo().join(".git/AGIT_MERGE_TX").exists(), "{text}");
+    assert!(lab.repo().join(".git/SQLN_MERGE_TX").exists(), "{text}");
 
     const CANARY: &str = "CANARY-LATER-CODEX-EVENT-BODY-7d20";
     let lab = Lab::codex();
@@ -429,13 +429,13 @@ fn a_started_codex_turn_leaves_a_merge_free_and_a_new_event_is_named() {
     assert!(!text.contains(CANARY), "{text}");
 }
 
-/// What a refusal a newer agit resolves asks first, in this build's channel: only a production
+/// What a refusal a newer sqln resolves asks first, in this build's channel: only a production
 /// build upgrades itself.
 fn upgrade_step() -> &'static str {
-    if agit::infra::config::is_production_release() {
-        "run `agit upgrade`, then retry"
+    if sqln::infra::config::is_production_release() {
+        "run `sqln upgrade`, then retry"
     } else {
-        "install a newer agit from the GitLab pipeline that built this one"
+        "install a newer sqln from the GitLab pipeline that built this one"
     }
 }
 
@@ -484,7 +484,7 @@ impl Lab {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
-        let store = dir.path().join("agit");
+        let store = dir.path().join("sqln");
         let work = dir.path().join("work");
         let project = home.join(".claude/projects/fixture");
         fs::create_dir_all(&project).unwrap();
@@ -519,7 +519,7 @@ impl Lab {
     fn codex() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
-        let store = dir.path().join("agit");
+        let store = dir.path().join("sqln");
         let work = dir.path().join("work");
         let sessions = home.join(".codex/sessions/2026/11/05");
         fs::create_dir_all(&sessions).unwrap();
@@ -609,14 +609,14 @@ impl Lab {
     }
 
     fn command(&self) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_sqln"));
         cmd.env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("CI", "1")
-            .env("AGIT_YES", "1")
+            .env("SQLN_YES", "1")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -741,9 +741,9 @@ impl Lab {
     }
 }
 
-/// A Codex session continued on a second computer, in a folder of its own, saves its turns: `agit
+/// A Codex session continued on a second computer, in a folder of its own, saves its turns: `sqln
 /// resume` there materializes the branch for a new Codex session, a turn runs, and the turn's end
-/// commits it onto the branch, which then names that turn as its own. A turn agit can't save is
+/// commits it onto the branch, which then names that turn as its own. A turn sqln can't save is
 /// told to the person as that turn ends.
 #[test]
 fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
@@ -753,8 +753,8 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
     fs::create_dir_all(&other).unwrap();
     let home_b = lab.home.join("computer-b/home");
     fs::create_dir_all(&home_b).unwrap();
-    // Its agit holds the repository as a clone brings it, and no link of the first computer's.
-    let store_b = lab.home.join("computer-b/agit");
+    // Its sqln holds the repository as a clone brings it, and no link of the first computer's.
+    let store_b = lab.home.join("computer-b/sqln");
     let copied = Command::new("cp")
         .arg("-R")
         .arg(&lab.store)
@@ -769,7 +769,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["resume", "alice/qa@work", "--no-launch"])
         .current_dir(&other)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
+        .env("SQLN_HOME", &store_b)
         .output()
         .unwrap();
     assert!(resumed.status.success(), "{}", combined(&resumed));
@@ -810,7 +810,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
             .args(["hooks", "settle", "--runtime", "codex"])
             .current_dir(&other)
             .env("HOME", &home_b)
-            .env("AGIT_HOME", &store_b)
+            .env("SQLN_HOME", &store_b)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
@@ -833,7 +833,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
             lab.command()
                 .current_dir(&other)
                 .env("HOME", &home_b)
-                .env("AGIT_HOME", &store_b),
+                .env("SQLN_HOME", &store_b),
             &store_b,
             "codex",
             session,
@@ -854,7 +854,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
     .unwrap()
     .trim()
     .to_owned();
-    let log = agit::domain::storage::materialize_at(&repo_b, &head, agit::domain::meta::LOG_FILE)
+    let log = sqln::domain::storage::materialize_at(&repo_b, &head, sqln::domain::meta::LOG_FILE)
         .unwrap();
     assert!(
         log.contains("synthetic prompt 3"),
@@ -882,7 +882,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .to_owned()
     };
     let landed = |turn: usize| {
-        agit::domain::storage::materialize_at(&repo_b, &tip(), agit::domain::meta::LOG_FILE)
+        sqln::domain::storage::materialize_at(&repo_b, &tip(), sqln::domain::meta::LOG_FILE)
             .unwrap()
             .contains(&format!("synthetic prompt {turn}"))
     };
@@ -892,7 +892,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["commit", &session])
         .current_dir(&other)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
+        .env("SQLN_HOME", &store_b)
         .output()
         .unwrap();
     assert!(by_id.status.success(), "{}", combined(&by_id));
@@ -908,7 +908,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["commit", "alice/qa@work"])
         .current_dir(&other)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
+        .env("SQLN_HOME", &store_b)
         .output()
         .unwrap();
     assert!(by_ref.status.success(), "{}", combined(&by_ref));
@@ -922,9 +922,9 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["hooks", "settle", "--runtime", "codex"])
         .current_dir(&other)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
-        .env("AGIT_SESSION", "alice/qa@work")
-        .env("AGIT_LAUNCH", "11111111-2222-4333-8444-000000000777")
+        .env("SQLN_HOME", &store_b)
+        .env("SQLN_SESSION", "alice/qa@work")
+        .env("SQLN_LAUNCH", "11111111-2222-4333-8444-000000000777")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -952,7 +952,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         lab.command()
             .current_dir(&other)
             .env("HOME", &home_b)
-            .env("AGIT_HOME", &store_b),
+            .env("SQLN_HOME", &store_b),
         &store_b,
         "codex",
         &session,
@@ -991,12 +991,12 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["commit", ELSEWHERE])
         .current_dir(&other)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
+        .env("SQLN_HOME", &store_b)
         .output()
         .unwrap();
     assert!(!by_id.status.success(), "{}", combined(&by_id));
     assert!(
-        combined(&by_id).contains("agit branch confirm work --repo alice/qa"),
+        combined(&by_id).contains("sqln branch confirm work --repo alice/qa"),
         "{}",
         combined(&by_id)
     );
@@ -1022,12 +1022,12 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["commit", "alice/qa@stray"])
         .current_dir(&third)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
+        .env("SQLN_HOME", &store_b)
         .output()
         .unwrap();
     assert!(!by_ref.status.success(), "{}", combined(&by_ref));
     assert!(
-        combined(&by_ref).contains("agit branch confirm stray --repo alice/qa"),
+        combined(&by_ref).contains("sqln branch confirm stray --repo alice/qa"),
         "{}",
         combined(&by_ref)
     );
@@ -1054,9 +1054,9 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["hooks", "settle", "--runtime", "codex"])
         .current_dir(&other)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
-        .env("AGIT_SESSION", "alice/qa@work")
-        .env("AGIT_LAUNCH", "11111111-2222-4333-8444-000000000385")
+        .env("SQLN_HOME", &store_b)
+        .env("SQLN_SESSION", "alice/qa@work")
+        .env("SQLN_LAUNCH", "11111111-2222-4333-8444-000000000385")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -1091,7 +1091,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
             .join(format!("store/codex/{ELSEWHERE}.json"))
             .exists()
     );
-    // A conversation an older agit linked to a fresh line made in another folder is refused by
+    // A conversation an older sqln linked to a fresh line made in another folder is refused by
     // its id, with the step that says it belongs there; once the person confirms it, it settles.
     let other_dir = lab.home.join("computer-b/elsewhere");
     fs::create_dir_all(&other_dir).unwrap();
@@ -1108,7 +1108,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         ])
         .current_dir(&other_dir)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
+        .env("SQLN_HOME", &store_b)
         .output()
         .unwrap();
     assert!(made.status.success(), "{}", combined(&made));
@@ -1122,14 +1122,14 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
             .args(["commit", ELSEWHERE])
             .current_dir(&third)
             .env("HOME", &home_b)
-            .env("AGIT_HOME", &store_b)
+            .env("SQLN_HOME", &store_b)
             .output()
             .unwrap()
     };
     let refused = commit();
     assert!(!refused.status.success(), "{}", combined(&refused));
     assert!(
-        combined(&refused).contains("agit branch confirm fresh --repo alice/qa"),
+        combined(&refused).contains("sqln branch confirm fresh --repo alice/qa"),
         "{}",
         combined(&refused)
     );
@@ -1138,7 +1138,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["branch", "confirm", "fresh", "--repo", "alice/qa"])
         .current_dir(&third)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
+        .env("SQLN_HOME", &store_b)
         .output()
         .unwrap();
     assert!(confirmed.status.success(), "{}", combined(&confirmed));
@@ -1155,7 +1155,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
     )
     .unwrap();
     let log =
-        agit::domain::storage::materialize_at(&repo_b, fresh.trim(), agit::domain::meta::LOG_FILE)
+        sqln::domain::storage::materialize_at(&repo_b, fresh.trim(), sqln::domain::meta::LOG_FILE)
             .unwrap();
     assert!(
         log.contains("synthetic prompt 1"),
@@ -1167,7 +1167,7 @@ fn a_codex_turn_on_a_second_computer_is_saved_as_it_ends() {
         .args(["branch", "seal", "fresh", "--repo", "alice/qa"])
         .current_dir(&third)
         .env("HOME", &home_b)
-        .env("AGIT_HOME", &store_b)
+        .env("SQLN_HOME", &store_b)
         .output()
         .unwrap();
     assert!(sealed.status.success(), "{}", combined(&sealed));

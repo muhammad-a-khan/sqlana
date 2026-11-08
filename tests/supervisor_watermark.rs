@@ -8,7 +8,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::repo::Repo;
+use sqln::domain::repo::Repo;
 use lab_env::LabEnv;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -21,7 +21,7 @@ const A: &str = "aaaaaaaa-0000-4000-8000-000000000001";
 struct Lab {
     _tmp: tempfile::TempDir,
     home: PathBuf,
-    agit_home: PathBuf,
+    sqln_home: PathBuf,
     work: PathBuf,
 }
 
@@ -29,11 +29,11 @@ impl Lab {
     fn new() -> Lab {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
-        let agit_home = tmp.path().join("agit");
+        let sqln_home = tmp.path().join("sqln");
         let work = tmp.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
-        let cred = agit::infra::credentials::HubCredential {
+        let cred = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -43,41 +43,41 @@ impl Lab {
             refresh_token: "fake".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(HUB).unwrap();
-        agit::infra::credentials::save_at(
-            &agit_home.join("credentials").join(format!("{key}.json")),
+        let key = sqln::infra::config::hub_host_key(HUB).unwrap();
+        sqln::infra::credentials::save_at(
+            &sqln_home.join("credentials").join(format!("{key}.json")),
             &cred,
         )
         .unwrap();
         Lab {
             _tmp: tmp,
             home,
-            agit_home,
+            sqln_home,
             work,
         }
     }
 
-    fn agit(&self, args: &[&str]) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_agit"));
+    fn sqln(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_sqln"));
         c.args(args)
             .current_dir(&self.work)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("CLAUDE_CONFIG_DIR", self.home.join(".claude"))
-            .env("AGIT_HOME", &self.agit_home)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_YES", "1")
+            .env("SQLN_HOME", &self.sqln_home)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_YES", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0");
         c
     }
 
     fn run(&self, args: &[&str]) -> String {
-        let out = self.agit(args).output().unwrap();
+        let out = self.sqln(args).output().unwrap();
         assert!(
             out.status.success(),
-            "`agit {}` failed:\n{}{}",
+            "`sqln {}` failed:\n{}{}",
             args.join(" "),
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
@@ -88,7 +88,7 @@ impl Lab {
     /// The memory directory Claude keeps for this working directory.
     fn memory_dir(&self) -> PathBuf {
         let project =
-            agit::infra::runtime_memory::encode_project(&self.work.canonicalize().unwrap());
+            sqln::infra::runtime_memory::encode_project(&self.work.canonicalize().unwrap());
         self.home
             .join(".claude/projects")
             .join(project)
@@ -96,12 +96,12 @@ impl Lab {
     }
 
     fn strict_commit(&self) -> (std::process::Output, String) {
-        let result = self.agit_home.join("supervisor-result");
+        let result = self.sqln_home.join("supervisor-result");
         let _ = fs::remove_file(&result);
-        let mut c = self.agit(&["commit", "--from-supervisor"]);
-        c.env("AGIT_SESSION", "me/qa@s1")
-            .env("AGIT_EXPECTED_AGENT_ID", AGENT_ID)
-            .env("AGIT_RC_SUPERVISOR_COMMIT_RESULT", &result)
+        let mut c = self.sqln(&["commit", "--from-supervisor"]);
+        c.env("SQLN_SESSION", "me/qa@s1")
+            .env("SQLN_EXPECTED_AGENT_ID", AGENT_ID)
+            .env("SQLN_RC_SUPERVISOR_COMMIT_RESULT", &result)
             .stdin(Stdio::null());
         let out = c.output().unwrap();
         let reported = fs::read_to_string(&result)
@@ -112,7 +112,7 @@ impl Lab {
     }
 
     fn transcript(&self, session_id: &str) -> PathBuf {
-        let slug = agit::adapter::claude_code::slug_for(&self.work);
+        let slug = sqln::adapter::claude_code::slug_for(&self.work);
         self.home
             .join(".claude/projects")
             .join(slug)
@@ -165,11 +165,11 @@ fn the_strict_result_names_the_branch_tip_not_the_primary_head() {
         "--independent",
     ]);
 
-    // Pin the checkout to an immutable identity the way `agit clone` does: the supervisor's
+    // Pin the checkout to an immutable identity the way `sqln clone` does: the supervisor's
     // strict path requires it.
-    let repo = Repo::open(lab.agit_home.join("repos/me/qa")).unwrap();
-    let identity = agit::hub::identity::RemoteIdentity::new(HUB, AGENT_ID).unwrap();
-    agit::hub::identity::pin(&repo, &identity).unwrap();
+    let repo = Repo::open(lab.sqln_home.join("repos/me/qa")).unwrap();
+    let identity = sqln::hub::identity::RemoteIdentity::new(HUB, AGENT_ID).unwrap();
+    sqln::hub::identity::pin(&repo, &identity).unwrap();
     assert_eq!(
         repo.current_branch().as_deref(),
         Some("main"),
@@ -179,11 +179,11 @@ fn the_strict_result_names_the_branch_tip_not_the_primary_head() {
     let branch_before = repo.git(&["rev-parse", "refs/heads/s1"]).unwrap();
 
     lab.append(A, &lab.turn(A, 2, "second turn", "answer two"));
-    let result = lab.agit_home.join("supervisor-result");
-    let mut c = lab.agit(&["commit", "--from-supervisor"]);
-    c.env("AGIT_SESSION", "me/qa@s1")
-        .env("AGIT_EXPECTED_AGENT_ID", AGENT_ID)
-        .env("AGIT_RC_SUPERVISOR_COMMIT_RESULT", &result)
+    let result = lab.sqln_home.join("supervisor-result");
+    let mut c = lab.sqln(&["commit", "--from-supervisor"]);
+    c.env("SQLN_SESSION", "me/qa@s1")
+        .env("SQLN_EXPECTED_AGENT_ID", AGENT_ID)
+        .env("SQLN_RC_SUPERVISOR_COMMIT_RESULT", &result)
         .stdin(Stdio::null());
     let out = c.output().unwrap();
     assert!(
@@ -230,11 +230,11 @@ fn the_strict_result_follows_the_memory_commit() {
         "me/qa@s1",
         "--independent",
     ]);
-    let repo = Repo::open(lab.agit_home.join("repos/me/qa")).unwrap();
-    let identity = agit::hub::identity::RemoteIdentity::new(HUB, AGENT_ID).unwrap();
-    agit::hub::identity::pin(&repo, &identity).unwrap();
+    let repo = Repo::open(lab.sqln_home.join("repos/me/qa")).unwrap();
+    let identity = sqln::hub::identity::RemoteIdentity::new(HUB, AGENT_ID).unwrap();
+    sqln::hub::identity::pin(&repo, &identity).unwrap();
 
-    let mut privacy = agit::domain::privacy::PrivacyPolicy::default();
+    let mut privacy = sqln::domain::privacy::PrivacyPolicy::default();
     privacy.memory_allow.push("**/*.md".into());
     privacy.save(&repo).unwrap();
 

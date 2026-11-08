@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, storage, store::Store, transcript};
+use sqln::domain::{link, meta, storage, store::Store, transcript};
 use lab_env::LabEnv;
 use sha1::{Digest, Sha1};
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ impl Lab {
     fn new() -> Self {
         let temporary = tempfile::tempdir().unwrap();
         let home = temporary.path().join("home");
-        let store = temporary.path().join("agit");
+        let store = temporary.path().join("sqln");
         let work = temporary.path().join("work");
         let template = temporary.path().join("empty-template");
         for path in [&home, &work, &template] {
@@ -64,14 +64,14 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_SESSION", "alice/same@main")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_SESSION", "alice/same@main")
+            .env("SQLN_TUI", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("CLAUDE_CONFIG_DIR", self.home.join(".claude"))
@@ -109,7 +109,7 @@ impl Lab {
         }
         let repo = &lab.repos[0];
         lab.git(repo, &["switch", "-qc", "collision"]);
-        let claim = format!("agit-{}", "a".repeat(40));
+        let claim = format!("sqln-{}", "a".repeat(40));
         let raw = format!(
             "{}\n{}\n",
             serde_json::json!({"type":"user", "message":{"role":"user", "content":"SYNTHETIC CONTINUABLE SESSION"}}),
@@ -172,7 +172,7 @@ impl Lab {
         self.git(&self.repos[0], &["switch", "--quiet", "main"]);
         let refs_before = self.state().0;
         let output = self
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(["run", selector, "--no-launch"])
             .output()
             .unwrap();
@@ -269,7 +269,7 @@ impl Lab {
     fn refusal(&self, flags: &[&str], args: &[&str], code: i32) -> String {
         let before = self.state();
         let output = self
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(flags)
             .args(args)
             .output()
@@ -318,13 +318,13 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -434,7 +434,7 @@ fn exact_web_ids_keep_their_selected_session_despite_a_tag_collision() {
         let id = if declaration {
             claim
         } else {
-            format!("agit-{head}")
+            format!("sqln-{head}")
         };
         lab.materialize(&format!("same@{id}"), "collision", &head);
     }

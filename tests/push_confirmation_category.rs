@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::meta;
+use sqln::domain::meta;
 use lab_env::LabEnv;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -43,7 +43,7 @@ impl Lab {
         eprintln!("publication mode={mode} stage=fixture start");
         let deadline = Instant::now() + publication_process::MODE_LIMIT;
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         startup_cache::seed(&home);
         for name in ["work", "tmp", "templates"] {
             fs::create_dir(root.path().join(name)).unwrap();
@@ -59,11 +59,11 @@ impl Lab {
             hub,
             base,
         };
-        let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+        let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
         command.args(["config", "hub.url"]);
         let output = lab.output(command, "config-warmup");
         assert!(output.status.success(), "{output:?}");
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "alice".into(),
             email: None,
@@ -74,10 +74,10 @@ impl Lab {
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
         eprintln!("publication mode={mode} stage=credential-save start");
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &lab.home.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(&lab.base).unwrap()
+                sqln::infra::config::hub_host_key(&lab.base).unwrap()
             )),
             &credential,
         )
@@ -97,8 +97,8 @@ impl Lab {
         command
             .env("HOME", self.root.path())
             .env("USERPROFILE", self.root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.base)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.base)
             .env("TMP", self.root.path().join("tmp"))
             .env("TEMP", self.root.path().join("tmp"))
             .env("TMPDIR", self.root.path().join("tmp"))
@@ -110,12 +110,12 @@ impl Lab {
             .env("GIT_COMMITTER_NAME", "Publication category fixture")
             .env("GIT_COMMITTER_EMAIL", "publication@example.invalid")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(self.root.path().join("work"))
             .stdin(Stdio::null());
         command
@@ -161,7 +161,7 @@ impl Lab {
     }
 
     fn push(&self, mode: &str, dry_run: bool) -> Output {
-        let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+        let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
         if mode == "quiet" {
             command.arg("--quiet");
         }
@@ -190,7 +190,7 @@ impl Lab {
                     entry
                         .path()
                         .strip_prefix(self.root.path())
-                        .is_ok_and(|path| path.starts_with("agit/privacy"))
+                        .is_ok_and(|path| path.starts_with("sqln/privacy"))
                 })
             })
             .map(|entry| {
@@ -223,12 +223,12 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         if let Ok(bytes) = fs::read(self.home.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -349,7 +349,7 @@ impl HttpWorker {
                         assert!(header.lines().any(|line| {
                             line.split_once(':').is_some_and(|(name, value)| {
                                 name.eq_ignore_ascii_case(
-                                    agit::hub::identity::EXPECTED_AGENT_ID_HEADER,
+                                    sqln::hub::identity::EXPECTED_AGENT_ID_HEADER,
                                 ) && value.trim() == "9f2c3b53-7fe0-412f-b62a-bf68a6845ce7"
                             })
                         }));
@@ -469,7 +469,7 @@ fn audited_push_refuses_captured_stdio_before_startup_or_hub_activity() {
         vec!["--json", "--json-version", "2", "--dry-run", "--yes"],
     ] {
         let json = tail.contains(&"--json");
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for name in ["PATH", "SystemRoot", "WINDIR", "ComSpec", "PATHEXT"] {
             if let Some(value) = std::env::var_os(name) {
@@ -481,10 +481,10 @@ fn audited_push_refuses_captured_stdio_before_startup_or_hub_activity() {
             .args(tail)
             .current_dir(root.path())
             .env("HOME", root.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &base)
-            .env("AGIT_YES", "1")
-            .env("AGIT_ALLOW_SECRETS", "1");
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &base)
+            .env("SQLN_YES", "1")
+            .env("SQLN_ALLOW_SECRETS", "1");
         let output = publication_process::output(
             command,
             "audit-noninteractive",
@@ -494,13 +494,13 @@ fn audited_push_refuses_captured_stdio_before_startup_or_hub_activity() {
         .unwrap();
         assert_eq!(
             output.status.code(),
-            Some(agit::ExitCode::Interactive.as_i32()),
+            Some(sqln::ExitCode::Interactive.as_i32()),
             "{output:?}"
         );
         if json {
             let value: Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(value["ok"], false);
-            assert_eq!(value["exit_code"], agit::ExitCode::Interactive.as_i32());
+            assert_eq!(value["exit_code"], sqln::ExitCode::Interactive.as_i32());
         } else {
             assert!(String::from_utf8_lossy(&output.stderr).contains("interactive terminal"));
         }

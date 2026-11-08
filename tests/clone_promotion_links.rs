@@ -5,8 +5,8 @@ mod lab_env;
 #[path = "support/worktrees.rs"]
 mod worktrees;
 
-use agit::domain::{link, repo::Repo, store::Store};
-use agit::hub::identity::{self, RemoteIdentity};
+use sqln::domain::{link, repo::Repo, store::Store};
+use sqln::hub::identity::{self, RemoteIdentity};
 use lab_env::LabEnv;
 use serde_json::json;
 use std::io::{self, BufReader, Read, Write};
@@ -142,7 +142,7 @@ fn local_hub_refuses_truncated_malformed_and_oversized_requests() {
 
 fn promotion(name: &str) {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path().join("agit");
+    let home = temporary.path().join("sqln");
     let work = temporary.path().join("work");
     std::fs::create_dir_all(&work).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -199,7 +199,7 @@ fn promotion(name: &str) {
             write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",response.len(),response).unwrap();
         }
     });
-    let credential = agit::infra::credentials::HubCredential {
+    let credential = sqln::infra::credentials::HubCredential {
         account_id: None,
         username: "me".into(),
         email: None,
@@ -209,10 +209,10 @@ fn promotion(name: &str) {
         refresh_token: "synthetic-refresh".into(),
         refresh_expires_at: "2099-01-01T00:00:00Z".into(),
     };
-    agit::infra::credentials::save_at(
+    sqln::infra::credentials::save_at(
         &home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&hub).unwrap()
+            sqln::infra::config::hub_host_key(&hub).unwrap()
         )),
         &credential,
     )
@@ -256,14 +256,14 @@ fn promotion(name: &str) {
             (path.clone(), std::fs::read(path).unwrap())
         })
         .collect();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .args(["clone", "alice/qa", "--mine", "--no-bind"])
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", temporary.path())
-        .env("AGIT_HOME", &home)
-        .env("AGIT_HUB_URL", &hub)
+        .env("SQLN_HOME", &home)
+        .env("SQLN_HUB_URL", &hub)
         .env("CI", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -309,12 +309,12 @@ fn promotion(name: &str) {
     fresh.add_all().unwrap();
     fresh.commit("old owner").unwrap();
     fresh.git(&["branch", "topic"]).unwrap();
-    let path = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let path = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["repo", "path", "alice/qa@topic"])
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", temporary.path())
-        .env("AGIT_HOME", &home)
+        .env("SQLN_HOME", &home)
         .env("CI", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")

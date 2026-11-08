@@ -21,7 +21,7 @@ const HUB: &str = "http://127.0.0.1:1";
 struct Lab {
     _tmp: tempfile::TempDir,
     home: std::path::PathBuf,
-    agit_home: std::path::PathBuf,
+    sqln_home: std::path::PathBuf,
     work: std::path::PathBuf,
 }
 
@@ -29,12 +29,12 @@ impl Lab {
     fn new() -> Lab {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
-        let agit_home = tmp.path().join("agit");
+        let sqln_home = tmp.path().join("sqln");
         let work = tmp.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
         // The author comes from the credentials; the Hub is unreachable, so nothing leaves.
-        let cred = agit::infra::credentials::HubCredential {
+        let cred = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -44,30 +44,30 @@ impl Lab {
             refresh_token: "fake".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(HUB).unwrap();
-        agit::infra::credentials::save_at(
-            &agit_home.join("credentials").join(format!("{key}.json")),
+        let key = sqln::infra::config::hub_host_key(HUB).unwrap();
+        sqln::infra::credentials::save_at(
+            &sqln_home.join("credentials").join(format!("{key}.json")),
             &cred,
         )
         .unwrap();
         Lab {
             _tmp: tmp,
             home,
-            agit_home,
+            sqln_home,
             work,
         }
     }
 
     fn command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .current_dir(&self.work)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.agit_home)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_YES", "1")
+            .env("SQLN_HOME", &self.sqln_home)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_YES", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0");
         command
@@ -77,7 +77,7 @@ impl Lab {
         let out = self.command().args(args).output().unwrap();
         assert!(
             out.status.success(),
-            "`agit {}` failed:\n{}{}",
+            "`sqln {}` failed:\n{}{}",
             args.join(" "),
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
@@ -91,7 +91,7 @@ impl Lab {
             .home
             .join(".claude")
             .join("projects")
-            .join(agit::adapter::claude_code::slug_for(&self.work))
+            .join(sqln::adapter::claude_code::slug_for(&self.work))
             .join(format!("{session}.jsonl"));
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         let written = fs::read_to_string(&path).map_or(0, |text| text.lines().count());
@@ -128,7 +128,7 @@ impl Lab {
                 "-p",
                 &format!("refs/heads/{branch}:session/meta.json"),
             ])
-            .current_dir(self.agit_home.join("repos/me/qa"))
+            .current_dir(self.sqln_home.join("repos/me/qa"))
             .output()
             .unwrap();
         assert!(out.status.success(), "{out:?}");
@@ -221,7 +221,7 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
     let fixture = include_str!("fixtures/agy-1.5.20-resumed.jsonl");
     let first = fixture.lines().take(4).collect::<Vec<_>>().join("\n") + "\n";
     fs::write(&path, first).unwrap();
-    let adapter = agit::adapter::get("agy").unwrap();
+    let adapter = sqln::adapter::get("agy").unwrap();
     let parsed = adapter.parse(fixture).unwrap();
     assert!(
         parsed
@@ -233,15 +233,15 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
         parsed
             .events
             .iter()
-            .any(|event| event.kind == agit::adapter::EventKind::ToolResult
+            .any(|event| event.kind == sqln::adapter::EventKind::ToolResult
                 && event.text.as_deref().unwrap().contains("amber"))
     );
-    let saved = agit::domain::transcript::wrap_lines(
+    let saved = sqln::domain::transcript::wrap_lines(
         fixture,
         adapter.id(),
-        &format!("agit-{}", "a".repeat(40)),
+        &format!("sqln-{}", "a".repeat(40)),
     );
-    let (converted, _) = agit::domain::transcript::display::render_native(
+    let (converted, _) = sqln::domain::transcript::display::render_native(
         &saved,
         "claude-code",
         CAPTURED,
@@ -274,12 +274,12 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
     assert!(evidence.ends_with("1: amber"));
     assert_eq!(converted.matches("1: amber").count(), 1);
     lab.run(&["init", "qa"]);
-    let repo = agit::domain::repo::Repo::open(lab.agit_home.join("repos/me/qa")).unwrap();
-    let identity = agit::hub::identity::RemoteIdentity::new(HUB, IMPORTED).unwrap();
-    agit::hub::identity::pin(&repo, &identity).unwrap();
+    let repo = sqln::domain::repo::Repo::open(lab.sqln_home.join("repos/me/qa")).unwrap();
+    let identity = sqln::hub::identity::RemoteIdentity::new(HUB, IMPORTED).unwrap();
+    sqln::hub::identity::pin(&repo, &identity).unwrap();
     let root = lab.work.canonicalize().unwrap();
     let key = hex::encode(Sha256::digest(root.to_string_lossy().as_bytes()));
-    let projects = lab.agit_home.join("projects");
+    let projects = lab.sqln_home.join("projects");
     fs::create_dir_all(&projects).unwrap();
     fs::write(
         projects.join(format!("{}.json", &key[..24])),
@@ -310,7 +310,7 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
     let stop = |payload: &serde_json::Value| {
         let mut child = lab
             .command()
-            .env("AGIT_TEST_CAPTURE_SPAWN_FAIL", "1")
+            .env("SQLN_TEST_CAPTURE_SPAWN_FAIL", "1")
             .args(["hooks", "settle", "--runtime", "antigravity-cli"])
             .stdin(std::process::Stdio::piped())
             .spawn()
@@ -362,14 +362,14 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
         .command()
         .current_dir(&renamed)
         .args(["hooks", "settle", "--runtime", "agy"])
-        .env("AGIT_TEST_STOP_SPAWN_FAIL", "1")
+        .env("SQLN_TEST_STOP_SPAWN_FAIL", "1")
         .stdin(std::process::Stdio::piped())
         .spawn()
         .unwrap();
     serde_json::to_writer(child.stdin.take().unwrap(), &moved).unwrap();
     assert!(child.wait().unwrap().success());
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let queue = agit::domain::stop_requests::for_session(&store, "antigravity-cli", CAPTURED);
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let queue = sqln::domain::stop_requests::for_session(&store, "antigravity-cli", CAPTURED);
     let recovered = lab
         .command()
         .current_dir(&renamed)
@@ -389,14 +389,14 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
     assert_eq!(tip["turn"], 2);
     let second = Lab::new();
     second.run(&["init", "qa"]);
-    let clone = agit::domain::repo::Repo::open(second.agit_home.join("repos/me/qa")).unwrap();
-    let dictionary = agit::domain::secret_filter::RepositoryDictionary::open(clone.root()).unwrap();
+    let clone = sqln::domain::repo::Repo::open(second.sqln_home.join("repos/me/qa")).unwrap();
+    let dictionary = sqln::domain::secret_filter::RepositoryDictionary::open(clone.root()).unwrap();
     let marker = "Amber. Here is how to grow tea.";
     dictionary
         .block_add("test marker", zeroize::Zeroizing::new(marker.into()), false)
         .unwrap();
     let protected = dictionary
-        .protect_text(marker, &agit::domain::secret_filter::Matcher::empty())
+        .protect_text(marker, &sqln::domain::secret_filter::Matcher::empty())
         .unwrap()
         .text;
     assert!(!protected.contains(marker));
@@ -406,14 +406,14 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
         "{\"step_index\":9,\"source\":\"USER_EXPLICIT\",\"type\":\"USER_INPUT\",\"status\":\"DONE\",\"content\":\"<USER_REQUEST>\\nInclude the marker.\\n</USER_REQUEST>\"}\n",
         "{\"step_index\":10,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"status\":\"DONE\",\"content\":\"Amber. Here is how to grow tea.\"}\n",
     );
-    let missing = "{{AGIT_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_00000000000000000000000000000001}}";
+    let missing = "{{SQLN_SECRET_V1:00000000-0000-4000-8000-000000000001:sec_00000000000000000000000000000001}}";
     let interrupted = interrupted.replace(marker, &format!("{protected} {missing}"));
     fs::write(&path, format!("{fixture}{interrupted}")).unwrap();
     stop(&payload);
     assert_eq!(lab.meta_at(branch)["turn"], 3);
     let events = adapter.parse(&interrupted).unwrap().events;
     assert!(events.iter().any(
-        |event| event.kind == agit::adapter::EventKind::UserInterjection
+        |event| event.kind == sqln::adapter::EventKind::UserInterjection
             && event.text.as_deref() == Some("Include the marker.")
     ));
 
@@ -442,7 +442,7 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
     let prepared = String::from_utf8(launch.stdout).unwrap();
     assert!(!prepared.contains(marker) && !diagnostic.contains(marker));
     let ticket = prepared
-        .split_once("AGIT_AGY_HANDOFF=")
+        .split_once("SQLN_AGY_HANDOFF=")
         .unwrap()
         .1
         .split(';')
@@ -458,7 +458,7 @@ fn agy_continues_the_original_tool_conversation_and_settles_the_resumed_turn_onc
         let mut child = second
             .command()
             .args(["hooks", "ingest", "--runtime", "agy"])
-            .env("AGIT_AGY_HANDOFF", ticket)
+            .env("SQLN_AGY_HANDOFF", ticket)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .spawn()

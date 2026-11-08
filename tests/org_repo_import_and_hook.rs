@@ -1,11 +1,11 @@
 //! Two contracts for org repos, entered through the binary:
 //!
-//! 1. `agit import --into <org>/<name>@<branch>` asks the hub's write gate first (receive-pack's
-//!    `info/refs`), and lands in `~/.agit/repos/<org>/<name>` only once it allows. When the hub
+//! 1. `sqln import --into <org>/<name>@<branch>` asks the hub's write gate first (receive-pack's
+//!    `info/refs`), and lands in `~/.sqln/repos/<org>/<name>` only once it allows. When the hub
 //!    says it is not writable, not one version lands.
 //! 2. Once it has landed in the org repo, the installed hooks (`hooks settle` / `hooks ingest`)
 //!    still resolve to the same repo — the claim records the namespace, Stop no longer fills the
-//!    owner in from the signed-in account to look for `<me>/<name>`, and the `AGIT_SESSION`
+//!    owner in from the signed-in account to look for `<me>/<name>`, and the `SQLN_SESSION`
 //!    SessionStart writes back is the org's too.
 //!
 //! A folder set up to upload into the org repo automatically is entered the same way, through
@@ -14,7 +14,7 @@
 #[path = "support/stop_requests.rs"]
 mod stop_requests;
 
-use agit::domain::repo::Repo;
+use sqln::domain::repo::Repo;
 use std::io::{Read as _, Write as _};
 use std::process::{Command, Stdio};
 use std::sync::{
@@ -104,7 +104,7 @@ fn fake_hub(
                     "200 OK",
                     serde_json::json!({
                         "version": env!("CARGO_PKG_VERSION"),
-                        "tag": format!("agit-v{}", env!("CARGO_PKG_VERSION")),
+                        "tag": format!("sqln-v{}", env!("CARGO_PKG_VERSION")),
                     })
                     .to_string(),
                 )
@@ -189,8 +189,8 @@ struct StatisticsSink {
 impl StatisticsSink {
     fn each(&self) -> [(&str, &str); 2] {
         [
-            ("AGIT_TELEMETRY_HOST", self.host.as_str()),
-            ("AGIT_TELEMETRY_KEY", "test_key"),
+            ("SQLN_TELEMETRY_HOST", self.host.as_str()),
+            ("SQLN_TELEMETRY_KEY", "test_key"),
         ]
     }
 }
@@ -218,7 +218,7 @@ struct Lab {
     /// Writing branch lines (`<oid>\t<ref>`) here makes the fake hub advertise them for `einsia/qa`.
     remote_heads: std::path::PathBuf,
     home: std::path::PathBuf,
-    agit_home: std::path::PathBuf,
+    sqln_home: std::path::PathBuf,
     work: std::path::PathBuf,
 }
 
@@ -226,7 +226,7 @@ impl Lab {
     fn new() -> Lab {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
-        let agit_home = tmp.path().join("agit");
+        let sqln_home = tmp.path().join("sqln");
         let work = tmp.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
@@ -247,7 +247,7 @@ impl Lab {
             Arc::clone(&hub_requests),
             remote_heads.clone(),
         );
-        let cred = agit::infra::credentials::HubCredential {
+        let cred = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -257,9 +257,9 @@ impl Lab {
             refresh_token: "fake".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(&hub).unwrap();
-        agit::infra::credentials::save_at(
-            &agit_home.join("credentials").join(format!("{key}.json")),
+        let key = sqln::infra::config::hub_host_key(&hub).unwrap();
+        sqln::infra::credentials::save_at(
+            &sqln_home.join("credentials").join(format!("{key}.json")),
             &cred,
         )
         .unwrap();
@@ -272,29 +272,29 @@ impl Lab {
             hub_requests,
             remote_heads,
             home,
-            agit_home,
+            sqln_home,
             work,
         }
     }
 
-    fn agit(&self, args: &[&str]) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_agit"));
+    fn sqln(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_sqln"));
         c.args(args)
             .current_dir(&self.work)
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.agit_home)
-            .env("AGIT_HUB_URL", &self.hub)
-            .env("AGIT_YES", "1")
+            .env("SQLN_HOME", &self.sqln_home)
+            .env("SQLN_HUB_URL", &self.hub)
+            .env("SQLN_YES", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0");
-        // A lab is a computer where agit is set up; the not-set-up notice has tests of its own.
-        c.env("AGIT_SKIP_SETUP", "1");
+        // A lab is a computer where sqln is set up; the not-set-up notice has tests of its own.
+        c.env("SQLN_SKIP_SETUP", "1");
         c
     }
 
-    /// Feed the hook JSON to the **installed** entry points (`agit hooks settle` / `ingest`) the
+    /// Feed the hook JSON to the **installed** entry points (`sqln hooks settle` / `ingest`) the
     /// way the harness does.
     fn hook(
         &self,
@@ -303,7 +303,7 @@ impl Lab {
         extra: &[(&str, &str)],
         env: &[(&str, &str)],
     ) -> std::process::Output {
-        let mut cmd = self.agit(&["hooks", action]);
+        let mut cmd = self.sqln(&["hooks", action]);
         for (k, v) in env {
             cmd.env(k, v);
         }
@@ -331,8 +331,8 @@ impl Lab {
         let output = child.wait_with_output().unwrap();
         if action == "settle" {
             stop_requests::finish(
-                &mut self.agit(&[]),
-                &self.agit_home,
+                &mut self.sqln(&[]),
+                &self.sqln_home,
                 "claude-code",
                 session_id,
             );
@@ -350,14 +350,14 @@ impl Lab {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let host = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
-        let telemetry = self.agit_home.join("telemetry");
+        let telemetry = self.sqln_home.join("telemetry");
         fs::create_dir_all(&telemetry).unwrap();
         fs::write(
             telemetry.join("preferences.json"),
             serde_json::json!({
                 "preference": "enabled", "generation": 1, "device_id": uuid::Uuid::new_v4(),
                 "decision_source": "explicit_enable",
-                "notice_version": agit::telemetry::state::NOTICE_VERSION,
+                "notice_version": sqln::telemetry::state::NOTICE_VERSION,
             })
             .to_string(),
         )
@@ -366,7 +366,7 @@ impl Lab {
     }
 
     fn transcript(&self, session_id: &str) -> std::path::PathBuf {
-        let slug = agit::adapter::claude_code::slug_for(&self.work);
+        let slug = sqln::adapter::claude_code::slug_for(&self.work);
         self.home
             .join(".claude")
             .join("projects")
@@ -402,7 +402,7 @@ impl Lab {
     }
 
     fn repo(&self, owner: &str, name: &str) -> std::path::PathBuf {
-        self.agit_home.join("repos").join(owner).join(name)
+        self.sqln_home.join("repos").join(owner).join(name)
     }
 }
 
@@ -420,9 +420,9 @@ fn active_links_on(
     owner: &str,
     agent: &str,
     branch: &str,
-) -> Vec<agit::domain::link::Link> {
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    agit::domain::link::active_for_branch(&store, owner, agent, branch)
+) -> Vec<sqln::domain::link::Link> {
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    sqln::domain::link::active_for_branch(&store, owner, agent, branch)
 }
 
 fn advance_branch_without_changing_its_tree(repo: &Repo, branch: &str) -> String {
@@ -458,7 +458,7 @@ fn an_org_import_lands_in_the_org_repo_and_the_next_stop_hook_follows_it() {
     lab.append_turn(SID, 1, "start the org line", "ok");
 
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(
@@ -499,8 +499,8 @@ fn an_org_import_lands_in_the_org_repo_and_the_next_stop_hook_follows_it() {
 
     // Explicit environment identity preserves the org namespace with or without runtime evidence.
     for env in [vec![], vec![("CLAUDE_SESSION_ID", SID)]] {
-        let mut cmd = lab.agit(&["log", "--oneline"]);
-        cmd.env("AGIT_SESSION", "einsia/qa@work");
+        let mut cmd = lab.sqln(&["log", "--oneline"]);
+        cmd.env("SQLN_SESSION", "einsia/qa@work");
         for (k, v) in &env {
             cmd.env(k, v);
         }
@@ -512,7 +512,7 @@ fn an_org_import_lands_in_the_org_repo_and_the_next_stop_hook_follows_it() {
             String::from_utf8_lossy(&out.stderr)
         );
     }
-    let status = lab.agit(&["status"]).output().unwrap();
+    let status = lab.sqln(&["status"]).output().unwrap();
     let status_out = String::from_utf8_lossy(&status.stdout);
     assert!(
         status_out.contains("einsia/qa") && !status_out.contains("me/qa"),
@@ -534,7 +534,7 @@ fn an_org_import_lands_in_the_org_repo_and_the_next_stop_hook_follows_it() {
         SID,
         &[("source", "resume")],
         &[
-            ("AGIT_SESSION", "me/qa@work"),
+            ("SQLN_SESSION", "me/qa@work"),
             ("CLAUDE_ENV_FILE", env_file.to_str().unwrap()),
         ],
     );
@@ -544,7 +544,7 @@ fn an_org_import_lands_in_the_org_repo_and_the_next_stop_hook_follows_it() {
         String::from_utf8_lossy(&out.stderr)
     );
     // The identity reaches the environment only: neither the model's context nor the
-    // conversation's title hears of it, since agit does not name a Claude Code conversation.
+    // conversation's title hears of it, since sqln does not name a Claude Code conversation.
     assert!(
         out.stdout.is_empty(),
         "{}",
@@ -578,7 +578,7 @@ fn an_org_owner_may_import_into_a_repo_that_does_not_exist_yet() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "brand new", "ok");
     let out = lab
-        .agit(&[
+        .sqln(&[
             "import",
             "--independent",
             SID,
@@ -604,7 +604,7 @@ fn an_import_the_hub_refuses_lands_nothing() {
     lab.append_turn(SID, 1, "hello", "hi");
 
     let out = lab
-        .agit(&[
+        .sqln(&[
             "import",
             "--independent",
             SID,
@@ -615,7 +615,7 @@ fn an_import_the_hub_refuses_lands_nothing() {
         .unwrap();
     assert_eq!(
         out.status.code(),
-        Some(agit::ExitCode::Policy.as_i32()),
+        Some(sqln::ExitCode::Policy.as_i32()),
         "a read-only org repo must be refused by policy:\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -627,19 +627,19 @@ fn an_import_the_hub_refuses_lands_nothing() {
     // Does not exist and I am only a plain member: a plain member cannot create an agent under
     // the org.
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "acme/ghost@work"])
+        .sqln(&["import", "--independent", SID, "--into", "acme/ghost@work"])
         .output()
         .unwrap();
     assert_eq!(
         out.status.code(),
-        Some(agit::ExitCode::Ref.as_i32()),
+        Some(sqln::ExitCode::Ref.as_i32()),
         "a missing repo a mere member cannot create is a bad reference:\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(!lab.repo("acme", "ghost").exists());
 }
 
-/// `agit run` arbitrates an org branch by asking the hub's write gate, not by asking whether I am
+/// `sqln run` arbitrates an org branch by asking the hub's write gate, not by asking whether I am
 /// the owner: a granted member running the org branch head → continue (no new branch), even when
 /// the checkout knows that head only as `origin/<b>` — a first-time collaborator's shape, which a
 /// local-branch-only check misjudges as a historic commit; once the hub revokes the grant, the
@@ -649,7 +649,7 @@ fn run_continues_a_granted_org_branch_and_forks_once_the_gate_closes() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(
@@ -662,13 +662,13 @@ fn run_continues_a_granted_org_branch_and_forks_once_the_gate_closes() {
     let tip = org.git(&["rev-parse", "refs/heads/work"]).unwrap();
     org.git(&["update-ref", "refs/remotes/origin/work", tip.trim()])
         .unwrap();
-    let worktree = lab.agit_home.join("worktrees/einsia/qa/work");
+    let worktree = lab.sqln_home.join("worktrees/einsia/qa/work");
     org.git(&["worktree", "remove", "--force", worktree.to_str().unwrap()])
         .unwrap();
     org.git(&["branch", "-D", "work"]).unwrap();
 
     let out = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch"])
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
@@ -693,7 +693,7 @@ fn run_continues_a_granted_org_branch_and_forks_once_the_gate_closes() {
     fs::write(&lab.gate_closed, "").unwrap();
     org.git(&["branch", "work-run-1", "work"]).unwrap();
     let out = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch"])
         .output()
         .unwrap();
     let text = format!(
@@ -706,7 +706,7 @@ fn run_continues_a_granted_org_branch_and_forks_once_the_gate_closes() {
         "a branch the hub won't let you write must fork:\n{text}"
     );
     assert!(
-        out.status.code() == Some(agit::ExitCode::Interactive.as_i32())
+        out.status.code() == Some(sqln::ExitCode::Interactive.as_i32())
             && text.contains("-b work-run-2"),
         "the suggested fork name must skip the taken `-run-1`:\n{text}"
     );
@@ -716,7 +716,7 @@ fn run_continues_a_granted_org_branch_and_forks_once_the_gate_closes() {
     );
 
     let out = lab
-        .agit(&["run", "einsia/qa@work", "-b", "work-again", "--no-launch"])
+        .sqln(&["run", "einsia/qa@work", "-b", "work-again", "--no-launch"])
         .output()
         .unwrap();
     assert!(
@@ -736,7 +736,7 @@ fn run_continues_an_org_owners_branch_the_hub_does_not_have_yet() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "brand new", "ok");
     let out = lab
-        .agit(&[
+        .sqln(&[
             "import",
             "--independent",
             SID,
@@ -754,7 +754,7 @@ fn run_continues_an_org_owners_branch_the_hub_does_not_have_yet() {
     let org = Repo::open(lab.repo("einsia", "fresh")).expect("org checkout");
 
     let out = lab
-        .agit(&["run", "einsia/fresh@work", "--no-launch"])
+        .sqln(&["run", "einsia/fresh@work", "--no-launch"])
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
@@ -778,12 +778,12 @@ fn a_cross_runtime_resume_baselines_what_the_live_read_returns() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success());
     let out = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
         .output()
         .unwrap();
     assert!(
@@ -807,7 +807,7 @@ fn a_cross_runtime_resume_baselines_what_the_live_read_returns() {
     }
     walk(&lab.home.join(".codex").join("sessions"), &mut rollouts);
     assert_eq!(rollouts.len(), 1, "exactly one rollout");
-    let links: Vec<_> = fs::read_dir(lab.agit_home.join("store").join("codex"))
+    let links: Vec<_> = fs::read_dir(lab.sqln_home.join("store").join("codex"))
         .unwrap()
         .flatten()
         .collect();
@@ -830,21 +830,21 @@ fn runtime_default_does_not_replace_an_existing_native_session() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "keep the native runtime", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
             .success()
     );
     assert!(
-        lab.agit(&["config", "runtime.default", "codex"])
+        lab.sqln(&["config", "runtime.default", "codex"])
             .output()
             .unwrap()
             .status
             .success()
     );
     let resumed = lab
-        .agit(&["resume", "einsia/qa@work", "--no-launch"])
+        .sqln(&["resume", "einsia/qa@work", "--no-launch"])
         .output()
         .unwrap();
     let output = format!(
@@ -868,13 +868,13 @@ fn runtime_default_does_not_replace_an_existing_native_session() {
     assert_eq!(active[0].source, "claude-code");
 
     fs::remove_file(
-        lab.agit_home
+        lab.sqln_home
             .join("store/claude-code")
             .join(format!("{SID}.json")),
     )
     .unwrap();
     let reopened = lab
-        .agit(&["resume", "einsia/qa@work", "--no-launch"])
+        .sqln(&["resume", "einsia/qa@work", "--no-launch"])
         .output()
         .unwrap();
     let output = format!(
@@ -901,7 +901,7 @@ fn a_run_from_another_worktree_stays_where_it_ran_and_names_cwd() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "work in the main checkout", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
@@ -943,7 +943,7 @@ fn a_run_from_another_worktree_stays_where_it_ran_and_names_cwd() {
         ],
     );
     let resumed = lab
-        .agit(&["resume", "einsia/qa@work", "--no-launch", "--yes"])
+        .sqln(&["resume", "einsia/qa@work", "--no-launch", "--yes"])
         .current_dir(&other)
         .output()
         .unwrap();
@@ -970,13 +970,13 @@ fn repeated_no_launch_reuses_the_prepared_session() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let imported = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(imported.status.success());
 
     let first = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
         .output()
         .unwrap();
     assert!(first.status.success());
@@ -985,14 +985,14 @@ fn repeated_no_launch_reuses_the_prepared_session() {
     let prepared = first_active[0].session_id.clone();
 
     assert!(
-        lab.agit(&["config", "runtime.default", "claude-code"])
+        lab.sqln(&["config", "runtime.default", "claude-code"])
             .output()
             .unwrap()
             .status
             .success()
     );
     let second = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch"])
         .output()
         .unwrap();
     let output = format!(
@@ -1024,7 +1024,7 @@ fn repeated_no_launch_reuses_a_claude_desktop_session() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
@@ -1032,7 +1032,7 @@ fn repeated_no_launch_reuses_a_claude_desktop_session() {
     );
 
     let first = lab
-        .agit(&[
+        .sqln(&[
             "run",
             "einsia/qa@work",
             "--no-launch",
@@ -1053,7 +1053,7 @@ fn repeated_no_launch_reuses_a_claude_desktop_session() {
     let prepared = first_active[0].session_id.clone();
 
     let second = lab
-        .agit(&[
+        .sqln(&[
             "run",
             "einsia/qa@work",
             "--no-launch",
@@ -1095,7 +1095,7 @@ fn check_superseded_harness_refusal(ownerless: bool) {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
@@ -1103,7 +1103,7 @@ fn check_superseded_harness_refusal(ownerless: bool) {
     );
     if ownerless {
         let path = lab
-            .agit_home
+            .sqln_home
             .join("store/claude-code")
             .join(format!("{SID}.json"));
         let mut claim: serde_json::Value =
@@ -1112,7 +1112,7 @@ fn check_superseded_harness_refusal(ownerless: bool) {
         fs::write(path, serde_json::to_vec(&claim).unwrap()).unwrap();
     }
     assert!(
-        lab.agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        lab.sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
             .output()
             .unwrap()
             .status
@@ -1123,7 +1123,7 @@ fn check_superseded_harness_refusal(ownerless: bool) {
     let advanced = advance_branch_without_changing_its_tree(&repo, "work");
 
     let resumed = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
         .output()
         .unwrap();
     let output = format!(
@@ -1142,11 +1142,11 @@ fn check_superseded_harness_refusal(ownerless: bool) {
         Some(advanced.as_str())
     );
     let successor = active[0].instance();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let old = agit::domain::link::get(&store, "codex", &old.session_id).unwrap();
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let old = sqln::domain::link::get(&store, "codex", &old.session_id).unwrap();
     assert_eq!(old.superseded_by.as_deref(), Some(successor.as_str()));
 
-    let by_branch = lab.agit(&["commit", "einsia/qa@work"]).output().unwrap();
+    let by_branch = lab.sqln(&["commit", "einsia/qa@work"]).output().unwrap();
     let by_branch_text = format!(
         "{}{}",
         String::from_utf8_lossy(&by_branch.stdout),
@@ -1155,7 +1155,7 @@ fn check_superseded_harness_refusal(ownerless: bool) {
     assert!(by_branch.status.success(), "{by_branch_text}");
     assert!(!by_branch_text.contains("multiple session links"));
 
-    let stale = lab.agit(&["commit", &old.session_id]).output().unwrap();
+    let stale = lab.sqln(&["commit", &old.session_id]).output().unwrap();
     let stale_text = format!(
         "{}{}",
         String::from_utf8_lossy(&stale.stdout),
@@ -1167,8 +1167,8 @@ fn check_superseded_harness_refusal(ownerless: bool) {
     // The old runtime can still be open after its untouched link is superseded. Its stable branch
     // environment must not make an implicit commit read the newer active runtime's transcript.
     let from_old_runtime = lab
-        .agit(&["commit"])
-        .env("AGIT_SESSION", "einsia/qa@work")
+        .sqln(&["commit"])
+        .env("SQLN_SESSION", "einsia/qa@work")
         .env("CODEX_SESSION_ID", &old.session_id)
         .output()
         .unwrap();
@@ -1211,7 +1211,7 @@ fn check_superseded_harness_refusal(ownerless: bool) {
     drop(active_file);
     let head_before = repo.git(&["rev-parse", "refs/heads/work"]).unwrap();
     let link_path = lab
-        .agit_home
+        .sqln_home
         .join("store/codex")
         .join(format!("{}.json", active[0].session_id));
     let link_before = fs::read(&link_path).unwrap();
@@ -1222,9 +1222,9 @@ fn check_superseded_harness_refusal(ownerless: bool) {
         (vec!["commit"], None),
         (vec!["commit", "@"], None),
     ] {
-        let mut command = lab.agit(&args);
+        let mut command = lab.sqln(&args);
         command
-            .env("AGIT_SESSION", "einsia/qa@work")
+            .env("SQLN_SESSION", "einsia/qa@work")
             .env("CLAUDE_CODE_SESSION_ID", SID)
             .env("CLAUDE_SESSION_ID", SID);
         if let Some(codex_id) = codex_id {
@@ -1249,8 +1249,8 @@ fn check_superseded_harness_refusal(ownerless: bool) {
     // A nested runtime can inherit the original Claude id while exposing the current Codex id.
     // The current active identity wins; the inherited superseded variable must not block it.
     let from_active_runtime = lab
-        .agit(&["commit"])
-        .env("AGIT_SESSION", "einsia/qa@work")
+        .sqln(&["commit"])
+        .env("SQLN_SESSION", "einsia/qa@work")
         .env("CLAUDE_CODE_SESSION_ID", SID)
         .env("CODEX_SESSION_ID", &active[0].session_id)
         .output()
@@ -1276,7 +1276,7 @@ fn check_superseded_harness_refusal(ownerless: bool) {
 
 /// If an outer Claude runtime is active on another line while an inner Codex runtime is the
 /// superseded process, the stale Codex identity must not be hidden by the unrelated active link.
-/// `AGIT_SESSION` supplies the line discriminator; without it, the resolver would fall through to
+/// `SQLN_SESSION` supplies the line discriminator; without it, the resolver would fall through to
 /// the newer active claim and settle the wrong transcript.
 #[test]
 fn a_nested_runtime_on_another_line_does_not_mask_a_superseded_harness() {
@@ -1284,14 +1284,14 @@ fn a_nested_runtime_on_another_line_does_not_mask_a_superseded_harness() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
             .success()
     );
     assert!(
-        lab.agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        lab.sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
             .output()
             .unwrap()
             .status
@@ -1301,14 +1301,14 @@ fn a_nested_runtime_on_another_line_does_not_mask_a_superseded_harness() {
     let repo = Repo::open(lab.repo("einsia", "qa")).unwrap();
     advance_branch_without_changing_its_tree(&repo, "work");
     assert!(
-        lab.agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        lab.sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
             .output()
             .unwrap()
             .status
             .success()
     );
 
-    let claude_dir = lab.agit_home.join("store").join("claude-code");
+    let claude_dir = lab.sqln_home.join("store").join("claude-code");
     fs::create_dir_all(&claude_dir).unwrap();
     fs::write(
         claude_dir.join(format!("{CLAUDE_ID}.json")),
@@ -1323,8 +1323,8 @@ fn a_nested_runtime_on_another_line_does_not_mask_a_superseded_harness() {
     .unwrap();
 
     let refused = lab
-        .agit(&["commit"])
-        .env("AGIT_SESSION", "einsia/qa@work")
+        .sqln(&["commit"])
+        .env("SQLN_SESSION", "einsia/qa@work")
         .env("CLAUDE_CODE_SESSION_ID", CLAUDE_ID)
         .env("CODEX_SESSION_ID", &old.session_id)
         .output()
@@ -1358,7 +1358,7 @@ fn check_rc_rerouted_settlement(legacy_personal: bool) {
     };
     lab.append_turn(SID, 1, "original context", "original answer");
     let run = |args: &[&str]| {
-        let output = lab.agit(args).output().unwrap();
+        let output = lab.sqln(args).output().unwrap();
         assert!(
             output.status.success(),
             "{}{}",
@@ -1375,8 +1375,8 @@ fn check_rc_rerouted_settlement(legacy_personal: bool) {
     if legacy_personal {
         active.owner = None;
         active.materialized_from = None;
-        let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-        agit::domain::link::write(&store, &active).unwrap();
+        let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+        sqln::domain::link::write(&store, &active).unwrap();
     }
     lab.append_turn(
         &active.session_id,
@@ -1395,8 +1395,8 @@ fn check_rc_rerouted_settlement(legacy_personal: bool) {
         &format!("einsia/qa@{destination_branch}"),
     ]);
     let repo = Repo::open(lab.repo("einsia", "qa")).unwrap();
-    let identity = agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap();
-    agit::hub::identity::pin(&repo, &identity).unwrap();
+    let identity = sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap();
+    sqln::hub::identity::pin(&repo, &identity).unwrap();
     let destination_ref = format!("refs/heads/{destination_branch}");
     let before = repo.git(&["rev-parse", &destination_ref]).unwrap();
     let land = |branch: &str| {
@@ -1418,7 +1418,7 @@ fn check_rc_rerouted_settlement(legacy_personal: bool) {
         ]);
     };
     land(destination_branch);
-    let refused = lab.agit(&["commit", &active.session_id]).output().unwrap();
+    let refused = lab.sqln(&["commit", &active.session_id]).output().unwrap();
     assert!(
         !refused.status.success(),
         "unrelated branch must reject the rerouted transcript: {}{}",
@@ -1429,10 +1429,10 @@ fn check_rc_rerouted_settlement(legacy_personal: bool) {
 
     land("recovered");
     run(&["commit", &active.session_id]);
-    let log = agit::domain::storage::materialize_at(
+    let log = sqln::domain::storage::materialize_at(
         repo.root(),
         "refs/heads/recovered",
-        agit::domain::meta::LOG_FILE,
+        sqln::domain::meta::LOG_FILE,
     )
     .unwrap();
     assert!(log.contains("original context"));
@@ -1448,13 +1448,13 @@ fn a_materialized_commit_refuses_after_its_source_tip_moves() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let imported = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(imported.status.success());
 
     let prepared = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
         .output()
         .unwrap();
     assert!(
@@ -1504,7 +1504,7 @@ fn a_materialized_commit_refuses_after_its_source_tip_moves() {
     let moved_tip = advance_branch_without_changing_its_tree(&repo, "work");
     assert_ne!(source_tip, moved_tip);
 
-    let refused = lab.agit(&["commit", &active.session_id]).output().unwrap();
+    let refused = lab.sqln(&["commit", &active.session_id]).output().unwrap();
     let output = format!(
         "{}{}",
         String::from_utf8_lossy(&refused.stdout),
@@ -1531,14 +1531,14 @@ fn an_advanced_branch_refuses_to_supersede_unsettled_content() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
             .success()
     );
     assert!(
-        lab.agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        lab.sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
             .output()
             .unwrap()
             .status
@@ -1558,7 +1558,7 @@ fn an_advanced_branch_refuses_to_supersede_unsettled_content() {
     advance_branch_without_changing_its_tree(&repo, "work");
 
     let refused = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
         .output()
         .unwrap();
     let output = format!(
@@ -1569,7 +1569,7 @@ fn an_advanced_branch_refuses_to_supersede_unsettled_content() {
     assert!(!refused.status.success(), "{output}");
     assert!(output.contains("already has unsettled content"), "{output}");
     assert!(
-        output.contains(&format!("agit commit {}", active.session_id)),
+        output.contains(&format!("sqln commit {}", active.session_id)),
         "{output}"
     );
     let after = active_links_on(&lab, "einsia", "qa", "work");
@@ -1585,14 +1585,14 @@ fn an_advanced_branch_refuses_to_supersede_a_rewritten_baseline() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
             .success()
     );
     assert!(
-        lab.agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        lab.sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
             .output()
             .unwrap()
             .status
@@ -1609,7 +1609,7 @@ fn an_advanced_branch_refuses_to_supersede_a_rewritten_baseline() {
     advance_branch_without_changing_its_tree(&repo, "work");
 
     let refused = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
         .output()
         .unwrap();
     let output = format!(
@@ -1636,14 +1636,14 @@ fn an_advanced_branch_refuses_to_supersede_an_unverifiable_baseline() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
             .success()
     );
     assert!(
-        lab.agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        lab.sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
             .output()
             .unwrap()
             .status
@@ -1651,7 +1651,7 @@ fn an_advanced_branch_refuses_to_supersede_an_unverifiable_baseline() {
     );
     let active = active_links_on(&lab, "einsia", "qa", "work").pop().unwrap();
     let link_path = lab
-        .agit_home
+        .sqln_home
         .join("store")
         .join("codex")
         .join(format!("{}.json", active.session_id));
@@ -1663,7 +1663,7 @@ fn an_advanced_branch_refuses_to_supersede_an_unverifiable_baseline() {
     advance_branch_without_changing_its_tree(&repo, "work");
 
     let refused = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"])
         .output()
         .unwrap();
     let output = format!(
@@ -1686,15 +1686,15 @@ fn concurrent_no_launch_prepares_leave_one_active_claim() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
             .success()
     );
 
-    let mut first = lab.agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"]);
-    let mut second = lab.agit(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"]);
+    let mut first = lab.sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"]);
+    let mut second = lab.sqln(&["run", "einsia/qa@work", "--no-launch", "--as", "codex"]);
     let one = std::thread::spawn(move || first.output().unwrap());
     let two = std::thread::spawn(move || second.output().unwrap());
     let one = one.join().unwrap();
@@ -1719,18 +1719,18 @@ fn legacy_multiple_link_error_offers_session_id_disambiguation() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
             .success()
     );
-    let dir = lab.agit_home.join("store").join("claude-code");
+    let dir = lab.sqln_home.join("store").join("claude-code");
     let original = fs::read_to_string(dir.join(format!("{SID}.json"))).unwrap();
     fs::write(dir.join(format!("{LEGACY_SID}.json")), original).unwrap();
 
     let refused_run = lab
-        .agit(&["run", "einsia/qa@work", "--no-launch"])
+        .sqln(&["run", "einsia/qa@work", "--no-launch"])
         .output()
         .unwrap();
     let run_output = format!(
@@ -1740,16 +1740,16 @@ fn legacy_multiple_link_error_offers_session_id_disambiguation() {
     );
     assert!(!refused_run.status.success(), "{run_output}");
     assert!(
-        run_output.contains(&format!("agit commit {SID}")),
+        run_output.contains(&format!("sqln commit {SID}")),
         "{run_output}"
     );
     assert!(
-        run_output.contains(&format!("agit commit {LEGACY_SID}")),
+        run_output.contains(&format!("sqln commit {LEGACY_SID}")),
         "{run_output}"
     );
     assert!(run_output.contains("--force --no-launch"), "{run_output}");
 
-    let refused = lab.agit(&["commit", "einsia/qa@work"]).output().unwrap();
+    let refused = lab.sqln(&["commit", "einsia/qa@work"]).output().unwrap();
     let output = format!(
         "{}{}",
         String::from_utf8_lossy(&refused.stdout),
@@ -1757,9 +1757,9 @@ fn legacy_multiple_link_error_offers_session_id_disambiguation() {
     );
     assert!(!refused.status.success(), "{output}");
     assert!(output.contains("2 active session links"), "{output}");
-    assert!(output.contains(&format!("agit commit {SID}")), "{output}");
+    assert!(output.contains(&format!("sqln commit {SID}")), "{output}");
     assert!(
-        output.contains(&format!("agit commit {LEGACY_SID}")),
+        output.contains(&format!("sqln commit {LEGACY_SID}")),
         "{output}"
     );
     assert!(
@@ -1780,7 +1780,7 @@ fn a_rerouted_claim_invalidates_the_materialization_baseline() {
     // baseline = the whole length. A fake hash does no harm — a reroute invalidates it, and
     // nobody reads it again.
     let transcript = fs::read(lab.transcript(SID)).unwrap();
-    let dir = lab.agit_home.join("store").join("claude-code");
+    let dir = lab.sqln_home.join("store").join("claude-code");
     fs::create_dir_all(&dir).unwrap();
     fs::write(
         dir.join(format!("{SID}.json")),
@@ -1797,7 +1797,7 @@ fn a_rerouted_claim_invalidates_the_materialization_baseline() {
     .unwrap();
 
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(
@@ -1819,7 +1819,7 @@ fn a_legacy_link_without_owner_still_counts_as_a_reroute() {
     lab.append_turn(SID, 1, "start the org line", "ok");
     lab.append_turn(SID, 2, "second turn", "done");
     let transcript = fs::read(lab.transcript(SID)).unwrap();
-    let dir = lab.agit_home.join("store").join("claude-code");
+    let dir = lab.sqln_home.join("store").join("claude-code");
     fs::create_dir_all(&dir).unwrap();
     // Matching repo and branch names do not prove the namespace that owns the baseline.
     fs::write(
@@ -1835,7 +1835,7 @@ fn a_legacy_link_without_owner_still_counts_as_a_reroute() {
     )
     .unwrap();
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(
@@ -1870,17 +1870,17 @@ fn import_discards_the_baseline_when_the_recorded_repo_or_branch_is_missing() {
             "record the closing answer",
         );
         let transcript = fs::read(lab.transcript(SID)).unwrap();
-        let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-        let mut claim = agit::domain::link::Link::new("claude-code", SID, Some(&lab.work));
+        let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+        let mut claim = sqln::domain::link::Link::new("claude-code", SID, Some(&lab.work));
         claim.owner = Some("me".into());
         claim.agent = (!missing_repo).then(|| "recovery".into());
         claim.branch = missing_repo.then(|| "work".into());
         claim.baseline_bytes = Some(transcript.len() as u64);
         claim.baseline_hash = Some(hex::encode(Sha256::digest(&transcript)));
-        agit::domain::link::write(&store, &claim).unwrap();
+        sqln::domain::link::write(&store, &claim).unwrap();
 
         let output = lab
-            .agit(&[
+            .sqln(&[
                 "import",
                 "--independent",
                 SID,
@@ -1897,13 +1897,13 @@ fn import_discards_the_baseline_when_the_recorded_repo_or_branch_is_missing() {
             String::from_utf8_lossy(&output.stderr)
         );
         let repo = Repo::open(lab.repo("me", "recovery")).unwrap();
-        let snapshot = agit::domain::meta::read_at_ref(&repo, "refs/heads/work").unwrap();
+        let snapshot = sqln::domain::meta::read_at_ref(&repo, "refs/heads/work").unwrap();
         assert_eq!(snapshot.turn, Some(2));
         let log =
-            agit::domain::storage::materialize_at(repo.root(), "refs/heads/work", "LOG").unwrap();
+            sqln::domain::storage::materialize_at(repo.root(), "refs/heads/work", "LOG").unwrap();
         assert!(log.contains("retain the unproven prefix"));
         assert!(log.contains("record the closing answer"));
-        let saved = agit::domain::link::get(&store, "claude-code", SID).unwrap();
+        let saved = sqln::domain::link::get(&store, "claude-code", SID).unwrap();
         assert_eq!(saved.owner.as_deref(), Some("me"));
         assert_eq!(saved.agent.as_deref(), Some("recovery"));
         assert_eq!(saved.branch.as_deref(), Some("work"));
@@ -1933,26 +1933,26 @@ fn check_import_owner_confirmation(previous_owner: Option<&str>, target: &str) {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "retain the explicit claim", "recorded");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "me/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "me/qa@work"])
             .status()
             .unwrap()
             .success()
     );
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let link_path = agit::domain::link::link_path(&store, "claude-code", SID);
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let link_path = sqln::domain::link::link_path(&store, "claude-code", SID);
     if previous_owner != Some("me") {
-        let mut claim = agit::domain::link::get(&store, "claude-code", SID).unwrap();
+        let mut claim = sqln::domain::link::get(&store, "claude-code", SID).unwrap();
         claim.owner = previous_owner.map(String::from);
         claim.baseline_bytes = Some(fs::metadata(lab.transcript(SID)).unwrap().len());
         claim.baseline_hash = Some("untrusted-baseline".into());
-        agit::domain::link::write(&store, &claim).unwrap();
+        sqln::domain::link::write(&store, &claim).unwrap();
     }
     let before_link = fs::read(&link_path).unwrap();
     let original = Repo::open(lab.repo("me", "qa")).unwrap();
     let before_head = original.git(&["rev-parse", "refs/heads/work"]).unwrap();
     let refused = lab
-        .agit(&["import", "--independent", SID, "--into", target])
-        .env_remove("AGIT_YES")
+        .sqln(&["import", "--independent", SID, "--into", target])
+        .env_remove("SQLN_YES")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -1981,8 +1981,8 @@ fn check_import_owner_confirmation(previous_owner: Option<&str>, target: &str) {
     assert!(diagnostic.contains(previous), "{diagnostic}");
     assert!(diagnostic.contains(target), "{diagnostic}");
     let accepted = lab
-        .agit(&["import", "--independent", SID, "--into", target, "-y"])
-        .env_remove("AGIT_YES")
+        .sqln(&["import", "--independent", SID, "--into", target, "-y"])
+        .env_remove("SQLN_YES")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -1992,7 +1992,7 @@ fn check_import_owner_confirmation(previous_owner: Option<&str>, target: &str) {
         String::from_utf8_lossy(&accepted.stdout),
         String::from_utf8_lossy(&accepted.stderr)
     );
-    let claim = agit::domain::link::get(&store, "claude-code", SID).unwrap();
+    let claim = sqln::domain::link::get(&store, "claude-code", SID).unwrap();
     let (owner, _) = target.split_once('/').unwrap();
     assert_eq!(claim.owner.as_deref(), Some(owner));
     assert_eq!(claim.agent.as_deref(), Some("qa"));
@@ -2001,8 +2001,8 @@ fn check_import_owner_confirmation(previous_owner: Option<&str>, target: &str) {
     assert_eq!(claim.baseline_hash, None);
     assert!(commits_on(&lab.repo(owner, "qa"), "work") >= 2);
     let same = lab
-        .agit(&["import", "--from=claude-code", SID, "--into", target])
-        .env_remove("AGIT_YES")
+        .sqln(&["import", "--from=claude-code", SID, "--into", target])
+        .env_remove("SQLN_YES")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -2126,13 +2126,13 @@ fn check_quiet_legacy_hook_claim(state: &str) {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "retain the claimed opening turn", "recorded");
     let imported = lab
-        .agit(&["import", "--independent", SID, "--into", "me/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "me/qa@work"])
         .output()
         .unwrap();
     assert!(imported.status.success(), "{imported:?}");
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let link_path = agit::domain::link::link_path(&store, "claude-code", SID);
-    let claim = agit::domain::link::get(&store, "claude-code", SID).unwrap();
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let link_path = sqln::domain::link::link_path(&store, "claude-code", SID);
+    let claim = sqln::domain::link::get(&store, "claude-code", SID).unwrap();
     assert_eq!(claim.owner.as_deref(), Some("me"));
     assert_eq!(claim.agent.as_deref(), Some("qa"));
     assert_eq!(claim.branch.as_deref(), Some("work"));
@@ -2166,7 +2166,7 @@ fn check_quiet_legacy_hook_claim(state: &str) {
         String::from_utf8(output.stdout).unwrap()
     };
     let read_meta = || {
-        serde_json::from_str::<agit::domain::meta::Meta>(&git(&[
+        serde_json::from_str::<sqln::domain::meta::Meta>(&git(&[
             "show",
             "refs/heads/work:session/meta.json",
         ]))
@@ -2175,14 +2175,14 @@ fn check_quiet_legacy_hook_claim(state: &str) {
     let materialize = |path: &str| {
         let tip = git(&["rev-parse", "refs/heads/work"]);
         let sequence = git(&["show", &format!("{}:{path}", tip.trim())]);
-        let ids = agit::domain::storage::parse_sequence(&sequence).unwrap();
+        let ids = sqln::domain::storage::parse_sequence(&sequence).unwrap();
         let mut content = String::new();
         for id in ids {
-            let path = agit::domain::meta::event_path(&id).unwrap();
+            let path = sqln::domain::meta::event_path(&id).unwrap();
             let envelope = git(&["show", &format!("{}:{path}", tip.trim())]);
-            let parsed = agit::domain::storage::parse_envelopes(&envelope).unwrap();
+            let parsed = sqln::domain::storage::parse_envelopes(&envelope).unwrap();
             assert_eq!(parsed.len(), 1);
-            assert_eq!(agit::domain::storage::event_id(&envelope).unwrap(), id);
+            assert_eq!(sqln::domain::storage::event_id(&envelope).unwrap(), id);
             content.push_str(&envelope);
         }
         content
@@ -2194,7 +2194,7 @@ fn check_quiet_legacy_hook_claim(state: &str) {
             .any(|line| line.ends_with(&format!(" refs/heads/{SID}")))
     );
     let before_meta = read_meta();
-    assert_eq!(before_meta.layout, agit::domain::meta::LayoutVersion::V1);
+    assert_eq!(before_meta.layout, sqln::domain::meta::LayoutVersion::V1);
     let before_turn = before_meta.turn.unwrap();
     let carriers = ["LOG", "VIEW"].map(|path| (path, materialize(path)));
     lab.append_turn(
@@ -2232,9 +2232,9 @@ fn check_quiet_legacy_hook_claim(state: &str) {
     let stdout_path = lab._tmp.path().join("quiet-hook.stdout");
     let stderr_path = lab._tmp.path().join("quiet-hook.stderr");
     let mut child = QuietHookChild(
-        // The lab's Claude Code home has no agit Skill, and a hook still prints nothing.
-        lab.agit(&["commit", "--from-hook", SID])
-            .env_remove("AGIT_SKIP_SETUP")
+        // The lab's Claude Code home has no sqln Skill, and a hook still prints nothing.
+        lab.sqln(&["commit", "--from-hook", SID])
+            .env_remove("SQLN_SKIP_SETUP")
             .stdin(Stdio::null())
             .stdout(fs::File::create(&stdout_path).unwrap())
             .stderr(fs::File::create(&stderr_path).unwrap())
@@ -2270,11 +2270,11 @@ fn check_quiet_legacy_hook_claim(state: &str) {
         "ownerless" => {
             let mut ownerless = claim.clone();
             ownerless.owner = None;
-            agit::domain::link::write(&store, &ownerless).unwrap();
+            sqln::domain::link::write(&store, &ownerless).unwrap();
         }
         _ => unreachable!("unknown claim fixture"),
     }
-    let before_files = quiet_hook_files(&lab.agit_home);
+    let before_files = quiet_hook_files(&lab.sqln_home);
     drop(link_lock);
     drop(branch_lock);
     let status = child.wait();
@@ -2286,7 +2286,7 @@ fn check_quiet_legacy_hook_claim(state: &str) {
     assert_eq!(fs::read(lab.transcript(SID)).unwrap(), before_transcript);
 
     if state == "healthy" {
-        let settled_claim = agit::domain::link::get(&store, "claude-code", SID).unwrap();
+        let settled_claim = sqln::domain::link::get(&store, "claude-code", SID).unwrap();
         assert_eq!(settled_claim.owner, claim.owner);
         assert_eq!(settled_claim.agent, claim.agent);
         assert_eq!(settled_claim.branch, claim.branch);
@@ -2311,7 +2311,7 @@ fn check_quiet_legacy_hook_claim(state: &str) {
         for (path, content) in carriers {
             assert_eq!(materialize(path), content);
         }
-        assert_eq!(quiet_hook_files(&lab.agit_home), before_files);
+        assert_eq!(quiet_hook_files(&lab.sqln_home), before_files);
     }
 }
 
@@ -2323,34 +2323,34 @@ fn import_preserves_supersession_until_recovery_creates_a_new_branch() {
         let lab = Lab::new();
         lab.append_turn(SID, 1, "the shared prefix", "recorded");
         let imported = lab
-            .agit(&["import", "--independent", SID, "--into", "me/qa@work"])
+            .sqln(&["import", "--independent", SID, "--into", "me/qa@work"])
             .output()
             .unwrap();
         assert!(imported.status.success());
-        let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-        let mut old = agit::domain::link::get(&store, "claude-code", SID).unwrap();
+        let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+        let mut old = sqln::domain::link::get(&store, "claude-code", SID).unwrap();
         let mut replacement = old.clone();
         replacement.session_id = REPLACEMENT.into();
-        agit::domain::link::write(&store, &replacement).unwrap();
+        sqln::domain::link::write(&store, &replacement).unwrap();
         old.superseded_by = Some(REPLACEMENT.into());
         if missing_owner {
             old.owner = None;
         }
-        agit::domain::link::write(&store, &old).unwrap();
-        let path = agit::domain::link::link_path(&store, "claude-code", SID);
+        sqln::domain::link::write(&store, &old).unwrap();
+        let path = sqln::domain::link::link_path(&store, "claude-code", SID);
         let before = fs::read(&path).unwrap();
         let repo = Repo::open(lab.repo("me", "qa")).unwrap();
         let tip = repo.git(&["rev-parse", "refs/heads/work"]).unwrap();
         lab.append_turn(SID, 2, "work after supersession", "preserved separately");
         let refused = lab
-            .agit(&["import", "--independent", SID, "--into", "me/qa@work", "-y"])
+            .sqln(&["import", "--independent", SID, "--into", "me/qa@work", "-y"])
             .output()
             .unwrap();
         assert_eq!(refused.status.code(), Some(7));
         assert_eq!(fs::read(&path).unwrap(), before);
         assert_eq!(repo.git(&["rev-parse", "refs/heads/work"]).unwrap(), tip);
         let recovered = lab
-            .agit(&[
+            .sqln(&[
                 "import",
                 "--independent",
                 SID,
@@ -2366,19 +2366,19 @@ fn import_preserves_supersession_until_recovery_creates_a_new_branch() {
             String::from_utf8_lossy(&recovered.stdout),
             String::from_utf8_lossy(&recovered.stderr)
         );
-        let saved = agit::domain::link::get(&store, "claude-code", SID).unwrap();
+        let saved = sqln::domain::link::get(&store, "claude-code", SID).unwrap();
         assert!(saved.is_active());
         assert_eq!(saved.branch.as_deref(), Some("recovered"));
         assert_eq!(saved.owner.as_deref(), Some("me"));
         assert_eq!(repo.git(&["rev-parse", "refs/heads/work"]).unwrap(), tip);
         assert_eq!(
-            agit::domain::meta::read_at_ref(&repo, "refs/heads/recovered")
+            sqln::domain::meta::read_at_ref(&repo, "refs/heads/recovered")
                 .unwrap()
                 .turn,
             Some(2)
         );
         assert_eq!(
-            agit::domain::link::get(&store, "claude-code", REPLACEMENT)
+            sqln::domain::link::get(&store, "claude-code", REPLACEMENT)
                 .unwrap()
                 .branch
                 .as_deref(),
@@ -2399,16 +2399,16 @@ fn check_import_requires_explicit_namespace(owner: Option<&str>) {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "retain the unknown namespace", "recorded");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "me/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "me/qa@work"])
             .status()
             .unwrap()
             .success()
     );
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let mut claim = agit::domain::link::get(&store, "claude-code", SID).unwrap();
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let mut claim = sqln::domain::link::get(&store, "claude-code", SID).unwrap();
     claim.owner = owner.map(String::from);
-    agit::domain::link::write(&store, &claim).unwrap();
-    let path = agit::domain::link::link_path(&store, "claude-code", SID);
+    sqln::domain::link::write(&store, &claim).unwrap();
+    let path = sqln::domain::link::link_path(&store, "claude-code", SID);
     let before = fs::read(&path).unwrap();
     for args in [
         vec![
@@ -2423,7 +2423,7 @@ fn check_import_requires_explicit_namespace(owner: Option<&str>) {
         ],
         vec!["commit", SID, "-n", "qa", "-b", "work", "-y"],
     ] {
-        let output = lab.agit(&args).stdin(Stdio::null()).output().unwrap();
+        let output = lab.sqln(&args).stdin(Stdio::null()).output().unwrap();
         assert!(
             !output.status.success(),
             "the unknown owner must not be filled from the current account"
@@ -2450,7 +2450,7 @@ fn a_reroute_onto_a_claimed_branch_is_refused_not_grafted() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -2461,7 +2461,7 @@ fn a_reroute_onto_a_claimed_branch_is_refused_not_grafted() {
     lab.append_turn(SID2, 1, "a different session", "hi");
     let transcript2 = fs::read(lab.transcript(SID2)).unwrap();
     fs::write(
-        lab.agit_home
+        lab.sqln_home
             .join("store")
             .join("claude-code")
             .join(format!("{SID2}.json")),
@@ -2477,7 +2477,7 @@ fn a_reroute_onto_a_claimed_branch_is_refused_not_grafted() {
     )
     .unwrap();
     let out = lab
-        .agit(&["import", "--independent", SID2, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID2, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(
@@ -2500,12 +2500,12 @@ fn a_refused_import_restores_the_previous_link() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success());
     let link_path = lab
-        .agit_home
+        .sqln_home
         .join("store")
         .join("claude-code")
         .join(format!("{SID}.json"));
@@ -2514,7 +2514,7 @@ fn a_refused_import_restores_the_previous_link() {
     // Explicitly aimed at main (the file line): the settlement precondition refuses it and the
     // command fails.
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@main"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@main"])
         .output()
         .unwrap();
     assert!(
@@ -2553,14 +2553,14 @@ fn resume_falls_back_to_the_invocation_directory_not_the_git_toplevel() {
     );
     lab.append_turn(SID, 1, "start the org line", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success());
     // Fork a branch with no store link, forcing resume onto the cwd fallback (with a link it
     // uses what the link records).
     let out = lab
-        .agit(&["fork", "einsia/qa@work", "-b", "cwd-probe"])
+        .sqln(&["fork", "einsia/qa@work", "-b", "cwd-probe"])
         .output()
         .unwrap();
     assert!(
@@ -2569,7 +2569,7 @@ fn resume_falls_back_to_the_invocation_directory_not_the_git_toplevel() {
         String::from_utf8_lossy(&out.stderr)
     );
     let out = lab
-        .agit(&[
+        .sqln(&[
             "resume",
             "einsia/qa@cwd-probe",
             "--as",
@@ -2627,7 +2627,7 @@ fn a_web_id_forks_on_the_folded_branch_from_context() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -2639,16 +2639,16 @@ fn a_web_id_forks_on_the_folded_branch_from_context() {
         .to_string();
     // Write gate closed: once the web id folds back to the branch, only a fork is left.
     fs::write(&lab.gate_closed, "").unwrap();
-    let mut cmd = lab.agit(&[
+    let mut cmd = lab.sqln(&[
         "run",
-        &format!("agit-{tip}"),
+        &format!("sqln-{tip}"),
         "-b",
         "probe",
         "--no-launch",
         "--as",
         "codex",
     ]);
-    cmd.env("AGIT_SESSION", "einsia/qa@work");
+    cmd.env("SQLN_SESSION", "einsia/qa@work");
     let out = cmd.output().unwrap();
     let text = format!(
         "{}{}",
@@ -2674,7 +2674,7 @@ fn a_web_id_fast_forwards_a_stale_local_branch_before_arbitration() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -2694,14 +2694,14 @@ fn a_web_id_fast_forwards_a_stale_local_branch_before_arbitration() {
         .unwrap();
     org.git(&["update-ref", "refs/heads/work", &old]).unwrap();
 
-    let mut cmd = lab.agit(&[
+    let mut cmd = lab.sqln(&[
         "run",
-        &format!("agit-{tip}"),
+        &format!("sqln-{tip}"),
         "--no-launch",
         "--as",
         "codex",
     ]);
-    cmd.env("AGIT_SESSION", "einsia/qa@work");
+    cmd.env("SQLN_SESSION", "einsia/qa@work");
     let out = cmd.output().unwrap();
     let text = format!(
         "{}{}",
@@ -2732,7 +2732,7 @@ fn a_web_id_behind_the_local_head_continues_on_the_local_line() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start the org line", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -2751,14 +2751,14 @@ fn a_web_id_behind_the_local_head_continues_on_the_local_line() {
     org.git(&["update-ref", "refs/remotes/origin/work", &published])
         .unwrap();
 
-    let mut cmd = lab.agit(&[
+    let mut cmd = lab.sqln(&[
         "run",
-        &format!("agit-{published}"),
+        &format!("sqln-{published}"),
         "--no-launch",
         "--as",
         "codex",
     ]);
-    cmd.env("AGIT_SESSION", "einsia/qa@work");
+    cmd.env("SQLN_SESSION", "einsia/qa@work");
     let out = cmd.output().unwrap();
     let text = format!(
         "{}{}",
@@ -2781,7 +2781,7 @@ fn a_web_id_behind_the_local_head_continues_on_the_local_line() {
 fn new_session_remote(lab: &Lab) -> std::path::PathBuf {
     let remote = lab._tmp.path().join("new-remote");
     let repo = Repo::init(&remote).unwrap();
-    agit::domain::meta::write(repo.root(), &agit::domain::meta::Meta::new_file_line()).unwrap();
+    sqln::domain::meta::write(repo.root(), &sqln::domain::meta::Meta::new_file_line()).unwrap();
     fs::write(
         repo.root().join("AGENTS.md"),
         "Inherited project instructions\n",
@@ -2799,7 +2799,7 @@ fn missing_repository_recovery_preserves_workspace_binding_through_resume() {
     let publisher = Lab::new();
     publisher.append_turn(SID, 1, "restore this published session", "synthetic reply");
     let imported = publisher
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .env("CI", "1")
         .output()
         .unwrap();
@@ -2822,13 +2822,13 @@ fn missing_repository_recovery_preserves_workspace_binding_through_resume() {
         fs::write(&lab.clone_url, remote.to_string_lossy().as_bytes()).unwrap();
         if already_bound {
             let initialized = lab
-                .agit(&["init", "project"])
+                .sqln(&["init", "project"])
                 .env("CI", "1")
                 .output()
                 .unwrap();
             assert!(initialized.status.success(), "{initialized:?}");
         }
-        let bindings = lab.agit_home.join("workspaces");
+        let bindings = lab.sqln_home.join("workspaces");
         let snapshot = || {
             if bindings.try_exists().unwrap() {
                 resume_json_snapshot(&bindings)
@@ -2844,7 +2844,7 @@ fn missing_repository_recovery_preserves_workspace_binding_through_resume() {
             }));
         }
         let resume_args = ["--json", "resume", "einsia/qa@work", "--no-launch"];
-        let output = lab.agit(&resume_args).env("CI", "1").output().unwrap();
+        let output = lab.sqln(&resume_args).env("CI", "1").output().unwrap();
         assert_eq!(output.status.code(), Some(3), "{output:?}");
         let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         let action = &document["fix"][0];
@@ -2858,7 +2858,7 @@ fn missing_repository_recovery_preserves_workspace_binding_through_resume() {
             .skip(1)
             .map(|value| value.as_str().unwrap())
             .collect();
-        let mut retry = lab.agit(&argv);
+        let mut retry = lab.sqln(&argv);
         retry
             .current_dir(action["cwd"].as_str().unwrap())
             .env("CI", "1");
@@ -2874,7 +2874,7 @@ fn missing_repository_recovery_preserves_workspace_binding_through_resume() {
             source_head
         );
         assert!(active_links_on(&lab, "einsia", "qa", "work").is_empty());
-        let prepared = lab.agit(&resume_args).env("CI", "1").output().unwrap();
+        let prepared = lab.sqln(&resume_args).env("CI", "1").output().unwrap();
         assert!(prepared.status.success(), "{prepared:?}");
         let document: serde_json::Value = serde_json::from_slice(&prepared.stdout).unwrap();
         assert_eq!(document["fix"], serde_json::json!([]));
@@ -2899,7 +2899,7 @@ fn new_clones_an_explicit_missing_repository_without_binding_cwd() {
     let lab = Lab::new();
     let remote = new_session_remote(&lab);
     let output = lab
-        .agit(&["new", "einsia/qa", "-b", "fresh", "--no-launch"])
+        .sqln(&["new", "einsia/qa", "-b", "fresh", "--no-launch"])
         .env("CI", "1")
         .output()
         .unwrap();
@@ -2910,7 +2910,7 @@ fn new_clones_an_explicit_missing_repository_without_binding_cwd() {
         String::from_utf8_lossy(&output.stderr)
     );
     let repo = Repo::open(lab.repo("einsia", "qa")).expect("explicit repository is cloned");
-    let identity = agit::hub::identity::read(&repo).unwrap().unwrap();
+    let identity = sqln::hub::identity::read(&repo).unwrap().unwrap();
     assert_eq!(identity.agent_id, QA_AGENT_ID);
     assert_eq!(
         repo.git(&["remote", "get-url", "origin"]).unwrap().trim(),
@@ -2918,16 +2918,16 @@ fn new_clones_an_explicit_missing_repository_without_binding_cwd() {
     );
     assert!(repo.has_ref("refs/heads/fresh"));
     assert_eq!(
-        agit::domain::meta::line_at_ref(&repo, "fresh"),
-        Some(agit::domain::meta::Line::Session)
+        sqln::domain::meta::line_at_ref(&repo, "fresh"),
+        Some(sqln::domain::meta::Line::Session)
     );
     assert_eq!(
-        agit::domain::storage::materialize_at(repo.root(), "fresh", agit::domain::meta::LOG_FILE)
+        sqln::domain::storage::materialize_at(repo.root(), "fresh", sqln::domain::meta::LOG_FILE)
             .unwrap(),
         ""
     );
     assert_eq!(
-        agit::domain::storage::materialize_at(repo.root(), "fresh", agit::domain::meta::VIEW_FILE)
+        sqln::domain::storage::materialize_at(repo.root(), "fresh", sqln::domain::meta::VIEW_FILE)
             .unwrap(),
         ""
     );
@@ -2938,7 +2938,7 @@ fn new_clones_an_explicit_missing_repository_without_binding_cwd() {
         "Inherited project instructions"
     );
     assert!(
-        !lab.agit_home.join("workspaces").exists(),
+        !lab.sqln_home.join("workspaces").exists(),
         "internal clone must not bind cwd"
     );
     assert!(
@@ -2955,21 +2955,21 @@ fn new_refuses_unmanaged_runtime_before_cloning_unless_fresh() {
     let original = fs::read(lab.transcript(SID)).unwrap();
     let args = ["new", "einsia/qa", "-b", "fresh", "--no-launch"];
     let refused = lab
-        .agit(&args)
+        .sqln(&args)
         .env("CI", "1")
         .env("CLAUDE_CODE_SESSION_ID", SID)
         .output()
         .unwrap();
     assert_eq!(
         refused.status.code(),
-        Some(agit::ExitCode::Precondition.as_i32())
+        Some(sqln::ExitCode::Precondition.as_i32())
     );
-    assert!(String::from_utf8_lossy(&refused.stderr).contains("agit import"));
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("sqln import"));
     assert_eq!(lab.hub_requests.load(Ordering::SeqCst), 0);
     assert!(!lab.repo("einsia", "qa").exists());
     assert_eq!(fs::read(lab.transcript(SID)).unwrap(), original);
     let allowed = lab
-        .agit(&args)
+        .sqln(&args)
         .arg("--fresh")
         .env("CI", "1")
         .env("CLAUDE_CODE_SESSION_ID", SID)
@@ -2996,14 +2996,14 @@ fn new_keeps_existing_and_implicit_repository_resolution_offline() {
         vec!["new", "qa", "-b", "fresh", "--no-launch"],
         vec!["new", "-b", "fresh", "--no-launch"],
     ] {
-        let output = lab.agit(&args).env("CI", "1").output().unwrap();
+        let output = lab.sqln(&args).env("CI", "1").output().unwrap();
         assert!(!output.status.success());
         assert_eq!(lab.hub_requests.load(Ordering::SeqCst), 0);
     }
     fs::create_dir_all(lab.repo("einsia", "qa").parent().unwrap()).unwrap();
     fs::rename(remote, lab.repo("einsia", "qa")).unwrap();
     let output = lab
-        .agit(&["new", "einsia/qa", "-b", "fresh", "--no-launch"])
+        .sqln(&["new", "einsia/qa", "-b", "fresh", "--no-launch"])
         .env("CI", "1")
         .output()
         .unwrap();
@@ -3021,7 +3021,7 @@ fn new_remote_pickup_failures_preserve_auth_and_network_exit_codes() {
         for json in [false, true] {
             let lab = Lab::new();
             if scenario == "unauthorized" {
-                fs::remove_dir_all(lab.agit_home.join("credentials")).unwrap();
+                fs::remove_dir_all(lab.sqln_home.join("credentials")).unwrap();
             }
             let target = match scenario {
                 "forbidden" => "acme/forbidden",
@@ -3032,19 +3032,19 @@ fn new_remote_pickup_failures_preserve_auth_and_network_exit_codes() {
             if json {
                 args.push("--json");
             }
-            let mut command = lab.agit(&args);
+            let mut command = lab.sqln(&args);
             command.env("CI", "1");
             if scenario == "connection" {
                 let listener = TcpListener::bind("127.0.0.1:0").unwrap();
                 let unavailable = format!("http://{}", listener.local_addr().unwrap());
                 drop(listener);
-                command.env("AGIT_HUB_URL", unavailable);
+                command.env("SQLN_HUB_URL", unavailable);
             }
             let output = command.output().unwrap();
             let expected = if matches!(scenario, "unauthorized" | "forbidden") {
-                agit::ExitCode::Auth.as_i32()
+                sqln::ExitCode::Auth.as_i32()
             } else {
-                agit::ExitCode::Network.as_i32()
+                sqln::ExitCode::Network.as_i32()
             };
             assert_eq!(
                 output.status.code(),
@@ -3059,7 +3059,7 @@ fn new_remote_pickup_failures_preserve_auth_and_network_exit_codes() {
                 assert_eq!(document["command"], "new");
             }
             assert!(!lab.work.join("AGENTS.md").exists());
-            assert!(!lab.agit_home.join("workspaces").exists());
+            assert!(!lab.sqln_home.join("workspaces").exists());
             assert!(!lab.repo("einsia", "qa").exists());
         }
     }
@@ -3075,21 +3075,21 @@ fn new_git_clone_auth_failures_preserve_auth_exit_codes() {
             if json {
                 args.push("--json");
             }
-            let output = lab.agit(&args).env("CI", "1").output().unwrap();
+            let output = lab.sqln(&args).env("CI", "1").output().unwrap();
             assert_eq!(
                 output.status.code(),
-                Some(agit::ExitCode::Auth.as_i32()),
+                Some(sqln::ExitCode::Auth.as_i32()),
                 "path={path} json={json}: {}",
                 String::from_utf8_lossy(&output.stderr)
             );
             if json {
                 let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-                assert_eq!(document["exit_code"], agit::ExitCode::Auth.as_i32());
+                assert_eq!(document["exit_code"], sqln::ExitCode::Auth.as_i32());
                 assert_eq!(document["ok"], false);
             }
             assert!(lab.hub_requests.load(Ordering::SeqCst) > 1);
             assert!(!lab.work.join("AGENTS.md").exists());
-            assert!(!lab.agit_home.join("workspaces").exists());
+            assert!(!lab.sqln_home.join("workspaces").exists());
             assert!(Repo::open(lab.repo("einsia", "qa")).is_none());
         }
     }
@@ -3105,7 +3105,7 @@ fn new_git_auth_with_a_credential_helper_is_independent_of_locale() {
             args.push("--json");
         }
         let output = lab
-            .agit(&args)
+            .sqln(&args)
             .env("CI", "1")
             .env("LANG", "zh_CN.UTF-8")
             .env("LC_ALL", "zh_CN.UTF-8")
@@ -3120,17 +3120,17 @@ fn new_git_auth_with_a_credential_helper_is_independent_of_locale() {
             .unwrap();
         assert_eq!(
             output.status.code(),
-            Some(agit::ExitCode::Auth.as_i32()),
+            Some(sqln::ExitCode::Auth.as_i32()),
             "json={json}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
         if json {
             let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-            assert_eq!(document["exit_code"], agit::ExitCode::Auth.as_i32());
+            assert_eq!(document["exit_code"], sqln::ExitCode::Auth.as_i32());
             assert_eq!(document["ok"], false);
         }
         assert!(!lab.work.join("AGENTS.md").exists());
-        assert!(!lab.agit_home.join("workspaces").exists());
+        assert!(!lab.sqln_home.join("workspaces").exists());
         assert!(Repo::open(lab.repo("einsia", "qa")).is_none());
     }
 }
@@ -3141,7 +3141,7 @@ fn new_preserves_local_state_when_remote_pickup_fails() {
         let lab = Lab::new();
         new_session_remote(&lab);
         if scenario == "unauthorized" {
-            fs::remove_dir_all(lab.agit_home.join("credentials")).unwrap();
+            fs::remove_dir_all(lab.sqln_home.join("credentials")).unwrap();
         }
         if scenario == "occupied" {
             fs::create_dir_all(lab.repo("einsia", "qa")).unwrap();
@@ -3157,13 +3157,13 @@ fn new_preserves_local_state_when_remote_pickup_fails() {
             _ => "einsia/qa",
         };
         let output = lab
-            .agit(&["new", target, "-b", "fresh", "--no-launch"])
+            .sqln(&["new", target, "-b", "fresh", "--no-launch"])
             .env("CI", "1")
             .output()
             .unwrap();
         assert!(!output.status.success(), "{scenario}");
         assert!(!lab.work.join("AGENTS.md").exists(), "{scenario}");
-        assert!(!lab.agit_home.join("workspaces").exists(), "{scenario}");
+        assert!(!lab.sqln_home.join("workspaces").exists(), "{scenario}");
         if let Some(repo) = Repo::open(lab.repo("einsia", "qa")) {
             assert!(!repo.has_ref("refs/heads/fresh"), "{scenario}");
         }
@@ -3178,7 +3178,7 @@ fn new_preserves_local_state_when_remote_pickup_fails() {
 
 #[test]
 fn new_clones_the_explicit_file_line_and_finishes_legacy_recovery() {
-    use agit::domain::meta::{self, LayoutVersion};
+    use sqln::domain::meta::{self, LayoutVersion};
     for legacy in [false, true] {
         let lab = Lab::new();
         let remote = new_session_remote(&lab);
@@ -3203,7 +3203,7 @@ fn new_clones_the_explicit_file_line_and_finishes_legacy_recovery() {
             "einsia/qa@shared/topic"
         };
         let output = lab
-            .agit(&["new", target, "-b", "fresh", "--no-launch"])
+            .sqln(&["new", target, "-b", "fresh", "--no-launch"])
             .env("CI", "1")
             .output()
             .unwrap();
@@ -3231,7 +3231,7 @@ fn new_clones_the_explicit_file_line_and_finishes_legacy_recovery() {
             );
         }
         assert_eq!(
-            fs::read_dir(lab.agit_home.join("layout-v1-recovery"))
+            fs::read_dir(lab.sqln_home.join("layout-v1-recovery"))
                 .unwrap()
                 .count(),
             0
@@ -3243,9 +3243,9 @@ fn new_clones_the_explicit_file_line_and_finishes_legacy_recovery() {
 #[test]
 fn promotion_excludes_prepare_while_publishing_claim_ownership() {
     let lab = promotion_lab();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let claim_guard = agit::domain::link::lock(&store, "claude-code", SID).unwrap();
-    let mut promote = lab.agit(&["clone", "einsia/qa", "--mine", "--no-bind"]);
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let claim_guard = sqln::domain::link::lock(&store, "claude-code", SID).unwrap();
+    let mut promote = lab.sqln(&["clone", "einsia/qa", "--mine", "--no-bind"]);
     let promote = std::thread::spawn(move || promote.output().unwrap());
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while !lab.repo("me", "qa").join(".git").exists() {
@@ -3264,7 +3264,7 @@ fn promotion_excludes_prepare_while_publishing_claim_ownership() {
         );
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    let mut prepare = lab.agit(&["resume", "me/qa@work", "--no-launch", "--as", "codex"]);
+    let mut prepare = lab.sqln(&["resume", "me/qa@work", "--no-launch", "--as", "codex"]);
     let (send, receive) = std::sync::mpsc::channel();
     let prepare = std::thread::spawn(move || send.send(prepare.output().unwrap()).unwrap());
     let premature = receive.recv_timeout(std::time::Duration::from_millis(500));
@@ -3300,7 +3300,7 @@ fn promotion_lab() -> Lab {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "preserve the promoted line", "ok");
     let imported = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(
@@ -3309,9 +3309,9 @@ fn promotion_lab() -> Lab {
         String::from_utf8_lossy(&imported.stderr)
     );
     let source = Repo::open(lab.repo("einsia", "qa")).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &source,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     // A copy retains its source route, which must be a repository URL on the pinned Hub.
@@ -3323,15 +3323,15 @@ fn promotion_lab() -> Lab {
 #[test]
 fn promotion_refuses_destination_claims_before_moving_the_checkout() {
     let lab = promotion_lab();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let mut existing =
-        agit::domain::link::Link::new("codex", "destination-session", Some(&lab.work));
+        sqln::domain::link::Link::new("codex", "destination-session", Some(&lab.work));
     existing.owner = Some("me".into());
     existing.agent = Some("qa".into());
     existing.branch = Some("work".into());
-    agit::domain::link::write(&store, &existing).unwrap();
+    sqln::domain::link::write(&store, &existing).unwrap();
     let output = lab
-        .agit(&["clone", "einsia/qa", "--mine", "--no-bind"])
+        .sqln(&["clone", "einsia/qa", "--mine", "--no-bind"])
         .output()
         .unwrap();
     assert!(!output.status.success());
@@ -3342,7 +3342,7 @@ fn promotion_refuses_destination_claims_before_moving_the_checkout() {
     assert!(!lab.repo("me", "qa").exists());
     let source = Repo::open(lab.repo("einsia", "qa")).unwrap();
     assert_eq!(
-        agit::hub::identity::read(&source)
+        sqln::hub::identity::read(&source)
             .unwrap()
             .unwrap()
             .agent_id,
@@ -3361,7 +3361,7 @@ fn resume_tracking_fixture(shape: &str) -> (Lab, Repo, String) {
         "synthetic reply",
     );
     let imported = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(
@@ -3460,14 +3460,14 @@ fn resume_refuses_known_tracking_advances_even_with_force() {
         for force in [false, true] {
             let (lab, repo, head) = resume_tracking_fixture(shape);
             let native_before = resume_json_snapshot(&lab.home);
-            let links_before = resume_json_snapshot(&lab.agit_home.join("store"));
+            let links_before = resume_json_snapshot(&lab.sqln_home.join("store"));
             let refs_before = repo.git(&["show-ref"]).unwrap();
             let requests_before = lab.hub_requests.load(Ordering::SeqCst);
             let mut args = vec!["resume", "einsia/qa@work", "--no-launch"];
             if force {
                 args.push("--force");
             }
-            let output = lab.agit(&args).env("CI", "1").output().unwrap();
+            let output = lab.sqln(&args).env("CI", "1").output().unwrap();
             let diagnostic = String::from_utf8_lossy(&output.stderr);
             assert_eq!(
                 output.status.code(),
@@ -3478,7 +3478,7 @@ fn resume_refuses_known_tracking_advances_even_with_force() {
             assert!(diagnostic.contains("einsia/qa@work"), "{diagnostic}");
             assert_eq!(resume_json_snapshot(&lab.home), native_before);
             assert_eq!(
-                resume_json_snapshot(&lab.agit_home.join("store")),
+                resume_json_snapshot(&lab.sqln_home.join("store")),
                 links_before
             );
             assert_eq!(repo.git(&["show-ref"]).unwrap(), refs_before);
@@ -3510,14 +3510,14 @@ fn interactive_merge_launches_for_diverged_tracking_after_settlement() {
     let runtime = bin.join("codex");
     fs::write(
         &runtime,
-        "#!/bin/sh\nprintf '%s\\0' \"$AGIT_SESSION\" \"$AGIT_MERGE_TX\" \"yes=${AGIT_YES-}\" \"$@\" > \"$AGIT_TEST_MERGE_LAUNCH\"\nprintf '%s' \"$AGIT_MERGE_GENERATION\" > \"$AGIT_TEST_MERGE_LAUNCH.generation\"\n",
+        "#!/bin/sh\nprintf '%s\\0' \"$SQLN_SESSION\" \"$SQLN_MERGE_TX\" \"yes=${SQLN_YES-}\" \"$@\" > \"$SQLN_TEST_MERGE_LAUNCH\"\nprintf '%s' \"$SQLN_MERGE_GENERATION\" > \"$SQLN_TEST_MERGE_LAUNCH.generation\"\n",
     )
     .unwrap();
     fs::set_permissions(&runtime, fs::Permissions::from_mode(0o755)).unwrap();
     let capture = lab._tmp.path().join("merge-launch");
-    let source = format!("einsia/qa@{}", agit::domain::meta::id_from_sha(&tracking));
-    let template = lab.agit(&[]);
-    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+    let source = format!("einsia/qa@{}", sqln::domain::meta::id_from_sha(&tracking));
+    let template = lab.sqln(&[]);
+    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
     command.args([
         "merge",
         &source,
@@ -3538,8 +3538,8 @@ fn interactive_merge_launches_for_diverged_tracking_after_settlement() {
         &std::env::var_os("PATH").unwrap_or_default(),
     ));
     command.env("PATH", std::env::join_paths(path).unwrap());
-    command.env("AGIT_YES", "1");
-    command.env("AGIT_TEST_MERGE_LAUNCH", &capture);
+    command.env("SQLN_YES", "1");
+    command.env("SQLN_TEST_MERGE_LAUNCH", &capture);
     let pty = portable_pty::native_pty_system()
         .openpty(portable_pty::PtySize::default())
         .unwrap();
@@ -3583,14 +3583,14 @@ fn interactive_merge_launches_for_diverged_tracking_after_settlement() {
         .filter(|part| !part.is_empty())
         .map(|part| std::str::from_utf8(part).unwrap())
         .collect();
-    // The merge agent's tools run in this process: `AGIT_YES` from the merge command stays out.
+    // The merge agent's tools run in this process: `SQLN_YES` from the merge command stays out.
     assert_eq!(
         &arguments[..4],
         &["einsia/qa@work", "einsia/qa@work", "yes=", "resume"]
     );
     assert!(arguments.last().unwrap().contains("as the merge agent"));
     assert!(arguments.last().unwrap().contains(&source));
-    let tx = agit::domain::mergetx::read(repo.root()).unwrap().unwrap();
+    let tx = sqln::domain::mergetx::read(repo.root()).unwrap().unwrap();
     assert_eq!(
         fs::read_to_string(capture.with_extension("generation")).unwrap(),
         tx.generation.as_deref().unwrap()
@@ -3609,8 +3609,8 @@ fn interactive_merge_launches_for_diverged_tracking_after_settlement() {
     );
     assert!(active_links_on(&lab, "einsia", "qa", "work").is_empty());
     let binding = tx.exploration.as_ref().unwrap();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let successor = agit::domain::link::read_archive_link_snapshot(
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let successor = sqln::domain::link::read_archive_link_snapshot(
         &store,
         &binding.native.runtime,
         &binding.native.session_id,
@@ -3636,21 +3636,21 @@ fn interactive_merge_launches_for_diverged_tracking_after_settlement() {
         .unwrap();
     assert!(transcript.contains("settle before freezing the merge"));
     let native_before = resume_json_snapshot(&lab.home);
-    let links_before = resume_json_snapshot(&lab.agit_home.join("store"));
+    let links_before = resume_json_snapshot(&lab.sqln_home.join("store"));
     let resumed = lab
-        .agit(&["resume", "einsia/qa@work", "--force", "--no-launch"])
-        .env("AGIT_MERGE_TX", "einsia/qa@work")
+        .sqln(&["resume", "einsia/qa@work", "--force", "--no-launch"])
+        .env("SQLN_MERGE_TX", "einsia/qa@work")
         .output()
         .unwrap();
     assert_eq!(resumed.status.code(), Some(4));
     assert!(String::from_utf8_lossy(&resumed.stderr).contains("tracking"));
     assert_eq!(resume_json_snapshot(&lab.home), native_before);
     assert_eq!(
-        resume_json_snapshot(&lab.agit_home.join("store")),
+        resume_json_snapshot(&lab.sqln_home.join("store")),
         links_before
     );
     let aborted = lab
-        .agit(&["merge", "--abort", "--into", "einsia/qa@work"])
+        .sqln(&["merge", "--abort", "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(aborted.status.success());
@@ -3666,11 +3666,11 @@ fn merge_refuses_unbound_desktop_handoff_before_runtime_or_claim_changes() {
     let tracking = repo
         .git(&["rev-parse", "refs/remotes/mirror/topic"])
         .unwrap();
-    let source = format!("einsia/qa@{}", agit::domain::meta::id_from_sha(&tracking));
+    let source = format!("einsia/qa@{}", sqln::domain::meta::id_from_sha(&tracking));
     let native_before = resume_json_snapshot(&lab.home);
-    let links_before = resume_json_snapshot(&lab.agit_home.join("store"));
-    let template = lab.agit(&[]);
-    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+    let links_before = resume_json_snapshot(&lab.sqln_home.join("store"));
+    let template = lab.sqln(&[]);
+    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
     command.args([
         "merge",
         &source,
@@ -3686,7 +3686,7 @@ fn merge_refuses_unbound_desktop_handoff_before_runtime_or_claim_changes() {
             command.env(name, value);
         }
     }
-    command.env("AGIT_YES", "1");
+    command.env("SQLN_YES", "1");
     let pty = portable_pty::native_pty_system()
         .openpty(portable_pty::PtySize::default())
         .unwrap();
@@ -3723,10 +3723,10 @@ fn merge_refuses_unbound_desktop_handoff_before_runtime_or_claim_changes() {
     );
     assert_eq!(resume_json_snapshot(&lab.home), native_before);
     assert_eq!(
-        resume_json_snapshot(&lab.agit_home.join("store")),
+        resume_json_snapshot(&lab.sqln_home.join("store")),
         links_before
     );
-    lab.agit(&["merge", "--abort", "--into", "einsia/qa@work"])
+    lab.sqln(&["merge", "--abort", "--into", "einsia/qa@work"])
         .output()
         .unwrap();
 }
@@ -3738,7 +3738,7 @@ fn merge_preflight_refuses_before_settling_a_pending_target() {
     let tracking = repo
         .git(&["rev-parse", "refs/remotes/mirror/topic"])
         .unwrap();
-    let source = format!("einsia/qa@{}", agit::domain::meta::id_from_sha(&tracking));
+    let source = format!("einsia/qa@{}", sqln::domain::meta::id_from_sha(&tracking));
     lab.append_turn(
         SID,
         2,
@@ -3751,10 +3751,10 @@ fn merge_preflight_refuses_before_settling_a_pending_target() {
     )
     .unwrap();
     let native_before = resume_json_snapshot(&lab.home);
-    let links_before = resume_json_snapshot(&lab.agit_home.join("store"));
+    let links_before = resume_json_snapshot(&lab.sqln_home.join("store"));
     let refs_before = repo.git(&["show-ref"]).unwrap();
     let output = lab
-        .agit(&["merge", &source, "--into", "einsia/qa@work", "--manual"])
+        .sqln(&["merge", &source, "--into", "einsia/qa@work", "--manual"])
         .output()
         .unwrap();
     assert!(!output.status.success(), "{output:?}");
@@ -3766,10 +3766,10 @@ fn merge_preflight_refuses_before_settling_a_pending_target() {
     assert_eq!(repo.git(&["rev-parse", "refs/heads/work"]).unwrap(), head);
     assert_eq!(resume_json_snapshot(&lab.home), native_before);
     assert_eq!(
-        resume_json_snapshot(&lab.agit_home.join("store")),
+        resume_json_snapshot(&lab.sqln_home.join("store")),
         links_before
     );
-    assert!(agit::domain::mergetx::read(repo.root()).unwrap().is_none());
+    assert!(sqln::domain::mergetx::read(repo.root()).unwrap().is_none());
 }
 
 /// Offline continuation does not depend on an existing published tracking ref.
@@ -3779,7 +3779,7 @@ fn resume_allows_absent_equal_or_integrated_tracking_without_fetching() {
         let (lab, repo, head) = resume_tracking_fixture(shape);
         let requests_before = lab.hub_requests.load(Ordering::SeqCst);
         let output = lab
-            .agit(&["resume", "einsia/qa@work", "--no-launch"])
+            .sqln(&["resume", "einsia/qa@work", "--no-launch"])
             .env("CI", "1")
             .output()
             .unwrap();
@@ -3829,10 +3829,10 @@ fn resume_refuses_unreadable_or_invalid_tracking_without_writes() {
             _ => unreachable!(),
         }
         let native_before = resume_json_snapshot(&lab.home);
-        let links_before = resume_json_snapshot(&lab.agit_home.join("store"));
+        let links_before = resume_json_snapshot(&lab.sqln_home.join("store"));
         let requests_before = lab.hub_requests.load(Ordering::SeqCst);
         let output = lab
-            .agit(&["resume", "einsia/qa@work", "--force", "--no-launch"])
+            .sqln(&["resume", "einsia/qa@work", "--force", "--no-launch"])
             .env("CI", "1")
             .output()
             .unwrap();
@@ -3842,7 +3842,7 @@ fn resume_refuses_unreadable_or_invalid_tracking_without_writes() {
         );
         assert_eq!(resume_json_snapshot(&lab.home), native_before);
         assert_eq!(
-            resume_json_snapshot(&lab.agit_home.join("store")),
+            resume_json_snapshot(&lab.sqln_home.join("store")),
             links_before
         );
         assert_eq!(repo.git(&["rev-parse", "refs/heads/work"]).unwrap(), head);
@@ -3906,13 +3906,13 @@ fn resume_tracking_does_not_lazy_fetch_missing_promised_objects() {
         };
         let objects_before = object_snapshot();
         let native_before = resume_json_snapshot(&lab.home);
-        let links_before = resume_json_snapshot(&lab.agit_home.join("store"));
+        let links_before = resume_json_snapshot(&lab.sqln_home.join("store"));
         let refs_before = repo
             .git(&["for-each-ref", "--format=%(refname)%09%(objectname)"])
             .unwrap();
         let trace = lab._tmp.path().join("tracking-trace");
         let output = lab
-            .agit(&["resume", "einsia/qa@work", "--force", "--no-launch"])
+            .sqln(&["resume", "einsia/qa@work", "--force", "--no-launch"])
             .env("GIT_ALLOW_PROTOCOL", "file")
             .env("GIT_NO_LAZY_FETCH", "0")
             .env("GIT_TRACE", &trace)
@@ -3924,7 +3924,7 @@ fn resume_tracking_does_not_lazy_fetch_missing_promised_objects() {
         assert!(!trace.contains("upload-pack"), "{missing}: {trace}");
         assert_eq!(resume_json_snapshot(&lab.home), native_before);
         assert_eq!(
-            resume_json_snapshot(&lab.agit_home.join("store")),
+            resume_json_snapshot(&lab.sqln_home.join("store")),
             links_before
         );
         assert_eq!(
@@ -3951,11 +3951,11 @@ fn resume_tracking_recovery_hint_resolves_the_frozen_graph() {
         let base = repo.git(&["merge-base", &head, &tracking]).unwrap();
         let target = format!("einsia/qa@{branch}");
         let native_before = resume_json_snapshot(&lab.home);
-        let links_before = resume_json_snapshot(&lab.agit_home.join("store"));
+        let links_before = resume_json_snapshot(&lab.sqln_home.join("store"));
         let refs_before = repo.git(&["show-ref"]).unwrap();
         let requests_before = lab.hub_requests.load(Ordering::SeqCst);
         let output = lab
-            .agit(&["resume", &target, "--no-launch"])
+            .sqln(&["resume", &target, "--no-launch"])
             .env("CI", "1")
             .output()
             .unwrap();
@@ -3965,7 +3965,7 @@ fn resume_tracking_recovery_hint_resolves_the_frozen_graph() {
         let prefix = command.strip_suffix("--manual").unwrap_or_else(|| {
             panic!("recovery must not require a launched runtime: {diagnostic}")
         });
-        let template = lab.agit(&[]);
+        let template = lab.sqln(&[]);
         let mut shell = Command::new("sh");
         shell
             .args(["-c", &format!("{prefix}--dry-run")])
@@ -3977,7 +3977,7 @@ fn resume_tracking_recovery_hint_resolves_the_frozen_graph() {
             }
         }
         let mut path = vec![
-            std::path::Path::new(env!("CARGO_BIN_EXE_agit"))
+            std::path::Path::new(env!("CARGO_BIN_EXE_sqln"))
                 .parent()
                 .unwrap()
                 .to_path_buf(),
@@ -3995,7 +3995,7 @@ fn resume_tracking_recovery_hint_resolves_the_frozen_graph() {
         assert!(report.contains(&base[..9]), "{report}");
         assert_eq!(resume_json_snapshot(&lab.home), native_before);
         assert_eq!(
-            resume_json_snapshot(&lab.agit_home.join("store")),
+            resume_json_snapshot(&lab.sqln_home.join("store")),
             links_before
         );
         assert_eq!(repo.git(&["show-ref"]).unwrap(), refs_before);
@@ -4015,21 +4015,21 @@ fn a_folder_never_uploads_a_conversation_with_no_finished_turn() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let checkout = Repo::open(lab.repo("einsia", "qa")).unwrap();
     checkout.set_auto_push(Some(true)).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &checkout,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
-    // The folder uploads to einsia/qa automatically, as `agit on` records it. The imported
+    // The folder uploads to einsia/qa automatically, as `sqln on` records it. The imported
     // conversation is left out, so the catch-up has only the new one to judge.
     let state = lab
-        .agit_home
+        .sqln_home
         .join("projects")
         .join(&hex::encode(Sha256::digest(lab.work.to_string_lossy().as_bytes()))[..24]);
     fs::create_dir_all(state.parent().unwrap()).unwrap();
@@ -4065,15 +4065,15 @@ fn a_folder_never_uploads_a_conversation_with_no_finished_turn() {
     assert!(started.status.success(), "{started:?}");
     drop(lock);
     let worker = lab
-        .agit(&["--quiet", "project", "capture"])
+        .sqln(&["--quiet", "project", "capture"])
         .arg(&lab.work)
         .output()
         .unwrap();
     assert!(worker.status.success(), "{worker:?}");
 
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let claim =
-        agit::domain::link::get(&store, "claude-code", fresh).expect("the worker claims it");
+        sqln::domain::link::get(&store, "claude-code", fresh).expect("the worker claims it");
     assert!(claim.branch.is_some(), "{claim:?}");
     let state: serde_json::Value = serde_json::from_slice(&fs::read(&policy).unwrap()).unwrap();
     assert!(state["last_result"].is_null(), "{state}");
@@ -4090,24 +4090,24 @@ fn with_automatic_upload_off_a_folder_saves_and_contacts_nothing() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let checkout = Repo::open(lab.repo("einsia", "qa")).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &checkout,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     checkout.set_auto_push(Some(false)).unwrap();
     let state = lab
-        .agit_home
+        .sqln_home
         .join("projects")
         .join(&hex::encode(Sha256::digest(lab.work.to_string_lossy().as_bytes()))[..24]);
     fs::create_dir_all(state.parent().unwrap()).unwrap();
     let policy = state.with_extension("json");
-    // The refusal an earlier agit left here goes too.
+    // The refusal an earlier sqln left here goes too.
     fs::write(
         &policy,
         serde_json::to_vec(&serde_json::json!({
@@ -4139,14 +4139,14 @@ fn with_automatic_upload_off_a_folder_saves_and_contacts_nothing() {
     let started = lab.hook("ingest", fresh, &[("source", "startup")], &sink);
     assert!(started.status.success(), "{started:?}");
     assert!(
-        String::from_utf8_lossy(&started.stdout).contains("`agit push einsia/qa` publishes it"),
+        String::from_utf8_lossy(&started.stdout).contains("`sqln push einsia/qa` publishes it"),
         "{started:?}"
     );
     let stopped = lab.hook("settle", fresh, &[], &sink);
     assert!(stopped.status.success(), "{stopped:?}");
     drop(lock);
     let worker = lab
-        .agit(&["--quiet", "project", "capture"])
+        .sqln(&["--quiet", "project", "capture"])
         .arg(&lab.work)
         .envs(sink.iter().copied())
         .output()
@@ -4166,8 +4166,8 @@ fn with_automatic_upload_off_a_folder_saves_and_contacts_nothing() {
     assert_eq!(lab.hub_requests.load(Ordering::SeqCst), requests, "{told}");
     assert_nothing_sent(&lab, &asked, &statistics, &told);
     // The turn is saved, on the branch the conversation was given.
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let claim = agit::domain::link::get(&store, "claude-code", fresh).expect("the turn is saved");
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let claim = sqln::domain::link::get(&store, "claude-code", fresh).expect("the turn is saved");
     let branch = claim.branch.expect("the turn is saved on a branch");
     assert!(
         checkout
@@ -4176,19 +4176,19 @@ fn with_automatic_upload_off_a_folder_saves_and_contacts_nothing() {
             .contains("work on it"),
     );
     // No attempt left a record, and the earlier refusal is gone once saved over or read past.
-    assert!(!lab.agit_home.join("projects/uploads").exists());
+    assert!(!lab.sqln_home.join("projects/uploads").exists());
     // Status says the setting once, and nothing failed.
-    let status = lab.agit(&["status"]).output().unwrap();
+    let status = lab.sqln(&["status"]).output().unwrap();
     let said = String::from_utf8_lossy(&status.stdout);
     assert!(
         said.contains(
-            "einsia/qa: automatic upload is off: turns are saved here; `agit push einsia/qa` publishes them"
+            "einsia/qa: automatic upload is off: turns are saved here; `sqln push einsia/qa` publishes them"
         ),
         "{status:?}"
     );
     assert!(!said.contains("failed"), "{status:?}");
     assert!(!said.contains("didn't go through"), "{status:?}");
-    let listed = lab.agit(&["--json", "project", "list"]).output().unwrap();
+    let listed = lab.sqln(&["--json", "project", "list"]).output().unwrap();
     assert!(
         !String::from_utf8_lossy(&listed.stdout).contains("disabled for this repository"),
         "{listed:?}"
@@ -4196,13 +4196,13 @@ fn with_automatic_upload_off_a_folder_saves_and_contacts_nothing() {
     // The sink is live: a flush of what ordinary commands queue does reach it, so its silence above
     // counts.
     let ordinary = lab
-        .agit(&["status"])
+        .sqln(&["status"])
         .envs(sink.iter().copied())
         .output()
         .unwrap();
     assert!(ordinary.status.success(), "{ordinary:?}");
     let flush = lab
-        .agit(&["--internal-telemetry-flush"])
+        .sqln(&["--internal-telemetry-flush"])
         .envs(sink.iter().copied())
         .output()
         .unwrap();
@@ -4218,8 +4218,8 @@ fn with_automatic_upload_off_a_folder_saves_and_contacts_nothing() {
 }
 
 /// A conversation that starts in a folder whose repository has automatic upload off is told that
-/// its turns are saved on this computer and that `agit push` publishes them, never that they upload
-/// at the end of each turn: nothing does then. `agit status` and the agent's note say the same, read
+/// its turns are saved on this computer and that `sqln push` publishes them, never that they upload
+/// at the end of each turn: nothing does then. `sqln status` and the agent's note say the same, read
 /// from the same setting the turn end obeys. Turned on, the start names the upload again, so a line
 /// that ignored the setting fails one way or the other.
 #[test]
@@ -4228,19 +4228,19 @@ fn a_conversation_starting_with_automatic_upload_off_is_told_it_stays_on_this_co
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let checkout = Repo::open(lab.repo("einsia", "qa")).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &checkout,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     checkout.set_auto_push(Some(false)).unwrap();
     let state = lab
-        .agit_home
+        .sqln_home
         .join("projects")
         .join(&hex::encode(Sha256::digest(lab.work.to_string_lossy().as_bytes()))[..24]);
     fs::create_dir_all(state.parent().unwrap()).unwrap();
@@ -4272,13 +4272,13 @@ fn a_conversation_starting_with_automatic_upload_off_is_told_it_stays_on_this_co
     let said = String::from_utf8_lossy(&started.stdout);
     assert!(
         said.contains(
-            "agit: this conversation is saved on this computer for einsia/qa at the end of each turn. Automatic upload is off for it here, so nothing goes up by itself: `agit push einsia/qa` publishes it."
+            "sqln: this conversation is saved on this computer for einsia/qa at the end of each turn. Automatic upload is off for it here, so nothing goes up by itself: `sqln push einsia/qa` publishes it."
         ),
         "{started:?}"
     );
     assert!(!said.contains("is uploaded to"), "{started:?}");
     let status = lab
-        .agit(&["status"])
+        .sqln(&["status"])
         .env("CLAUDE_CODE_SESSION_ID", fresh)
         .output()
         .unwrap();
@@ -4290,13 +4290,13 @@ fn a_conversation_starting_with_automatic_upload_off_is_told_it_stays_on_this_co
     );
     assert!(
         told.contains(
-            "saved to: einsia/qa at the end of each turn, by this folder's project (automatic upload is off: `agit push einsia/qa` publishes it)"
+            "saved to: einsia/qa at the end of each turn, by this folder's project (automatic upload is off: `sqln push einsia/qa` publishes it)"
         ),
         "{told}"
     );
     assert!(
         told.contains(
-            "stays on this computer: automatic upload is off for it here, so publish it with `agit push einsia/qa` only when the user asks to; do not import it"
+            "stays on this computer: automatic upload is off for it here, so publish it with `sqln push einsia/qa` only when the user asks to; do not import it"
         ),
         "{told}"
     );
@@ -4308,7 +4308,7 @@ fn a_conversation_starting_with_automatic_upload_off_is_told_it_stays_on_this_co
     assert!(started.status.success(), "{started:?}");
     let said = String::from_utf8_lossy(&started.stdout);
     assert!(
-        said.contains("agit: this conversation is uploaded to einsia/qa ("),
+        said.contains("sqln: this conversation is uploaded to einsia/qa ("),
         "{started:?}"
     );
     assert!(!said.contains("saved on this computer"), "{started:?}");
@@ -4318,7 +4318,7 @@ fn a_conversation_starting_with_automatic_upload_off_is_told_it_stays_on_this_co
 /// An explicit save is the person's own upload, even with the repository's automatic upload off,
 /// and what it reports is what the Hub received. This Hub takes no upload, so the save must not
 /// say the conversation was uploaded or link to it there, must create no repository, must meet the
-/// refusal `agit push` meets and name no flag that answers for the person, and must leave the
+/// refusal `sqln push` meets and name no flag that answers for the person, and must leave the
 /// setting off. A sweep of earlier sessions leaves the repository out and says to name the session.
 /// A save that skipped the upload as the background does, then read the empty result as success,
 /// would claim an upload that never happened.
@@ -4328,19 +4328,19 @@ fn an_explicit_save_with_automatic_upload_off_reports_what_the_hub_received() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let checkout = Repo::open(lab.repo("einsia", "qa")).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &checkout,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     checkout.set_auto_push(Some(false)).unwrap();
     let state = lab
-        .agit_home
+        .sqln_home
         .join("projects")
         .join(&hex::encode(Sha256::digest(lab.work.to_string_lossy().as_bytes()))[..24]);
     fs::create_dir_all(state.parent().unwrap()).unwrap();
@@ -4373,9 +4373,9 @@ fn an_explicit_save_with_automatic_upload_off_reports_what_the_hub_received() {
     .unwrap();
 
     let out = lab
-        .agit(&["--json", "save", id])
+        .sqln(&["--json", "save", id])
         .env("PATH", &path)
-        .env_remove("AGIT_YES")
+        .env_remove("SQLN_YES")
         .output()
         .unwrap();
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
@@ -4398,14 +4398,14 @@ fn an_explicit_save_with_automatic_upload_off_reports_what_the_hub_received() {
         !saved_why.contains("--yes") && !saved_why.contains(" -y"),
         "{saved_why}"
     );
-    // It went the way `agit push` goes, and met the same refusal there.
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let branch = agit::domain::link::get(&store, "claude-code", id)
+    // It went the way `sqln push` goes, and met the same refusal there.
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let branch = sqln::domain::link::get(&store, "claude-code", id)
         .and_then(|link| link.branch)
         .unwrap_or_else(|| panic!("the save saved the conversation on a branch: {document}"));
     let pushed = lab
-        .agit(&["--json", "push", &format!("einsia/qa@{branch}")])
-        .env_remove("AGIT_YES")
+        .sqln(&["--json", "push", &format!("einsia/qa@{branch}")])
+        .env_remove("SQLN_YES")
         .output()
         .unwrap();
     assert!(!pushed.status.success(), "{pushed:?}");
@@ -4437,9 +4437,9 @@ fn an_explicit_save_with_automatic_upload_off_reports_what_the_hub_received() {
         "done",
     );
     let swept = lab
-        .agit(&["--json", "save", "--all"])
+        .sqln(&["--json", "save", "--all"])
         .env("PATH", &path)
-        .env_remove("AGIT_YES")
+        .env_remove("SQLN_YES")
         .output()
         .unwrap();
     let swept = String::from_utf8_lossy(&swept.stdout).into_owned();
@@ -4460,19 +4460,19 @@ fn a_rewound_conversation_names_the_import_that_keeps_both_and_the_import_works(
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let checkout = Repo::open(lab.repo("einsia", "qa")).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &checkout,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     checkout.set_auto_push(Some(false)).unwrap();
     let state = lab
-        .agit_home
+        .sqln_home
         .join("projects")
         .join(&hex::encode(Sha256::digest(lab.work.to_string_lossy().as_bytes()))[..24]);
     fs::create_dir_all(state.parent().unwrap()).unwrap();
@@ -4505,16 +4505,16 @@ fn a_rewound_conversation_names_the_import_that_keeps_both_and_the_import_works(
     lab.append_turn(id, 1, "plan the release", "done");
     let save = || {
         let out = lab
-            .agit(&["--json", "save", id])
+            .sqln(&["--json", "save", id])
             .env("PATH", &path)
-            .env_remove("AGIT_YES")
+            .env_remove("SQLN_YES")
             .output()
             .unwrap();
         serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()
     };
     save();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let branch = agit::domain::link::get(&store, "claude-code", id)
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let branch = sqln::domain::link::get(&store, "claude-code", id)
         .and_then(|link| link.branch)
         .expect("the first save claimed the conversation");
     // Rewound in the runtime: its first prompt is another now.
@@ -4538,7 +4538,7 @@ fn a_rewound_conversation_names_the_import_that_keeps_both_and_the_import_works(
     let words = shlex::split(&keep_both).unwrap_or_default();
     assert_eq!(
         words.first().map(String::as_str),
-        Some("agit"),
+        Some("sqln"),
         "{document}"
     );
     assert!(!words.iter().any(|word| word == "-y"), "{keep_both}");
@@ -4546,9 +4546,9 @@ fn a_rewound_conversation_names_the_import_that_keeps_both_and_the_import_works(
     // says the -y that would.
     let words: Vec<&str> = words[1..].iter().map(String::as_str).collect();
     let asked = lab
-        .agit(&words)
+        .sqln(&words)
         .env("PATH", &path)
-        .env_remove("AGIT_YES")
+        .env_remove("SQLN_YES")
         .output()
         .unwrap();
     assert!(!asked.status.success(), "{keep_both}: {asked:?}");
@@ -4558,23 +4558,23 @@ fn a_rewound_conversation_names_the_import_that_keeps_both_and_the_import_works(
         "{asked:?}"
     );
     assert_eq!(
-        agit::domain::link::get(&store, "claude-code", id).and_then(|link| link.branch),
+        sqln::domain::link::get(&store, "claude-code", id).and_then(|link| link.branch),
         Some(branch.clone())
     );
     // Confirmed, it moves the claim, and the conversation goes on there.
     let ran = lab
-        .agit(&[&["-y"], &words[..]].concat())
+        .sqln(&[&["-y"], &words[..]].concat())
         .env("PATH", &path)
         .output()
         .unwrap();
     assert!(ran.status.success(), "{keep_both}: {ran:?}");
     assert_eq!(
-        agit::domain::link::get(&store, "claude-code", id).and_then(|link| link.branch),
+        sqln::domain::link::get(&store, "claude-code", id).and_then(|link| link.branch),
         Some(format!("{branch}-2"))
     );
 }
 
-/// `agit save --branch NAME` puts a conversation that has no branch yet on NAME, in place of the
+/// `sqln save --branch NAME` puts a conversation that has no branch yet on NAME, in place of the
 /// generated name, through the same capture a save without it takes; asked again for another name,
 /// it refuses and names the rename that gives the branch the conversation already saves to that
 /// name, changing nothing. A save that let --branch open a second branch beside the first would
@@ -4588,19 +4588,19 @@ fn a_save_names_a_new_conversations_branch_and_never_opens_a_second_one() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let checkout = Repo::open(lab.repo("einsia", "qa")).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &checkout,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     checkout.set_auto_push(Some(false)).unwrap();
     let state = lab
-        .agit_home
+        .sqln_home
         .join("projects")
         .join(&hex::encode(Sha256::digest(lab.work.to_string_lossy().as_bytes()))[..24]);
     fs::create_dir_all(state.parent().unwrap()).unwrap();
@@ -4633,17 +4633,17 @@ fn a_save_names_a_new_conversations_branch_and_never_opens_a_second_one() {
     lab.append_turn(id, 1, "plan the release", "done");
     let save = |branch: &str| {
         let out = lab
-            .agit(&["--json", "save", id, "--branch", branch])
+            .sqln(&["--json", "save", id, "--branch", branch])
             .env("PATH", &path)
-            .env_remove("AGIT_YES")
+            .env_remove("SQLN_YES")
             .output()
             .unwrap();
         serde_json::from_slice::<serde_json::Value>(&out.stdout)
             .unwrap_or_else(|_| panic!("{out:?}"))
     };
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let claimed =
-        || agit::domain::link::get(&store, "claude-code", id).and_then(|link| link.branch);
+        || sqln::domain::link::get(&store, "claude-code", id).and_then(|link| link.branch);
 
     fs::write(&lab.clone_url, format!("{}/einsia/qa.git", lab.hub)).unwrap();
     fs::write(
@@ -4671,14 +4671,14 @@ fn a_save_names_a_new_conversations_branch_and_never_opens_a_second_one() {
         session["error"]
             .as_str()
             .is_some_and(|error| error.contains("it already saves to me-plan")
-                && error.contains("`agit branch rename me-plan me-other --repo einsia/qa`")),
+                && error.contains("`sqln branch rename me-plan me-other --repo einsia/qa`")),
         "{document}"
     );
     assert_eq!(claimed().as_deref(), Some("me-plan"), "{document}");
     assert!(!checkout.has_ref("refs/heads/me-other"), "{document}");
 }
 
-/// `agit save` doesn't offer a conversation whose folder no longer exists, a removed worktree say.
+/// `sqln save` doesn't offer a conversation whose folder no longer exists, a removed worktree say.
 /// Named by its ID, it isn't "not found" either: the save says where it ran, and saves nothing.
 #[test]
 fn a_named_conversation_whose_folder_is_gone_says_where_it_ran() {
@@ -4689,7 +4689,7 @@ fn a_named_conversation_whose_folder_is_gone_says_where_it_ran() {
         let transcript = lab
             .home
             .join(".claude/projects")
-            .join(agit::adapter::claude_code::slug_for(folder))
+            .join(sqln::adapter::claude_code::slug_for(folder))
             .join(format!("{id}.jsonl"));
         fs::create_dir_all(transcript.parent().unwrap()).unwrap();
         let cwd = folder.to_string_lossy();
@@ -4730,7 +4730,7 @@ fn a_named_conversation_whose_folder_is_gone_says_where_it_ran() {
     .unwrap();
 
     let out = lab
-        .agit(&["save", &id[..8]])
+        .sqln(&["save", &id[..8]])
         .env("PATH", &path)
         .output()
         .unwrap();
@@ -4738,17 +4738,17 @@ fn a_named_conversation_whose_folder_is_gone_says_where_it_ran() {
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(
         said.contains(&format!(
-            "Claude Code conversation dddddddd ran in {}, which no longer exists, so agit doesn't save it from here",
+            "Claude Code conversation dddddddd ran in {}, which no longer exists, so sqln doesn't save it from here",
             removed.display()
         )),
         "{said}"
     );
     assert!(!said.contains("no session in"), "{said}");
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    assert!(agit::domain::link::get(&store, "claude-code", id).is_none());
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    assert!(sqln::domain::link::get(&store, "claude-code", id).is_none());
     // A query that names nothing is still not found.
     let out = lab
-        .agit(&["save", "ffffffff"])
+        .sqln(&["save", "ffffffff"])
         .env("PATH", &path)
         .output()
         .unwrap();
@@ -4765,7 +4765,7 @@ fn a_named_conversation_whose_folder_is_gone_says_where_it_ran() {
         fs::write(lab.work.join("notes.txt"), "a file").unwrap();
         conversation(blocked, &lab.work.join("notes.txt/sub"));
         let out = lab
-            .agit(&["save", &blocked[..8]])
+            .sqln(&["save", &blocked[..8]])
             .env("PATH", &path)
             .output()
             .unwrap();
@@ -4782,7 +4782,7 @@ fn with_automatic_upload_off_a_first_background_save_contacts_nothing() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let off = lab
-        .agit(&["config", "--repo", "einsia/qa", "push.auto", "false"])
+        .sqln(&["config", "--repo", "einsia/qa", "push.auto", "false"])
         .output()
         .unwrap();
     assert!(off.status.success(), "{off:?}");
@@ -4790,8 +4790,8 @@ fn with_automatic_upload_off_a_first_background_save_contacts_nothing() {
     let asked = lab.hub_log();
 
     let saved = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
-        .env("AGIT_AUTO_PUSH", "1")
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .env("SQLN_AUTO_PUSH", "1")
         .output()
         .unwrap();
     assert!(saved.status.success(), "{saved:?}");
@@ -4799,7 +4799,7 @@ fn with_automatic_upload_off_a_first_background_save_contacts_nothing() {
     assert_eq!(lab.hub_log(), asked, "{saved:?}");
     let checkout = Repo::open(lab.repo("einsia", "qa")).expect("the save made the checkout");
     assert!(checkout.git(&["rev-parse", "refs/heads/work"]).is_ok());
-    assert!(!lab.agit_home.join("projects/uploads").exists());
+    assert!(!lab.sqln_home.join("projects/uploads").exists());
 }
 
 /// The turn-end path: a conversation with its own branch and `push.auto` off settles its turn and
@@ -4809,14 +4809,14 @@ fn with_automatic_upload_off_a_turn_end_contacts_nothing() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let checkout = Repo::open(lab.repo("einsia", "qa")).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &checkout,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     checkout.set_auto_push(Some(false)).unwrap();
@@ -4837,7 +4837,7 @@ fn with_automatic_upload_off_a_turn_end_contacts_nothing() {
     let told = String::from_utf8_lossy(&stopped.stderr);
     assert_eq!(lab.hub_requests.load(Ordering::SeqCst), requests, "{told}");
     assert_nothing_sent(&lab, &asked, &statistics, &told);
-    assert!(!lab.agit_home.join("projects/uploads").exists());
+    assert!(!lab.sqln_home.join("projects/uploads").exists());
     assert!(!told.contains("automatic"), "{told}");
 }
 
@@ -4851,19 +4851,19 @@ fn a_folder_saves_each_turn_here_while_the_hub_refuses_the_sign_in() {
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     let out = lab
-        .agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        .sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let repo = Repo::open(lab.repo("einsia", "qa")).unwrap();
     repo.set_auto_push(Some(true)).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &repo,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     let state = lab
-        .agit_home
+        .sqln_home
         .join("projects")
         .join(&hex::encode(Sha256::digest(lab.work.to_string_lossy().as_bytes()))[..24]);
     fs::create_dir_all(state.parent().unwrap()).unwrap();
@@ -4918,7 +4918,7 @@ fn a_folder_saves_each_turn_here_while_the_hub_refuses_the_sign_in() {
             .unwrap();
         fs2::FileExt::lock_exclusive(&lock).unwrap();
         let mut process = lab
-            .agit(&["hooks", "settle", "--runtime", "codex"])
+            .sqln(&["hooks", "settle", "--runtime", "codex"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -4936,15 +4936,15 @@ fn a_folder_saves_each_turn_here_while_the_hub_refuses_the_sign_in() {
         assert!(stopped.status.success(), "{stopped:?}");
         drop(lock);
         let worker = lab
-            .agit(&["--quiet", "project", "capture"])
+            .sqln(&["--quiet", "project", "capture"])
             .arg(&lab.work)
             .output()
             .unwrap();
         assert!(worker.status.success(), "{worker:?}");
         let policy: serde_json::Value =
             serde_json::from_slice(&fs::read(state.with_extension("json")).unwrap()).unwrap();
-        let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-        let branch = agit::domain::link::get(&store, "codex", id)
+        let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+        let branch = sqln::domain::link::get(&store, "codex", id)
             .and_then(|claim| claim.branch)
             .unwrap_or_else(|| panic!("the conversation is claimed: {policy} {stopped:?}"));
         (commits_on(&lab.repo("einsia", "qa"), &branch), policy)
@@ -4970,7 +4970,7 @@ fn delegated_capture_keeps_unfinished_tasks_and_a_dropped_roots_tree_unpublished
     let lab = Lab::new();
     lab.append_turn(SID, 1, "start", "ok");
     assert!(
-        lab.agit(&["import", "--independent", SID, "--into", "einsia/qa@work"])
+        lab.sqln(&["import", "--independent", SID, "--into", "einsia/qa@work"])
             .output()
             .unwrap()
             .status
@@ -4978,13 +4978,13 @@ fn delegated_capture_keeps_unfinished_tasks_and_a_dropped_roots_tree_unpublished
     );
     let repo = Repo::open(lab.repo("einsia", "qa")).unwrap();
     repo.set_auto_push(Some(true)).unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &repo,
-        &agit::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
+        &sqln::hub::identity::RemoteIdentity::new(&lab.hub, QA_AGENT_ID).unwrap(),
     )
     .unwrap();
     let state = lab
-        .agit_home
+        .sqln_home
         .join("projects")
         .join(&hex::encode(Sha256::digest(lab.work.to_string_lossy().as_bytes()))[..24]);
     fs::create_dir_all(state.parent().unwrap()).unwrap();
@@ -5065,7 +5065,7 @@ fn delegated_capture_keeps_unfinished_tasks_and_a_dropped_roots_tree_unpublished
     };
     let hook = |id: &str| {
         let mut process = lab
-            .agit(&["hooks", "settle", "--runtime", "codex"])
+            .sqln(&["hooks", "settle", "--runtime", "codex"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -5083,7 +5083,7 @@ fn delegated_capture_keeps_unfinished_tasks_and_a_dropped_roots_tree_unpublished
     };
     let drain = || {
         let result = lab
-            .agit(&["--quiet", "project", "capture"])
+            .sqln(&["--quiet", "project", "capture"])
             .arg(&lab.work)
             .output()
             .unwrap();
@@ -5100,9 +5100,9 @@ fn delegated_capture_keeps_unfinished_tasks_and_a_dropped_roots_tree_unpublished
     hook(child);
     drop(lock);
     drain();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let claim =
-        agit::domain::link::get(&store, "codex", child).expect("unfinished child is claimed");
+        sqln::domain::link::get(&store, "codex", child).expect("unfinished child is claimed");
     let branch = claim.branch.unwrap();
     assert_eq!(
         repo.git(&["cat-file", "-s", &format!("{branch}:LOG")])
@@ -5112,7 +5112,7 @@ fn delegated_capture_keeps_unfinished_tasks_and_a_dropped_roots_tree_unpublished
     );
 
     let dropped = lab
-        .agit(&["project", "drop"])
+        .sqln(&["project", "drop"])
         .env("CODEX_THREAD_ID", root)
         .output()
         .unwrap();
@@ -5142,7 +5142,7 @@ fn delegated_capture_keeps_unfinished_tasks_and_a_dropped_roots_tree_unpublished
     );
     for id in [sibling, grandchild] {
         assert!(
-            agit::domain::link::get(&store, "codex", id).is_none_or(|claim| claim.branch.is_none())
+            sqln::domain::link::get(&store, "codex", id).is_none_or(|claim| claim.branch.is_none())
         );
     }
 }

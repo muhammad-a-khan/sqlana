@@ -1,4 +1,4 @@
-//! Claude Code's agit MCP registration must reach every folder: setup asks Claude Code for user
+//! Claude Code's sqln MCP registration must reach every folder: setup asks Claude Code for user
 //! scope, retires only the project-local copies that entry fully replaces, and doctor names what
 //! still keeps a folder from it.
 #![cfg(unix)]
@@ -30,20 +30,20 @@ impl Lab {
         self.root.join(name)
     }
 
-    fn agit(&self, args: &[&str]) -> Output {
+    fn sqln(&self, args: &[&str]) -> Output {
         let path = format!(
             "{}:{}",
             self.path("bin").display(),
             std::env::var("PATH").unwrap_or_default()
         );
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .env_clear_local()
             .env("PATH", path)
             .env("HOME", self.path("home"))
-            .env("AGIT_HOME", self.path("agit"))
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_HOME", self.path("sqln"))
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -74,7 +74,7 @@ fn text(output: &Output) -> String {
 }
 
 fn doctor_row(lab: &Lab) -> String {
-    let output = text(&lab.agit(&["doctor"]));
+    let output = text(&lab.sqln(&["doctor"]));
     output
         .lines()
         .find(|line| line.contains("mcp claude-code"))
@@ -83,7 +83,7 @@ fn doctor_row(lab: &Lab) -> String {
 }
 
 /// A setup that registers without `--scope user` fails the argument check; one that removes
-/// every local `agit` entry deletes the folder-owned one that carries its own environment; one
+/// every local `sqln` entry deletes the folder-owned one that carries its own environment; one
 /// that adds whenever a call succeeds registers twice on the second run. A doctor that read
 /// project entries as user scope would call the local-only state healthy.
 #[test]
@@ -100,15 +100,15 @@ fn registration_reaches_every_folder_and_keeps_folder_owned_entries() {
     fs::write(&claude, FAKE_CLAUDE).unwrap();
     fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
 
-    let server = json!({"type": "stdio", "command": "/synthetic/agit", "args": ["mcp"], "env": {}});
+    let server = json!({"type": "stdio", "command": "/synthetic/sqln", "args": ["mcp"], "env": {}});
     let (copy, owned, gone) = (lab.path("copy"), lab.path("owned"), lab.path("gone"));
     let key = |path: &Path| path.to_str().unwrap().to_owned();
     let projects = json!({
-        key(&copy): {"mcpServers": {"agit": server}},
-        key(&owned): {"mcpServers": {"agit": {
-            "command": "/synthetic/agit", "args": ["mcp"], "env": {"AGIT_HOME": "/synthetic"}
+        key(&copy): {"mcpServers": {"sqln": server}},
+        key(&owned): {"mcpServers": {"sqln": {
+            "command": "/synthetic/sqln", "args": ["mcp"], "env": {"SQLN_HOME": "/synthetic"}
         }}},
-        key(&gone): {"mcpServers": {"agit": {"command": "/removed/agit", "args": ["mcp"]}}},
+        key(&gone): {"mcpServers": {"sqln": {"command": "/removed/sqln", "args": ["mcp"]}}},
     });
     fs::write(
         lab.path("home/.claude.json"),
@@ -117,33 +117,33 @@ fn registration_reaches_every_folder_and_keeps_folder_owned_entries() {
     .unwrap();
     fs::write(
         lab.path("after.json"),
-        json!({"mcpServers": {"agit": server}, "projects": projects}).to_string(),
+        json!({"mcpServers": {"sqln": server}, "projects": projects}).to_string(),
     )
     .unwrap();
 
     let row = doctor_row(&lab);
     assert!(row.contains("registered only for"), "{row}");
     assert!(
-        row.contains("agit setup --runtime claude-code --mcp"),
+        row.contains("sqln setup --runtime claude-code --mcp"),
         "{row}"
     );
 
-    let setup = lab.agit(&["setup", "--mcp", "--runtime", "claude-code"]);
+    let setup = lab.sqln(&["setup", "--mcp", "--runtime", "claude-code"]);
     assert!(setup.status.success(), "{}", text(&setup));
     let calls = lab.calls();
     let work = lab.path("work");
     let (folder, add) = calls[0].split_once('|').unwrap();
     assert_eq!(Path::new(folder), work);
-    assert!(add.starts_with("mcp add --scope user agit -- "), "{add}");
+    assert!(add.starts_with("mcp add --scope user sqln -- "), "{add}");
     assert!(add.ends_with(" mcp"), "{add}");
     assert_eq!(
         calls[1..],
-        [format!("{}|mcp remove --scope local agit", copy.display())]
+        [format!("{}|mcp remove --scope local sqln", copy.display())]
     );
     let output = text(&setup);
     assert!(output.contains(&owned.display().to_string()), "{output}");
     assert!(
-        output.contains("claude mcp remove agit --scope local"),
+        output.contains("claude mcp remove sqln --scope local"),
         "{output}"
     );
 
@@ -154,7 +154,7 @@ fn registration_reaches_every_folder_and_keeps_folder_owned_entries() {
         assert!(!row.contains(&unaffected.display().to_string()), "{row}");
     }
 
-    let again = lab.agit(&["setup", "--mcp", "--runtime", "claude-code"]);
+    let again = lab.sqln(&["setup", "--mcp", "--runtime", "claude-code"]);
     assert!(again.status.success(), "{}", text(&again));
     assert_eq!(
         lab.calls()

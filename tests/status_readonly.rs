@@ -1,8 +1,8 @@
 #[path = "support/worktrees.rs"]
 mod worktrees;
 
-use agit::domain::meta::{self, LayoutVersion, Meta};
-use agit::domain::repo::Repo;
+use sqln::domain::meta::{self, LayoutVersion, Meta};
+use sqln::domain::repo::Repo;
 use std::collections::BTreeMap;
 use std::fs;
 use std::net::TcpListener;
@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn status(home: &Path, hub: &str, args: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     for (name, _) in std::env::vars_os() {
-        if name.to_string_lossy().starts_with("AGIT_") {
+        if name.to_string_lossy().starts_with("SQLN_") {
             command.env_remove(name);
         }
     }
@@ -22,9 +22,9 @@ fn status(home: &Path, hub: &str, args: &[&str]) -> Output {
         .env("HOME", home.parent().unwrap())
         .env("USERPROFILE", home.parent().unwrap())
         .env("CODEX_HOME", home.parent().unwrap().join("codex"))
-        .env("AGIT_HOME", home)
-        .env("AGIT_HUB_URL", hub)
-        .env("AGIT_TUI", "0")
+        .env("SQLN_HOME", home)
+        .env("SQLN_HUB_URL", hub)
+        .env("SQLN_TUI", "0")
         .env_remove("CI")
         .env("NO_PROXY", "127.0.0.1,localhost")
         .env("no_proxy", "127.0.0.1,localhost")
@@ -163,9 +163,9 @@ fn status_refuses_pending_recovery_without_consuming_evidence() {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(combined.contains("an earlier agit command stopped before it finished"));
-        assert!(combined.contains("`agit config --list` finishes it"));
-        assert!(!combined.contains("agit save"), "{combined}");
+        assert!(combined.contains("an earlier sqln command stopped before it finished"));
+        assert!(combined.contains("`sqln config --list` finishes it"));
+        assert!(!combined.contains("sqln save"), "{combined}");
         if args.contains(&"--json") {
             let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(value["exit_code"], 4);
@@ -194,7 +194,7 @@ fn status_waits_for_a_command_that_is_still_running() {
     assert_eq!(output.status.code(), Some(4));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("another agit command is still running"),
+        stderr.contains("another sqln command is still running"),
         "{stderr}"
     );
     assert!(
@@ -210,7 +210,7 @@ fn status_refuses_a_pre_marker_checkout_journal_without_acquiring_locks() {
     let home = fixture.path().join("home");
     let repo = Repo::init(&home.join("repos/owner/history")).unwrap();
     fs::write(
-        repo.root().join(".git/agit-checkout-transaction.json"),
+        repo.root().join(".git/sqln-checkout-transaction.json"),
         b"unreadable pending journal",
     )
     .unwrap();
@@ -240,7 +240,7 @@ fn assert_visible_checkout_recovery_guard(fixture: &Path, home: &Path, repo: &Re
         assert_success(&status(home, "http://127.0.0.1:1", &["status"]));
         assert_eq!(files(fixture), clean);
         let git_path = PathBuf::from(
-            repo.git(&["rev-parse", "--git-path", "agit-checkout-transaction.json"])
+            repo.git(&["rev-parse", "--git-path", "sqln-checkout-transaction.json"])
                 .unwrap(),
         );
         let journal = if git_path.is_absolute() {
@@ -301,12 +301,12 @@ fn status_checks_visible_repository_aliases_even_after_migration_completed() {
 }
 
 /// A conversation that waits for the privacy check before its first landing has no session link
-/// yet, and `agit status` still shows the wait: what ends it, or that the next attempt tries
+/// yet, and `sqln status` still shows the wait: what ends it, or that the next attempt tries
 /// again. A status that listed only linked waits would leave such a conversation stalled unseen.
 #[test]
 fn a_wait_before_a_conversations_first_landing_shows_in_status() {
     let fixture = tempfile::tempdir().unwrap();
-    let home = fixture.path().join("agit");
+    let home = fixture.path().join("sqln");
     fs::create_dir_all(&home).unwrap();
     fs::write(
         home.join("privacy-pending.json"),
@@ -328,7 +328,7 @@ fn a_wait_before_a_conversations_first_landing_shows_in_status() {
     );
     assert!(
         said.contains("privacy check pending (findings_cap)")
-            && said.contains("`agit scan` shows where they are"),
+            && said.contains("`sqln scan` shows where they are"),
         "{said}"
     );
 }
@@ -381,7 +381,7 @@ fn status_goes_on_past_a_repository_git_cannot_inspect_that_this_folder_does_not
                 )
                 && said.contains("see Git's answer in full: `git -C ")
                 && said
-                    .contains(" rev-parse --git-common-dir`; `agit doctor` checks the repository"),
+                    .contains(" rev-parse --git-common-dir`; `sqln doctor` checks the repository"),
             "{args:?}: {said}"
         );
     }
@@ -420,13 +420,13 @@ fn pending_recovery_stops_status_even_after_a_worktree_git_cannot_inspect() {
     assert_eq!(listed.len(), 2, "{listed:?}");
     fs::write(
         listed[0].join(".git"),
-        "gitdir: /nonexistent/agit-fixture/.git/worktrees/gone\n",
+        "gitdir: /nonexistent/sqln-fixture/.git/worktrees/gone\n",
     )
     .unwrap();
     let pending = Repo::at(&listed[1]);
     let git_path = PathBuf::from(
         pending
-            .git(&["rev-parse", "--git-path", "agit-checkout-transaction.json"])
+            .git(&["rev-parse", "--git-path", "sqln-checkout-transaction.json"])
             .unwrap(),
     );
     let journal = if git_path.is_absolute() {
@@ -449,12 +449,12 @@ fn status_stops_on_a_repository_git_cannot_inspect_that_this_folder_uses() {
     let fixture = tempfile::tempdir().unwrap();
     let home = fixture.path().join("home");
     moved_from_its_worktree(&home);
-    let binding = agit::domain::workspace::Workspace {
+    let binding = sqln::domain::workspace::Workspace {
         dir: fixture.path().to_string_lossy().into_owned(),
         repo: "owner/moved".into(),
     };
     let path = home.join("workspaces").join(
-        agit::domain::workspace::path_for(fixture.path())
+        sqln::domain::workspace::path_for(fixture.path())
             .unwrap()
             .file_name()
             .unwrap(),
@@ -551,7 +551,7 @@ fn the_worktree_repair_refuses_a_reused_place_and_a_locked_worktree_untouched() 
 }
 
 /// The worktree repair writes only the link of the worktree it moves. A second registration of
-/// the same repository, outside agit's worktrees, whose path the original-name repository has
+/// the same repository, outside sqln's worktrees, whose path the original-name repository has
 /// since used for a worktree of its own, keeps that repository's link; and a file standing where a
 /// folder on the way to the target belongs stops the repair before any link changes. Git's own
 /// repair rewrites every registration's link, so the second worktree would open the copy.
@@ -620,7 +620,7 @@ fn the_worktree_repair_touches_only_the_worktree_it_moves() {
     );
 }
 
-/// `agit doctor` is never stopped by a repository Git can't inspect, and runs its other checks.
+/// `sqln doctor` is never stopped by a repository Git can't inspect, and runs its other checks.
 /// A worktree sitting in another repository's place is named with that place and the one command
 /// that moves it into its own repository's place; after that command, the worktree opens there,
 /// every worktree names its repository, and status no longer leaves the repository out. A repair
@@ -637,7 +637,7 @@ fn doctor_names_a_misplaced_worktree_and_its_repair_moves_it_home() {
         assert!(
             said.contains("owner/moved")
                 && said.contains("its worktree ")
-                && said.contains("worktrees/owner/old/main sits in owner/old's place, and Git can't reach its storage there; `agit doctor --repair-worktrees owner/moved` moves it to owner/moved's place"),
+                && said.contains("worktrees/owner/old/main sits in owner/old's place, and Git can't reach its storage there; `sqln doctor --repair-worktrees owner/moved` moves it to owner/moved's place"),
             "{args:?}: {said}"
         );
         assert!(

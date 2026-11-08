@@ -7,8 +7,8 @@
 //! through all of it. An implementation that still serves a branch by switching the main
 //! checkout hits git's "used by worktree" on the second one.
 
-use agit::domain::meta::{self, Meta};
-use agit::domain::repo::Repo;
+use sqln::domain::meta::{self, Meta};
+use sqln::domain::repo::Repo;
 use std::path::{Path, PathBuf};
 use std::{fs, process::Command};
 
@@ -21,17 +21,17 @@ fn fixture(tmp: &Path) -> (PathBuf, Repo) {
     meta::write(repo.root(), &Meta::new_file_line()).unwrap();
     fs::write(repo.root().join("AGENTS.md"), "# team\n").unwrap();
     repo.add_all().unwrap();
-    repo.commit("agit: init").unwrap();
+    repo.commit("sqln: init").unwrap();
     repo.git(&["branch", "s1", "main"]).unwrap();
     (home, repo)
 }
 
-fn agit(home: &Path, work: &Path, args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_agit"))
+fn sqln(home: &Path, work: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(args)
         .current_dir(work)
-        .env("AGIT_HOME", home)
-        .env("AGIT_SESSION", format!("{REPO}@s1"))
+        .env("SQLN_HOME", home)
+        .env("SQLN_SESSION", format!("{REPO}@s1"))
         .output()
         .unwrap()
 }
@@ -53,11 +53,11 @@ fn a_session_branch_lives_in_its_own_worktree_and_can_be_deleted() {
     fs::create_dir_all(&work).unwrap();
 
     // The main checkout itself.
-    let primary = stdout(&agit(&home, &work, &["repo", "path", REPO]));
+    let primary = stdout(&sqln(&home, &work, &["repo", "path", REPO]));
     assert_eq!(Path::new(&primary), repo.root());
 
     // The branch worktree: created on demand, under worktrees/<owner>/<name>/<branch>.
-    let wt = stdout(&agit(
+    let wt = stdout(&sqln(
         &home,
         &work,
         &["repo", "path", &format!("{REPO}@s1")],
@@ -79,12 +79,12 @@ fn a_session_branch_lives_in_its_own_worktree_and_can_be_deleted() {
     assert_eq!(repo.current_branch().as_deref(), Some("main"));
 
     // `@` is the current session's branch: the same directory.
-    let same = stdout(&agit(&home, &work, &["repo", "path", "@"]));
+    let same = stdout(&sqln(&home, &work, &["repo", "path", "@"]));
     assert_eq!(PathBuf::from(same), wt);
 
     // A branch with a worktree deletes just the same; the directory goes with it and the main
     // checkout does not move.
-    stdout(&agit(&home, &work, &["branch", "rm", "s1", "--force"]));
+    stdout(&sqln(&home, &work, &["branch", "rm", "s1", "--force"]));
     assert!(!repo.has_ref("refs/heads/s1"));
     assert!(!wt.exists());
     assert_eq!(repo.current_branch().as_deref(), Some("main"));
@@ -98,7 +98,7 @@ fn a_primary_parked_on_a_session_branch_is_moved_back_to_main_on_first_use() {
     fs::create_dir_all(&work).unwrap();
     repo.switch("s1").unwrap();
 
-    let wt = PathBuf::from(stdout(&agit(
+    let wt = PathBuf::from(stdout(&sqln(
         &home,
         &work,
         &["repo", "path", &format!("{REPO}@s1")],

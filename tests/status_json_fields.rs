@@ -15,7 +15,7 @@ impl Lab {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().join("home");
-        let store = temp.path().join("agit");
+        let store = temp.path().join("sqln");
         let cwd = temp.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&cwd).unwrap();
@@ -28,15 +28,15 @@ impl Lab {
     }
 
     fn raw(&self, args: &[&str]) -> std::process::Output {
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&self.cwd)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_YES", "1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_YES", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
@@ -63,7 +63,7 @@ fn native_sessions(lab: &Lab, id: &str) {
     let claude = lab
         .home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&cwd));
+        .join(sqln::adapter::claude_code::slug_for(&cwd));
     fs::create_dir_all(&claude).unwrap();
     fs::write(claude.join(format!("{id}.jsonl")), format!("{}\n", serde_json::json!({
         "type":"user", "sessionId":id, "cwd":cwd, "uuid":"prompt",
@@ -246,7 +246,7 @@ fn the_current_folders_sessions_lead_every_status_page() {
         "{text}"
     );
     assert!(
-        text.contains("… 12 more; next page: `agit status --offset 2 --limit 1`"),
+        text.contains("… 12 more; next page: `sqln status --offset 2 --limit 1`"),
         "{text}"
     );
     let page = lab.run(&["status", "--json", "--limit", "1"]);
@@ -294,7 +294,7 @@ fn status_reports_the_conversation_the_runtime_names_and_its_saved_target() {
     let lab = Lab::new();
     let id = saved_workbuddy_session(&lab);
     let status = |json: bool| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         if json {
             command.arg("--json");
         }
@@ -304,8 +304,8 @@ fn status_reports_the_conversation_the_runtime_names_and_its_saved_target() {
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &lab.home)
-            .env("AGIT_HOME", &lab.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &lab.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("CODEBUDDY_SESSION_ID", id)
@@ -328,8 +328,8 @@ fn status_reports_the_conversation_the_runtime_names_and_its_saved_target() {
     let text = status(false);
     let stderr = String::from_utf8_lossy(&text.stderr);
     assert!(
-        stderr.contains("`agit commit local/demo@work`")
-            && stderr.contains("`agit push local/demo@work`"),
+        stderr.contains("`sqln commit local/demo@work`")
+            && stderr.contains("`sqln push local/demo@work`"),
         "{stderr}"
     );
 }
@@ -337,7 +337,7 @@ fn status_reports_the_conversation_the_runtime_names_and_its_saved_target() {
 /// An MCP server's environment is fixed when it starts, so the conversation its runtime variable
 /// names can be an earlier one than the caller's. Without an explicit target the commit tool
 /// settles nothing and hands back that conversation's saved target to confirm; an implementation
-/// that settles the environment's target reaches the child `agit commit` and never returns the
+/// that settles the environment's target reaches the child `sqln commit` and never returns the
 /// refusal asserted here.
 #[test]
 fn mcp_commit_without_a_target_settles_nothing_the_environment_names() {
@@ -347,14 +347,14 @@ fn mcp_commit_without_a_target_settles_nothing_the_environment_names() {
         serde_json::json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"commit","arguments":{}}}),
         serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"commit","arguments":{"target":null}}}),
     ];
-    let mut server = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let mut server = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .arg("mcp")
         .current_dir(&lab.cwd)
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", &lab.home)
-        .env("AGIT_HOME", &lab.store)
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_HOME", &lab.store)
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("CODEBUDDY_SESSION_ID", id)
@@ -391,7 +391,7 @@ fn mcp_commit_without_a_target_settles_nothing_the_environment_names() {
 }
 
 /// A conversation its folder's hook registered with no destination is told by whether anything
-/// saves it. Where nothing does, status says it isn't saved and names `agit import <id>`, the
+/// saves it. Where nothing does, status says it isn't saved and names `sqln import <id>`, the
 /// command that saves it; where the folder's project captures it, it is saved when its turn ends.
 /// Told as an "incomplete claim", neither gives the person anything to act on, and a project
 /// folder's conversation told as not saved would send them to save it a second time.
@@ -405,7 +405,7 @@ fn a_registered_conversation_says_whether_anything_saves_it() {
         dir.canonicalize().unwrap()
     };
     let (project, plain) = (folder("project"), folder("plain"));
-    // The policy `agit on` writes, for `project` only.
+    // The policy `sqln on` writes, for `project` only.
     let policies = lab.store.join("projects");
     fs::create_dir_all(&policies).unwrap();
     let digest = hex::encode(Sha256::digest(project.to_string_lossy().as_bytes()));
@@ -429,7 +429,7 @@ fn a_registered_conversation_says_whether_anything_saves_it() {
         let native = lab
             .home
             .join(".claude/projects")
-            .join(agit::adapter::claude_code::slug_for(dir));
+            .join(sqln::adapter::claude_code::slug_for(dir));
         fs::create_dir_all(&native).unwrap();
         fs::write(
             native.join(format!("{id}.jsonl")),
@@ -471,13 +471,13 @@ fn a_registered_conversation_says_whether_anything_saves_it() {
         String::from_utf8_lossy(&text.stderr)
     );
     assert!(
-        said.contains(&format!("`agit import {}` saves it.", ids[1].1))
-            && !said.contains(&format!("`agit import {}`", ids[0].1)),
+        said.contains(&format!("`sqln import {}` saves it.", ids[1].1))
+            && !said.contains(&format!("`sqln import {}`", ids[0].1)),
         "{said}"
     );
 }
 
-/// A local checkout of `owner/name`, as `agit clone` leaves one: a Git repository in the store.
+/// A local checkout of `owner/name`, as `sqln clone` leaves one: a Git repository in the store.
 fn checkout(lab: &Lab, repository: &str) {
     let path = lab.store.join("repos").join(repository);
     fs::create_dir_all(&path).unwrap();
@@ -505,7 +505,7 @@ fn claim(lab: &Lab, repository: &str, id: &str) {
     .unwrap();
 }
 
-/// An upload of `target` waiting for the privacy check, as `agit push` records one.
+/// An upload of `target` waiting for the privacy check, as `sqln push` records one.
 fn upload_wait(lab: &Lab, targets: &[&str]) {
     fs::create_dir_all(&lab.store).unwrap();
     let waits: serde_json::Map<String, serde_json::Value> = targets
@@ -525,7 +525,7 @@ fn upload_wait(lab: &Lab, targets: &[&str]) {
 }
 
 /// Finished turns of `target` waiting to be saved, as a daemon that couldn't start its saving
-/// step records them: one file per conversation under AGIT_HOME.
+/// step records them: one file per conversation under SQLN_HOME.
 fn save_wait(lab: &Lab, targets: &[&str]) {
     let waits = lab.store.join("settle-blocked");
     fs::create_dir_all(&waits).unwrap();
@@ -591,8 +591,8 @@ fn a_repository_scope_reports_that_repository_only() {
         .collect();
     assert_eq!(waits, ["alice/notes@b-one"], "{status}");
     let steps = value["upload_waits"][0]["steps"].to_string();
-    assert!(steps.contains("agit doctor"), "{status}");
-    assert!(steps.contains("agit secrets status --json"), "{status}");
+    assert!(steps.contains("sqln doctor"), "{status}");
+    assert!(steps.contains("sqln secrets status --json"), "{status}");
     let saves: Vec<_> = value["save_waits"]
         .as_array()
         .unwrap()
@@ -622,8 +622,8 @@ fn a_repository_scope_reports_that_repository_only() {
     assert!(said.contains(ours[0]) && said.contains(ours[1]), "{said}");
     assert!(said.contains("alice/notes@b-one"), "{said}");
     assert!(said.contains("alice/notes@b-three"), "{said}");
-    assert!(said.contains("agit doctor"), "{said}");
-    assert!(said.contains("agit secrets status --json"), "{said}");
+    assert!(said.contains("sqln doctor"), "{said}");
+    assert!(said.contains("sqln secrets status --json"), "{said}");
     assert!(!said.contains("the next upload tries again"), "{said}");
     assert!(
         !said.contains("bob/wiki") && !said.contains(theirs),
@@ -632,7 +632,7 @@ fn a_repository_scope_reports_that_repository_only() {
 }
 
 /// A repository this computer has no checkout of is refused, with the command that fetches it,
-/// as `agit branch --repo` refuses it; a name that isn't `owner/name` is a usage error.
+/// as `sqln branch --repo` refuses it; a name that isn't `owner/name` is a usage error.
 #[test]
 fn a_repository_scope_needs_a_local_checkout() {
     let lab = Lab::new();
@@ -640,7 +640,7 @@ fn a_repository_scope_needs_a_local_checkout() {
     assert_eq!(output.status.code(), Some(4), "{output:?}");
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains("carol/none doesn’t exist locally."), "{said}");
-    assert!(said.contains("`agit clone carol/none`"), "{said}");
+    assert!(said.contains("`sqln clone carol/none`"), "{said}");
     let output = lab.raw(&["status", "--repo", "a/b/c"]);
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     assert!(!lab.store.join("store").exists());

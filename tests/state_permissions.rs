@@ -46,20 +46,20 @@ impl Lab {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("CODEX_HOME", self.home.join(".codex"))
-            .env("AGIT_HOME", &self.state)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_HOME", &self.state)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
-            .env("AGIT_TELEMETRY_DISABLED", "1")
+            .env("SQLN_TELEMETRY_DISABLED", "1")
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .current_dir(&self.project);
@@ -80,12 +80,12 @@ impl Lab {
 
     fn prepare(&self) {
         self.ok(&["config", "commit.auto", "true"]);
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &self.state.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(HUB).unwrap()
+                sqln::infra::config::hub_host_key(HUB).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -152,13 +152,13 @@ impl Lab {
 
     fn settle(&self, id: &str, branch: &str) -> Output {
         self.command(&["commit", "--from-supervisor"])
-            .env("AGIT_SESSION", format!("me/qa@{branch}"))
+            .env("SQLN_SESSION", format!("me/qa@{branch}"))
             .env(
-                "AGIT_SETTLEMENT_NATIVE",
+                "SQLN_SETTLEMENT_NATIVE",
                 serde_json::json!({"runtime":"codex","session_id":id}).to_string(),
             )
             .env(
-                "AGIT_RC_SUPERVISOR_COMMIT_RESULT",
+                "SQLN_RC_SUPERVISOR_COMMIT_RESULT",
                 self.root.join("settled-sha"),
             )
             .output()
@@ -192,7 +192,7 @@ impl Lab {
                 .trim(),
             head
         );
-        let repo = agit::domain::repo::Repo::at(self.state.join("repos/me/qa"));
+        let repo = sqln::domain::repo::Repo::at(self.state.join("repos/me/qa"));
         let metadata = repo
             .git(&["show", &format!("{head}:session/meta.json")])
             .unwrap();

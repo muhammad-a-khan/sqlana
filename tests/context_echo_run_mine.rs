@@ -3,8 +3,8 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
-use agit::hub::identity::{self, RemoteIdentity};
+use sqln::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
+use sqln::hub::identity::{self, RemoteIdentity};
 use lab_env::LabEnv;
 use serde_json::json;
 use std::io::{Read, Write};
@@ -25,7 +25,7 @@ const PROMOTION_MESSAGES: &[&str] = &[
     "copying alice/qa into your namespace",
     "alice/qa is now yours: me/qa",
     "everything you committed locally survives",
-    "keep working: agit commit qa, then agit push qa",
+    "keep working: sqln commit qa, then sqln push qa",
 ];
 
 struct Hub {
@@ -168,12 +168,12 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let temporary = tempfile::tempdir().unwrap();
-        let home = temporary.path().join("agit");
+        let home = temporary.path().join("sqln");
         let work = temporary.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
         let work = work.canonicalize().unwrap();
         let hub = Hub::new();
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -183,17 +183,17 @@ impl Lab {
             refresh_token: "synthetic-refresh".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &home.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(&hub.url).unwrap()
+                sqln::infra::config::hub_host_key(&hub.url).unwrap()
             )),
             &credential,
         )
         .unwrap();
         let source = Repo::init(&home.join("repos/alice/qa")).unwrap();
         source.git(&["config", "commit.gpgsign", "false"]).unwrap();
-        let claim = format!("agit-{}", "a".repeat(40));
+        let claim = format!("sqln-{}", "a".repeat(40));
         let raw = format!(
             "{}\n{}\n",
             json!({"type": "user", "sessionId": NATIVE, "cwd": work,
@@ -242,16 +242,16 @@ impl Lab {
     }
 
     fn output(&self, args: &[&str]) -> Output {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.temporary.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.hub.url)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.hub.url)
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("CI", "1")
@@ -301,13 +301,13 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = std::fs::read(self.home.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -389,7 +389,7 @@ fn run_mine_reports_the_reuse_to_the_source_repository() {
     assert_eq!(
         receipts,
         [format!(
-            "POST /api/agents/alice/qa/sessions/agit-{}/reuses",
+            "POST /api/agents/alice/qa/sessions/sqln-{}/reuses",
             "a".repeat(40)
         )]
     );
@@ -481,7 +481,7 @@ fn assert_legacy_acquisition(stdout: &str, stderr: &str, selected: bool, mode: &
             "acquisition output moved to diagnostics: {stderr}"
         );
     }
-    let acquired = stdout.find("keep working: agit commit qa").unwrap();
+    let acquired = stdout.find("keep working: sqln commit qa").unwrap();
     let ready = if quiet {
         assert!(
             !stdout.contains("fetched the latest history of me/qa")
@@ -544,7 +544,7 @@ fn legacy_invalid_run_mine_keeps_acquisition_but_refuses_before_the_fork_prompt(
             let output = lab.output(&args);
             assert_eq!(
                 output.status.code(),
-                Some(agit::ExitCode::Ref.as_i32()),
+                Some(sqln::ExitCode::Ref.as_i32()),
                 "{output:?}"
             );
             let (stdout, stderr) = legacy_streams(&output, mode);

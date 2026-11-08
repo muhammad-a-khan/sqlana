@@ -103,7 +103,7 @@ fn display_cell(value: &str) -> String {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("home/.agit");
+        let home = root.path().join("home/.sqln");
         let work = root.path().join("work");
         let repo = home.join("repos/local/qa");
         for directory in [&repo, &work, &root.path().join("tmp")] {
@@ -135,7 +135,7 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &home)
             .env("USERPROFILE", &home)
-            .env("AGIT_HOME", &self.home)
+            .env("SQLN_HOME", &self.home)
             .env("CLAUDE_CONFIG_DIR", home.join(".claude"))
             .env("CODEX_HOME", home.join(".codex"))
             .env("XDG_CONFIG_HOME", home.join(".config"))
@@ -145,10 +145,10 @@ impl Lab {
             .env("TEMP", &temporary)
             .env("TMP", &temporary)
             .env(
-                "AGIT_HUB_URL",
+                "SQLN_HUB_URL",
                 format!("http://{}", self.hub.local_addr().unwrap()),
             )
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .env("NO_COLOR", "1")
             .env("NO_PROXY", "127.0.0.1,localhost")
             .env("no_proxy", "127.0.0.1,localhost")
@@ -241,7 +241,7 @@ impl Lab {
                 "for-each-ref",
                 "--format=%(refname) %(objectname) %(symref)",
             ]);
-            let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+            let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
             command.current_dir(&self.work);
             if let Some(version) = version {
                 command.args(["--json", "--json-version", version]);
@@ -502,7 +502,7 @@ impl Lab {
 
 fn row(branch: &str, sha: &str, tracking: &str, state: &str) -> String {
     format!(
-        "local/qa\t{branch}\tagit-{}\t{tracking}\t{state}",
+        "local/qa\t{branch}\tsqln-{}\t{tracking}\t{state}",
         &sha[..8]
     )
 }
@@ -862,7 +862,7 @@ fn merge_transactions_report_retained_progress_without_a_store_or_side_effects()
     let lab = Lab::new();
     let head = lab.commit(None, "merge target");
     lab.reference("refs/heads/main", &head);
-    let path = lab.repo.join(".git/AGIT_MERGE_TX");
+    let path = lab.repo.join(".git/SQLN_MERGE_TX");
     let mut tx = serde_json::json!({
         "target":"main", "source":"peer/source@topic", "base":"",
         "source_repo":"peer/source", "source_branch":"topic",
@@ -920,7 +920,7 @@ fn invalid_merge_evidence_is_unavailable_instead_of_absent() {
     let lab = Lab::new();
     let head = lab.commit(None, "merge target");
     lab.reference("refs/heads/main", &head);
-    let path = lab.repo.join(".git/AGIT_MERGE_TX");
+    let path = lab.repo.join(".git/SQLN_MERGE_TX");
     for bytes in [
         b"{broken".to_vec(),
         serde_json::to_vec(&serde_json::json!({
@@ -963,7 +963,7 @@ fn merge_transaction_symlinks_do_not_read_their_destination() {
     lab.reference("refs/heads/main", &head);
     let destination = lab.root.path().join("private-foreign");
     fs::write(&destination, "PRIVATE-FOREIGN-CONTENT").unwrap();
-    std::os::unix::fs::symlink(&destination, lab.repo.join(".git/AGIT_MERGE_TX")).unwrap();
+    std::os::unix::fs::symlink(&destination, lab.repo.join(".git/SQLN_MERGE_TX")).unwrap();
     for screen in lab.screens() {
         assert!(
             screen
@@ -1204,7 +1204,7 @@ fn an_invalid_primary_carrier_does_not_borrow_ancestor_shared_files_or_transacti
         "target_head":head, "source_head":head
     }))
     .unwrap();
-    fs::write(lab.repo.join(".git/AGIT_MERGE_TX"), &lock).unwrap();
+    fs::write(lab.repo.join(".git/SQLN_MERGE_TX"), &lock).unwrap();
     fs::write(lab.repo.join("AGENTS.md"), b"PRIVATE-AGENT-CONTENT\n").unwrap();
     let check = |available| {
         for screen in lab.screens() {
@@ -1267,9 +1267,9 @@ fn an_invalid_primary_carrier_does_not_borrow_ancestor_shared_files_or_transacti
         parent.canonicalize().unwrap()
     );
     check(false);
-    fs::remove_file(ancestor_carrier.join("AGIT_MERGE_TX")).unwrap();
+    fs::remove_file(ancestor_carrier.join("SQLN_MERGE_TX")).unwrap();
     check(false);
-    fs::write(ancestor_carrier.join("AGIT_MERGE_TX"), &lock).unwrap();
+    fs::write(ancestor_carrier.join("SQLN_MERGE_TX"), &lock).unwrap();
     fs::remove_dir(&carrier).unwrap();
     fs::rename(&ancestor_carrier, &carrier).unwrap();
     fs::remove_file(parent.join("AGENTS.md")).unwrap();
@@ -1520,7 +1520,7 @@ fn shared_named_pipes_are_unavailable_without_waiting_for_a_writer() {
     assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
     // The inventory fixture reads ordinary files; inspect this carrier in a child with a deadline.
     let mut child = lab
-        .command(env!("CARGO_BIN_EXE_agit"))
+        .command(env!("CARGO_BIN_EXE_sqln"))
         .current_dir(&lab.work)
         .args(["--json", "--json-version", "2", "status"])
         .stdout(Stdio::piped())
@@ -1575,7 +1575,7 @@ fn typed_shared_and_merge_observations_preserve_exact_identity_in_the_same_repor
     fs::write(lab.repo.join(relative), b"PRIVATE-UNTRACKED-CONTENT\n").unwrap();
     let source = format!("peer/source@{}", "topic".repeat(40));
     fs::write(
-        lab.repo.join(".git/AGIT_MERGE_TX"),
+        lab.repo.join(".git/SQLN_MERGE_TX"),
         serde_json::to_vec(&serde_json::json!({
             "target":"main", "source":source, "base":"", "target_head":head, "source_head":head,
             "picked":["peer/source@topic#1"], "summary":"PRIVATE-SUMMARY-CONTENT"
@@ -1718,7 +1718,7 @@ fn shared_fifo_index_is_unavailable_and_git_is_reaped_without_touching_evidence(
         let name = std::ffi::CString::new(index.as_os_str().as_bytes()).unwrap();
         assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
         let identity = fs::symlink_metadata(&index).unwrap();
-        let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+        let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
         command.current_dir(&lab.work).process_group(0);
         if let Some(version) = version {
             command.args(["--json", "--json-version", version]);

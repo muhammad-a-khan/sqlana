@@ -3,8 +3,8 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::commands::{merge, plumbing};
-use agit::domain::{
+use sqln::commands::{merge, plumbing};
+use sqln::domain::{
     archive_history,
     link::{self, Link},
     merge_archive::{
@@ -34,7 +34,7 @@ use std::{
 #[allow(dead_code)]
 mod security;
 
-const SESSION: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const SESSION: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const NATIVE: &str = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 const OLD: &str = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
 const TARGET: &str = "alice/target@work";
@@ -67,7 +67,7 @@ fn private_write(path: &Path, bytes: &[u8]) {
 struct Lab {
     _temporary: tempfile::TempDir,
     home: PathBuf,
-    agit: PathBuf,
+    sqln: PathBuf,
     repo: Repo,
     source: Repo,
     store: Store,
@@ -83,10 +83,10 @@ impl Lab {
         let temporary = tempfile::tempdir().unwrap();
         let root = temporary.path().canonicalize().unwrap();
         let home = root.join("home");
-        let agit = root.join("agit");
+        let sqln = root.join("sqln");
         fs::create_dir_all(&home).unwrap();
-        let repo = Repo::init(&agit.join("repos/alice/target")).unwrap();
-        let source = Repo::init(&agit.join("repos/alice/source")).unwrap();
+        let repo = Repo::init(&sqln.join("repos/alice/target")).unwrap();
+        let source = Repo::init(&sqln.join("repos/alice/source")).unwrap();
         for repo in [&repo, &source] {
             repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
         }
@@ -241,7 +241,7 @@ impl Lab {
             }),
             detach: None,
         };
-        let store = Store::at(agit.join("store"));
+        let store = Store::at(sqln.join("store"));
         {
             let _branch = link::lock_branch(&store, "alice/target", "work").unwrap();
             let _new = link::lock(&store, "codex", NATIVE).unwrap();
@@ -259,11 +259,11 @@ impl Lab {
             let _control = mergetx::ControlGuard::acquire(repo.root()).unwrap();
             guard.create(&preparing).unwrap();
         }
-        fs::write(agit.join("layout-v1.complete"), b"1\n").unwrap();
+        fs::write(sqln.join("layout-v1.complete"), b"1\n").unwrap();
         Self {
             _temporary: temporary,
             home,
-            agit,
+            sqln,
             repo,
             source,
             store,
@@ -276,27 +276,27 @@ impl Lab {
     }
 
     fn command(&self, args: &[&str], exact_generation: bool) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .current_dir(&self.home)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.agit)
+            .env("SQLN_HOME", &self.sqln)
             .env("CODEX_HOME", self.home.join(".codex"))
             .env("CLAUDE_CONFIG_DIR", self.home.join(".claude"))
             .env("XDG_CONFIG_HOME", self.home.join(".config"))
             .env("XDG_DATA_HOME", self.home.join(".local/share"))
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             // The completion driver runs archive code inside this test binary, which cannot
             // host the privacy worker.
-            .env("AGIT_TEST_PRIVACY_WORKER", env!("CARGO_BIN_EXE_agit"))
+            .env("SQLN_TEST_PRIVACY_WORKER", env!("CARGO_BIN_EXE_sqln"))
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("CI", "1")
@@ -520,18 +520,18 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         for path in [
-            self.agit.join("secret-filter/vault.json"),
+            self.sqln.join("secret-filter/vault.json"),
             self.repo
                 .root()
-                .join(".git/agit/secret-dictionary/vault.json"),
+                .join(".git/sqln/secret-dictionary/vault.json"),
         ] {
             if let Ok(bytes) = fs::read(path)
                 && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes)
                 && let Some(id) = value.get("vault_id").and_then(serde_json::Value::as_str)
             {
-                let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+                let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
             }
         }
     }
@@ -619,9 +619,9 @@ fn pending_and_visible_replay_never_require_source_native_or_vault() {
             let candidate = lab.pending(visible);
             fs::rename(lab.source.root(), lab.home.join("unavailable-source")).unwrap();
             fs::remove_file(&lab.native).unwrap();
-            fs::create_dir_all(lab.agit.join("secret-filter")).unwrap();
+            fs::create_dir_all(lab.sqln.join("secret-filter")).unwrap();
             fs::write(
-                lab.agit.join("secret-filter/vault.json"),
+                lab.sqln.join("secret-filter/vault.json"),
                 b"unreadable vault",
             )
             .unwrap();
@@ -901,20 +901,20 @@ fn json_lifecycle_keeps_visible_history_and_structures_refusals() {
     }
 }
 
-const SETTLEMENT_NATIVE: &str = "AGIT_SETTLEMENT_NATIVE";
-const SETTLEMENT_ROLE: &str = "AGIT_SETTLEMENT_ARCHIVE_ROLE";
-const SETTLEMENT_RESULT: &str = "AGIT_RC_SUPERVISOR_COMMIT_RESULT";
+const SETTLEMENT_NATIVE: &str = "SQLN_SETTLEMENT_NATIVE";
+const SETTLEMENT_ROLE: &str = "SQLN_SETTLEMENT_ARCHIVE_ROLE";
+const SETTLEMENT_RESULT: &str = "SQLN_RC_SUPERVISOR_COMMIT_RESULT";
 const AGENT_ID: &str = "cccccccc-3333-4333-8333-cccccccccccc";
 
 impl Lab {
     fn settlement_ready(&self) {
         let hub = "http://127.0.0.1:1";
-        agit::infra::credentials::save_at(
-            &self.agit.join("credentials").join(format!(
+        sqln::infra::credentials::save_at(
+            &self.sqln.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(hub).unwrap()
+                sqln::infra::config::hub_host_key(hub).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "alice".into(),
                 email: None,
@@ -929,13 +929,13 @@ impl Lab {
         self.repo
             .git(&[
                 "config",
-                "agit.remoteIdentity",
+                "sqln.remoteIdentity",
                 &serde_json::json!({"hub":hub,"agent_id":AGENT_ID}).to_string(),
             ])
             .unwrap();
         // Run the actual startup before measuring settlement effects; marker bytes are not a
         // substitute for the CLI's migration and configuration admission.
-        fs::remove_file(self.agit.join("layout-v1.complete")).unwrap();
+        fs::remove_file(self.sqln.join("layout-v1.complete")).unwrap();
         let output = self
             .command(&["config", "commit.auto", "true"], false)
             .output()
@@ -964,7 +964,7 @@ impl Lab {
         };
         // Deliberately stale process context must not override the hook's native payload.
         command
-            .env("AGIT_SESSION", "alice/source@source")
+            .env("SQLN_SESSION", "alice/source@source")
             .env("CODEX_SESSION_ID", OLD);
         if matches!(entry, "process" | "strict") {
             command.env(
@@ -974,12 +974,12 @@ impl Lab {
         }
         if entry == "strict" {
             command
-                .env("AGIT_SESSION", TARGET)
+                .env("SQLN_SESSION", TARGET)
                 .env(
                     SETTLEMENT_ROLE,
                     serde_json::to_string(&self.binding.role).unwrap(),
                 )
-                .env("AGIT_EXPECTED_AGENT_ID", AGENT_ID)
+                .env("SQLN_EXPECTED_AGENT_ID", AGENT_ID)
                 .env(SETTLEMENT_RESULT, self.home.join("strict-result"));
         }
         command
@@ -1032,7 +1032,7 @@ fn archive_ingest_preserves_exact_role_context_without_rewriting_authority() {
             "source": source,
         });
         let mut command = lab.command(&["hooks", "ingest", "--runtime", "codex"], false);
-        command.env("AGIT_SESSION", "alice/source@source");
+        command.env("SQLN_SESSION", "alice/source@source");
         let output = lab.hook_payload(command, payload.to_string().as_bytes());
         assert!(output.status.success(), "{output:?}");
         assert!(output.stdout.is_empty(), "{output:?}");
@@ -1161,7 +1161,7 @@ fn archive_hooks_refuse_invalid_payloads_without_falling_back_to_process_identit
                 .env(mergetx::ENV, TARGET)
                 .env(mergetx::GENERATION_ENV, &lab.binding.role.generation);
             if gate == "delegated" {
-                command.env("AGIT_RC_SUPERVISED_HOOK", "1");
+                command.env("SQLN_RC_SUPERVISED_HOOK", "1");
             }
             let before = lab.facts();
             let output = lab.hook_payload(command, b"{invalid");
@@ -1273,7 +1273,7 @@ fn archive_role_loss_cannot_be_hidden_by_quiet_signed_out_hooks() {
     let mut ordinary: serde_json::Value = serde_json::from_slice(&original).unwrap();
     ordinary.as_object_mut().unwrap().remove("merge_archive");
     let ordinary = serde_json::to_vec(&ordinary).unwrap();
-    let credentials = lab.agit.join("credentials");
+    let credentials = lab.sqln.join("credentials");
     assert!(credentials.is_dir());
     fs::remove_dir_all(&credentials).unwrap();
     for role in ["present", "removed"] {
@@ -1337,7 +1337,7 @@ fn archive_role_loss_cannot_be_hidden_by_quiet_signed_out_hooks() {
             "ordinary signed-out {entry}: {output:?}"
         );
         // The Codex turn's end says it isn't saved and how to sign in, and nothing of the branch
-        // or of an archive role. The older `agit commit --from-hook` entry answers to no one and
+        // or of an archive role. The older `sqln commit --from-hook` entry answers to no one and
         // stays quiet.
         if entry == "installed" {
             let said: serde_json::Value = serde_json::from_slice(&output.stdout)
@@ -1345,7 +1345,7 @@ fn archive_role_loss_cannot_be_hidden_by_quiet_signed_out_hooks() {
             assert_eq!(
                 said["systemMessage"],
                 serde_json::json!(
-                    "agit: this turn isn't saved: this computer isn't signed in to agit. `agit login` signs in."
+                    "sqln: this turn isn't saved: this computer isn't signed in to sqln. `sqln login` signs in."
                 ),
                 "{output:?}"
             );
@@ -1370,7 +1370,7 @@ fn archive_role_loss_cannot_be_hidden_by_quiet_signed_out_hooks() {
                 .env(mergetx::ENV, TARGET)
                 .env(mergetx::GENERATION_ENV, &lab.binding.role.generation);
             if gate == "delegated" {
-                command.env("AGIT_RC_SUPERVISED_HOOK", "1");
+                command.env("SQLN_RC_SUPERVISED_HOOK", "1");
             }
             let before = lab.facts();
             let output = lab.settle_with(command, entry);
@@ -1509,7 +1509,7 @@ fn archive_hook_identity_and_generation_failures_survive_both_quiet_wrappers() {
                 "owner" => value["owner"] = "foreign".into(),
                 "role" => {
                     value["merge_archive"]["logical_session"] =
-                        "agit-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()
+                        "sqln-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()
                 }
                 "generation" => {
                     value["merge_archive"]["generation"] = uuid::Uuid::now_v7().to_string().into()
@@ -1635,7 +1635,7 @@ fn archive_settlement_preserves_delegation_auto_and_strict_handoffs() {
     for omit in [
         SETTLEMENT_NATIVE,
         SETTLEMENT_ROLE,
-        "AGIT_EXPECTED_AGENT_ID",
+        "SQLN_EXPECTED_AGENT_ID",
         SETTLEMENT_RESULT,
     ] {
         let before = lab.facts();
@@ -1652,7 +1652,7 @@ fn archive_settlement_preserves_delegation_auto_and_strict_handoffs() {
         let original = fs::read(&path).unwrap();
         if drift == "identity" {
             command.env(
-                "AGIT_EXPECTED_AGENT_ID",
+                "SQLN_EXPECTED_AGENT_ID",
                 "dddddddd-4444-4444-8444-dddddddddddd",
             );
         } else if drift == "generation" {
@@ -1697,7 +1697,7 @@ fn archive_settlement_preserves_delegation_auto_and_strict_handoffs() {
     let before = lab.facts();
     for entry in ["installed", "legacy", "explicit", "strict"] {
         let mut command = lab.settlement_command(entry);
-        command.env("AGIT_RC_SUPERVISED_HOOK", "1");
+        command.env("SQLN_RC_SUPERVISED_HOOK", "1");
         let output = lab.settle_with(command, entry);
         assert_eq!(
             output.status.success(),
@@ -1773,16 +1773,16 @@ fn rc_land_to_strict_archive_settlement_retains_native_authority() {
         lab.repo
             .git(&[
                 "config",
-                "agit.remoteIdentity",
+                "sqln.remoteIdentity",
                 &serde_json::json!({"hub":hub,"agent_id":AGENT_ID}).to_string(),
             ])
             .unwrap();
-        agit::infra::credentials::save_at(
-            &lab.agit.join("credentials").join(format!(
+        sqln::infra::credentials::save_at(
+            &lab.sqln.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(&hub).unwrap()
+                sqln::infra::config::hub_host_key(&hub).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "alice".into(),
                 email: None,
@@ -1806,7 +1806,7 @@ fn rc_land_to_strict_archive_settlement_retains_native_authority() {
         } else {
             "work"
         };
-        let argv = agit::commands::rc::land_argv(
+        let argv = sqln::commands::rc::land_argv(
             "alice/target",
             AGENT_ID,
             branch,
@@ -1819,8 +1819,8 @@ fn rc_land_to_strict_archive_settlement_retains_native_authority() {
         let before_head = lab.head();
         let output = lab
             .command(&args, false)
-            .env("AGIT_HUB_URL", &hub)
-            .env("AGIT_EXPECTED_AGENT_ID", AGENT_ID)
+            .env("SQLN_HUB_URL", &hub)
+            .env("SQLN_EXPECTED_AGENT_ID", AGENT_ID)
             .output()
             .unwrap();
         assert_eq!(
@@ -1837,7 +1837,7 @@ fn rc_land_to_strict_archive_settlement_retains_native_authority() {
         let text = String::from_utf8(output.stdout).unwrap();
         let handoff: serde_json::Value = serde_json::from_str(
             text.trim()
-                .strip_prefix("AGIT_ARCHIVE_SETTLEMENT ")
+                .strip_prefix("SQLN_ARCHIVE_SETTLEMENT ")
                 .unwrap(),
         )
         .unwrap();
@@ -1873,8 +1873,8 @@ fn rc_land_to_strict_archive_settlement_retains_native_authority() {
             let before = lab.facts();
             let output = lab
                 .command(&args, false)
-                .env("AGIT_HUB_URL", &hub)
-                .env("AGIT_EXPECTED_AGENT_ID", AGENT_ID)
+                .env("SQLN_HUB_URL", &hub)
+                .env("SQLN_EXPECTED_AGENT_ID", AGENT_ID)
                 .env(SETTLEMENT_NATIVE, handoff["native"].to_string())
                 .env(SETTLEMENT_ROLE, handoff["role"].to_string())
                 .output()
@@ -1897,7 +1897,7 @@ fn rc_land_to_strict_archive_settlement_retains_native_authority() {
                         String::from_utf8(output.stdout)
                             .unwrap()
                             .trim()
-                            .strip_prefix("AGIT_ARCHIVE_SETTLEMENT ")
+                            .strip_prefix("SQLN_ARCHIVE_SETTLEMENT ")
                             .unwrap()
                     )
                     .unwrap(),
@@ -1911,7 +1911,7 @@ fn rc_land_to_strict_archive_settlement_retains_native_authority() {
         worker.join().unwrap();
         let mut command = lab.settlement_command("strict");
         command
-            .env("AGIT_HUB_URL", &hub)
+            .env("SQLN_HUB_URL", &hub)
             .env(SETTLEMENT_NATIVE, handoff["native"].to_string())
             .env(SETTLEMENT_ROLE, handoff["role"].to_string());
         let output = lab.settle_with(command, "strict");
@@ -1938,8 +1938,8 @@ fn rc_land_to_strict_archive_settlement_retains_native_authority() {
     }
 }
 
-const COMPLETION_CASE: &str = "AGIT_TEST_ARCHIVE_COMPLETION";
-const COMPLETION_NATIVE: &str = "AGIT_TEST_ARCHIVE_NATIVE_PATH";
+const COMPLETION_CASE: &str = "SQLN_TEST_ARCHIVE_COMPLETION";
+const COMPLETION_NATIVE: &str = "SQLN_TEST_ARCHIVE_NATIVE_PATH";
 const FINAL_RECORD: &str = "{\"type\":\"assistant\",\"text\":\"SYNTHETIC-FINAL-CHILD-RECORD\"}\n";
 const HOOK_RECORD: &str = "{\"type\":\"assistant\",\"text\":\"SYNTHETIC-BEFORE-FINAL-HOOK\"}\n";
 
@@ -1961,14 +1961,14 @@ impl Lab {
             .env(COMPLETION_CASE, case)
             .env(COMPLETION_NATIVE, &self.native)
             .env(
-                "AGIT_TEST_ARCHIVE_BINDING",
+                "SQLN_TEST_ARCHIVE_BINDING",
                 serde_json::to_string(&self.binding).unwrap(),
             )
-            .env("AGIT_TEST_ARCHIVE_REPO", self.repo.root())
-            .env("AGIT_TEST_ARCHIVE_SOURCE", self.source.root())
-            .env("AGIT_TEST_ARCHIVE_STORE", self.store.root())
+            .env("SQLN_TEST_ARCHIVE_REPO", self.repo.root())
+            .env("SQLN_TEST_ARCHIVE_SOURCE", self.source.root())
+            .env("SQLN_TEST_ARCHIVE_STORE", self.store.root())
             .env(
-                "AGIT_TEST_ARCHIVE_RESULT",
+                "SQLN_TEST_ARCHIVE_RESULT",
                 self.home.join("completion-result.json"),
             );
         command
@@ -1977,9 +1977,9 @@ impl Lab {
 
 fn completion_hook() -> std::process::Child {
     use std::io::Write;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["hooks", "settle", "--runtime", "codex"])
-        .env("AGIT_SESSION", "alice/source@source")
+        .env("SQLN_SESSION", "alice/source@source")
         .env("CODEX_SESSION_ID", OLD)
         .stdin(Stdio::piped())
         .spawn()
@@ -2002,7 +2002,7 @@ fn completion_hook() -> std::process::Child {
 #[test]
 fn archive_completion_child() {
     use std::io::Write;
-    if std::env::var_os("AGIT_TEST_ARCHIVE_CHILD").is_none() {
+    if std::env::var_os("SQLN_TEST_ARCHIVE_CHILD").is_none() {
         return;
     }
     let case = std::env::var(COMPLETION_CASE).unwrap();
@@ -2021,7 +2021,7 @@ fn archive_completion_child() {
         } else {
             "--continue"
         };
-        let output = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let output = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(["merge", "--into", TARGET, action])
             .stdin(Stdio::null())
             .output()
@@ -2044,14 +2044,14 @@ fn archive_completion_child() {
     }
     if case == "source-gone" {
         fs::rename(
-            PathBuf::from(std::env::var_os("AGIT_TEST_ARCHIVE_SOURCE").unwrap()),
+            PathBuf::from(std::env::var_os("SQLN_TEST_ARCHIVE_SOURCE").unwrap()),
             std::env::current_dir().unwrap().join("unavailable-source"),
         )
         .unwrap();
     }
     if case == "role-loss" {
         let store = Store::at(PathBuf::from(
-            std::env::var_os("AGIT_TEST_ARCHIVE_STORE").unwrap(),
+            std::env::var_os("SQLN_TEST_ARCHIVE_STORE").unwrap(),
         ));
         let link_path = link::link_path(&store, "codex", NATIVE);
         let mut value: serde_json::Value =
@@ -2077,22 +2077,22 @@ fn archive_completion_driver() {
     let Ok(case) = std::env::var(COMPLETION_CASE) else {
         return;
     };
-    if std::env::var_os("AGIT_TEST_ARCHIVE_CHILD").is_some() {
+    if std::env::var_os("SQLN_TEST_ARCHIVE_CHILD").is_some() {
         return;
     }
     let repo = Repo::open(PathBuf::from(
-        std::env::var_os("AGIT_TEST_ARCHIVE_REPO").unwrap(),
+        std::env::var_os("SQLN_TEST_ARCHIVE_REPO").unwrap(),
     ))
     .unwrap();
     let store = Store::at(PathBuf::from(
-        std::env::var_os("AGIT_TEST_ARCHIVE_STORE").unwrap(),
+        std::env::var_os("SQLN_TEST_ARCHIVE_STORE").unwrap(),
     ));
     let binding: ExplorationBinding =
-        serde_json::from_str(&std::env::var("AGIT_TEST_ARCHIVE_BINDING").unwrap()).unwrap();
+        serde_json::from_str(&std::env::var("SQLN_TEST_ARCHIVE_BINDING").unwrap()).unwrap();
     let native = PathBuf::from(std::env::var_os(COMPLETION_NATIVE).unwrap());
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "archive_completion_child", "--nocapture"])
-        .env("AGIT_TEST_ARCHIVE_CHILD", "1")
+        .env("SQLN_TEST_ARCHIVE_CHILD", "1")
         .stdin(Stdio::null())
         .spawn()
         .unwrap();
@@ -2123,7 +2123,7 @@ fn archive_completion_driver() {
     );
     let after_head = repo.git(&["rev-parse", "refs/heads/work"]).unwrap();
     private_write(
-        &PathBuf::from(std::env::var_os("AGIT_TEST_ARCHIVE_RESULT").unwrap()),
+        &PathBuf::from(std::env::var_os("SQLN_TEST_ARCHIVE_RESULT").unwrap()),
         &serde_json::to_vec(&serde_json::json!({"before_head":before_head,"after_head":after_head,"code":code.as_i32()})).unwrap(),
     );
     std::process::exit(code.as_i32());

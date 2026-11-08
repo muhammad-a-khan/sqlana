@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{mergetx, meta, repo::Repo, storage, transcript};
+use sqln::domain::{mergetx, meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
@@ -21,8 +21,8 @@ impl Lab {
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.0.path())
-            .env("AGIT_HOME", self.0.path())
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", self.0.path())
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", self.0.path().join("empty-gitconfig"))
             .env("GIT_AUTHOR_NAME", "Synthetic Author")
@@ -93,7 +93,7 @@ impl Lab {
     }
 
     fn run(&self, args: &[&str]) -> std::process::Output {
-        self.command(env!("CARGO_BIN_EXE_agit"))
+        self.command(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .output()
             .unwrap()
@@ -109,7 +109,7 @@ impl Lab {
 }
 
 fn identity(claim: char) -> String {
-    format!("agit-{}", claim.to_string().repeat(40))
+    format!("sqln-{}", claim.to_string().repeat(40))
 }
 
 fn envelope(runtime: &str, claim: char, value: Value) -> String {
@@ -377,8 +377,8 @@ fn semantic_report_preserves_explicit_context_and_json_contract_versions() {
     }
     for version in [1, 2] {
         let output = lab
-            .command(env!("CARGO_BIN_EXE_agit"))
-            .env("AGIT_SESSION", "alice/right@topic")
+            .command(env!("CARGO_BIN_EXE_sqln"))
+            .env("SQLN_SESSION", "alice/right@topic")
             .args([
                 "--json",
                 "--json-version",
@@ -476,7 +476,7 @@ fn ordinary_git_histories_keep_graph_comparison_without_inventing_semantic_turns
         assert!(text.contains("B side    +1 turns"), "{text}");
         assert!(
             text.contains(
-                "semantic prefix unavailable (an endpoint has no AgentGit session declaration)"
+                "semantic prefix unavailable (an endpoint has no Sqlana session declaration)"
             ),
             "{text}"
         );

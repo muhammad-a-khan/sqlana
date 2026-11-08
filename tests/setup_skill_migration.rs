@@ -7,10 +7,10 @@ use lab_env::LabEnv;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-const BLOCK: &str = "<!-- agit:skill-begin -->\n<!-- agit:skill-version:old -->\nOld skill\n<!-- agit:skill-end -->\n";
+const BLOCK: &str = "<!-- sqln:skill-begin -->\n<!-- sqln:skill-version:old -->\nOld skill\n<!-- sqln:skill-end -->\n";
 
 fn setup(root: &Path, args: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command.env_clear_local();
     for name in ["SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec", "PATH"] {
         if let Some(value) = std::env::var_os(name) {
@@ -24,8 +24,8 @@ fn setup(root: &Path, args: &[&str]) -> Output {
         .env("HOME", root)
         .env("USERPROFILE", root)
         .env("CODEX_HOME", root.join("custom-codex"))
-        .env("AGIT_HOME", root.join("agit"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_HOME", root.join("sqln"))
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
         .env("NO_COLOR", "1")
         .current_dir(root.join("project"))
         .stdin(Stdio::null())
@@ -34,7 +34,7 @@ fn setup(root: &Path, args: &[&str]) -> Output {
 }
 
 fn install_stub(root: &Path) -> std::path::PathBuf {
-    let skill = root.join("custom-codex/skills/agit");
+    let skill = root.join("custom-codex/skills/sqln");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "Old native skill").unwrap();
     skill
@@ -57,7 +57,7 @@ fn runtime_filtered_refresh_preserves_other_runtime_legacy_until_its_bundle_is_i
         std::fs::read_to_string(root.join("AGENTS.md")).unwrap(),
         original
     );
-    assert!(!root.join(".cursor/skills/agit").exists());
+    assert!(!root.join(".cursor/skills/sqln").exists());
     let output = setup(root, &["--installed-only"]);
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
@@ -70,7 +70,7 @@ fn runtime_filtered_refresh_preserves_other_runtime_legacy_until_its_bundle_is_i
     );
     assert!(skill.join("references/commands/commit.md").is_file());
     assert_eq!(
-        std::fs::read_to_string(root.join(".cursor/skills/agit/SKILL.md")).unwrap(),
+        std::fs::read_to_string(root.join(".cursor/skills/sqln/SKILL.md")).unwrap(),
         include_str!("../src/commands/setup_skill.md")
     );
     for (path, content) in [
@@ -87,7 +87,7 @@ fn runtime_filtered_refresh_preserves_other_runtime_legacy_until_its_bundle_is_i
             entry
                 .file_name()
                 .to_string_lossy()
-                .starts_with("AGENTS.md.agit-backup-")
+                .starts_with("AGENTS.md.sqln-backup-")
         })
         .collect();
     assert_eq!(backups.len(), 1);
@@ -124,14 +124,14 @@ fn refresh_migrates_a_home_legacy_install_without_a_native_bundle() {
         std::fs::read_to_string(root.path().join("AGENTS.md")).unwrap(),
         ""
     );
-    assert!(root.path().join(".cursor/skills/agit/SKILL.md").is_file());
+    assert!(root.path().join(".cursor/skills/sqln/SKILL.md").is_file());
     assert!(!root.path().join("custom-codex").exists());
 }
 
 #[test]
 fn failed_native_refresh_preserves_the_home_manual() {
     let root = tempfile::tempdir().unwrap();
-    let skill = root.path().join(".cursor/skills/agit");
+    let skill = root.path().join(".cursor/skills/sqln");
     std::fs::create_dir_all(skill.join("SKILL.md")).unwrap();
     std::fs::write(root.path().join("AGENTS.md"), BLOCK).unwrap();
     let output = setup(root.path(), &["--installed-only", "--runtime", "cursor"]);
@@ -147,8 +147,8 @@ fn legacy_codex_global_manual_migrates_with_a_custom_codex_home() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join(".codex")).unwrap();
     let manual = BLOCK
-        .replace("agit:skill-begin", "agit:begin")
-        .replace("agit:skill-end", "agit:end");
+        .replace("sqln:skill-begin", "sqln:begin")
+        .replace("sqln:skill-end", "sqln:end");
     std::fs::write(
         root.path().join(".codex/AGENTS.md"),
         format!("User rules\n{manual}"),
@@ -162,20 +162,20 @@ fn legacy_codex_global_manual_migrates_with_a_custom_codex_home() {
     );
     assert!(
         root.path()
-            .join("custom-codex/skills/agit/SKILL.md")
+            .join("custom-codex/skills/sqln/SKILL.md")
             .is_file()
     );
 }
 
-/// An agit section in a home-level instruction file reaches every conversation under the home
-/// folder, also ones unrelated to AgentGit, so a skill refresh removes it from each such file and
-/// keeps the user's own text and a backup. A refresh that left one would keep agit in every
+/// An sqln section in a home-level instruction file reaches every conversation under the home
+/// folder, also ones unrelated to Sqlana, so a skill refresh removes it from each such file and
+/// keeps the user's own text and a backup. A refresh that left one would keep sqln in every
 /// Codex and Claude Code prompt.
 #[test]
-fn a_skill_refresh_removes_agit_sections_from_home_level_instruction_files() {
+fn a_skill_refresh_removes_sqln_sections_from_home_level_instruction_files() {
     let root = tempfile::tempdir().unwrap();
     let section =
-        "<!-- agit:begin -->\n## Session version control (agit)\nrules\n<!-- agit:end -->\n";
+        "<!-- sqln:begin -->\n## Session version control (sqln)\nrules\n<!-- sqln:end -->\n";
     let files = ["AGENTS.md", "CLAUDE.md", "custom-codex/AGENTS.md"];
     for file in files {
         let path = root.path().join(file);
@@ -199,7 +199,7 @@ fn a_skill_refresh_removes_agit_sections_from_home_level_instruction_files() {
                     .unwrap()
                     .file_name()
                     .to_string_lossy()
-                    .contains(".agit-backup-")
+                    .contains(".sqln-backup-")
             })
             .count();
         assert!(backups >= 1, "{file}");
@@ -230,7 +230,7 @@ fn the_agents_md_section_is_written_only_at_a_repository_top_level_on_request() 
         .output()
         .unwrap();
     assert!(git.status.success());
-    let mut plain = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut plain = Command::new(env!("CARGO_BIN_EXE_sqln"));
     plain.env_clear_local();
     for name in ["SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec", "PATH"] {
         if let Some(value) = std::env::var_os(name) {
@@ -242,9 +242,9 @@ fn the_agents_md_section_is_written_only_at_a_repository_top_level_on_request() 
         .env("HOME", root.path())
         .env("USERPROFILE", root.path())
         .env("CODEX_HOME", root.path().join("custom-codex"))
-        .env("AGIT_HOME", root.path().join("agit"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-        .env("AGIT_TELEMETRY_DISABLED", "1")
+        .env("SQLN_HOME", root.path().join("sqln"))
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_TELEMETRY_DISABLED", "1")
         .env("NO_COLOR", "1")
         .current_dir(&project)
         .stdin(Stdio::null())
@@ -256,7 +256,7 @@ fn the_agents_md_section_is_written_only_at_a_repository_top_level_on_request() 
     let written = setup(root.path(), &["--agents-md"]);
     assert!(written.status.success(), "{written:?}");
     let text = std::fs::read_to_string(project.join("AGENTS.md")).unwrap();
-    assert!(text.contains("Session version control (agit)"), "{text}");
+    assert!(text.contains("Session version control (sqln)"), "{text}");
     let said = format!(
         "{}{}",
         String::from_utf8_lossy(&written.stdout),
@@ -268,13 +268,13 @@ fn the_agents_md_section_is_written_only_at_a_repository_top_level_on_request() 
     );
 }
 
-/// The section setup wrote from 0.8.0 until 09-10, which told agents to run `agit status` at the
-/// start of every session, so an agent answering a plain greeting ran agit first (ledger 150).
-const OLD_SECTION: &str = "## Session version control (agit)\n\nThis project's agent sessions are managed by agit. Rules:\n\n- Settle when a phase completes: `agit commit --milestone \"<summary>\"` (add `--code` when relevant).\n- `agit status` at session start; if you were resumed as a merge agent, follow the `AGIT_MERGE_TX` protocol (see the agit skill).\n- Never rebase / force-push; remove context with `agit revert @#n.k`.";
+/// The section setup wrote from 0.8.0 until 09-10, which told agents to run `sqln status` at the
+/// start of every session, so an agent answering a plain greeting ran sqln first (ledger 150).
+const OLD_SECTION: &str = "## Session version control (sqln)\n\nThis project's agent sessions are managed by sqln. Rules:\n\n- Settle when a phase completes: `sqln commit --milestone \"<summary>\"` (add `--code` when relevant).\n- `sqln status` at session start; if you were resumed as a merge agent, follow the `SQLN_MERGE_TX` protocol (see the sqln skill).\n- Never rebase / force-push; remove context with `sqln revert @#n.k`.";
 
-/// Runs agit in `dir` with the isolated home of [`setup`].
-fn agit_in(root: &Path, dir: &Path, args: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+/// Runs sqln in `dir` with the isolated home of [`setup`].
+fn sqln_in(root: &Path, dir: &Path, args: &[&str]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command.env_clear_local();
     for name in ["SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec", "PATH"] {
         if let Some(value) = std::env::var_os(name) {
@@ -287,9 +287,9 @@ fn agit_in(root: &Path, dir: &Path, args: &[&str]) -> Output {
         .env("USERPROFILE", root)
         .env("CODEX_HOME", root.join("custom-codex"))
         .env("CLAUDE_CONFIG_DIR", root.join(".claude"))
-        .env("AGIT_HOME", root.join("agit"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-        .env("AGIT_TELEMETRY_DISABLED", "1")
+        .env("SQLN_HOME", root.join("sqln"))
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_TELEMETRY_DISABLED", "1")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("NO_COLOR", "1")
         .current_dir(dir)
@@ -298,10 +298,10 @@ fn agit_in(root: &Path, dir: &Path, args: &[&str]) -> Output {
         .unwrap()
 }
 
-/// A skill refresh, which `agit upgrade` runs, removes the old section from the home folder also
+/// A skill refresh, which `sqln upgrade` runs, removes the old section from the home folder also
 /// where the 0.8.0 setup doubled its markers and left an extra end marker, and it never edits a
-/// project's own file, which is often committed. For a folder agit set up, `agit doctor` and the
-/// `agit` overview name that file with the removal-only command, which removes the section and
+/// project's own file, which is often committed. For a folder sqln set up, `sqln doctor` and the
+/// `sqln` overview name that file with the removal-only command, which removes the section and
 /// says to commit the change when Git tracks the file; after it, neither names the folder. A
 /// refresh that kept the rule against nested markers would leave the old instruction in every
 /// conversation; one that edited the project would change a committed file unasked.
@@ -309,7 +309,7 @@ fn agit_in(root: &Path, dir: &Path, args: &[&str]) -> Output {
 fn the_old_session_start_section_goes_at_home_and_is_named_in_projects() {
     use sha2::{Digest, Sha256};
     let root = tempfile::tempdir().unwrap();
-    let (begin, end) = ("<!-- agit:begin -->", "<!-- agit:end -->");
+    let (begin, end) = ("<!-- sqln:begin -->", "<!-- sqln:end -->");
     std::fs::write(
         root.path().join("AGENTS.md"),
         format!("User rules\n\n{begin}\n{begin}\n{OLD_SECTION}\n{end}\n{end}\n{end}\n"),
@@ -336,7 +336,7 @@ fn the_old_session_start_section_goes_at_home_and_is_named_in_projects() {
     git(&["commit", "-q", "-m", "rules"]);
     let app = app.canonicalize().unwrap();
     let id = &hex::encode(Sha256::digest(app.to_string_lossy().as_bytes()))[..16];
-    let bindings = root.path().join("agit").join("workspaces");
+    let bindings = root.path().join("sqln").join("workspaces");
     std::fs::create_dir_all(&bindings).unwrap();
     std::fs::write(
         bindings.join(format!("{id}.json")),
@@ -355,20 +355,20 @@ fn the_old_session_start_section_goes_at_home_and_is_named_in_projects() {
         project_text
     );
 
-    let doctor = agit_in(root.path(), &app, &["--no-tui", "doctor"]);
+    let doctor = sqln_in(root.path(), &app, &["--no-tui", "doctor"]);
     let said = format!(
         "{}{}",
         String::from_utf8_lossy(&doctor.stdout),
         String::from_utf8_lossy(&doctor.stderr)
     );
     assert!(
-        said.contains("tells agents to run `agit status` at every session start")
-            && said.contains("agit setup --remove-agents-md")
+        said.contains("tells agents to run `sqln status` at every session start")
+            && said.contains("sqln setup --remove-agents-md")
             && said.contains("commit the change"),
         "{said}"
     );
     let overview = |dir: &Path| {
-        let out = agit_in(root.path(), dir, &["--json"]);
+        let out = sqln_in(root.path(), dir, &["--json"]);
         let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         document["result"]["value"]["legacy_agents_sections"].clone()
     };
@@ -377,11 +377,11 @@ fn the_old_session_start_section_goes_at_home_and_is_named_in_projects() {
     assert!(
         listed[0]["command"]
             .as_str()
-            .is_some_and(|command| command.starts_with("agit setup --remove-agents-md ")),
+            .is_some_and(|command| command.starts_with("sqln setup --remove-agents-md ")),
         "{listed}"
     );
 
-    let removed = agit_in(
+    let removed = sqln_in(
         root.path(),
         root.path(),
         &[
@@ -404,10 +404,10 @@ fn the_old_session_start_section_goes_at_home_and_is_named_in_projects() {
     assert_eq!(overview(&app), serde_json::json!([]));
 }
 
-/// Runs agit with the isolated home of [`agit_in`] and a PATH that holds no runtime's program, so a
+/// Runs sqln with the isolated home of [`sqln_in`] and a PATH that holds no runtime's program, so a
 /// runtime counts as installed only by the folder it keeps on this computer.
 fn without_runtimes(root: &Path, args: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command.env_clear_local();
     for name in ["SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec"] {
         if let Some(value) = std::env::var_os(name) {
@@ -424,9 +424,9 @@ fn without_runtimes(root: &Path, args: &[&str]) -> Output {
         .env("USERPROFILE", root)
         .env("CODEX_HOME", root.join("custom-codex"))
         .env("CLAUDE_CONFIG_DIR", root.join(".claude"))
-        .env("AGIT_HOME", root.join("agit"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-        .env("AGIT_TELEMETRY_DISABLED", "1")
+        .env("SQLN_HOME", root.join("sqln"))
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_TELEMETRY_DISABLED", "1")
         .env("NO_COLOR", "1")
         .current_dir(root)
         .stdin(Stdio::null())
@@ -442,7 +442,7 @@ fn said(output: &Output) -> String {
     )
 }
 
-/// Bare `agit setup` writes only for the runtimes installed on this computer, so it creates no
+/// Bare `sqln setup` writes only for the runtimes installed on this computer, so it creates no
 /// configuration folder for a tool the person does not have, and a runtime installed later is set
 /// up by the next bare setup. With none installed it writes nothing and names the two ways on;
 /// `--all` still writes for every runtime. A setup that wrote for every supported runtime would
@@ -452,13 +452,13 @@ fn said(output: &Output) -> String {
 fn bare_setup_writes_for_the_runtimes_installed_here() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path();
-    let skill = |folder: &str| root.join(folder).join("skills/agit/SKILL.md");
+    let skill = |folder: &str| root.join(folder).join("skills/sqln/SKILL.md");
 
     let none = without_runtimes(root, &["setup", "--yes"]);
     assert!(none.status.success(), "{none:?}");
     assert!(
-        said(&none).contains("`agit setup --runtime <runtime>`")
-            && said(&none).contains("`agit setup --all`"),
+        said(&none).contains("`sqln setup --runtime <runtime>`")
+            && said(&none).contains("`sqln setup --all`"),
         "{none:?}"
     );
     for folder in [".claude", "custom-codex", ".cursor", ".config/opencode"] {
@@ -512,9 +512,9 @@ fn bare_setup_writes_for_the_runtimes_installed_here() {
     assert!(skill("custom-codex").exists(), "{every:?}");
 }
 
-/// A Skill the person turned off for a runtime stays off: bare setup and the refresh `agit
+/// A Skill the person turned off for a runtime stays off: bare setup and the refresh `sqln
 /// upgrade` runs leave it out, and doctor says it is off by choice, until setup names that runtime
-/// again. Turning it off removes only agit's bundle, never a file the person keeps beside it. A
+/// again. Turning it off removes only sqln's bundle, never a file the person keeps beside it. A
 /// refresh that reinstalled every Skill it found missing would undo the choice on the next
 /// upgrade, and a removal of the whole folder would take the person's notes with it.
 #[test]
@@ -522,7 +522,7 @@ fn a_skill_turned_off_stays_off_until_setup_names_its_runtime() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path();
     std::fs::create_dir_all(root.join(".claude")).unwrap();
-    let skill = root.join(".claude/skills/agit");
+    let skill = root.join(".claude/skills/sqln");
     assert!(without_runtimes(root, &["setup", "--yes"]).status.success());
     let notes = skill.join("references/commands/notes.txt");
     std::fs::write(&notes, "my notes").unwrap();
@@ -543,7 +543,7 @@ fn a_skill_turned_off_stays_off_until_setup_names_its_runtime() {
         assert!(again.status.success(), "{args:?}: {again:?}");
         assert!(!skill.join("SKILL.md").exists(), "{args:?}: {again:?}");
         assert!(
-            said(&again).contains("agit's Skill is off for claude-code"),
+            said(&again).contains("sqln's Skill is off for claude-code"),
             "{args:?}: {again:?}"
         );
     }
@@ -556,13 +556,13 @@ fn a_skill_turned_off_stays_off_until_setup_names_its_runtime() {
     let on = without_runtimes(root, &["setup", "--skill", "--runtime", "claude-code"]);
     assert!(on.status.success(), "{on:?}");
     assert!(skill.join("SKILL.md").exists(), "{on:?}");
-    assert!(!root.join("agit/skill-off.json").exists());
+    assert!(!root.join("sqln/skill-off.json").exists());
 }
 
 /// Doctor names a missing Skill only for a runtime on this computer: one installed without its
 /// Skill gets one short line with the command that installs it, and one that isn't installed and
 /// has no Skill folder gets none. A check that listed every missing file, or warned for every
-/// runtime agit supports, would bury doctor's other lines under tools the person doesn't use.
+/// runtime sqln supports, would bury doctor's other lines under tools the person doesn't use.
 #[test]
 fn doctor_names_a_missing_skill_only_for_a_runtime_on_this_computer() {
     let root = tempfile::tempdir().unwrap();
@@ -570,7 +570,7 @@ fn doctor_names_a_missing_skill_only_for_a_runtime_on_this_computer() {
     std::fs::create_dir_all(root.join(".claude")).unwrap();
     let doctor = said(&without_runtimes(root, &["doctor"]));
     assert!(
-        doctor.contains("not installed; run `agit setup --runtime claude-code --skill`"),
+        doctor.contains("not installed; run `sqln setup --runtime claude-code --skill`"),
         "{doctor}"
     );
     assert!(!doctor.contains("skill cursor"), "{doctor}");
@@ -578,11 +578,11 @@ fn doctor_names_a_missing_skill_only_for_a_runtime_on_this_computer() {
 
 /// A runtime installed after the last setup is set up by the next upgrade, as the bare setup that
 /// once wrote for every runtime ahead of time did: with Codex set up first, Claude Code installed
-/// later is named by doctor, and the setup `agit upgrade` runs after refreshing Skills
+/// later is named by doctor, and the setup `sqln upgrade` runs after refreshing Skills
 /// (`setup --new-runtimes`) gives it its Skill and capture hooks and names it. It follows only a
 /// setup that happened: before any setup, and while the person's "no" at the setup notice stands,
 /// it writes nothing. With nothing new it says nothing; a runtime whose Skill was turned off is not
-/// new, and neither is one that kept agit's hooks without its Skill. An upgrade that only refreshed
+/// new, and neither is one that kept sqln's hooks without its Skill. An upgrade that only refreshed
 /// what was there would leave Claude Code uncaptured for good, since a runtime already set up
 /// silences the notice; one that set up whatever carries no Skill would overrule the person's
 /// "no" and every Skill they removed while keeping capture.
@@ -598,7 +598,7 @@ fn a_runtime_installed_after_setup_is_set_up_by_the_next_upgrade() {
     );
     assert!(!root.join("custom-codex/skills").exists());
     assert!(without_runtimes(root, &["setup", "--yes"]).status.success());
-    assert!(root.join("custom-codex/skills/agit/SKILL.md").exists());
+    assert!(root.join("custom-codex/skills/sqln/SKILL.md").exists());
     assert!(!root.join(".claude").exists());
 
     std::fs::create_dir_all(root.join(".claude")).unwrap();
@@ -607,7 +607,7 @@ fn a_runtime_installed_after_setup_is_set_up_by_the_next_upgrade() {
         said(&doctor).contains("not set up for Claude Code"),
         "{doctor:?}"
     );
-    let declined = root.join("agit/setup-notice.json");
+    let declined = root.join("sqln/setup-notice.json");
     std::fs::write(&declined, r#"{"declined_at":"2026-11-04T00:00:00Z"}"#).unwrap();
     let refused = without_runtimes(root, &["--quiet", "setup", "--new-runtimes"]);
     assert!(
@@ -623,7 +623,7 @@ fn a_runtime_installed_after_setup_is_set_up_by_the_next_upgrade() {
         String::from_utf8_lossy(&upgrade.stdout).trim(),
         "Claude Code"
     );
-    assert!(root.join(".claude/skills/agit/SKILL.md").exists());
+    assert!(root.join(".claude/skills/sqln/SKILL.md").exists());
     let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
     assert!(settings.contains("hooks settle"), "{settings}");
     let doctor = without_runtimes(root, &["doctor"]);
@@ -641,9 +641,9 @@ fn a_runtime_installed_after_setup_is_set_up_by_the_next_upgrade() {
     );
     let off = without_runtimes(root, &["--quiet", "setup", "--new-runtimes"]);
     assert!(off.status.success() && off.stdout.is_empty(), "{off:?}");
-    assert!(!root.join(".cursor/skills/agit/SKILL.md").exists());
+    assert!(!root.join(".cursor/skills/sqln/SKILL.md").exists());
 
-    std::fs::remove_dir_all(root.join(".claude/skills/agit")).unwrap();
+    std::fs::remove_dir_all(root.join(".claude/skills/sqln")).unwrap();
     let doctor = without_runtimes(root, &["doctor"]);
     assert!(!said(&doctor).contains("not set up for"), "{doctor:?}");
     let hooked = without_runtimes(root, &["--quiet", "setup", "--new-runtimes"]);
@@ -651,5 +651,5 @@ fn a_runtime_installed_after_setup_is_set_up_by_the_next_upgrade() {
         hooked.status.success() && hooked.stdout.is_empty(),
         "{hooked:?}"
     );
-    assert!(!root.join(".claude/skills/agit").exists());
+    assert!(!root.join(".claude/skills/sqln").exists());
 }

@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use serde_json::json;
 use std::{fs, path::Path, process::Command};
@@ -50,7 +50,7 @@ fn codex(session: &str) -> String {
 
 fn snapshot(repo: &Repo, log: &str, view: &str, turn: u32, kind: meta::Kind, subject: &str) {
     let mut m = meta::Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "codex".into(),
         "/fixture".into(),
     );
@@ -63,13 +63,13 @@ fn snapshot(repo: &Repo, log: &str, view: &str, turn: u32, kind: meta::Kind, sub
 }
 
 fn log(home: &Path, extra: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_agit"))
+    Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["log", "me/counts@main", "--oneline"])
         .args(extra)
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", home)
-        .env("AGIT_HOME", home)
+        .env("SQLN_HOME", home)
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("CI", "1")
         .current_dir(home)
@@ -82,7 +82,7 @@ fn actual_log_counts_envelopes_and_calls_across_sources_and_filters() {
     let home = tempfile::tempdir().unwrap();
     let repo = Repo::init(&home.path().join("repos/me/counts")).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-    let session = format!("agit-{}", "a".repeat(40));
+    let session = format!("sqln-{}", "a".repeat(40));
     let first = claude(&session);
     snapshot(&repo, &first, &first, 1, meta::Kind::Turn, "FIRST");
     let second = format!("{first}{}{}", codex(&session), claude(&session));
@@ -143,7 +143,7 @@ fn missing_log_evidence_is_an_error_and_ordinary_git_counts_are_unknown() {
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     repo.add_all().unwrap();
     repo.commit("FILE LINE").unwrap();
-    let session = format!("agit-{}", "a".repeat(40));
+    let session = format!("sqln-{}", "a".repeat(40));
     let mut m = meta::Meta::new(session, "codex".into(), "/fixture".into());
     m.turn = Some(1);
     meta::write(repo.root(), &m).unwrap();
@@ -194,7 +194,7 @@ fn log_counts_the_ir_category_without_dropping_sibling_tool_use_events() {
         let home = tempfile::tempdir().unwrap();
         let repo = Repo::init(&home.path().join("repos/me/counts")).unwrap();
         repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let mut history = String::new();
         // Claude Code's file calls include a Read, a call like any other: only a call that
         // writes a file is an edit.
@@ -202,12 +202,12 @@ fn log_counts_the_ir_category_without_dropping_sibling_tool_use_events() {
         for (index, sibling) in [false, true].into_iter().enumerate() {
             let records = native_file_calls(source, sibling);
             let native: String = records.iter().map(|record| format!("{record}\n")).collect();
-            let parsed = agit::adapter::get(source).unwrap().parse(&native).unwrap();
+            let parsed = sqln::adapter::get(source).unwrap().parse(&native).unwrap();
             assert!(
                 parsed
                     .events
                     .iter()
-                    .any(|e| e.kind == agit::adapter::EventKind::FileEdit),
+                    .any(|e| e.kind == sqln::adapter::EventKind::FileEdit),
                 "{source}"
             );
             assert_eq!(
@@ -248,13 +248,13 @@ fn native_opencode_import_counts_a_late_part_on_an_earlier_turns_host() {
     for host in ["a1", "a2"] {
         let home = tempfile::tempdir().unwrap();
         let hub = "http://127.0.0.1:9";
-        let key = agit::infra::config::hub_host_key(hub).unwrap();
-        agit::infra::credentials::save_at(
+        let key = sqln::infra::config::hub_host_key(hub).unwrap();
+        sqln::infra::credentials::save_at(
             &home
                 .path()
-                .join("agit/credentials")
+                .join("sqln/credentials")
                 .join(format!("{key}.json")),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -329,13 +329,13 @@ fn native_opencode_import_counts_a_late_part_on_an_earlier_turns_host() {
         }
         drop(database);
         let run = |args: &[&str]| {
-            Command::new(env!("CARGO_BIN_EXE_agit"))
+            Command::new(env!("CARGO_BIN_EXE_sqln"))
                 .args(args)
                 .env_clear_local()
                 .env("PATH", std::env::var_os("PATH").unwrap_or_default())
                 .env("HOME", home.path())
-                .env("AGIT_HOME", home.path().join("agit"))
-                .env("AGIT_HUB_URL", hub)
+                .env("SQLN_HOME", home.path().join("sqln"))
+                .env("SQLN_HUB_URL", hub)
                 .env("XDG_DATA_HOME", &data)
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("CI", "1")

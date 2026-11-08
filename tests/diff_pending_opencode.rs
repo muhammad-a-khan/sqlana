@@ -1,7 +1,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
+use sqln::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
 use lab_env::LabEnv;
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -32,11 +32,11 @@ fn isolated(program: impl AsRef<std::ffi::OsStr>, root: &Path) -> Command {
     command
         .env("HOME", root)
         .env("USERPROFILE", root)
-        .env("AGIT_HOME", root.join("agit"))
+        .env("SQLN_HOME", root.join("sqln"))
         .env("XDG_DATA_HOME", root.join("data"))
         .env("XDG_CACHE_HOME", root.join("cache"))
-        .env("AGIT_SESSION", "alice/notes@topic")
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_SESSION", "alice/notes@topic")
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", root.join("empty-config"))
         .env("GIT_AUTHOR_NAME", "Fixture")
@@ -44,7 +44,7 @@ fn isolated(program: impl AsRef<std::ffi::OsStr>, root: &Path) -> Command {
         .env("GIT_COMMITTER_NAME", "Fixture")
         .env("GIT_COMMITTER_EMAIL", "fixture@example.invalid")
         .env("NO_COLOR", "1")
-        .env("AGIT_TUI", "0")
+        .env("SQLN_TUI", "0")
         .current_dir(root);
     command
 }
@@ -137,7 +137,7 @@ impl Lab {
         let root = temp.path();
         fs::write(root.join("empty-config"), "").unwrap();
         fs::create_dir(root.join("empty-hooks")).unwrap();
-        let repo = Repo::at(root.join("agit/repos/alice/notes"));
+        let repo = Repo::at(root.join("sqln/repos/alice/notes"));
         fs::create_dir_all(repo.root()).unwrap();
         success(
             isolated("git", root)
@@ -196,7 +196,7 @@ impl Lab {
     }
 
     fn save_log(&self, raw: &str) {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(raw, "opencode", &session);
         storage::write_snapshot(self.repo.root(), &log, &log).unwrap();
         let mut metadata = meta::Meta::new(session, "opencode".into(), "/fixture".into());
@@ -207,7 +207,7 @@ impl Lab {
     }
 
     fn save_claim(&self, claim: &link::Link) {
-        link::write(&Store::at(self.temp.path().join("agit/store")), claim).unwrap();
+        link::write(&Store::at(self.temp.path().join("sqln/store")), claim).unwrap();
     }
 
     fn replace_rows(&self, rows: &[Value]) {
@@ -294,7 +294,7 @@ impl Lab {
     fn inspect_args(&self, code: i32, args: &[&str]) -> String {
         let before = self.files();
         let rows = self.application_rows();
-        let output = isolated(env!("CARGO_BIN_EXE_agit"), self.temp.path())
+        let output = isolated(env!("CARGO_BIN_EXE_sqln"), self.temp.path())
             .args(args)
             .output()
             .unwrap();

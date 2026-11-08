@@ -1,4 +1,4 @@
-//! A startup update check must leave command data intact and never stop a command; only `agit
+//! A startup update check must leave command data intact and never stop a command; only `sqln
 //! upgrade` installs.
 
 use serde_json::{Value, json};
@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-const NOTICE: &str = "A newer version of agit is available";
+const NOTICE: &str = "A newer version of sqln is available";
 
 struct Lab {
     root: tempfile::TempDir,
@@ -21,7 +21,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let store = root.path().join("agit");
+        let store = root.path().join("sqln");
         fs::create_dir(&store).unwrap();
         Self { root, store }
     }
@@ -36,7 +36,7 @@ impl Lab {
     }
 
     fn command(&self, args: &[&str], hub: &str) -> Command {
-        self.command_of(env!("CARGO_BIN_EXE_agit").as_ref(), args, hub)
+        self.command_of(env!("CARGO_BIN_EXE_sqln").as_ref(), args, hub)
     }
 
     fn command_of(&self, executable: &std::path::Path, args: &[&str], hub: &str) -> Command {
@@ -47,11 +47,11 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.root.path())
             .env("USERPROFILE", self.root.path())
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", hub)
-            .env("AGIT_TELEMETRY_DEFER", "1")
-            // A lab is a computer where agit is set up; the not-set-up notice has tests of its own.
-            .env("AGIT_SKIP_SETUP", "1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", hub)
+            .env("SQLN_TELEMETRY_DEFER", "1")
+            // A lab is a computer where sqln is set up; the not-set-up notice has tests of its own.
+            .env("SQLN_SKIP_SETUP", "1")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .current_dir(self.root.path());
@@ -73,7 +73,7 @@ fn assert_notice(output: &Output) {
 
 #[test]
 fn redirected_and_json_commands_report_updates_outside_command_data() {
-    if !agit::infra::config::is_production_release() {
+    if !sqln::infra::config::is_production_release() {
         return;
     }
     let lab = Lab::new();
@@ -156,8 +156,8 @@ impl Hub {
                         requests.fetch_add(1, Ordering::SeqCst);
                         json!({
                             "version": "999.0.0", "tag": "v999.0.0", "url": base,
-                            "repo": "fixture/agit", "stale": false,
-                            "npm_package": "@fixture/agit"
+                            "repo": "fixture/sqln", "stale": false,
+                            "npm_package": "@fixture/sqln"
                         })
                         .to_string()
                         .into_bytes()
@@ -205,7 +205,7 @@ impl Drop for Hub {
 
 #[test]
 fn noninteractive_checks_cache_success_and_failure_without_changing_the_result() {
-    if !agit::infra::config::is_production_release() {
+    if !sqln::infra::config::is_production_release() {
         return;
     }
     for status in [200, 503] {
@@ -248,15 +248,15 @@ mod terminal {
     impl Terminal {
         fn start(lab: &Lab, args: &[&str], env: &[(&str, &str)]) -> Self {
             let pair = native_pty_system().openpty(PtySize::default()).unwrap();
-            let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+            let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
             builder.args(args);
             builder.env_clear();
             builder.env("PATH", std::env::var_os("PATH").unwrap_or_default());
             builder.env("HOME", lab.root.path());
-            builder.env("AGIT_HOME", &lab.store);
-            builder.env("AGIT_HUB_URL", "http://127.0.0.1:1");
-            builder.env("AGIT_TELEMETRY_DEFER", "1");
-            builder.env("AGIT_SKIP_SETUP", "1");
+            builder.env("SQLN_HOME", &lab.store);
+            builder.env("SQLN_HUB_URL", "http://127.0.0.1:1");
+            builder.env("SQLN_TELEMETRY_DEFER", "1");
+            builder.env("SQLN_SKIP_SETUP", "1");
             builder.env("NO_COLOR", "1");
             builder.env("TERM", "xterm");
             builder.env("GIT_CONFIG_NOSYSTEM", "1");
@@ -323,7 +323,7 @@ mod terminal {
     /// Nor may it install anything, whatever the mode it runs in.
     #[test]
     fn a_command_on_a_terminal_never_waits_for_an_update_or_installs_one() {
-        if !agit::infra::config::is_production_release() {
+        if !sqln::infra::config::is_production_release() {
             return;
         }
         for (extra, env) in [
@@ -333,7 +333,7 @@ mod terminal {
             (vec!["--yes"], vec![]),
             (vec!["--no-tui"], vec![]),
             (vec![], vec![("CI", "1")]),
-            (vec![], vec![("AGIT_SESSION", "fixture/repo@branch")]),
+            (vec![], vec![("SQLN_SESSION", "fixture/repo@branch")]),
             (vec![], vec![("CODEX_SESSION_ID", "fixture")]),
         ] {
             let lab = Lab::new();
@@ -353,19 +353,19 @@ mod terminal {
         }
     }
 
-    /// `agit upgrade` replaces the running executable with the package's and refreshes the Skill
+    /// `sqln upgrade` replaces the running executable with the package's and refreshes the Skill
     /// and hooks through the new one, in that order. A refresh by the old image would put the old
     /// bundle back over the new executable.
     #[test]
     fn explicit_upgrade_installs_and_refreshes_through_the_new_executable() {
-        if !agit::infra::config::is_production_release() {
+        if !sqln::infra::config::is_production_release() {
             return;
         }
         let lab = Lab::new();
-        let replacement = "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$AGIT_HOME/refreshed\"\n";
+        let replacement = "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$SQLN_HOME/refreshed\"\n";
         let package = lab.root.path().join("package/bin");
         fs::create_dir_all(&package).unwrap();
-        fs::write(package.join("agit"), replacement).unwrap();
+        fs::write(package.join("sqln"), replacement).unwrap();
         let tgz = lab.root.path().join("fixture.tgz");
         assert!(
             Command::new("tar")
@@ -379,13 +379,13 @@ mod terminal {
                 .success()
         );
         let hub = Hub::new(200, Some(fs::read(&tgz).unwrap()));
-        let executable = lab.root.path().join("agit-bin");
+        let executable = lab.root.path().join("sqln-bin");
         // A child process makes the copy. Written here, the copy's writable descriptor passes to
         // any child a sibling test forks meanwhile and stays open until that child execs, and
         // running a file open for writing fails (ETXTBSY).
         assert!(
             Command::new("cp")
-                .arg(env!("CARGO_BIN_EXE_agit"))
+                .arg(env!("CARGO_BIN_EXE_sqln"))
                 .arg(&executable)
                 .status()
                 .unwrap()
@@ -393,7 +393,7 @@ mod terminal {
         );
         let output = lab
             .command_of(&executable, &["--no-tui", "upgrade"], &hub.base)
-            .env("AGIT_NPM_REGISTRY", &hub.base)
+            .env("SQLN_NPM_REGISTRY", &hub.base)
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");

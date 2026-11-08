@@ -8,7 +8,7 @@ use lab_env::LabEnv;
 #[path = "support/terminal_screen.rs"]
 mod terminal_screen;
 
-use agit::domain::{meta, repo::Repo};
+use sqln::domain::{meta, repo::Repo};
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -189,15 +189,15 @@ struct Lab {
 impl Lab {
     fn new(hub: &Hub) -> Self {
         let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("agit");
+        let home = temp.path().join("sqln");
         let work = temp.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &home.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(&hub.url).unwrap()
+                sqln::infra::config::hub_host_key(&hub.url).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: Some("me@example.test".into()),
@@ -297,7 +297,7 @@ impl Terminal {
             })
             .unwrap();
         let initial_flags = terminal_flags(&*pair.master);
-        let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         builder.args(["new", "--no-launch"]);
         if let Some(from) = from {
             builder.args(["--from", from]);
@@ -309,8 +309,8 @@ impl Terminal {
         builder.env("PATH", std::env::var_os("PATH").unwrap_or_default());
         builder.env("HOME", &runtime_home);
         builder.env("CODEX_HOME", runtime_home.join(".codex"));
-        builder.env("AGIT_HOME", &lab.home);
-        builder.env("AGIT_HUB_URL", &hub.url);
+        builder.env("SQLN_HOME", &lab.home);
+        builder.env("SQLN_HUB_URL", &hub.url);
         builder.env("TERM", "xterm-256color");
         builder.env("GIT_CONFIG_NOSYSTEM", "1");
         builder.env("GIT_CONFIG_GLOBAL", "/dev/null");
@@ -577,11 +577,11 @@ fn expired_auth_during_discovery_never_rotates_the_refresh_token() {
     let lab = Lab::new(&hub);
     let credential = lab.home.join("credentials").join(format!(
         "{}.json",
-        agit::infra::config::hub_host_key(&hub.url).unwrap()
+        sqln::infra::config::hub_host_key(&hub.url).unwrap()
     ));
     let original_credential = std::fs::read(&credential).unwrap();
     let mut terminal = lab.terminal(&hub, None);
-    terminal.wait_for("Hub: sign in with agit login · r retry");
+    terminal.wait_for("Hub: sign in with sqln login · r retry");
     terminal.type_keys("q");
     terminal.finish(Duration::from_secs(2));
     terminal.assert_restored();
@@ -596,7 +596,7 @@ fn an_empty_signed_in_account_shows_repository_creation_guidance() {
     let lab = Lab::new(&hub);
     let mut terminal = lab.terminal(&hub, None);
     terminal.wait_for("No repositories found");
-    terminal.wait_for("agit init");
+    terminal.wait_for("sqln init");
     terminal.type_keys("q");
     terminal.finish(Duration::from_secs(2));
     terminal.assert_restored();

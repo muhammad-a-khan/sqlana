@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn cursor_addressed_words_form_visible_text_across_transport_chunks() {
         let output = concat!(
-            "\x1b[2J\x1b[1;1Hagit\x1b[1;6Himport\x1b[1;13H·",
+            "\x1b[2J\x1b[1;1Hsqln\x1b[1;6Himport\x1b[1;13H·",
             "\x1b[1;15Hchoose\x1b[1;22Ha\x1b[1;24Hruntime\x1b[1;32Hscope",
         );
         assert!(!output.contains("choose a runtime scope"));
@@ -157,7 +157,7 @@ mod tests {
                     .lines()
                     .next()
                     .unwrap()
-                    .starts_with("agit import · choose a runtime scope")
+                    .starts_with("sqln import · choose a runtime scope")
             );
         }
     }

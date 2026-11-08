@@ -1,5 +1,5 @@
-use agit::domain::{meta, repo::Repo, storage, transcript};
-use agit::hub::identity::{self, RemoteIdentity};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
+use sqln::hub::identity::{self, RemoteIdentity};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -11,7 +11,7 @@ mod publication_process;
 #[path = "../src/rc/windows_job.rs"]
 mod publication_windows_job;
 
-const SESSION: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const SESSION: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const HUB: &str = "https://published.example.test/mount";
 
 struct Fixture {
@@ -26,7 +26,7 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         let work = root.path().join("workspace");
         std::fs::create_dir_all(&work).unwrap();
         let repo = Repo::init(&home.join("repos/alice/headers")).unwrap();
@@ -105,16 +105,16 @@ impl Fixture {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self._root.path())
             .env("USERPROFILE", self._root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", "https://different.example.test")
-            .env("AGIT_SESSION", "alice/headers@selected")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", "https://different.example.test")
+            .env("SQLN_SESSION", "alice/headers@selected")
             .env(
                 "GIT_CONFIG_GLOBAL",
                 self._root.path().join("absent-gitconfig"),
@@ -123,11 +123,11 @@ impl Fixture {
             .env("GIT_ALLOW_PROTOCOL", "")
             .env("GIT_NO_LAZY_FETCH", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            // A lab is a computer where agit is set up; the not-set-up notice has tests of its own.
-            .env("AGIT_SKIP_SETUP", "1")
+            // A lab is a computer where sqln is set up; the not-set-up notice has tests of its own.
+            .env("SQLN_SKIP_SETUP", "1")
             .current_dir(&self.work);
         #[cfg(windows)]
         command.env("PATHEXT", ".COM;.EXE;.BAT;.CMD");
@@ -490,7 +490,7 @@ fn raw_and_json_keep_native_values_separate_from_metadata() {
 fn historic_headers_and_links_do_not_follow_a_newer_branch_tip() {
     let fixture = Fixture::new();
     fixture.repo.git(&["switch", "-q", "selected"]).unwrap();
-    let replacement = "agit-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    let replacement = "sqln-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     let raw = json!({"type":"response_item", "payload":{"type":"message", "role":"assistant", "content":[{"type":"output_text", "text":"NEWER-CONTENT"}]}});
     let envelope = transcript::wrap_lines(&raw.to_string(), "codex", replacement);
     storage::write_snapshot(fixture.repo.root(), &envelope, &envelope).unwrap();
@@ -572,7 +572,7 @@ fn optional_web_links_require_consistent_cached_publication_evidence() {
         .unwrap();
     fixture
         .repo
-        .git(&["config", "agit.remoteIdentity", "invalid"])
+        .git(&["config", "sqln.remoteIdentity", "invalid"])
         .unwrap();
     let text = fixture.success(&["show", target]);
     assert!(
@@ -581,7 +581,7 @@ fn optional_web_links_require_consistent_cached_publication_evidence() {
     );
     fixture
         .repo
-        .git(&["config", "--unset", "agit.remoteIdentity"])
+        .git(&["config", "--unset", "sqln.remoteIdentity"])
         .unwrap();
     let text = fixture.success(&["show", target]);
     assert!(!text.contains("web:"), "{text}");

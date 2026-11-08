@@ -1,7 +1,7 @@
 //! Granting originals is retired; access people already have keeps working until its owner ends it.
 //! Confirmed scopes survive uncertain replies; disable retries cannot replay converted grants.
 
-use agit::{
+use sqln::{
     domain::{repo::Repo, session_privacy::AcceptedSnapshot},
     infra::{
         config,
@@ -238,7 +238,7 @@ pub fn exercise(
     let denied = run(&["privacy", "access", "show", &target]);
     assert!(!denied.status.success(), "{denied:?}");
     credential("alice");
-    let pending = repo.common_dir().unwrap().join("agit/privacy-access");
+    let pending = repo.common_dir().unwrap().join("sqln/privacy-access");
     for args in [
         vec!["privacy", "access", "grant", &target],
         vec!["--yes", "privacy", "access", "grant", &target],
