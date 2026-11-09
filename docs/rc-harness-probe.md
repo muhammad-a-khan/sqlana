@@ -18,11 +18,11 @@ hard facts:
 1. **A byte stream has no structure.** Nothing separates a tool call from model prose, an
    approval prompt is a pile of ANSI escape sequences that cannot render as two buttons on a
    phone, and a change cannot be made into a diff.
-2. **A byte stream cannot be committed losslessly.** All of agit's value rests on "structured
+2. **A byte stream cannot be committed losslessly.** All of sqln's value rests on "structured
    events gather into a turn, a turn becomes a commit". A TUI recording can neither be split
    per turn nor drilled into by a merge agent.
 3. **The problem it solves is one we do not have.** A multiplexer sells "the session outlives
-   the client"; `agitd` holds the harness child process directly, so that holds by construction.
+   the client"; `sqlnd` holds the harness child process directly, so that holds by construction.
 
 Facts 1 and 2 say "adopting it guts the core of the product", so this is not a trade-off; it is
 an exclusion.
@@ -108,7 +108,7 @@ The response:
 
 ```json
 {"type":"control_response","response":{"subtype":"success","request_id":"55da65ec-…",
-  "response":{"behavior":"deny","message":"denied by agit rc probe — do not write files"}}}
+  "response":{"behavior":"deny","message":"denied by sqln rc probe — do not write files"}}}
 ```
 
 After a denial the model receives a tool_result with `is_error: true`, and then it **explains
@@ -118,7 +118,7 @@ The whole chain measured through the supervisor (`rc_smoke`):
 
 ```
   STATUS    awaiting_approval
-  APPROVAL  FileChange  Write /tmp/agit-rc-smoke-147073/hello.txt
+  APPROVAL  FileChange  Write /tmp/sqln-rc-smoke-147073/hello.txt
             → allowed
   STATUS    running
   ITEM      file_edit  line 8  hash 4a2b3dc4e429  Write
@@ -255,20 +255,20 @@ are good at different things:
 |---|---|---|
 | token deltas | yes | no |
 | approvals / interrupts / turn outcome | yes | no |
-| **byte-identical to what `agit commit` stores** | **no** | **yes** |
+| **byte-identical to what `sqln commit` stores** | **no** | **yes** |
 
 So both are used, each with its own job, never competing:
 
 * stdout drives the **ephemeral** events: `item.started` / `item.delta` / `turn.*` / `approval.request`, none of which is ever persisted.
 * The file drives **`item.completed`** — the only event the hub persists and the web interface
-  renders permanently. Every line is parsed by the **same** `adapter::parse` (the one `agit show`
+  renders permanently. Every line is parsed by the **same** `adapter::parse` (the one `sqln show`
   uses) and carries `transcript::object_hash`, the hash the envelope of the future commit will
   carry.
 
 A test pins that last point (`supervisor::tests::live_object_hash_equals_the_committed_envelope_hash`):
 the hash of that line in the live stream is byte-identical to the envelope hash
 `transcript::wrap_lines` packs. This is why the hub can check its projection against pushed
-history line by line, and why "talked about on the web but absent from `agit log`" is
+history line by line, and why "talked about on the web but absent from `sqln log`" is
 structurally impossible.
 
 ## 8. How to re-run

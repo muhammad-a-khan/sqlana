@@ -3,7 +3,7 @@
 Evidence date: 2026-09-08. Host: macOS. Installed runtimes: Codex CLI 0.151.0 and
 Claude Code 2.1.263. This audit exercised the production CLI supervisor and Codex driver in
 an empty temporary directory, with Plan mode, all tool approvals denied, an isolated
-`AGIT_HOME`, and no AgentGit repository lineage. It did not publish anything or drive an
+`SQLN_HOME`, and no Sqlana repository lineage. It did not publish anything or drive an
 existing daemon/session.
 
 ## Native acceptance, steering and transcript provenance
@@ -45,7 +45,7 @@ configuration was not changed.
 The `rc_smoke` example did not acknowledge Codex's Ready barrier and could also print `OK` after
 an errored turn. It now waits for native readiness, acknowledges the fresh-start barrier,
 requires a successful completion, and awaits shutdown. A real fixed-token run completed with
-8 transcript items. `AGIT_SMOKE_DENY_TOOLS` selects Plan mode and denies approval requests.
+8 transcript items. `SQLN_SMOKE_DENY_TOOLS` selects Plan mode and denies approval requests.
 
 ## Reproduce the bounded completion smoke
 
@@ -53,9 +53,9 @@ First inspect the installed runtime's authentication and model catalog. The mode
 advertised during this audit; account availability can change.
 
 ```sh
-env -u AGIT_SESSION -u AGIT_EXPECTED_AGENT_ID -u AGIT_MERGE_TX \
-  AGIT_HOME="$(mktemp -d)" AGIT_SECRETS_KEYSTORE=file \
-  AGIT_SMOKE_DENY_TOOLS=1 AGIT_SMOKE_MODEL=gpt-5.4-mini \
+env -u SQLN_SESSION -u SQLN_EXPECTED_AGENT_ID -u SQLN_MERGE_TX \
+  SQLN_HOME="$(mktemp -d)" SQLN_SECRETS_KEYSTORE=file \
+  SQLN_SMOKE_DENY_TOOLS=1 SQLN_SMOKE_MODEL=gpt-5.4-mini \
   cargo run --locked --example rc_smoke -- codex \
   'Do not use any tools or read any files. Reply with exactly: RC_EXAMPLE_OK'
 ```

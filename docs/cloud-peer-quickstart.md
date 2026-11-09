@@ -21,16 +21,16 @@ registration and enables the owner's Cloud inbound path; no separate enrollment 
 is required:
 
 ```sh
-agit login --hub https://dev.agent-git.com
-agit rc start --detach
+sqln login --hub https://dev.sqlana.com
+sqln rc start --detach
 ```
 
 The executor opens outbound presence and data connections. It needs no public RC
 listener or inbound SSH route for cloud sessions. Its existing local owner
-endpoint and session registry remain authoritative. Use the same `AGIT_HOME` for
+endpoint and session registry remain authoritative. Use the same `SQLN_HOME` for
 daemon and policy commands if choosing an isolated namespace.
 
-On the Desktop machine, sign in to the same cloud with `agit login --hub ...`.
+On the Desktop machine, sign in to the same cloud with `sqln login --hub ...`.
 In Desktop, add a cloud machine, enter the cloud origin, enable cloud connections
 for the local controller, and select the online executor. Desktop connects
 through its local controller and the relay. Private keys and account/device
@@ -42,8 +42,8 @@ permission are independent: admission alone does not expose another account's
 sessions. The executor owner manages its local resource policy:
 
 ```sh
-agit rc cloud policy
-agit rc cloud grant --hub https://dev.agent-git.com \
+sqln rc cloud policy
+sqln rc cloud grant --hub https://dev.sqlana.com \
   --account <immutable-account-id> --resource session:<session-id> --access read
 ```
 
@@ -52,8 +52,8 @@ Resource selectors are `machine`, `project:<id>`, and `session:<id>`. Access is
 wins over inherited project or machine access. Owner SSH keeps host-owner
 semantics and is outside this cloud delegation policy.
 
-`agit rc cloud status --hub ...` shows the public enrollment;
-`agit rc cloud devices --hub ...` lists devices visible to the current account.
+`sqln rc cloud status --hub ...` shows the public enrollment;
+`sqln rc cloud devices --hub ...` lists devices visible to the current account.
 Detached startup prints the daemon log path. Structured `diagnostics-*.jsonl`
 files under the `desktop-rc` directory retain route generations, worker PIDs,
 request correlation, policy revisions, and cloud admission stages without RPC

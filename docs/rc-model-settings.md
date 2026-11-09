@@ -49,7 +49,7 @@ Model discovery and settings failures do not disable message delivery.
 In the CLI repository:
 
 ```sh
-cargo build --bin agit
+cargo build --bin sqln
 cargo test --lib rc::harness::
 cargo test --lib rc::daemon::tests::metadata
 ```
@@ -57,20 +57,20 @@ cargo test --lib rc::daemon::tests::metadata
 In the backend repository:
 
 ```sh
-cargo build --bin agentgit-backend --bin agitd-controller
+cargo build --bin agentgit-backend --bin sqlnd-controller
 cd website
 npm run typecheck
 npm test -- src/features/remote-control/WebConversation.test.tsx src/routes/WorkspaceLive.test.tsx
 ```
 
 For a full local stack, run the backend with an isolated data root and
-`--peer-relay true`. Set its existing `AGIT_BACKEND_PUBLIC_URL` to the browser
+`--peer-relay true`. Set its existing `SQLN_BACKEND_PUBLIC_URL` to the browser
 origin, for example `http://127.0.0.1:5181`; the WebSocket origin check requires
-an exact match. Run Vite with `AGIT_MOCK_HUB=0 AGIT_SPA_STANDALONE=1` and the
-existing `AGITHUB_BACKEND` proxy pointing at the backend. The controller binary
+an exact match. Run Vite with `SQLN_MOCK_HUB=0 SQLN_SPA_STANDALONE=1` and the
+existing `SQLNHUB_BACKEND` proxy pointing at the backend. The controller binary
 must be next to the backend executable.
 
-Use a separate `AGIT_HOME` to log the development CLI into that local Hub,
+Use a separate `SQLN_HOME` to log the development CLI into that local Hub,
 enroll it, and run `rc local start`. Put the intended runtime binaries on the
 daemon's PATH. Do not replace a daemon that owns unrelated live sessions.
 Sign into the same local account in the browser, bind a test folder, and create

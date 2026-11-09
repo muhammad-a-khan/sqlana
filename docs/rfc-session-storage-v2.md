@@ -79,7 +79,7 @@ the CLI. This is a source audit, not a statement about all deployed revisions.
   selected reachable histories, including objects absent from the tip. External
   payloads can use that transport, subject to integration and validation.
 
-The backend pins the shared `agit` dependency in `Cargo.toml` and also owns
+The backend pins the shared `sqln` dependency in `Cargo.toml` and also owns
 materialization logic. Updating only the CLI would produce unreadable sessions
 or rejection at publication. The release base and dependency pin must be checked
 again when implementation begins.
@@ -152,7 +152,7 @@ object identity and profile, under repository authorization; do not trust an
 unverified size or hash assertion. Git commit IDs change when trees change.
 
 All reserved paths participate in storage classification, tree validation,
-ordinary-file exclusion, and managed attributes. Agit writes LFS pointer blobs
+ordinary-file exclusion, and managed attributes. Sqln writes LFS pointer blobs
 explicitly and resolves payloads explicitly; generic clean/smudge filters or
 line-ending conversion must not alter these protocol objects.
 

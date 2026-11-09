@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cli-output-v2.json",
-  "title": "agit CLI machine-readable output with typed fixes",
+  "title": "sqln CLI machine-readable output with typed fixes",
   "description": "Version 2 CLI envelope. Fix commands are advisory native argument data and are never executed by reporting.",
   "type": "object",
   "additionalProperties": false,
@@ -216,14 +216,14 @@
       ],
       "properties": {
         "kind": {
-          "const": "agit_command"
+          "const": "sqln_command"
         },
         "argv": {
           "type": "array",
           "minItems": 2,
           "prefixItems": [
             {
-              "const": "agit"
+              "const": "sqln"
             },
             {
               "type": "string",
@@ -235,7 +235,7 @@
             "type": "string",
             "pattern": "^[^\u0000]*$"
           },
-          "description": "Exact native arguments, including the logical agit executable. Values are not shell code and must not be split, interpolated, trimmed, or normalized."
+          "description": "Exact native arguments, including the logical sqln executable. Values are not shell code and must not be split, interpolated, trimmed, or normalized."
         },
         "cwd": {
           "type": "string",
@@ -247,16 +247,16 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "AGIT_HOME",
-            "AGIT_HUB_URL"
+            "SQLN_HOME",
+            "SQLN_HUB_URL"
           ],
           "properties": {
-            "AGIT_HOME": {
+            "SQLN_HOME": {
               "type": "string",
               "minLength": 1,
               "pattern": "^[^\u0000]*$"
             },
-            "AGIT_HUB_URL": {
+            "SQLN_HUB_URL": {
               "type": "string",
               "minLength": 1,
               "pattern": "^https?://[^/@?#\\u0000]+(?:/[^?#\\u0000]*)?$"

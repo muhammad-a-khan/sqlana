@@ -4,7 +4,7 @@ Status: executor implementation in progress. The Hub session owner and shared We
 fan-out are separate work; ordinary peer/Cloud connections remain in use until
 that path is implemented and verified.
 
-An executor advertising `X-Agit-Session-Controller: session-v1` accepts a connection
+An executor advertising `X-Sqln-Session-Controller: session-v1` accepts a connection
 grant with an optional `session_controller` object. A Hub must not issue this form
 without the advertised capability. Personal connection grants omit the field,
 including the original 0.2.1 wire format.
@@ -71,7 +71,7 @@ membership, or carry a browser token. The hosting control plane owns those dutie
 Project discovery and session creation use a separate `project_controller` grant
 and `cloud::ProjectRoute`. The scope binds the executor project ID and absolute
 local path, generation and access ceiling. The executor advertises
-`X-Agit-Project-Controller: project-v1`; the Hub must check that capability before
+`X-Sqln-Project-Controller: project-v1`; the Hub must check that capability before
 issuing the scope through `/api/peer/project-connections`. A grant cannot combine
 project and session scopes, and personal grants omit both optional fields.
 

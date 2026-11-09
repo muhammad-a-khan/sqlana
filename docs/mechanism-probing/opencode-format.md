@@ -59,9 +59,9 @@ local file. Without an override, the default is `opencode.db` in that directory.
 V2 restoration uses `opencode session import --standalone --directory <cwd> <file>`
 with native whole-message transfers. Session and message IDs are reminted; completed
 tools and compaction messages retain their native content. Import conflict behavior
-depends on the target release; agit never assumes a failed import is a successful retry.
+depends on the target release; sqln never assumes a failed import is a successful retry.
 A successful import must be readable
-through the storage router before agit reports it installed. Classic targets retain
+through the storage router before sqln reports it installed. Classic targets retain
 their classic transfer protocol. Cross-generation classic input is explicitly
 converted, with original message fields retained as transfer metadata.
 Complete import readback uses the same capture budget as ordinary materialization;
@@ -174,7 +174,7 @@ agent-switched / model-switched / system: bookkeeping
 
 The rows are a projection of the `event` table's `session.next.*` events. A `session_message`
 table without `type`/`seq` belongs to OpenCode versions that never wrote it (the migration that
-added `seq` emptied it), so agit treats such an empty table as absent. Released V2
+added `seq` emptied it), so sqln treats such an empty table as absent. Released V2
 uses the separate `session_v2` index described in section 0.
 
 ## 2. Row model and part-type inventory
@@ -300,9 +300,9 @@ These writes are legitimate revisions even after an earlier capture saw complete
   Canonical materialization excludes `time_updated`; touches that do not change data create no
   revision. Append-only runtimes retain their existing exact native-prefix contract.
 
-## 4. Canonical text format (agit's hashing and storage shape, the final spec)
+## 4. Canonical text format (sqln's hashing and storage shape, the final spec)
 
-There is no native jsonl, so the following is an agit-defined spec ([inferred] design + [observed]
+There is no native jsonl, so the following is an sqln-defined spec ([inferred] design + [observed]
 verification; the verification script and its results are in
 `samples/opencode/mutation-evidence.txt`):
 
@@ -362,7 +362,7 @@ can only come from `directory`**, because the join yields `/`. `all_sessions()` 
 scan (139 rows, milliseconds).
 
 **Subsessions**: a non-empty `parent_id` marks a subagent session started by the task tool (73
-children / 66 roots here). `opencode session list` **lists root sessions only** ([observed]); agit's
+children / 66 roots here). `opencode session list` **lists root sessions only** ([observed]); sqln's
 `sessions_for` returns the full set and keeps `parent_id` (no visibility filtering).
 
 The read convention (following the precedent of `adapter/codex_index.rs`, [documented] in that
@@ -441,8 +441,8 @@ experiments show:
 - **directory/path/project are rewritten into the cwd context of the import** — that is a feature:
   run import from the target repo root during install and ownership comes out right on its own.
 - **Re-importing under the same id does not overwrite content**: a changed title is discarded, a
-  changed part body is not written (both measured). → Idempotent, and it also **satisfies "agit
-  never modifies a user's existing session" for free** — but only if agit mints new ids itself:
+  changed part body is not written (both measured). → Idempotent, and it also **satisfies "sqln
+  never modifies a user's existing session" for free** — but only if sqln mints new ids itself:
   import under the original id still UPDATEs the session row's directory (moving it out from under
   the user), so the id has to change.
 - **A full id remint works**: replacing session/message/part ids with random strings (rewriting the
@@ -470,9 +470,9 @@ under a new id**, never target the user's original session.
 **Capability verdict: `Resumable`.** The grounds (against the definition in `desktop-apps.md` §4.2):
 it installs to disk (import writes to the database, and the byte path is officially maintained); it
 yields a resume command that is certain to run (`opencode --session <id>`, the same CLI already on
-this machine); and its last step goes through no private index agit cannot observe (where it lands
+this machine); and its last step goes through no private index sqln cannot observe (where it lands
 is the source-of-truth database itself, unlike Claude Desktop, where a sidecar has to be forged and
-the application has to pick it up). It is not ExportOnly (there is no "hand off to a process agit
+the application has to pick it up). It is not ExportOnly (there is no "hand off to a process sqln
 cannot observe" hop), and still less ImportOnly.
 
 ## 9. Adapter method design (master table)

@@ -6,12 +6,12 @@ Every session publishes `plain`: repository readers can read the published histo
 protection and the ordinary publication checks still apply, and `--private` and `--public` set
 the repository's visibility, not the session's.
 
-Encrypted publication is retired. `agit privacy mode <owner/repo>@<branch> encrypted` says so,
+Encrypted publication is retired. `sqln privacy mode <owner/repo>@<branch> encrypted` says so,
 changes nothing and exits non-zero. Omit the mode argument to see the local choice and the
 registered one:
 
 ```sh
-agit privacy mode alice/project@work
+sqln privacy mode alice/project@work
 ```
 
 A session that was published encrypted continues as plain at its next push, and the push says so
@@ -19,7 +19,7 @@ once. Its new turns upload only the redacted view people with access already see
 originals stay on this computer. Turns that were already published go up as they were published,
 no wider, and its earlier encrypted snapshots stay as they are. Files it changed before this, such
 as memory or skills, are not uploaded. People given access to its
-originals keep that access for the earlier snapshots (`agit privacy access show` lists them). The
+originals keep that access for the earlier snapshots (`sqln privacy access show` lists them). The
 Hub must accept a client that continues an encrypted session; one that doesn't yet refuses the
 push, and nothing is uploaded.
 
@@ -33,7 +33,7 @@ must be removed before publication or recreated on the accepted public commits.
 
 ## Explicit blocks across devices
 
-`agit secrets add` registers an account-wide literal block. `agit secrets block add --repo`
+`sqln secrets add` registers an account-wide literal block. `sqln secrets block add --repo`
 registers a repository block. Blocks and their removals synchronize as encrypted events;
 allows remain on this computer. Another device applies a block to future captures after
 it receives both the rule and its value. Synchronization never rewrites saved or published
@@ -41,7 +41,7 @@ records, and unavailable synchronization does not stop capture or ordinary publi
 
 A removal withdraws the additions that device has observed. A concurrent addition on another
 device remains active until a later removal observes it. Missing values remain pending while
-unrelated later removals can take effect. `agit secrets status` and `agit doctor` report pending
+unrelated later removals can take effect. `sqln secrets status` and `sqln doctor` report pending
 synchronization without displaying values.
 
 Repository rules travel only after an authenticated lookup verifies the current account,
@@ -61,17 +61,17 @@ deliberate migration, use the explicit destination flag with credentials already
 destination:
 
 ```sh
-agit push alice/project@work --to-hub https://agent-git.example
+sqln push alice/project@work --to-hub https://sqlana.example
 ```
 
 The command reviews and confirms the destination before publishing. It then replaces the local
 immutable Hub and agent binding and updates `origin`. For later ordinary pushes, select that Hub
-with `AGIT_HUB_URL` (or `agit config --global hub.url`). No destination credential is inferred
-from `AGIT_HUB_URL`, and the flag cannot be combined with the device-local `--to` publication
+with `SQLN_HUB_URL` (or `sqln config --global hub.url`). No destination credential is inferred
+from `SQLN_HUB_URL`, and the flag cannot be combined with the device-local `--to` publication
 target. Sign in to the destination first when needed:
 
 ```sh
-AGIT_HUB_URL=https://agent-git.example agit login
+SQLN_HUB_URL=https://sqlana.example sqln login
 ```
 
 This is an explicit migration operation; automatic and supervised publication cannot invoke it.
@@ -86,7 +86,7 @@ destination session is registered. The Hub registration API does not yet support
 session owned by the delivering account without claiming that account as its creator.
 
 Only your source committer account is mapped to your target account. Other source accounts are
-omitted, and their Git signatures use `AgentGit <unmapped@agentgit.local>`. A Git author different
+omitted, and their Git signatures use `Sqlana <unmapped@agentgit.local>`. A Git author different
 from the committer also remains unmapped. Account identities already belonging to the target Hub
 stay on that Hub. The saved delivery belongs to its original target account; switching accounts
 cannot silently change attribution.
@@ -113,19 +113,19 @@ public view. Repository visibility determines who can read that view.
 Inspect the effective configuration or locate the device-local JSON file:
 
 ```sh
-agit privacy policy show --repo alice/project
-agit privacy policy file --repo alice/project
+sqln privacy policy show --repo alice/project
+sqln privacy policy file --repo alice/project
 ```
 
 Memory collection requires an entry in your own allowlist for that repository, kept on this computer. A teammate's entries don't cover your files. The default list is empty:
 
 ```bash
-agit privacy policy allow-memory decisions.md --repo alice/project
+sqln privacy policy allow-memory decisions.md --repo alice/project
 ```
 
 Use a filename relative to the memory directory, or an intentionally chosen pattern. Branch
-and mandatory exclusions can still refuse it. `agit memory status` explains policy exclusions;
-`agit memory sync` retries eligible files after authorization. Content privacy checks also apply.
+and mandatory exclusions can still refuse it. `sqln memory status` explains policy exclusions;
+`sqln memory sync` retries eligible files after authorization. Content privacy checks also apply.
 
 The relevant fields are:
 
@@ -150,12 +150,12 @@ stdout/stderr. Override names are exact and case-sensitive. `runtime:tool` takes
 a bare tool name, which takes precedence over `tools.omit`. There are no wildcard rules.
 
 ```sh
-agit privacy policy tool --omit true --repo alice/project
-agit privacy policy tool Read --omit false --repo alice/project
-agit privacy policy tool codex:exec_command --omit true --repo alice/project
-agit privacy policy tool mcp__company__query --omit true --repo alice/project
-agit privacy policy tool codex:exec_command --reset --repo alice/project
-agit privacy policy tool --omit false --repo alice/project
+sqln privacy policy tool --omit true --repo alice/project
+sqln privacy policy tool Read --omit false --repo alice/project
+sqln privacy policy tool codex:exec_command --omit true --repo alice/project
+sqln privacy policy tool mcp__company__query --omit true --repo alice/project
+sqln privacy policy tool codex:exec_command --reset --repo alice/project
+sqln privacy policy tool --omit false --repo alice/project
 ```
 
 Reset removes the named override; it then inherits a matching bare-name rule or the default.
@@ -173,9 +173,9 @@ Readable tool text still undergoes path aliasing, configured replacements and se
 ### Choose attachment handling
 
 ```sh
-agit privacy policy attachment omit --repo alice/project
-agit privacy policy attachment metadata --repo alice/project
-agit privacy policy attachment original --repo alice/project
+sqln privacy policy attachment omit --repo alice/project
+sqln privacy policy attachment metadata --repo alice/project
+sqln privacy policy attachment original --repo alice/project
 ```
 
 | Mode | Published content |
@@ -208,12 +208,12 @@ session owner, while a current repository member, manages grants. Select a branc
 or complete commit from a local checkout:
 
 ```sh
-agit privacy access policy alice/project@work
-agit privacy access show alice/project@work
-agit privacy access grant alice/project@work
-agit privacy access revoke alice/project@work --member bob
-agit privacy access stop alice/project@work
-agit privacy access disable-session alice/project@work
+sqln privacy access policy alice/project@work
+sqln privacy access show alice/project@work
+sqln privacy access grant alice/project@work
+sqln privacy access revoke alice/project@work --member bob
+sqln privacy access stop alice/project@work
+sqln privacy access disable-session alice/project@work
 ```
 
 While the policy is `session`, `grant` confirms the current effective repository
@@ -257,7 +257,7 @@ authorized unattended operation and `--json` for structured results.
 ## Inspect storage and access
 
 ```sh
-agit privacy status alice/project@work
+sqln privacy status alice/project@work
 ```
 
 Status resolves the selected local snapshot to its exact published commit. It reports original
@@ -274,7 +274,7 @@ The CLI saves each confirmed request locally before submitting it. If the respon
 is unavailable, the error includes a request ID and a retry command:
 
 ```sh
-agit privacy access retry alice/project REQUEST_ID
+sqln privacy access retry alice/project REQUEST_ID
 ```
 
 Retry uses the original account, immutable target, frozen recipients, policy and grant
@@ -291,31 +291,31 @@ An authorized reader can recover a published snapshot using their signed-in
 account:
 
 ```sh
-agit privacy unlock alice/project@work --workspace ./project
+sqln privacy unlock alice/project@work --workspace ./project
 ```
 
 Recovery obtains the exact snapshot's content key and decrypts locally. Existing
 recovered files remain local user data after cloud access is revoked.
 
-## Repair files an older agit filled with placeholders
+## Repair files an older sqln filled with placeholders
 
-Older agit versions replaced some values that are not credentials, such as checksums,
-base64 data URIs, links and whole script lines, with `{{AGIT_SECRET_V1:…}}` or
-`{{AGIT_SECRET_V2:…}}` placeholders in the files they published. Those files then broke
-for everyone who downloaded or cloned them. `agit push` names such files on the branches it
+Older sqln versions replaced some values that are not credentials, such as checksums,
+base64 data URIs, links and whole script lines, with `{{SQLN_SECRET_V1:…}}` or
+`{{SQLN_SECRET_V2:…}}` placeholders in the files they published. Those files then broke
+for everyone who downloaded or cloned them. `sqln push` names such files on the branches it
 publishes. To repair them:
 
 ```sh
-agit repair placeholders alice/project            # every file line
-agit repair placeholders alice/project@main --dry-run
+sqln repair placeholders alice/project            # every file line
+sqln repair placeholders alice/project@main --dry-run
 ```
 
 The command reads each affected text file at the branch tip and puts back the values from
 this device's dictionary. It then protects the file again under the current policy, so a
 real credential stays a placeholder, written in the current short form
 (`‹secret:kind:id›`); a file that held only credentials changes only in that spelling, and
-`agit push` stops naming it. Changed files land as one ordinary commit,
-"agit: restore values an earlier agit replaced". History is not rewritten: older
+`sqln push` stops naming it. Changed files land as one ordinary commit,
+"sqln: restore values an earlier sqln replaced". History is not rewritten: older
 commits keep their placeholders, and the current files, which downloads and clones see,
 are repaired. Nothing is published until you push: look through the listed files first,
 since everything the current check doesn't treat as a credential is back in them. Push to

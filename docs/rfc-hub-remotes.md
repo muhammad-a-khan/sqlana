@@ -1,7 +1,7 @@
 # RFC: Hubs as remotes
 
 Status: draft for review, revised for ledger 119 = A (plain publication only) and the approved
-#174 restatement. Approver: the coordinator. Owners: privacy ("What each Hub holds"), agit-ux
+#174 restatement. Approver: the coordinator. Owners: privacy ("What each Hub holds"), sqln-ux
 ("What people type and see"). Targets CLI 0.2.36.
 
 ## Summary
@@ -19,7 +19,7 @@ copy on another Hub is
 outside the reach of the author's withdrawal and erase on the first Hub, so only the author may
 make one.
 
-Today a checkout is pinned to one destination (`agit.remoteIdentity`), and `agit push --to-hub`
+Today a checkout is pinned to one destination (`sqln.remoteIdentity`), and `sqln push --to-hub`
 (!520) delivers to a second Hub as a one-off: it refuses automatic and supervised push, gives
 the destination its own session ids, and refuses any session whose creator it cannot map to the
 signed-in account, offline births included. This RFC replaces the pin with state kept per
@@ -38,8 +38,8 @@ which differs between Hubs and can collide across them.
 
 | State | Scope today | Scope in this model |
 | --- | --- | --- |
-| Checkout pin (`agit.remoteIdentity`) | one per checkout | one per remote |
-| Accepted ledger (`agit/privacy-accepted/<digest>`) | per destination identity | unchanged |
+| Checkout pin (`sqln.remoteIdentity`) | one per checkout | one per remote |
+| Accepted ledger (`sqln/privacy-accepted/<digest>`) | per destination identity | unchanged |
 | Publication mode choices (`privacy_git::modes`) | per Hub and session | unchanged |
 | Candidate cache session aliases | per repository id | unchanged |
 | Secret-scan exclusions | per destination identity | unchanged |
@@ -126,7 +126,7 @@ is accepted, every selected commit is introduced, and the scan covers all of it.
 
 ### Session ids
 
-A session's id (`agit-` + a digest of its working directory and transcript) is a local content
+A session's id (`sqln-` + a digest of its working directory and transcript) is a local content
 identity, like a commit id, and plain publication uses it as the public id on every Hub.
 
 Minting a fresh public id per Hub was considered and is not proposed. Two plain publications of
@@ -230,7 +230,7 @@ in the local store layout used by `clone`. How the store distinguishes them is p
 
 This builds on !615, which applies rules (a) and (b) on the ordinary push path.
 
-- `hub::identity`: a pin per remote in place of the single `agit.remoteIdentity`; reading an
+- `hub::identity`: a pin per remote in place of the single `sqln.remoteIdentity`; reading an
   existing pin keeps working and names the remote it was created with.
 - `audited_push`: the "pinned remote" and "destination differs from the pinned repository
   identity" checks apply to the selected remote's pin.
@@ -299,13 +299,13 @@ error that ends with the command to run.
 
 ### The model, in Git's terms
 
-| Git | agit | Where people see it |
+| Git | sqln | Where people see it |
 | --- | --- | --- |
-| remote | a Hub that holds the folder's repository, under a name | `agit remote -v` |
-| `origin` | the Hub the repository was created on or cloned from | `agit remote -v` |
-| remote URL | the repository's address on that Hub, `https://hub.corp.com/acme/app` | `agit remote -v` |
-| upstream | the remote that automatic upload goes to; `origin` unless moved | `agit status` |
-| `origin/main`, ahead and behind | what each Hub last accepted of a conversation, and how many turns it lacks | `agit status`, `agit show`, `agit log` |
+| remote | a Hub that holds the folder's repository, under a name | `sqln remote -v` |
+| `origin` | the Hub the repository was created on or cloned from | `sqln remote -v` |
+| remote URL | the repository's address on that Hub, `https://hub.corp.com/acme/app` | `sqln remote -v` |
+| upstream | the remote that automatic upload goes to; `origin` unless moved | `sqln status` |
+| `origin/main`, ahead and behind | what each Hub last accepted of a conversation, and how many turns it lacks | `sqln status`, `sqln show`, `sqln log` |
 
 A remote belongs to the folder's repository, as in Git; it is not a machine-wide list. Signing in
 stays per Hub, as it is now: one sign-in serves every repository with a remote on that Hub.
@@ -319,45 +319,45 @@ that you fetched stays on the Hub where they published it, even in a repository 
 
 | Goal | Command |
 | --- | --- |
-| Also keep your conversations in this folder on the company Hub | `agit push https://hub.corp.com --all` |
-| Move your work in this folder to the company Hub, new conversations included | `agit push -u https://hub.corp.com --all` |
-| Bring the company Hub up to date later | `agit push corp --all`, which `agit status` prints when it is behind |
-| Give colleagues on the company Hub a link | `agit share --remote corp` |
-| Open a colleague's repository from the company Hub | `agit clone https://hub.corp.com/acme/app` |
-| Use the company Hub for new folders on this machine | `agit login https://hub.corp.com`, then Enter at "Use it for new folders?" |
+| Also keep your conversations in this folder on the company Hub | `sqln push https://hub.corp.com --all` |
+| Move your work in this folder to the company Hub, new conversations included | `sqln push -u https://hub.corp.com --all` |
+| Bring the company Hub up to date later | `sqln push corp --all`, which `sqln status` prints when it is behind |
+| Give colleagues on the company Hub a link | `sqln share --remote corp` |
+| Open a colleague's repository from the company Hub | `sqln clone https://hub.corp.com/acme/app` |
+| Use the company Hub for new folders on this machine | `sqln login https://hub.corp.com`, then Enter at "Use it for new folders?" |
 
 Pushing to an address adds it as a remote named after its host (`hub.corp.com`), so the next push
-can name it; `agit remote rename hub.corp.com corp` shortens it. A first push to a Hub this machine
+can name it; `sqln remote rename hub.corp.com corp` shortens it. A first push to a Hub this machine
 is not signed in to signs in as its first step at a terminal (the browser opens, as with
-`agit login`); without a terminal it stops and prints `agit login <remote>`.
+`sqln login`); without a terminal it stops and prints `sqln login <remote>`.
 
 ### Commands
 
-- `agit remote [-v]` lists the remotes: name, address, the account signed in there (or the
+- `sqln remote [-v]` lists the remotes: name, address, the account signed in there (or the
   command to sign in), and which one takes automatic upload.
-- `agit remote add <name> <address>`, `remove <name>`, `rename <old> <new>`, `set-url <name>
+- `sqln remote add <name> <address>`, `remove <name>`, `rename <old> <new>`, `set-url <name>
   <address>`. These change nothing on any Hub and say so. `remove` forgets the remote here; the
-  repository on that Hub stays, and the message names `agit repo delete --remote <name>` for
+  repository on that Hub stays, and the message names `sqln repo delete --remote <name>` for
   deleting it. Removing the upstream stops automatic upload until another remote takes it, and
   the message says that too.
-- `agit push [<remote>|<address>] [<target>]`. Without a remote it pushes to the upstream, as
+- `sqln push [<remote>|<address>] [<target>]`. Without a remote it pushes to the upstream, as
   now. An address starts with `https://` or `http://`. A remote name never contains `/` or `@`,
   and a target in its usual form (`owner/repo@branch`) always does. The one spelling both could
-  use is the old bare repository name (`agit push payments`): a bare word is a remote when the
+  use is the old bare repository name (`sqln push payments`): a bare word is a remote when the
   repository has a remote of that name, and a repository name otherwise, as now. When it names
   both, nothing is pushed and the message shows how to write each. `-u` makes the remote the
   upstream after the push succeeds. `--all` pushes every conversation of the folder's repository
   that may go to that Hub (see "Conversations that stay where they started").
-- `agit fetch [<remote>]` and `agit pull [<remote>]` read from the named Hub; the default is the
+- `sqln fetch [<remote>]` and `sqln pull [<remote>]` read from the named Hub; the default is the
   upstream. Their `owner/repo` argument keeps its meaning, and a bare word is read as for `push`.
-- `agit clone <address>` accepts a full repository address; `origin` is that Hub. The local
+- `sqln clone <address>` accepts a full repository address; `origin` is that Hub. The local
   repository takes the owner/name it has on that Hub. When this computer already holds a
   different repository under that name from another Hub, the clone adds the Hub's host to the
   name (`acme/app-hub-corp-com`) and prints it; targets then use that name.
-- `agit login [<remote>|<address>]` signs in to the Hub behind a remote; with no argument it keeps
-  today's order (`AGIT_HUB_URL`, then `hub.url`, then the public Hub). `--hub <url>` keeps working.
-- `agit share --remote <name>` and `agit repo … --remote <name>` act on that Hub's copy, and
-  `agit secrets review --remote <name>` on the values allowed for that remote's repository.
+- `sqln login [<remote>|<address>]` signs in to the Hub behind a remote; with no argument it keeps
+  today's order (`SQLN_HUB_URL`, then `hub.url`, then the public Hub). `--hub <url>` keeps working.
+- `sqln share --remote <name>` and `sqln repo … --remote <name>` act on that Hub's copy, and
+  `sqln secrets review --remote <name>` on the values allowed for that remote's repository.
   Without `--remote` they act on the upstream, as now.
 
 ### The first push to a Hub
@@ -369,10 +369,10 @@ shows what "What each Hub holds" says the person must decide on:
 Publish alice/app to hub.corp.com as acme/app?
   Who can see it there: members of acme
   Conversations: 12, checked for secrets on this computer first
-  Allowed for origin (agentgit.dev), checked again here: 2 values (review them: agit secrets review --remote corp)
+  Allowed for origin (agentgit.dev), checked again here: 2 values (review them: sqln secrets review --remote corp)
   Left out: 2
     fix-login-review  continues fix-login, which another account started
-    old-spike         published encrypted on agentgit.dev by an earlier agit
+    old-spike         published encrypted on agentgit.dev by an earlier sqln
   Other accounts' conversations, staying on agentgit.dev: 5
     fix-login, docs-pass, ci-flake, bump-deps, perf-probe
     (to bring yours: sign in to agentgit.dev with that account)
@@ -385,7 +385,7 @@ allowed-elsewhere line names each remote the values were allowed for, since two 
 a Hub. A value allowed for another remote is found again here, as if it had never been allowed
 (see "Allowances"); pushes after the first show only this remote's own allowances.
 
-The repository on the new Hub is chosen by the destination rules approved for `agit on` (join a
+The repository on the new Hub is chosen by the destination rules approved for `sqln on` (join a
 writable team repository of the same name, otherwise one under your account), applied on that
 Hub. Pushes after the first are not asked about again. Agents get the same preview in JSON with
 `next.human_action` set, and pass `--yes` only after the person agrees.
@@ -399,12 +399,12 @@ one with its reason and goes ahead with the rest:
 | Why it stays | What the person reads |
 | --- | --- |
 | Started under an account this computer is not signed in to on its Hub: another person's, or one you used there before | `started on agentgit.dev under another account` |
-| Its Hub is not signed in on this computer, or the sign-in cannot be read | `started on agentgit.dev, which this computer is not signed in to (sign in to bring it: agit login origin)` |
+| Its Hub is not signed in on this computer, or the sign-in cannot be read | `started on agentgit.dev, which this computer is not signed in to (sign in to bring it: sqln login origin)` |
 | Its Hub's record does not say who started it | `agentgit.dev does not record who started it` |
 | It continues one of the above | `continues fix-login, which another account started` |
-| It was published encrypted by an earlier agit (#212) | `published encrypted on agentgit.dev by an earlier agit; it stays there for now` |
+| It was published encrypted by an earlier sqln (#212) | `published encrypted on agentgit.dev by an earlier sqln; it stays there for now` |
 
-The next step names the remote when that Hub is one (`agit login origin`), and its host
+The next step names the remote when that Hub is one (`sqln login origin`), and its host
 otherwise. If a conversation another account started is in fact yours under an account you have
 since left, the way to bring it is to sign in to that Hub with it; nothing else stands in for the
 sign-in.
@@ -415,7 +415,7 @@ names. `--all` selects every conversation this computer can tell is yours to tak
 
 - **Selected, and staying.** A conversation the person named that stays for any reason in the
   table, or one `--all` selected that stays anyway (it continues one that may not go, or an
-  earlier agit published it encrypted), is left out, and the push is partial. It prints
+  earlier sqln published it encrypted), is left out, and the push is partial. It prints
   `Published 12 to corp. Left out 2: fix-login-review, old-spike (each says why above)` and
   exits with 7, the policy code a privacy refusal uses, so a script never reads it as complete.
   A push in which nothing selected may go stops before asking and exits with 7, and so does an
@@ -428,32 +428,32 @@ names. `--all` selects every conversation this computer can tell is yours to tak
   last thing the person reads:
   `5 other accounts' conversations stay on agentgit.dev (to bring yours: sign in to agentgit.dev with that account)`,
   or, when that Hub is not signed in here,
-  `7 conversations stay on agentgit.dev, which this computer is not signed in to (to bring yours: agit login origin)`.
-  The first push's question names them, and so does `agit push corp --all --dry-run` on any
+  `7 conversations stay on agentgit.dev, which this computer is not signed in to (to bring yours: sqln login origin)`.
+  The first push's question names them, and so does `sqln push corp --all --dry-run` on any
   later push. Otherwise every `--all` in a team repository would end partial and name the whole
   team's work.
 
-`agit status` does not count a conversation as behind on a Hub it may never go to, and `agit show`
+`sqln status` does not count a conversation as behind on a Hub it may never go to, and `sqln show`
 on one says where it stays and why.
 
 ### Where a conversation is published
 
-`agit status` lists the folder's remotes and, for each, whether it has every saved turn:
+`sqln status` lists the folder's remotes and, for each, whether it has every saved turn:
 
 ```
 Repository  alice/app
   origin  agentgit.dev/alice/app   automatic upload · up to date
-  corp    hub.corp.com/acme/app    3 conversations behind · agit push corp --all
+  corp    hub.corp.com/acme/app    3 conversations behind · sqln push corp --all
 ```
 
-`agit show` names each Hub's page for the conversation, or the command that puts it there:
+`sqln show` names each Hub's page for the conversation, or the command that puts it there:
 
 ```
 Published  origin  https://agentgit.dev/alice/app/…
-           corp    not yet · agit push corp
+           corp    not yet · sqln push corp
 ```
 
-`agit log` marks the last turn each Hub has, the way `git log` shows `origin/main`. All three
+`sqln log` marks the last turn each Hub has, the way `git log` shows `origin/main`. All three
 read each Hub's record on this computer of what it accepted ("Status per remote"), so a turn
 whose published copy differs on a Hub still counts as published there. They change nothing;
 `--fetch` asks the Hubs first (RFC rule 2).
@@ -463,25 +463,25 @@ whose published copy differs on a Hub still counts as published there. They chan
 Hub ids, repository ids, account ids, session ids on a Hub, registrations and keys stay out of
 human output, as the RFC's other internal names do. People see a remote's name, its address and
 the account signed in there. A link printed for one Hub is never shown as the link on another.
-Where agit says who brought a conversation or a turn to a Hub, it says "published by" or "pushed
+Where sqln says who brought a conversation or a turn to a Hub, it says "published by" or "pushed
 by", never "created by", as the Hub's pages do.
 
 ### Errors and their next step
 
 | Situation | What the person reads |
 | --- | --- |
-| Unknown remote | `no remote named corp here. Remotes: origin. Add one: agit remote add corp <address>` |
-| A bare word names both a remote and a repository | `corp is both a remote and the repository alice/corp. Push the repository: agit push alice/corp. Push to the remote: agit push corp alice/app@<branch>` |
-| Not signed in to the remote's Hub, no terminal | `not signed in to hub.corp.com (remote corp). Sign in: agit login corp` |
+| Unknown remote | `no remote named corp here. Remotes: origin. Add one: sqln remote add corp <address>` |
+| A bare word names both a remote and a repository | `corp is both a remote and the repository alice/corp. Push the repository: sqln push alice/corp. Push to the remote: sqln push corp alice/app@<branch>` |
+| Not signed in to the remote's Hub, no terminal | `not signed in to hub.corp.com (remote corp). Sign in: sqln login corp` |
 | Nothing selected may go to that Hub | each conversation with its reason, then `nothing to publish to corp` |
-| `AGIT_HUB_URL` names a Hub that is not a remote of this repository | `this repository is on agentgit.dev, not hub.corp.com. Publish it there too: agit push https://hub.corp.com` |
-| A remote's Hub answers at a new address (until #105) | both addresses, and `agit remote set-url origin <new address>` |
-| The repository name is taken on that Hub by someone else | the name it would use instead, as `agit on` does |
+| `SQLN_HUB_URL` names a Hub that is not a remote of this repository | `this repository is on agentgit.dev, not hub.corp.com. Publish it there too: sqln push https://hub.corp.com` |
+| A remote's Hub answers at a new address (until #105) | both addresses, and `sqln remote set-url origin <new address>` |
+| The repository name is taken on that Hub by someone else | the name it would use instead, as `sqln on` does |
 
 ### Agents, the skill and MCP
 
-`agit status --json` gains `remotes`: name, address, signed-in account, `upstream`, and the
-conversations behind. `agit push --json` names the remote it pushed to and, on every push,
+`sqln status --json` gains `remotes`: name, address, signed-in account, `upstream`, and the
+conversations behind. `sqln push --json` names the remote it pushed to and, on every push,
 lists each conversation it left out: its reason as a fixed code, `selected` (true when the
 person's selection included it, which is what makes the push partial; false for one `--all`
 does not select), and the command that is the next step, if any. The codes keep apart what a
@@ -496,23 +496,23 @@ left out is reported to the person, never copied into a new one to get it across
 
 - Every existing repository gets `origin` from the Hub it is pinned to. Nothing changes for people
   who use one Hub, and nothing is uploaded anywhere until someone pushes to a new remote.
-- `AGIT_HUB_URL` and `hub.url` keep choosing the Hub for new folders and for `agit login` without
+- `SQLN_HUB_URL` and `hub.url` keep choosing the Hub for new folders and for `sqln login` without
   an argument. A command on an existing repository uses its remotes; a variable naming another Hub
   is refused as above, as it is refused now, with a next step added.
-- `agit push --to <owner/repo>` publishes to another repository on the Hub being pushed to, as it
+- `sqln push --to <owner/repo>` publishes to another repository on the Hub being pushed to, as it
   does on the one Hub now. `--to` for a device-local remote-control repository is unchanged.
-- `agit push --to-hub <url>` keeps working until step 3 ships. It then does what
-  `agit push -u <address>` does and prints that form; the ids it gave each destination are
+- `sqln push --to-hub <url>` keeps working until step 3 ships. It then does what
+  `sqln push -u <address>` does and prints that form; the ids it gave each destination are
   migrated as "Session ids" says.
 - The JSON contract (schema v2) only gains fields.
 
 ### Steps
 
-1. `agit remote` and `agit remote -v`, with `origin` read from the existing pin. Read-only; no
+1. `sqln remote` and `sqln remote -v`, with `origin` read from the existing pin. Read-only; no
    model change. This is !619, taken over or redone.
 2. Published state per remote in `status`, `show` and `log`, once each Hub's accepted turns are
    recorded per remote (privacy's part).
-3. `agit remote add` and the first push to another Hub, on the delivery #174 builds (the
+3. `sqln remote add` and the first push to another Hub, on the delivery #174 builds (the
    own-sessions rule and per-Hub registration), with the left-out lines and exit status above.
 4. `-u`, pushing to an address, cloning by address, `share --remote`, `login <remote>`, and
    `--to-hub` as `-u`.
@@ -524,7 +524,7 @@ on the Sim Hub host. Step 1 can ship before #174; steps 3 and 4 follow it.
 ### Open questions for review (commands)
 
 2. Automatic upload goes to one upstream only. Keeping a second Hub current takes
-   `agit push corp --all`, which `agit status` prints. Upload to every remote is left out until
+   `sqln push corp --all`, which `sqln status` prints. Upload to every remote is left out until
    someone asks for it.
 3. A remote added by pushing to an address is named after the host (`hub.corp.com`), and a
    cloned repository whose name is taken locally gets the host added to its name. A shorter

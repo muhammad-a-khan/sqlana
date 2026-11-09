@@ -25,7 +25,7 @@ its availability when reopening history.
 
 ## Stopping and closing
 
-`session.stop {session_id}` ends agit's hold on a live session. A harness that agit launched
+`session.stop {session_id}` ends sqln's hold on a live session. A harness that sqln launched
 exits; a session attached from its owner's own terminal is only released, never killed. The
 session can be resumed later. `session.close` does the same and also stops this machine's
 collection of the session's native transcript. An operator or the owner may stop a session;

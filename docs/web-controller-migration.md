@@ -9,10 +9,10 @@ The final Web path is:
 ```text
 Browser
   -> authenticated Web control adapter
-  -> embedded Web controller using the shared agit-controller protocol
+  -> embedded Web controller using the shared sqln-controller protocol
   -> independent tunnel worker
   -> opaque Cloud relay
-  -> executor agitd admission and session policy
+  -> executor sqlnd admission and session policy
   -> agent harness session
 ```
 
@@ -35,7 +35,7 @@ current application with a reduced chat page is not feature parity.
 
 ## Implementation order
 
-1. Extract the cloud connector and controller host into `agit-controller`.
+1. Extract the cloud connector and controller host into `sqln-controller`.
    Its standalone binary must not initialize an executor, scan native transcripts,
    open Git repositories, or launch an agent harness. Keep its tunnel workers as
    separate processes. Inspect its dependency graph and packaged binary.

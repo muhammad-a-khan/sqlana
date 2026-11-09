@@ -19,7 +19,7 @@ admissible stored candidate. This does not change the limits on capture, upload 
 | `commands/merge/archive/file_agent.rs` | 512 KiB per seed or launch receipt | Keep: private structured metadata is read and parsed as a whole to verify which merge attempt may proceed. This is not the exploration transcript. |
 | `commands/doctor/history.rs` | 10,000 commits, 200,000 reads, 512 MiB total | Keep: a diagnostic walks a potentially shared object graph, including objects fetched from elsewhere. The aggregate limits bound traversal and expansion rather than rejecting import of a single local session. |
 | `adapter/opencode/status_snapshot.rs` | 16 MiB SQLite image, 2,000,000 VM steps | Keep: status copies a database image under read locks and runs a bounded query. The image is not a picture attachment. |
-| `crates/agit-peer` (`lib.rs`, `client.rs`, `identity.rs`), `crates/agit-tunnel/src/protocol.rs` | 8 MiB peer frame or tunnel payload, 4 MiB peer response, 16 KiB certificate | Keep: network input comes from outside the process. Frames, decoded records, responses and certificates need admission before allocation or parsing. |
+| `crates/sqln-peer` (`lib.rs`, `client.rs`, `identity.rs`), `crates/sqln-tunnel/src/protocol.rs` | 8 MiB peer frame or tunnel payload, 4 MiB peer response, 16 KiB certificate | Keep: network input comes from outside the process. Frames, decoded records, responses and certificates need admission before allocation or parsing. |
 
 ## First settlement is not lineage preview
 
@@ -81,9 +81,9 @@ Use the local Codex thread ID and the target branch. For a published archive, cl
 branch first and supply its published commit. For a fresh branch, use `--independent`.
 
 ```sh
-agit clone OWNER/REPO@archive --no-bind
-agit import THREAD --from codex --into OWNER/REPO@archive --onto COMMIT --max-executions 10
-agit import THREAD --from codex --into OWNER/REPO@fresh --independent --max-executions 10
+sqln clone OWNER/REPO@archive --no-bind
+sqln import THREAD --from codex --into OWNER/REPO@archive --onto COMMIT --max-executions 10
+sqln import THREAD --from codex --into OWNER/REPO@fresh --independent --max-executions 10
 ```
 
 Choose one destination. To continue there, omit the lineage choice and repeat the following
@@ -91,7 +91,7 @@ command until it reports no new completed turns. To locate a problem one executi
 use `--max-executions 1`.
 
 ```sh
-agit import THREAD --from codex --into OWNER/REPO@BRANCH --max-executions 10
+sqln import THREAD --from codex --into OWNER/REPO@BRANCH --max-executions 10
 ```
 
 The streaming importer protects each complete JSON record. Each worker request has its own

@@ -49,7 +49,7 @@ path. Both paths use the native tree writer.
 The CLI reports preparation and turn-building progress. A built turn is not advertised
 as published until the existing expected-old ref transaction succeeds. The adoption
 link itself is not made transactional by this change: an interrupted claim can still
-be resumed with `agit commit <owner/repo>@<branch>`.
+be resumed with `sqln commit <owner/repo>@<branch>`.
 
 ## Measurements
 
@@ -73,11 +73,11 @@ peak RSS; parsing and preparing the complete transcript still carries an in-memo
 cost. These measurements are observations, not timing thresholds in CI.
 
 The synthetic generator uses only fake credentials and synthetic conversation data;
-it does not contact a Hub or modify the caller's AgentGit store:
+it does not contact a Hub or modify the caller's Sqlana store:
 
 ```sh
-cargo build --locked --release --bin agit
-python3 scripts/bench-settlement.py --binary target/release/agit --turns 10,20,40
+cargo build --locked --release --bin sqln
+python3 scripts/bench-settlement.py --binary target/release/sqln --turns 10,20,40
 ```
 
 `--events-per-turn` and `--payload-bytes` vary the workload independently. For an
@@ -134,5 +134,5 @@ cargo build --locked --all-targets
 cargo test --locked --tests
 cargo clippy --locked --all-targets -- -D warnings
 cargo check --locked --no-default-features
-cargo build --locked --release --bin agit
+cargo build --locked --release --bin sqln
 ```

@@ -862,7 +862,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** A local preview server is saved alongside a deployment credential while entropy replacement is enabled.
 - **Expected behavior:** Retain the standard-library import, class inheritance and source references; protect the adjacent provider credential.
 - **Expectation basis:** [privacy-plain-publication.md](privacy-plain-publication.md), [secret-context-classification.md](secret-context-classification.md).
-- **Incident evidence:** [CLI issue #66](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/66), [Frozen Hub session](https://agent-git.com/@leopierce/night-owl-index/s/agit-f7d113cee8eb65f2e207e8365799680fce623122?ref=95f9834d4d00a0818957397562a34cddf68900bb).
+- **Incident evidence:** [CLI issue #66](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/66), [Frozen Hub session](https://sqlana.com/@leopierce/night-owl-index/s/sqln-f7d113cee8eb65f2e207e8365799680fce623122?ref=95f9834d4d00a0818957397562a34cddf68900bb).
 - **Evidence boundary:** The frozen Hub trace contains SimpleHTTPRequestHandler in an import and a Handler subclass. Issue 66 establishes the separate file-commit corruption; the current view is workflow corroboration.
 - **Validity checks:** python.
 
@@ -873,7 +873,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** An agent writes a deliverable index whose relative PDF links must remain usable by another reader.
 - **Expected behavior:** Keep both Markdown destinations and labels while protecting the adjacent credential. This checks text classification, not file-commit or link-resolution integration.
 - **Expectation basis:** [privacy-plain-publication.md](privacy-plain-publication.md), [secret-context-classification.md](secret-context-classification.md).
-- **Incident evidence:** [CLI issue #67](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/67), [Frozen Hub session](https://agent-git.com/@jonahreid/weather-poetry/s/agit-a2ee913d7202709cd1acb9803e580992d34b4a7d?ref=942d3a2713f4f5efa511ec3f98472da2e96f4aae).
+- **Incident evidence:** [CLI issue #67](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/67), [Frozen Hub session](https://sqlana.com/@jonahreid/weather-poetry/s/sqln-a2ee913d7202709cd1acb9803e580992d34b4a7d?ref=942d3a2713f4f5efa511ec3f98472da2e96f4aae).
 - **Evidence boundary:** The frozen Hub trace contains the reported relative PDF deliverable path and README handoff. The issue documents corruption during a later local file commit, not successful publication of a broken README.
 - **Validity checks:** markdown-links.
 
@@ -884,7 +884,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** An agent stores a Python presentation generator using dotted enum constants and a ZIP compression constant.
 - **Expected behavior:** Preserve executable enum references and module names under entropy opt-in; protect the credential literal independently.
 - **Expectation basis:** [privacy-plain-publication.md](privacy-plain-publication.md), [secret-context-classification.md](secret-context-classification.md).
-- **Incident evidence:** [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69), [CLI issue #66](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/66), [Frozen Hub session](https://agent-git.com/@einsia/ppt-bench/s/agit-f2ef05924581003865ddaeea71ccbb1c8a53e55b?ref=11b3295de8de76d70752129783626f02a3a7ca87).
+- **Incident evidence:** [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69), [CLI issue #66](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/66), [Frozen Hub session](https://sqlana.com/@einsia/ppt-bench/s/sqln-f2ef05924581003865ddaeea71ccbb1c8a53e55b?ref=11b3295de8de76d70752129783626f02a3a7ca87).
 - **Evidence boundary:** The frozen presentation session contains MSO_ANCHOR.MIDDLE and MSO_SHAPE references in generated Python. The bulk false-positive counts come from issue 69, not a count inferred from this rendered view.
 - **Validity checks:** python.
 
@@ -895,7 +895,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** A user pastes a provider-shaped project key while debugging a rejected request; the body has no embedded vendor marker.
 - **Expected behavior:** Protect the complete credential-shaped value by default and retain the question and punctuation. A rejected or synthetic key still must not teach the detector to expose that shape.
 - **Expectation basis:** [privacy-plain-publication.md](privacy-plain-publication.md), [secret-context-classification.md](secret-context-classification.md).
-- **Incident evidence:** [CLI issue #114](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/114), [CLI issue #136](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/136).
+- **Incident evidence:** [CLI issue #114](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/114), [CLI issue #136](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/136).
 - **Evidence boundary:** These reports explicitly used generated fake keys. The replacement is also synthetic, not asserted to be an issued or working provider key.
 - **Validity checks:** corpus ranges, native layout where applicable, and independent annotation review.
 
@@ -906,7 +906,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** An agent inspects request feature flags and token-usage counters beside an Authorization header.
 - **Expected behavior:** Keep feature flag names, usage keys and numeric values; protect only the credential in the header.
 - **Expectation basis:** [privacy-plain-publication.md](privacy-plain-publication.md), [secret-context-classification.md](secret-context-classification.md).
-- **Incident evidence:** [CLI issue #99](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/99), [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69).
+- **Incident evidence:** [CLI issue #99](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/99), [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69).
 - **Evidence boundary:** The issue reports the failure; this case reconstructs its local protection boundary.
 - **Validity checks:** json-value.
 
@@ -917,7 +917,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** An agent cites a public data URL and a separate authenticated endpoint in a research handoff.
 - **Expected behavior:** Retain the public URL and ordinary query parameters under entropy opt-in; protect the credential-bearing query value without exempting all URLs.
 - **Expectation basis:** [privacy-plain-publication.md](privacy-plain-publication.md), [secret-context-classification.md](secret-context-classification.md).
-- **Incident evidence:** [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69), [Frozen Hub session](https://agent-git.com/@ethanm/coffee-evidence-map/s/agit-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c).
+- **Incident evidence:** [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69), [Frozen Hub session](https://sqlana.com/@ethanm/coffee-evidence-map/s/sqln-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c).
 - **Evidence boundary:** The frozen public session visibly contains V1 placeholders in call_id fields and strings shaped as https: followed by a placeholder. Original hidden URL bytes are unavailable; the URLs here are newly constructed public-reference examples.
 - **Validity checks:** reference-urls.
 
@@ -928,7 +928,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** A native Claude call/result pair carries UUID linkage fields, while the same UUID is explicitly blocked as ordinary command/result content.
 - **Expected behavior:** Preserve verified native identifiers even under entropy opt-in and an explicit block; protect the same value in ordinary content. Use the current protocol contract, not the older issue proposal.
 - **Expectation basis:** [secret-context-classification.md](secret-context-classification.md), [privacy-plain-publication.md](privacy-plain-publication.md).
-- **Incident evidence:** [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69), [CLI issue #99](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/99).
+- **Incident evidence:** [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69), [CLI issue #99](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/99).
 - **Evidence boundary:** The issue reports the failure; this case reconstructs its local protection boundary.
 - **Validity checks:** corpus ranges, native layout where applicable, and independent annotation review.
 
@@ -939,7 +939,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** A Codex function call uses a native call_id which also occurs as an explicitly blocked string inside its JSON-encoded command and result.
 - **Expected behavior:** Keep call_id byte-for-byte and preserve the pairing while protecting the content occurrence; no placeholder may be written into native linkage.
 - **Expectation basis:** [secret-context-classification.md](secret-context-classification.md), [privacy-plain-publication.md](privacy-plain-publication.md).
-- **Incident evidence:** [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69), [CLI issue #123](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/123), [Frozen Hub session](https://agent-git.com/@ethanm/coffee-evidence-map/s/agit-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c).
+- **Incident evidence:** [CLI issue #69](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69), [CLI issue #123](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/123), [Frozen Hub session](https://sqlana.com/@ethanm/coffee-evidence-map/s/sqln-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c).
 - **Evidence boundary:** V1 placeholders are directly visible in the frozen session call_id fields. This fixture uses new synthetic IDs to test preservation rather than replaying the broken historical IDs.
 - **Validity checks:** json.
 
@@ -950,7 +950,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** A Claude Read result stores the same small PNG in a structured image block and the native toolUseResult companion, beside diagnostic text.
 - **Expected behavior:** Preserve both valid image copies under entropy opt-in and protect the adjacent credential; media evidence must not exempt surrounding text.
 - **Expectation basis:** [secret-context-classification.md](secret-context-classification.md), [privacy-plain-publication.md](privacy-plain-publication.md).
-- **Incident evidence:** [CLI issue #71](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/71), [CLI issue #62](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/62), [Frozen Hub session](https://agent-git.com/@einsia/ppt-bench/s/agit-f2ef05924581003865ddaeea71ccbb1c8a53e55b?ref=11b3295de8de76d70752129783626f02a3a7ca87).
+- **Incident evidence:** [CLI issue #71](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/71), [CLI issue #62](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/62), [Frozen Hub session](https://sqlana.com/@einsia/ppt-bench/s/sqln-f2ef05924581003865ddaeea71ccbb1c8a53e55b?ref=11b3295de8de76d70752129783626f02a3a7ca87).
 - **Evidence boundary:** The frozen Hub session corroborates the image-to-PowerPoint workflow. The duplicate native carrier paths and import refusal are established by issue 71; rendered Hub events do not prove raw carrier equality.
 - **Validity checks:** png-base64.
 
@@ -961,7 +961,7 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** A tool diagnostic retains both an MCP image result and the equivalent data URL prepared for the model.
 - **Expected behavior:** Preserve equivalent valid image bytes in both carriers under entropy opt-in and protect the text credential. This isolates media classification, not the import size budget.
 - **Expectation basis:** [privacy-plain-publication.md](privacy-plain-publication.md), [secret-context-classification.md](secret-context-classification.md).
-- **Incident evidence:** [CLI issue #62](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/62), [CLI issue #71](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/71), [Frozen Hub session](https://agent-git.com/@ethanm/coffee-evidence-map/s/agit-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c).
+- **Incident evidence:** [CLI issue #62](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/62), [CLI issue #71](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/71), [Frozen Hub session](https://sqlana.com/@ethanm/coffee-evidence-map/s/sqln-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c).
 - **Evidence boundary:** Issue 62 identifies raw MCP data versus an equivalent data URL. The accessible session is already protected history, so original image bytes and the earlier import rejection are not independently recovered here.
 - **Validity checks:** png-base64, png-data-url.
 
@@ -972,6 +972,6 @@ Regenerate this catalog with `python3 benchmarks/privacy/generate.py`.
 - **Scenario:** A user quotes already-protected history from another dictionary alongside a newly pasted credential.
 - **Expected behavior:** Keep unknown canonical placeholders literally and protect the new credential. This checks capture only, not opening-request hydration or cross-device synchronization.
 - **Expectation basis:** [secret-context-classification.md](secret-context-classification.md), [privacy-plain-publication.md](privacy-plain-publication.md).
-- **Incident evidence:** [CLI issue #60](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/60), [CLI issue #353](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/353), [Frozen Hub session](https://agent-git.com/@einsia/AgentGit/s/agit-f554246de2aaa6b938427df2272f31c06e73267a?ref=618efbbb2a60d67b075d24aa1ac402a08e5b9e4e).
+- **Incident evidence:** [CLI issue #60](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/60), [CLI issue #353](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/353), [Frozen Hub session](https://sqlana.com/@einsia/Sqlana/s/sqln-f554246de2aaa6b938427df2272f31c06e73267a?ref=618efbbb2a60d67b075d24aa1ac402a08e5b9e4e).
 - **Evidence boundary:** The frozen session user prompt directly reports publication hydration is incomplete. Issue 353 distinguishes foreign literals from locally held but unavailable records; this case covers only the foreign-literal input boundary.
 - **Validity checks:** corpus ranges, native layout where applicable, and independent annotation review.

@@ -3,8 +3,8 @@
 Status: Desktop cloud tunnel implementation and deployed real-harness acceptance complete; controller-only Web hosting remains future work.
 
 Parent: [Independent harnesses, daemon supervision, and peer transports](rfc-rc-daemon-peer-transports.md).
-Tracking: [CLI !188](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/merge_requests/188)
-and [issue #44](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/44).
+Tracking: [CLI !188](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/merge_requests/188)
+and [issue #44](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/44).
 
 ## Decision and scope
 
@@ -302,9 +302,9 @@ executor and native session registry. Refactor the current local-owner/Hub mode
 choice into composed ingress adapters before enabling this on a user's existing
 daemon. Do not run a parallel cloud daemon that independently resumes its sessions.
 
-The executor distinguishes native write ownership from an Agit client's control
+The executor distinguishes native write ownership from an Sqln client's control
 lease. If another native program owns the session, or ownership is unknown,
-every Agit entry is read-only. Agit must not infer ownership from inactivity.
+every Sqln entry is read-only. Sqln must not infer ownership from inactivity.
 Adapters unable to establish native exclusivity expose observation only for
 external sessions until a verifiable handoff exists.
 
@@ -424,7 +424,7 @@ Initial protocol defaults are proposed policy values, not measured capacity:
 | Join ticket / half-link | Expire after 30 seconds / close an unmatched data socket after 15 seconds |
 | Presence | Heartbeat every 20 seconds; expire after 60 seconds without renewal |
 | Cloud grant | Valid for at most 120 seconds; renew by 60 seconds; reject clock skew beyond 30 seconds |
-| Agit client control lease | Valid for 30 seconds; renew every 10 seconds while the client is attached |
+| Sqln client control lease | Valid for 30 seconds; renew every 10 seconds while the client is attached |
 | Mutation admission age | At most 5 minutes from the time encoded in its operation key; use a shorter caller deadline when supplied |
 | Receipt retention | Keep final outcomes for 7 days; compact only after admission is impossible; retain accepted/unknown records until reconciled or explicitly retired |
 
@@ -506,7 +506,7 @@ building another conversation-aware relay as an intermediate architecture.
 | Scoped access and revocation | Wrong tenant/device/project, expired ticket/grant, stale epoch, and changed key reject; valid observation/control works within scope |
 | Independent resource authorization | A user admitted to the device cannot list, read, subscribe to, or mutate a session absent from its executor ACL; removing access closes subscriptions |
 | Recovery avoids duplicate effects | Kill worker or drop reply after acceptance; query the same operation and observe no second turn; late unknown outcome remains explicit |
-| Session control policy | External or unknown native ownership is read-only; a second Agit client observes until a valid transfer; log the rejection and control epoch |
+| Session control policy | External or unknown native ownership is read-only; a second Sqln client observes until a valid transfer; log the rejection and control epoch |
 | Isolation and diagnosis | One stalled peer/observer leaves another usable; traces join Desktop/controller, relay link, executor, and harness outcome without body/token leakage |
 | Migration preserves authority | Legacy/new cutover and rollback reconcile outstanding work and fence the previous adapter; incompatible peers report unsupported capability |
 

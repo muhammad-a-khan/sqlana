@@ -1,6 +1,6 @@
 # Bundled Git runtime
 
-Prebuilt AgentGit distributions embed Git and Git LFS inside the CLI executable.
+Prebuilt Sqlana distributions embed Git and Git LFS inside the CLI executable.
 Source builds keep using system Git unless the `bundled-git` feature is enabled.
 The existing npm, one-shot installation, and self-update paths can continue
 copying one file.
@@ -8,7 +8,7 @@ copying one file.
 ## Runtime selection and configuration
 
 On startup, the CLI extracts the payload into
-`$AGIT_HOME/git-runtime/<payload-sha256>`, defaulting to `~/.agit/git-runtime`.
+`$SQLN_HOME/git-runtime/<payload-sha256>`, defaulting to `~/.sqln/git-runtime`.
 Extraction uses a private staging directory and a per-payload lock before
 publishing the complete directory. Subsequent invocations reuse it; payloads from
 other versions remain available to running processes. No runtime download occurs
@@ -23,18 +23,18 @@ starting Git. Desktop helpers and headers therefore apply only to the desktop's
 own Git operations. Hub transport adds its own scoped authentication after this
 isolation; it needs no change to the user's credentials. The isolated publication
 commands retain their restricted configuration environment. LFS configuration
-is installed locally in AgentGit repositories.
+is installed locally in Sqlana repositories.
 
-`agit doctor` reports whether Git is bundled or system, along with the Git and
-LFS versions. Set `AGIT_USE_SYSTEM_GIT=1` to use system Git/LFS when local plugins,
+`sqln doctor` reports whether Git is bundled or system, along with the Git and
+LFS versions. Set `SQLN_USE_SYSTEM_GIT=1` to use system Git/LFS when local plugins,
 credential helpers, or an administrator-managed Git require that installation.
 The bundle does not replace external tools referenced by user configuration,
 such as SSH, signing tools, editors, or custom credential helpers.
 
-If extraction fails, check that `AGIT_HOME` is writable and private. To rebuild
+If extraction fails, check that `SQLN_HOME` is writable and private. To rebuild
 a damaged cache, stop processes using that runtime and remove only its hash
 directory under `git-runtime`; the next invocation extracts it again. Do not
-remove `repos` or other AgentGit state.
+remove `repos` or other Sqlana state.
 
 ## Build a distribution binary
 
@@ -44,7 +44,7 @@ For a native macOS ARM64 build:
 ```sh
 python3 scripts/prepare-git-runtime.py \
   aarch64-apple-darwin .cache/runtime-macos-arm64.tar.gz
-AGIT_GIT_RUNTIME_ARCHIVE="$PWD/.cache/runtime-macos-arm64.tar.gz" \
+SQLN_GIT_RUNTIME_ARCHIVE="$PWD/.cache/runtime-macos-arm64.tar.gz" \
   cargo build --locked --release --features bundled-git
 ```
 
@@ -90,7 +90,7 @@ release does, including the check that the inventory matches MinGit's files.
 ```sh
 python3 -m unittest discover -s scripts -p test_git_runtime.py
 python3 scripts/smoke-git-runtime.py .cache/runtime-macos-arm64.tar.gz
-AGIT_GIT_RUNTIME_ARCHIVE="$PWD/.cache/runtime-macos-arm64.tar.gz" \
+SQLN_GIT_RUNTIME_ARCHIVE="$PWD/.cache/runtime-macos-arm64.tar.gz" \
   cargo test --locked --features bundled-git --test bundled_git
 ```
 

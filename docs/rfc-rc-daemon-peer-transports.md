@@ -2,21 +2,21 @@
 
 Status: Implementation in progress. Review and implementation ownership are tracked in the linked issue.
 
-Tracking issue: [agent-git #44](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/44).
+Tracking issue: [sqlana #44](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/44).
 
-RFC and implementation MR: [CLI !188](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/merge_requests/188).
+RFC and implementation MR: [CLI !188](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/merge_requests/188).
 
-Desktop companion: [Desktop !3](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git-desktop/-/merge_requests/3).
+Desktop companion: [Desktop !3](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana-desktop/-/merge_requests/3).
 
 ## Decision requested
 
 Adopt three independent components for remote control: agent harness sessions,
-the local `agitd` supervisor, and replaceable tunnel workers. Each machine's
+the local `sqlnd` supervisor, and replaceable tunnel workers. Each machine's
 daemon manages its own harness sessions. Daemons communicate over tunnels to
 control sessions on other machines. Transport failures and individual session
 failures must leave the daemon responsive and unrelated sessions usable.
 
-The selected direction includes a cloud-hosted `agitd` for web conversations.
+The selected direction includes a cloud-hosted `sqlnd` for web conversations.
 Desktop and web clients connect to their respective entry daemons, which reuse
 the same peer-control implementation. Deliver this architecture in stages;
 do not build a new relay-intercepting conversation gateway as an intermediate
@@ -45,13 +45,13 @@ branch is incremental; unchecked criteria are not claims about deployed behavior
 The cloud RC behavior inherited from !182 and !189 is implementation history and
 temporary compatibility code, not an accepted target architecture. Their merge
 preserves existing work and review records. The target replaces cloud control
-with the shared `agitd` controller; the existing Hub gateway, registration flow,
+with the shared `sqlnd` controller; the existing Hub gateway, registration flow,
 and reconnect implementation do not constrain that design.
 
 ## Internal composition and installation
 
-The ordinary Agit CLI installs both controller and executor capabilities. There
-are no separate desktop-machine and execution-machine editions. `agitd` composes
+The ordinary Sqln CLI installs both controller and executor capabilities. There
+are no separate desktop-machine and execution-machine editions. `sqlnd` composes
 these modules through explicit interfaces and independent state ownership:
 
 | Component | Owns | Must not depend on |
@@ -86,7 +86,7 @@ access, Git workspace initialization, or settlement. Ordinary CLI installations
 keep both roles available without separate desktop and execution editions.
 
 The SSH provider receives an executable argument vector from the host composition
-layer. The tunnel does not know that the remote command opens an Agit bridge.
+layer. The tunnel does not know that the remote command opens an Sqln bridge.
 WebSocket transport extraction likewise leaves registration, replay, and authority
 negotiation in the existing Hub protocol adapter.
 
@@ -97,7 +97,7 @@ ownership. Local clients, peer controllers, and the legacy Hub path must pass th
 same mutation gate. A tunnel connection, machine-owner login, or writable UI does
 not constitute possession of a native session's control channel.
 
-An externally controlled session retains read access through every Agit entry point.
+An externally controlled session retains read access through every Sqln entry point.
 Reading history, observing status, and subscribing to events remain available.
 Starting or steering a turn, interrupting it, deciding an approval, changing the
 model or permission mode, running a mutating runtime command,
@@ -141,7 +141,7 @@ isolation; controller/tunnel extraction alone does not satisfy this requirement.
 
 The audit on 2026-09-15 inspected:
 
-- CLI checkout `/Users/wst/agent-git`, branch `codex/desktop-planning`, HEAD
+- CLI checkout `/Users/wst/sqlana`, branch `codex/desktop-planning`, HEAD
   `af85e98f65149e40a4e58d2d023e53fa93593b7b`, including existing uncommitted RC
   and local-owner additions. Those additions belong to the existing workspace;
   this audit does not commit or modify them.
@@ -149,11 +149,11 @@ The audit on 2026-09-15 inspected:
   inspected separately without changing the checkout. Core findings below also
   apply to this revision. Its watch/discovery improvements do not introduce
   daemon peers or move start/resume out of the global dispatch path.
-- Backend checkout `/Users/wst/AgentGit-backend`, clean `main` at
+- Backend checkout `/Users/wst/Sqlana-backend`, clean `main` at
   `248f9e3cbd2027cf63826bce88b118fc98966d7f`. Remote `main` was also checked at
   `ee6fa621c4a6343102c1665f8efce74842224327`; there is no diff between those
   revisions in `src/features/rc/` or `src/infra/rc_route_proxy.rs`.
-- Desktop checkout `/Users/wst/agent-git-desktop`, clean at
+- Desktop checkout `/Users/wst/sqlana-desktop`, clean at
   `f569cde8be493f04e2e503af6272ebbd9ef2679f`, inspected to confirm who actually
   starts SSH and owns the remote request map.
 
@@ -166,7 +166,7 @@ changed as part of this audit.
 
 | Requirement | Assessment | Evidence |
 | --- | --- | --- |
-| Harness, daemon, and tunnel are independent components | Partial | Harnesses are child processes. Hub `Link` and socket establishment run inside `agitd`; no separate cloud tunnel worker exists. |
+| Harness, daemon, and tunnel are independent components | Partial | Harnesses are child processes. Hub `Link` and socket establishment run inside `sqlnd`; no separate cloud tunnel worker exists. |
 | One daemon manages multiple local sessions; a failed session or tunnel cannot disable it | Partial | Per-session tasks and queued RPC isolation exist. Start/resume still await launch through global dispatch; transport/session task termination is not uniformly supervised. |
 | A tunnel only transports daemon messages and supports SSH, cloud relay, or other implementations | Not satisfied as a common contract | WSS `Link` is Hub-specific. HTTP CONNECT is proxy establishment for that WSS link. The local SSH byte bridge is useful but is a separate owner-RPC mode, not a common peer transport. |
 | Daemons mutually control sessions on different machines | Not implemented in the audited CLI/backend paths | The production path is viewer → Hub → one daemon. The machine ingress handles registration, heartbeat, responses, and events, not addressed peer control requests. |
@@ -187,10 +187,10 @@ changed as part of this audit.
 - Local workspace/path checks and danger/approval barriers remain essential.
   Transport extraction must preserve them.
 
-Sources: [session launch and task ownership](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/sessions.rs#L998),
-[harness process plumbing](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/harness/proc.rs),
-[session supervisor](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/supervisor/mod.rs),
-[outbound lanes](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/outbound.rs).
+Sources: [session launch and task ownership](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/sessions.rs#L998),
+[harness process plumbing](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/harness/proc.rs),
+[session supervisor](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/supervisor/mod.rs),
+[outbound lanes](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/outbound.rs).
 
 ### Gap 1: Transport and Hub semantics are embedded in the daemon
 
@@ -205,9 +205,9 @@ Hub WebSocket. Its name does not establish an independent daemon-to-daemon
 tunnel abstraction. SSH forwarding that socket would still retain the Hub
 protocol and Hub dependency.
 
-Sources: [embedded reconnect task](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/pump.rs#L188),
-[Hub-specific Link](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/link.rs#L192),
-[socket establishment](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/transport.rs).
+Sources: [embedded reconnect task](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/pump.rs#L188),
+[Hub-specific Link](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/link.rs#L192),
+[socket establishment](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/transport.rs).
 
 ### Gap 2: Failure isolation is incomplete
 
@@ -232,14 +232,14 @@ continuously join session tasks or the link task to classify an unexpected
 panic/termination and reconcile or restart the affected worker. A Tokio task
 boundary alone is therefore not a complete supervision policy.
 
-Sources: [lock held across fallback dispatch](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/pump.rs#L582),
-[start/resume dispatch](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/dispatch.rs#L323),
-[queued RPC classification](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/mod.rs#L1571),
-[native write](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/harness/proc.rs#L903).
+Sources: [lock held across fallback dispatch](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/pump.rs#L582),
+[start/resume dispatch](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/dispatch.rs#L323),
+[queued RPC classification](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/daemon/mod.rs#L1571),
+[native write](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/blob/5c5c56543950537b2cd0ac4be052978027b7db34/src/rc/harness/proc.rs#L903).
 
 ### Gap 3: The local-owner bridge does not establish daemon peers
 
-In the working tree, `agit rc local bridge --ensure` connects stdin/stdout to a
+In the working tree, `sqln rc local bridge --ensure` connects stdin/stdout to a
 local Unix RPC socket, with a detached local daemon when necessary. This is a
 useful transport primitive and lets an SSH channel disappear without owning
 the daemon's lifetime.
@@ -271,10 +271,10 @@ path. Cloud account authorization and workspace projection are real existing
 responsibilities, so turning the whole backend into an opaque byte pipe would
 remove required behavior. Separate a cloud relay data path from those services.
 
-Sources: [viewer relay](https://git.xiaoaojianghu.fun:114/dev/agentgit/AgentGit-backend/-/blob/ee6fa621c4a6343102c1665f8efce74842224327/src/features/rc/routes.rs#L4257),
-[machine ingress](https://git.xiaoaojianghu.fun:114/dev/agentgit/AgentGit-backend/-/blob/ee6fa621c4a6343102c1665f8efce74842224327/src/features/rc/routes.rs#L944),
-[registry and correlation](https://git.xiaoaojianghu.fun:114/dev/agentgit/AgentGit-backend/-/blob/ee6fa621c4a6343102c1665f8efce74842224327/src/features/rc/registry.rs),
-[regional routing contract](https://git.xiaoaojianghu.fun:114/dev/agentgit/AgentGit-backend/-/blob/ee6fa621c4a6343102c1665f8efce74842224327/docs/rc-region-routing.md).
+Sources: [viewer relay](https://git.xiaoaojianghu.fun:114/dev/agentgit/Sqlana-backend/-/blob/ee6fa621c4a6343102c1665f8efce74842224327/src/features/rc/routes.rs#L4257),
+[machine ingress](https://git.xiaoaojianghu.fun:114/dev/agentgit/Sqlana-backend/-/blob/ee6fa621c4a6343102c1665f8efce74842224327/src/features/rc/routes.rs#L944),
+[registry and correlation](https://git.xiaoaojianghu.fun:114/dev/agentgit/Sqlana-backend/-/blob/ee6fa621c4a6343102c1665f8efce74842224327/src/features/rc/registry.rs),
+[regional routing contract](https://git.xiaoaojianghu.fun:114/dev/agentgit/Sqlana-backend/-/blob/ee6fa621c4a6343102c1665f8efce74842224327/docs/rc-region-routing.md).
 
 ## Proposed architecture
 
@@ -285,26 +285,26 @@ The current desktop path is concrete:
 ```text
 Desktop Connection::connect
   → local ssh process
-  → remote agit rc local bridge --ensure
+  → remote sqln rc local bridge --ensure
   → remote Unix owner-RPC socket
-  → remote agitd
+  → remote sqlnd
   → remote harness
 ```
 
 Desktop's `src-tauri/src/transport.rs:110-267` starts SSH, owns its pipes and
 pending request map, and reports replies/events directly to the application.
 `src-tauri/src/lib.rs:99-147` dispatches a desktop RPC through that connection.
-No local `agitd` forwards these remote requests.
+No local `sqlnd` forwards these remote requests.
 
-Sources: [desktop SSH connection](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git-desktop/-/blob/f569cde8be493f04e2e503af6272ebbd9ef2679f/src-tauri/src/transport.rs#L110),
-[desktop RPC entry](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git-desktop/-/blob/f569cde8be493f04e2e503af6272ebbd9ef2679f/src-tauri/src/lib.rs#L99).
+Sources: [desktop SSH connection](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana-desktop/-/blob/f569cde8be493f04e2e503af6272ebbd9ef2679f/src-tauri/src/transport.rs#L110),
+[desktop RPC entry](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana-desktop/-/blob/f569cde8be493f04e2e503af6272ebbd9ef2679f/src-tauri/src/lib.rs#L99).
 
 For owner-operated SSH, changing this entry is a bounded refactor rather than a
 new remote execution system:
 
 ```text
-Desktop → local agitd → independent SSH tunnel worker
-  → existing remote bridge → remote agitd → existing remote harness
+Desktop → local sqlnd → independent SSH tunnel worker
+  → existing remote bridge → remote sqlnd → existing remote harness
 ```
 
 Reuse the remote bridge, existing JSON-RPC methods, `machine.describe`, native
@@ -328,12 +328,12 @@ prerequisites for demonstrating the corrected SSH topology.
 
 ```mermaid
 flowchart LR
-  UA[Local UI / CLI] --> DA[agitd A]
+  UA[Local UI / CLI] --> DA[sqlnd A]
   DA <--> HA1[Harness A1]
   DA <--> HA2[Harness A2]
   DA <-- local IPC --> TA[Tunnel worker A]
   TA <-- SSH / cloud relay / other transport --> TB[Tunnel worker B]
-  TB <-- local IPC --> DB[agitd B]
+  TB <-- local IPC --> DB[sqlnd B]
   DB <--> HB1[Harness B1]
   DB <--> HB2[Harness B2]
   UB[Local UI / CLI] --> DB
@@ -348,8 +348,8 @@ Connecting a new tunnel does not create another owner for a running session.
 Desktop's cloud-relayed path is distinct from the web entry path:
 
 ```text
-Desktop → local agitd controller → tunnel A → opaque cloud relay
-  → tunnel B → remote agitd peer ingress → the existing executor → harness
+Desktop → local sqlnd controller → tunnel A → opaque cloud relay
+  → tunnel B → remote sqlnd peer ingress → the existing executor → harness
 ```
 
 Both tunnel workers dial outbound WSS to the relay. The target keeps a separate
@@ -364,8 +364,8 @@ authorization contracts.
 The web control path is:
 
 ```text
-Web client → existing backend authentication → cloud agitd (controller)
-  → independent tunnel → machine agitd (controller + executor) → harness
+Web client → existing backend authentication → cloud sqlnd (controller)
+  → independent tunnel → machine sqlnd (controller + executor) → harness
 ```
 
 The cloud daemon reuses the controller library used by the ordinary CLI. Its
@@ -392,7 +392,7 @@ Choose this design directly rather than first adding a new web conversation
 gateway that intercepts relay traffic and independently implements control.
 Both could support cloud conversations, but the intermediate gateway would
 duplicate request correlation, routing, retry, and permission integration that
-would then have to move into `agitd`. Reusing the daemon implementation gives
+would then have to move into `sqlnd`. Reusing the daemon implementation gives
 desktop and cloud the same control semantics and fault-handling tests.
 
 Keep the existing viewer gateway temporarily for compatibility and rollback.
@@ -404,7 +404,7 @@ path during validation is not a separate architecture to build or extend.
 Trace a user operation through:
 
 ```text
-Initiating user → entry agitd → tunnel → execution agitd → harness
+Initiating user → entry sqlnd → tunnel → execution sqlnd → harness
 ```
 
 Carry one stable operation ID and authenticated initiating-user identity across
@@ -430,13 +430,13 @@ instance must not duplicate an operation still owned by another instance.
 | Component | Owns | Does not own |
 | --- | --- | --- |
 | Agent harness session | Native execution, native protocol, native transcript | Cross-machine routing or tunnel lifecycle |
-| `agitd` | Local session identity and registry, authorization, supervision, scheduling, request receipts, peer routing, recovery decisions | SSH/WSS implementation or waiting on child I/O inside its state coordinator |
+| `sqlnd` | Local session identity and registry, authorization, supervision, scheduling, request receipts, peer routing, recovery decisions | SSH/WSS implementation or waiting on child I/O inside its state coordinator |
 | Tunnel worker | Establishing a byte/message channel, framing limits, network I/O, reporting connection state | Session creation, workspace lineage, permission decisions, or replaying side effects |
-| Cloud `agitd` | Web-originated peer control using the shared controller; local execution only through an explicitly added executor | A second web-specific implementation of remote session control or implicit executor dependencies |
+| Cloud `sqlnd` | Web-originated peer control using the shared controller; local execution only through an explicitly added executor | A second web-specific implementation of remote session control or implicit executor dependencies |
 | Cloud backend services | Account/workspace control plane, routing rendezvous, optional relay, history/projection | Native harness supervision or duplicating daemon request/retry state |
 
 A tunnel worker is an independently restartable process, including the cloud
-provider. The executable may be distributed with `agit`; a separate package is
+provider. The executable may be distributed with `sqln`; a separate package is
 not required. Harness adapters may remain internal modules if their panics,
 I/O waits, and resource use are contained. Otherwise isolate adapter execution
 in a worker process too. The supervisor decides recovery; workers report facts.
@@ -514,7 +514,7 @@ Use `codex/rc-peer-transports` as the implementation branch. Its initial change
 contains this RFC only and targets `main`.
 
 The existing local owner RPC and SSH bridge are supplied by
-[CLI MR !182](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/merge_requests/182).
+[CLI MR !182](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/merge_requests/182).
 After that prerequisite merges, merge `main` into this branch without rebasing
 or rewriting history. If implementation must start before it merges, explicitly
 merge the reviewed prerequisite branch and keep its commits identified as a
@@ -531,9 +531,9 @@ First implementation slice:
 - Verify desktop disconnect, tunnel restart, concurrent sessions, and unknown
   outcomes before extending the same contract to cloud relay.
 
-Desktop entry-point changes require a companion MR in `agent-git-desktop`.
+Desktop entry-point changes require a companion MR in `sqlana-desktop`.
 Cloud-daemon integration, web routing, and backend relay changes require
-companion MRs in `AgentGit-backend` and the applicable deployment repository.
+companion MRs in `Sqlana-backend` and the applicable deployment repository.
 Link those MRs here; this CLI MR owns the shared daemon and tunnel interface.
 The RFC does not authorize auto-merging dependencies or deploying either service.
 
@@ -543,7 +543,7 @@ The RFC does not authorize auto-merging dependencies or deploying either service
    dependencies and state from the executor, then implement peer connection
    management, request correlation, bounded queues, deadlines, and retry policy.
    Move the owner-only SSH entry and connection state from desktop to local
-   `agitd`. Reuse the remote bridge and verify corrected topology, UI behavior,
+   `sqlnd`. Reuse the remote bridge and verify corrected topology, UI behavior,
    and independent connection lifetimes.
 2. Complete local supervision: move slow global dispatch work out of the lock,
    continuously observe worker termination, and add per-session/per-peer
@@ -583,7 +583,7 @@ The RFC does not authorize auto-merging dependencies or deploying either service
 - [ ] Timing out one request preserves other requests and session event streams
   on the same healthy peer. Late responses cannot complete a newer request.
 
-- [ ] Web conversations flow through cloud `agitd` to an execution daemon using
+- [ ] Web conversations flow through cloud `sqlnd` to an execution daemon using
   the same peer-control implementation as desktop SSH. The cloud daemon needs
   no executor to control a remote session. The inherited Hub control path is
   temporary compatibility code and does not define the target cloud design.
@@ -645,7 +645,7 @@ cargo test --lib features::rc::reconnect_tests --locked
 ```
 
 The registry suite reported 45 successful tests; 6 returned early because
-`AGIT_TEST_REDIS_URL` was absent, leaving 39 executed test bodies. The three
+`SQLN_TEST_REDIS_URL` was absent, leaving 39 executed test bodies. The three
 reconnect tests also returned early for that reason. Compilation and the
 in-process registry cases were verified; real Redis/cross-Pod reconnect
 behavior was not verified in this audit.

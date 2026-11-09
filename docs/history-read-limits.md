@@ -1,7 +1,7 @@
 # History reads and agent context
 
 For a question about prior work, search for the topic and inspect the matching saved
-turn with `agit show <ref>#n`. Use a directory when the search hit only identifies the
+turn with `sqln show <ref>#n`. Use a directory when the search hit only identifies the
 session. Count the bytes returned to the caller separately from the snapshot bytes the
 CLI reads to validate, hydrate and parse the selection.
 

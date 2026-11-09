@@ -3,7 +3,7 @@
 This review covers the CLI, agent integration, TUI, Profile & Settings, and
 search. The changes are developed in isolated worktrees and synchronized with
 upstream main before review. The companion backend change is tracked in
-[AgentGit-backend !104](https://git.xiaoaojianghu.fun:114/dev/agentgit/AgentGit-backend/-/merge_requests/104).
+[Sqlana-backend !104](https://git.xiaoaojianghu.fun:114/dev/agentgit/Sqlana-backend/-/merge_requests/104).
 Each merge requires bot approval, no unresolved discussions, no conflicts, and
 a successful pipeline for the reviewed head. Existing work is retained in the
 implementation below.
@@ -12,22 +12,22 @@ implementation below.
 
 | Intent | Command |
 | --- | --- |
-| Choose a conversation to continue | `agit` or `agit resume` |
-| Start a fresh conversation | `agit new` |
-| Open a saved source, continuing or forking as appropriate | `agit run <owner/repo>@<ref>` |
-| Continue the exact local session lineage | `agit resume <owner/repo>@<branch>` |
-| Inspect or publish a selected session from a terminal | `agit log`, `agit push`, `agit share` |
-| Address the agent's own session explicitly | `agit commit <owner/repo>@<branch>` |
+| Choose a conversation to continue | `sqln` or `sqln resume` |
+| Start a fresh conversation | `sqln new` |
+| Open a saved source, continuing or forking as appropriate | `sqln run <owner/repo>@<ref>` |
+| Continue the exact local session lineage | `sqln resume <owner/repo>@<branch>` |
+| Inspect or publish a selected session from a terminal | `sqln log`, `sqln push`, `sqln share` |
+| Address the agent's own session explicitly | `sqln commit <owner/repo>@<branch>` |
 
 `switch` and directory branch pins are removed. Existing-session commands require an explicit target
-or a valid `AGIT_SESSION`; a workspace binding, a discovered runtime ID, or the
+or a valid `SQLN_SESSION`; a workspace binding, a discovered runtime ID, or the
 only repo on a machine does not silently choose the target. A runtime ID checks
 whether an inherited environment is stale. Its store link is read directly
 instead of enumerating all adopted sessions.
 
 The no-argument terminal flows for config, init, import, new, and resume were
 already present. Log, push, and share now use transient session selection where
-appropriate. Bare `agit` keeps the resume picker. Pipes, agent sessions, JSON,
+appropriate. Bare `sqln` keeps the resume picker. Pipes, agent sessions, JSON,
 quiet mode, and unattended operation do not unexpectedly open a full-screen UI.
 Each named no-argument flow is exercised through a real PTY. Invalid session
 names stay in the naming flow, import preserves the selected runtime's working
@@ -57,7 +57,7 @@ predicates so an older server cannot silently ignore them. See
 limits, and output coverage.
 
 ```bash
-agit search --query "cache failure" --query "build timeout" \
+sqln search --query "cache failure" --query "build timeout" \
   --repo alice/service --author alice@example.org --since 2026-09-01 \
   --before 2026-10-01 --runtime codex --in tool --json
 ```
@@ -93,7 +93,7 @@ an explicit choice; unattended calls exit with code 8 unless `--yes` is supplied
 Selecting the notice appends it to Claude system instructions. SessionStart
 hooks add nothing to the model's context.
 The hook also covers native TUI session changes, supplies the active explicit
-AgentGit identity and historical state, and preserves a user's session title.
+Sqlana identity and historical state, and preserves a user's session title.
 Unclaimed runtime sessions stay available for explicit naming/adoption.
 
 URL credentials, URL query/fragment data, and recognized remote-helper payloads are
@@ -102,7 +102,7 @@ rendered. Literal local/SCP repository path characters remain intact. No code
 checkout or restoration is performed by these notices.
 
 Codex delivery requires installed, enabled, trusted hooks: run
-`agit setup --hooks --runtime codex`, then review `/hooks` inside Codex.
+`sqln setup --hooks --runtime codex`, then review `/hooks` inside Codex.
 Contracts were checked against the official
 [Claude Code](https://code.claude.com/docs/en/hooks) and
 [Codex](https://learn.chatgpt.com/docs/hooks) documentation. The supplied Claude

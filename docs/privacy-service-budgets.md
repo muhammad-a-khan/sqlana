@@ -1,6 +1,6 @@
 # Privacy service budgets
 
-Every byte agit commits or publishes passes through the local privacy worker first. This document
+Every byte sqln commits or publishes passes through the local privacy worker first. This document
 says how long callers wait for that worker and what happens to input it did not protect in full.
 
 Remote control is not on this path. A session is its owner's own, shown live to them or to
@@ -52,7 +52,7 @@ through settlement, push or export, which check it in full.
 
 `source_incomplete`, `device_rules` and `legacy_rules` content is handled like unprocessed input,
 because a value the user blocked may be left in it, and push publishes the branch as stored. For
-`device_rules`, settlement, `agit status` and `agit doctor` name the account and Hub of the
+`device_rules`, settlement, `sqln status` and `sqln doctor` name the account and Hub of the
 unreadable rules: signing in to that account once caches its key and makes them readable again.
 Blocked numeric and boolean data values refuse capture with an explanation; change the data to
 a string or review the rule before retrying. Encoded JSON strings can use the existing
@@ -103,16 +103,16 @@ are sent, so a large record never holds a session back:
 | caller | deadline | lock_busy / backoff | oversize (single unit beyond the limit) | store_busy | source_incomplete | findings_cap | spawn_failed / protocol_error | retry |
 |---|---|---|---|---|---|---|---|---|
 | start-up (worker not ready yet) | Live callers show pending (the marker), never raw. Durable callers wait for ready within the start-up deadline of seconds, then their per-call budget starts | – | – | – | – | – | start-up fails: as spawn_failed | each caller's own retry, below |
-| settle (Stop hook, `agit commit`) | commits the turn-aligned processed prefix; the remainder waits for the next settle | same | only a unit that cannot be divided (above): the turn holding it is refused by the unit's size, in the output and in `agit status`, with `agit project drop` as the way out, since settling again meets the same unit | same as deadline | nothing from that increment is committed; waits, shown in `agit status` with the cause | does not occur: the field is replaced whole | same as deadline; shown in `agit status` | every Stop and every `agit commit` retries on the normal cadence, with no growing back-off |
+| settle (Stop hook, `sqln commit`) | commits the turn-aligned processed prefix; the remainder waits for the next settle | same | only a unit that cannot be divided (above): the turn holding it is refused by the unit's size, in the output and in `sqln status`, with `sqln project drop` as the way out, since settling again meets the same unit | same as deadline | nothing from that increment is committed; waits, shown in `sqln status` with the cause | does not occur: the field is replaced whole | same as deadline; shown in `sqln status` | every Stop and every `sqln commit` retries on the normal cadence, with no growing back-off |
 | settle: metadata, milestone, message | that settlement waits; nothing is committed | same | same | same | same | same | same | as settle |
 | import | as settle; import reports how many turns are pending, and the next settle drains them | same | same | same | same | same | same | as settle |
-| push preparation: plain publication | every record and commit message the push adds passes protection again; a line the Hub already holds does not. Any reason refuses with nothing sent, and `agit status` shows the target, the reason and what ends the wait until a push of it lands | same | same | same | same | same | same | the next push |
+| push preparation: plain publication | every record and commit message the push adds passes protection again; a line the Hub already holds does not. Any reason refuses with nothing sent, and `sqln status` shows the target, the reason and what ends the wait until a push of it lands | same | same | same | same | same | same | the next push |
 | memory (collection, distill) | file withheld, retried next sync; never routes around `passed()` | same | same | same | same | same | same; `not_utf8` is withheld as well | the next sync or settle |
 | share / export (S) | refused for that record, retryable; never falls back to `PrivacyPolicy::default()` | same | same | same | same | same | same | the user runs it again |
 
 No caller sends, commits or publishes input the worker did not protect. Settlement makes progress
 on every attempt: it commits the turns the worker covered and leaves the rest for the next
-settlement, and `agit status` shows a settlement that is waiting, with its cause.
+settlement, and `sqln status` shows a settlement that is waiting, with its cause.
 
 ## Deliberate non-publication egress
 
@@ -127,7 +127,7 @@ client that may read the conversation it names, viewers included, as `session.hi
 them. It reads only what that conversation already shows: a path an agent reply of the session
 names as an image (a CommonMark image, or a CodeLark `clk-send` image tag), never one named only
 by a prompt or a tool's output; after links are resolved, inside the session's own folder by
-default. For a private conversation the device owner can run `agit rc allow-image SESSION FILE`
+default. For a private conversation the device owner can run `sqln rc allow-image SESSION FILE`
 on that device. For one hour their own direct owner connection can preview that exact file in
 that session even outside the folder, as long as the contents are unchanged. Shared readers
 remain confined to the session folder. In both cases the image must be a PNG,

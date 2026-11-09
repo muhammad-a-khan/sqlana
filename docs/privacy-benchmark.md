@@ -52,7 +52,7 @@ blocking its parent. Artifacts expire after the configured retention period.
 ## Sources and reproducibility
 
 Release resolution checks the public main npm package's stable versions and the matching
-`@einsia/agent-git-linux-x64` package. A previous release must be a distinct available
+`sqlana-linux-x64` package. A previous release must be a distinct available
 platform version. It verifies SHA-512 npm integrity, the packed package name/version,
 records archive and binary SHA-256, and checks the binary's `--version` before evaluation.
 The platform release contract uses `x86_64-unknown-linux-musl`.
@@ -230,8 +230,8 @@ Use Python 3.11 or later. The benchmark has no third-party Python dependencies:
 ```sh
 python3 -m unittest discover -s scripts/privacy-bench -p 'test_*.py' -v
 cargo test --locked --lib offline_ranges_preserve_byte_coordinates_and_explicit_rule_priority
-cargo build --locked --bin agit
-BENCH_TEST_BINARY="$PWD/target/debug/agit" python3 -m unittest discover -s scripts/privacy-bench -p 'test_*.py' -v
+cargo build --locked --bin sqln
+BENCH_TEST_BINARY="$PWD/target/debug/sqln" python3 -m unittest discover -s scripts/privacy-bench -p 'test_*.py' -v
 cargo fmt --all --check
 cargo clippy --locked --workspace --lib --bins -- -D warnings
 cargo clippy --locked --no-default-features --lib -- -D warnings

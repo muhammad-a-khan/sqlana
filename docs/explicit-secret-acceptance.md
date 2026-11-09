@@ -15,7 +15,7 @@ The Hub neither scans nor redacts content and has no privacy acceptance gate.
 Private-to-public visibility still requires the ordinary destination/ref-bound
 confirmation. It does not require accepting secret findings.
 
-`agit scan` remains an explicit diagnostic. `agit push --audit` remains an
+`sqln scan` remains an explicit diagnostic. `sqln push --audit` remains an
 explicit interactive model review and publication confirmation. It receives the
 captured non-LFS review surface selected by the user and can report its own
 unavailable/incomplete review; ordinary push does not invoke it.
