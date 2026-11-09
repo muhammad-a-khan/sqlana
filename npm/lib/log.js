@@ -2,8 +2,8 @@
 
 // All diagnostics go to stderr: the shim forwards the real binary's stdout, and
 // the wrapper must not mix one word of its own into it. The prefix makes it
-// obvious at a glance which line the wrapper said and which agit itself said.
-const TAG = '[agit]';
+// obvious at a glance which line the wrapper said and which sqln itself said.
+const TAG = '[sqln]';
 
 module.exports = {
   info: (m) => process.stderr.write(`${TAG} ${m}\n`),

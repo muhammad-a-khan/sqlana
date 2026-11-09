@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * The `npx create-agit` half: a durable single-file install.
+ * The `npx create-sqln` half: a durable single-file install.
  *
- * The npx cache is wiped, and what the user gets has to be an `agit` that keeps working, so
+ * The npx cache is wiped, and what the user gets has to be an `sqln` that keeps working, so
  * this copies the platform binary out of the dependency tree (an optional dep of
- * @einsia/agent-git, already picked by npm for this os/cpu) to ~/.local/bin/agit, then runs
- * `agit setup` once to install skills / hooks / MCP. Zero network — the real download already
+ * sqlana, already picked by npm for this os/cpu) to ~/.local/bin/sqln, then runs
+ * `sqln setup` once to install skills / hooks / MCP. Zero network — the real download already
  * happened when npx fetched the package.
  *
  * An unsupported platform (no matching platform package) leaves nothing half-installed: print
@@ -29,7 +29,7 @@ function dim(m) { console.log(`\x1b[2m${m}\x1b[0m`) }
 function ok(m) { console.log(`\x1b[32m✓\x1b[0m ${m}`) }
 function fail(m) { console.error(`\x1b[31m✗ ${m}\x1b[0m`) }
 
-const { packageKey, binaryName } = require('@einsia/agent-git/npm/lib/platform.js')
+const { packageKey, binaryName } = require('sqlana/npm/lib/platform.js')
 
 async function main() {
   const args = process.argv.slice(2)
@@ -53,21 +53,21 @@ async function main() {
   if (!t) {
     fail(`no prebuilt binary for ${platform()}/${arch()}.`)
     say('Build from source instead:')
-    say('  git clone https://github.com/Einsia/agent-git && cd agent-git && ./setup.sh')
+    say('  git clone https://github.com/muhammad-a-khan/sqlana && cd sqlana && ./setup.sh')
     process.exit(1)
   }
 
   let bin
   try {
-    bin = require.resolve(`@einsia/agent-git-${t}/bin/${binaryName()}`)
+    bin = require.resolve(`sqlana-${t}/bin/${binaryName()}`)
   } catch {
-    fail(`platform package @einsia/agent-git-${t} is missing (npm skipped it as an optional dep?).`)
+    fail(`platform package sqlana-${t} is missing (npm skipped it as an optional dep?).`)
     say('If you are on an unsupported platform, build from source:')
-    say('  git clone https://github.com/Einsia/agent-git && cd agent-git && ./setup.sh')
+    say('  git clone https://github.com/muhammad-a-khan/sqlana && cd sqlana && ./setup.sh')
     process.exit(1)
   }
 
-  say('agent-git installer')
+  say('sqlana installer')
 
   const own = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
   const fresh = await freshness({
@@ -80,9 +80,9 @@ async function main() {
   if (typeof fresh === 'object') process.exit(fresh.exit)
 
   const yes = ['1', 'true'].includes(process.env.npm_config_yes?.toLowerCase()) || args.some(a => a === '--yes' || a === '-y')
-  const installerEnv = { ...process.env, AGIT_INSTALL_CHANNEL: 'create_agit', AGIT_INSTALLER_YES: yes ? '1' : '0',
-    ...(acquisitionId ? { AGIT_ACQUISITION_ID: acquisitionId } : {}),
-    ...(campaignUrl ? { AGIT_CAMPAIGN_URL: campaignUrl } : {}) }
+  const installerEnv = { ...process.env, SQLN_INSTALL_CHANNEL: 'create_sqln', SQLN_INSTALLER_YES: yes ? '1' : '0',
+    ...(acquisitionId ? { SQLN_ACQUISITION_ID: acquisitionId } : {}),
+    ...(campaignUrl ? { SQLN_CAMPAIGN_URL: campaignUrl } : {}) }
   const attemptId = randomUUID()
   const started = performance.now()
   // Stages between start and finish are reported when the installer finishes, one after
@@ -125,7 +125,7 @@ async function main() {
     })], { stdio: 'inherit', env: installerEnv, timeout: 2000 })
   }
   report('started', 'started')
-  installerEnv.AGIT_INSTALLER_ONBOARDING_HANDLED = '1'
+  installerEnv.SQLN_INSTALLER_ONBOARDING_HANDLED = '1'
   const targetDir = join(homedir(), '.local', 'bin')
   const target = join(targetDir, binaryName())
   const copying = performance.now()
@@ -140,7 +140,7 @@ async function main() {
   }
 
   const verifying = performance.now()
-  const check = spawnSync(target, ['--version'], { encoding: 'utf8', env: { ...process.env, AGIT_TELEMETRY_DEFER: '1' } })
+  const check = spawnSync(target, ['--version'], { encoding: 'utf8', env: { ...process.env, SQLN_TELEMETRY_DEFER: '1' } })
   if (check.error || check.status !== 0) {
     report('verification', 'error', verifying, 'binary')
     await finish('error', 'binary')
@@ -152,7 +152,7 @@ async function main() {
 
   const reconciliation = spawnSync(target, ['rc', 'local', 'reconcile-installed', '--allow-other-installation'], {
     encoding: 'utf8', timeout: 35000,
-    env: { ...installerEnv, AGIT_TELEMETRY_DEFER: '1' },
+    env: { ...installerEnv, SQLN_TELEMETRY_DEFER: '1' },
   })
   if (reconciliation.error || reconciliation.status !== 0) {
     dim(`the CLI is installed, but the RC daemon could not be reconciled: ${(reconciliation.stderr || reconciliation.error?.message || `exit ${reconciliation.status}`).trim()}`)
@@ -170,8 +170,8 @@ async function main() {
     dim(`note: ${targetDir} is not on your PATH — add it to your ${platform() === 'win32' ? 'user environment variables' : 'shell profile'}`)
   }
   // npm and npx start this installer with each node_modules/.bin above its working folder, and the
-  // npx cache's own, ahead of the person's PATH, and the npx one always holds @einsia/agent-git's
-  // agit shim. The person's shell has none of them, so an agit found there is not one it selects;
+  // npx cache's own, ahead of the person's PATH, and the npx one always holds sqlana's
+  // sqln shim. The person's shell has none of them, so an sqln found there is not one it selects;
   // counting it tells every npx install to reorder a PATH that is already right.
   const npmExecBin = directory => basename(directory) === '.bin' && basename(dirname(directory)) === 'node_modules'
   const selected = process.env.PATH?.split(delimiter)
@@ -183,22 +183,22 @@ async function main() {
     try { shadowed = realpathSync(selected) !== realpathSync(target) } catch { /* PATH may contain an unreadable entry. */ }
   }
   if (shadowed) {
-    dim(`note: your shell selects another agit at ${selected}; put ${targetDir} first on PATH or invoke ${target} directly`)
+    dim(`note: your shell selects another sqln at ${selected}; put ${targetDir} first on PATH or invoke ${target} directly`)
   }
 
   // "installed by default at download time": hooks + skill + MCP in one pass, and nothing written
-  // into the folder the installer runs in (no AGENTS.md section; `agit setup --agents-md` does that
+  // into the folder the installer runs in (no AGENTS.md section; `sqln setup --agents-md` does that
   // in a project on request). A
   // failure does not block the install itself — the binary is already there, and setup can be
   // re-run by hand later.
   spawnSync(target, ['--internal-install-completed', '--defer-notice'], {
     stdio: ['ignore', 'inherit', 'inherit'], env: installerEnv,
   })
-  const skipSetup = process.env.AGIT_SKIP_SETUP && !['0', 'false'].includes(process.env.AGIT_SKIP_SETUP.toLowerCase())
+  const skipSetup = process.env.SQLN_SKIP_SETUP && !['0', 'false'].includes(process.env.SQLN_SKIP_SETUP.toLowerCase())
   if (skipSetup) {
     report('setup', 'skipped', performance.now())
     await finish('ok')
-    dim('Setup skipped by AGIT_SKIP_SETUP. Run `agit setup` when ready.')
+    dim('Setup skipped by SQLN_SKIP_SETUP. Run `sqln setup` when ready.')
     return
   }
   const integrating = performance.now()
@@ -211,17 +211,17 @@ async function main() {
   if (setup.status === 0) {
     ok('integrations installed (skills · hooks · MCP)')
   } else {
-    dim('`agit setup` did not fully succeed — re-run it later; the CLI itself is installed.')
+    dim('`sqln setup` did not fully succeed — re-run it later; the CLI itself is installed.')
   }
 
-  // The same lines `agit setup` prints when it runs on its own (next_steps in src/commands/setup.rs).
+  // The same lines `sqln setup` prints when it runs on its own (next_steps in src/commands/setup.rs).
   say('')
   say('Next:')
-  say('  agit login   sign in to the Hub')
-  say('  agit on      in a project folder: each new conversation there uploads after each turn to a Hub repository it names first, and asks you before it starts; `agit off` stops it')
-  say('  Quickstart:  https://agent-git.com/docs/quickstart/')
+  say('  sqln login   sign in to the Hub')
+  say('  sqln on      in a project folder: each new conversation there uploads after each turn to a Hub repository it names first, and asks you before it starts; `sqln off` stops it')
+  say('  Quickstart:  https://sqlana.com/docs/quickstart/')
   say('')
-  dim('docs: https://agent-git.com/docs')
+  dim('docs: https://sqlana.com/docs')
 }
 
 await main()

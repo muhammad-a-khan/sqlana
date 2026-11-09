@@ -3,13 +3,13 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { installBinary } from './create-agit/install-binary.mjs'
+import { installBinary } from './create-sqln/install-binary.mjs'
 
 test('an installer failure preserves the prior executable and a retry publishes the replacement', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'agit-install-'))
+  const directory = mkdtempSync(join(tmpdir(), 'sqln-install-'))
   try {
-    const target = join(directory, 'agit')
-    const source = join(directory, 'new-agit')
+    const target = join(directory, 'sqln')
+    const source = join(directory, 'new-sqln')
     writeFileSync(target, 'old')
     assert.throws(() => installBinary(join(directory, 'missing'), target))
     assert.equal(readFileSync(target, 'utf8'), 'old')

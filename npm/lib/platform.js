@@ -4,8 +4,8 @@ const { spawnSync } = require('child_process');
 
 // The current Node runtime → platform key. The main package
 // (optionalDependencies), the npx wrapper, publish.mjs and the CLI's
-// `agit upgrade` share the same key set, and the key is the suffix of the npm
-// platform package name: @einsia/agent-git-<key>. Changing this means changing
+// `sqln upgrade` share the same key set, and the key is the suffix of the npm
+// platform package name: sqlana-<key>. Changing this means changing
 // release.yml's matrix, publish.mjs's mapping and upgrade.rs too.
 //
 // Linux is musl static linking: a gnu artifact built on ubuntu:24.04 locks in
@@ -29,7 +29,7 @@ const TRIPLES = {
 };
 
 function packageName(key) {
-  return `@einsia/agent-git-${key}`;
+  return `sqlana-${key}`;
 }
 
 // Under Rosetta, node reports itself as x64. sysctl.proc_translated=1 means
@@ -51,7 +51,7 @@ function packageKey(nodePlatform, nodeArch) {
 }
 
 function binaryName(nodePlatform) {
-  return (nodePlatform || process.platform) === 'win32' ? 'agit.exe' : 'agit';
+  return (nodePlatform || process.platform) === 'win32' ? 'sqln.exe' : 'sqln';
 }
 
 function supportedList() {

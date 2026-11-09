@@ -11,18 +11,18 @@ const workerScript = readFileSync(new URL('./lib/reconcile-worker.js', import.me
 const scheduleScript = readFileSync(new URL('./lib/reconcile.js', import.meta.url), 'utf8')
 
 test('a skipped install script retries after the daemon changes without delaying the CLI', () => {
-  const home = mkdtempSync(path.join(os.tmpdir(), 'agit-npm-reconcile-'))
+  const home = mkdtempSync(path.join(os.tmpdir(), 'sqln-npm-reconcile-'))
   try {
     const dir = path.join(home, 'desktop-rc')
     mkdirSync(dir)
-    const pid = path.join(dir, 'agitd.pid')
-    const bin = path.join(home, 'agit')
+    const pid = path.join(dir, 'sqlnd.pid')
+    const bin = path.join(home, 'sqln')
     writeFileSync(bin, 'binary')
     const calls = []
     const context = {
-      __dirname: '/global/node_modules/@einsia/agent-git/npm/lib',
+      __dirname: '/global/node_modules/sqlana/npm/lib',
       module: { exports: {} },
-      process: { argv: ['node', '/global/bin/agit'], env: { AGIT_HOME: home }, execPath: '/node', pid: 12 },
+      process: { argv: ['node', '/global/bin/sqln'], env: { SQLN_HOME: home }, execPath: '/node', pid: 12 },
       require: (name) => ({
         child_process: { spawn: (_node, args, options) => {
           calls.push({ args: [...args], detached: options.detached, stdio: options.stdio })
@@ -35,17 +35,17 @@ test('a skipped install script retries after the daemon changes without delaying
     }
     runInNewContext(scheduleScript, context)
     const schedule = context.module.exports.scheduleReconciliation
-    schedule(bin, '/global/node_modules/@einsia/agent-git/npm')
+    schedule(bin, '/global/node_modules/sqlana/npm')
     assert.equal(calls.length, 0)
     writeFileSync(pid, '123')
-    schedule(bin, '/global/node_modules/@einsia/agent-git/npm')
-    schedule(bin, '/global/node_modules/@einsia/agent-git/npm')
+    schedule(bin, '/global/node_modules/sqlana/npm')
+    schedule(bin, '/global/node_modules/sqlana/npm')
     assert.equal(calls.length, 1)
     assert.equal(calls[0].detached, true)
     assert.equal(calls[0].stdio, 'ignore')
     const future = new Date(Date.now() + 10_000)
     utimesSync(pid, future, future)
-    schedule(bin, '/global/node_modules/@einsia/agent-git/npm')
+    schedule(bin, '/global/node_modules/sqlana/npm')
     assert.equal(calls.length, 2)
   } finally {
     rmSync(home, { recursive: true, force: true })
@@ -55,10 +55,10 @@ test('a skipped install script retries after the daemon changes without delaying
 test('the npm shim preserves command semantics while scheduling a daemon check', () => {
   const calls = []
   const context = {
-    __dirname: '/global/node_modules/@einsia/agent-git/npm/lib',
+    __dirname: '/global/node_modules/sqlana/npm/lib',
     module: { exports: {} },
     process: {
-      argv: ['node', 'agit', 'status'], env: {}, platform: 'linux', arch: 'x64',
+      argv: ['node', 'sqln', 'status'], env: {}, platform: 'linux', arch: 'x64',
       exit: (code) => { throw { exitCode: code } },
     },
     require: (name) => ({
@@ -68,15 +68,15 @@ test('the npm shim preserves command semantics while scheduling a daemon check',
       } },
       path,
       './platform': {},
-      './resolve': { resolveBinary: () => '/global/bin/agit' },
+      './resolve': { resolveBinary: () => '/global/bin/sqln' },
       './log': { error: () => {} },
       './reconcile': { scheduleReconciliation: (bin, root) => calls.push({ bin, root }) },
     })[name],
   }
   assert.throws(() => runInNewContext(`${runScript}\nrun()`, context), error => error.exitCode === 7)
-  assert.deepEqual(calls[0], { bin: '/global/bin/agit', args: ['status'], stdio: 'inherit' })
+  assert.deepEqual(calls[0], { bin: '/global/bin/sqln', args: ['status'], stdio: 'inherit' })
   assert.deepEqual(calls[1], {
-    bin: '/global/bin/agit', root: '/global/node_modules/@einsia/agent-git/npm',
+    bin: '/global/bin/sqln', root: '/global/node_modules/sqlana/npm',
   })
 })
 
@@ -88,10 +88,10 @@ test('a run the system killed says so and exits as a shell would', () => {
   const said = []
   const outcome = (signal) => {
     const context = {
-      __dirname: '/global/node_modules/@einsia/agent-git/npm/lib',
+      __dirname: '/global/node_modules/sqlana/npm/lib',
       module: { exports: {} },
       process: {
-        argv: ['node', 'agit', 'commit'], env: {}, platform: 'linux', arch: 'x64',
+        argv: ['node', 'sqln', 'commit'], env: {}, platform: 'linux', arch: 'x64',
         exit: (code) => { throw { exitCode: code } },
       },
       require: (name) => ({
@@ -99,7 +99,7 @@ test('a run the system killed says so and exits as a shell would', () => {
         os,
         path,
         './platform': {},
-        './resolve': { resolveBinary: () => '/global/bin/agit' },
+        './resolve': { resolveBinary: () => '/global/bin/sqln' },
         './log': { error: (message) => said.push(message) },
         './reconcile': { scheduleReconciliation: () => {} },
       })[name],
@@ -122,7 +122,7 @@ test('a transient package cannot replace the persistent daemon', () => {
   const calls = []
   const context = {
     process: {
-      argv: ['node', 'worker', '/binary/agit', '/project/node_modules/@einsia/agent-git'],
+      argv: ['node', 'worker', '/binary/sqln', '/project/node_modules/sqlana'],
       env: {}, platform: 'linux', exit: (code) => { throw { exitCode: code } },
     },
     require: (name) => ({
@@ -136,10 +136,10 @@ test('a transient package cannot replace the persistent daemon', () => {
   }
   assert.throws(() => runInNewContext(workerScript, context), error => error.exitCode === 0)
   assert.deepEqual(calls, [{ bin: 'npm', args: ['root', '-g'] }])
-  context.process.argv[3] = '/global/node_modules/@einsia/agent-git/npm'
+  context.process.argv[3] = '/global/node_modules/sqlana/npm'
   runInNewContext(workerScript, { ...context })
   assert.deepEqual(calls[2], {
-    bin: '/binary/agit', args: ['rc', 'local', 'reconcile-installed', '--allow-other-installation'],
+    bin: '/binary/sqln', args: ['rc', 'local', 'reconcile-installed', '--allow-other-installation'],
   })
 })
 
@@ -147,7 +147,7 @@ test('a verified global bin symlink survives a Node manager switch', () => {
   const calls = []
   runInNewContext(workerScript, {
     process: {
-      argv: ['node', 'worker', '/binary/agit', '/prefix/lib/node_modules/@einsia/agent-git/npm', '/prefix/bin/agit'],
+      argv: ['node', 'worker', '/binary/sqln', '/prefix/lib/node_modules/sqlana/npm', '/prefix/bin/sqln'],
       env: {}, platform: 'linux', exit: () => { throw new Error('unexpected exit') },
     },
     require: (name) => ({
@@ -156,8 +156,8 @@ test('a verified global bin symlink survives a Node manager switch', () => {
         return bin === 'npm' ? { status: 1 } : { status: 0 }
       } },
       fs: {
-        realpathSync: value => value === '/prefix/bin/agit'
-          ? '/prefix/lib/node_modules/@einsia/agent-git/npm/shim.js' : value,
+        realpathSync: value => value === '/prefix/bin/sqln'
+          ? '/prefix/lib/node_modules/sqlana/npm/shim.js' : value,
         lstatSync: () => ({ isSymbolicLink: () => true }),
       },
       path,

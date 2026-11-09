@@ -1,17 +1,17 @@
 /**
- * Whether this create-agit is the newest one its registry publishes, and handing over to the
+ * Whether this create-sqln is the newest one its registry publishes, and handing over to the
  * newest when it is not.
  *
- * npx resolves a name-only `create-agit` from its own cache, and uses a copy installed globally
- * or in the current project as it is, without asking the registry. Each create-agit installs the
- * agit of its own version, so an old installer keeps installing an old agit. A stale installer
+ * npx resolves a name-only `create-sqln` from its own cache, and uses a copy installed globally
+ * or in the current project as it is, without asking the registry. Each create-sqln installs the
+ * sqln of its own version, so an old installer keeps installing an old sqln. A stale installer
  * therefore runs the newest one, once, through the npm that launched it, and an installer that
  * cannot ask the registry within the bound, or was not launched by npm, installs its own
  * version.
  */
 
 /** Set for the handed-over installer, so it never hands over again. */
-export const REEXEC = 'AGIT_CREATE_AGIT_REEXEC'
+export const REEXEC = 'SQLN_CREATE_SQLN_REEXEC'
 
 const RELEASE = /^\d+\.\d+\.\d+$/
 
@@ -25,14 +25,14 @@ export function newer(candidate, current) {
 }
 
 /**
- * The newest create-agit release the registry npm is configured with publishes, or null when it
+ * The newest create-sqln release the registry npm is configured with publishes, or null when it
  * cannot say within `timeoutMs`.
  */
 export async function latestVersion(env, fetchImpl = fetch, timeoutMs = 3000) {
   const registry = (env.npm_config_registry || 'https://registry.npmjs.org/').replace(/\/?$/, '/')
   const ask = async () => {
     try {
-      const response = await fetchImpl(`${registry}create-agit/latest`, {
+      const response = await fetchImpl(`${registry}create-sqln/latest`, {
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(timeoutMs),
       })
@@ -55,14 +55,14 @@ export async function latestVersion(env, fetchImpl = fetch, timeoutMs = 3000) {
 }
 
 /**
- * The program and arguments that run create-agit@`version` with `args` through the npm CLI that
+ * The program and arguments that run create-sqln@`version` with `args` through the npm CLI that
  * launched this installer, or null when npm did not launch it. Arguments are passed as they are,
  * never through a shell.
  */
 export function handOverCommand(env, execPath, version, args) {
   const cli = env.npm_execpath
   if (!cli || !/(^|\/)npm-cli\.js$/.test(cli.replaceAll('\\', '/'))) return null
-  return [execPath, [cli, 'exec', '--yes', `--package=create-agit@${version}`, '--', 'create-agit', ...args]]
+  return [execPath, [cli, 'exec', '--yes', `--package=create-sqln@${version}`, '--', 'create-sqln', ...args]]
 }
 
 /**
@@ -79,9 +79,9 @@ export async function freshness({ env, own, args, execPath, fetchImpl, run, note
   if (!newer(latest, own)) return 'current'
   const command = handOverCommand(env, execPath, latest, args)
   if (!command) return 'stale'
-  note(`create-agit ${own} is not the newest; running create-agit@${latest} instead`)
+  note(`create-sqln ${own} is not the newest; running create-sqln@${latest} instead`)
   const status = run(command[0], command[1], { ...env, [REEXEC]: '1' })
   if (status === 0) return { exit: 0 }
-  note(`create-agit@${latest} did not finish${status == null ? '' : ` (exit ${status})`}; installing ${own}`)
+  note(`create-sqln@${latest} did not finish${status == null ? '' : ` (exit ${status})`}; installing ${own}`)
   return 'stale'
 }

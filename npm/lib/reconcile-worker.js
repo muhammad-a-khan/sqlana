@@ -18,12 +18,12 @@ try {
     : installed === other;
   if (!root.error && root.status === 0) {
     try {
-      global = same(fs.realpathSync(path.join(root.stdout.trim(), '@einsia', 'agent-git', 'npm')));
+      global = same(fs.realpathSync(path.join(root.stdout.trim(), '@einsia', 'sqlana', 'npm')));
     } catch { /* A missing current npm root may leave a still-valid installed launcher. */ }
   }
   if (!global && launcher && fs.lstatSync(launcher).isSymbolicLink()
       && path.basename(path.dirname(launcher)) === 'bin'
-      && same(fs.realpathSync(path.join(path.dirname(launcher), '..', 'lib', 'node_modules', '@einsia', 'agent-git', 'npm')))
+      && same(fs.realpathSync(path.join(path.dirname(launcher), '..', 'lib', 'node_modules', '@einsia', 'sqlana', 'npm')))
       && fs.realpathSync(launcher) === fs.realpathSync(path.join(pkgRoot, 'shim.js'))) {
     global = true;
   }
@@ -35,6 +35,6 @@ if (!global) process.exit(0);
 spawnSync(bin, ['rc', 'local', 'reconcile-installed', '--allow-other-installation'], {
   stdio: 'ignore',
   timeout: 35000,
-  env: { ...process.env, AGIT_INSTALL_CHANNEL: 'npm_global' },
+  env: { ...process.env, SQLN_INSTALL_CHANNEL: 'npm_global' },
   windowsHide: true,
 });

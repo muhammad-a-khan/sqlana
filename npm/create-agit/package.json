@@ -1,23 +1,23 @@
 {
-  "name": "create-agit",
+  "name": "create-sqln",
   "version": "0.2.74",
-  "description": "One-line installer for agit (npx create-agit) — thin wrapper around @einsia/agent-git that lands the CLI at ~/.local/bin and wires skills/hooks/MCP.",
+  "description": "One-line installer for sqln (npx create-sqln) — thin wrapper around sqlana that lands the CLI at ~/.local/bin and wires skills/hooks/MCP.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "create-agit": "./bin.mjs"
+    "create-sqln": "./bin.mjs"
   },
   "dependencies": {
-    "@einsia/agent-git": "0.2.74"
+    "sqlana": "0.2.74"
   },
   "engines": {
     "node": ">=20"
   },
-  "homepage": "https://agent-git.com",
+  "homepage": "https://sqlana.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Einsia/agent-git",
-    "directory": "npm/create-agit"
+    "url": "https://github.com/muhammad-a-khan/sqlana",
+    "directory": "npm/create-sqln"
   },
   "keywords": [
     "agent",

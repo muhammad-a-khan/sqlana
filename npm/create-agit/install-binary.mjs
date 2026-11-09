@@ -5,13 +5,13 @@ import { dirname, join } from 'node:path'
 export function installBinary(source, target, windows = process.platform === 'win32') {
   const directory = dirname(target)
   const extension = windows ? '.exe' : ''
-  const staging = join(directory, `.agit-install-${randomUUID()}${extension}`)
+  const staging = join(directory, `.sqln-install-${randomUUID()}${extension}`)
   mkdirSync(directory, { recursive: true })
   try {
     copyFileSync(source, staging, constants.COPYFILE_EXCL)
     chmodSync(staging, 0o755)
     if (windows && existsSync(target)) {
-      const previous = join(directory, `.agit-previous-${randomUUID()}.exe`)
+      const previous = join(directory, `.sqln-previous-${randomUUID()}.exe`)
       renameSync(target, previous)
       try {
         renameSync(staging, target)
