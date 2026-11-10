@@ -29,11 +29,11 @@ struct Problem: Identifiable, Equatable {
     let fix: Fix
 }
 
-/// An action that did not work: what it was, in words that name where, and agit's reason.
+/// An action that did not work: what it was, in words that name where, and sqln's reason.
 struct Failure: Equatable {
     let title: String
     let reason: String
-    /// The move agit's refusal names, when it refused because the folder already saves or
+    /// The move sqln's refusal names, when it refused because the folder already saves or
     /// uploads to another repository: the app offers it.
     var move: Move? = nil
 }
@@ -46,14 +46,14 @@ struct Move: Equatable {
     let uploads: Bool
 }
 
-/// What `agit setup --hooks --installed-only` reports.
+/// What `sqln setup --hooks --installed-only` reports.
 private struct HookRepair: Decodable {
     let hookFilesRepaired: Int
 }
 
 /// The hook commands in Claude Code's settings file, read without running anything.
 private struct ClaudeHooks {
-    /// The file `agit setup` installs Claude Code's hooks into.
+    /// The file `sqln setup` installs Claude Code's hooks into.
     static var settings: URL {
         if let dir = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"], !dir.isEmpty {
             return URL(fileURLWithPath: dir).appendingPathComponent("settings.json")
@@ -80,11 +80,11 @@ private struct ClaudeHooks {
         self.commands = commands
     }
 
-    /// Whether `program` settles Claude Code's turns here and every agit capture hook here runs
-    /// `program`, written the way `agit setup` writes it. `agit setup --hooks` points every agit
-    /// hook it finds at the agit that runs it, so a capture hook of another program would move.
+    /// Whether `program` settles Claude Code's turns here and every sqln capture hook here runs
+    /// `program`, written the way `sqln setup` writes it. `sqln setup --hooks` points every sqln
+    /// hook it finds at the sqln that runs it, so a capture hook of another program would move.
     func capturesOnly(with program: String) -> Bool {
-        let words = [AgitCLI.shellWord(program), program]
+        let words = [SqlnCLI.shellWord(program), program]
         let runs = { (command: String, verb: String) in words.contains { command.hasPrefix("\($0) hooks \(verb)") } }
         let captures = commands.values.joined().filter { $0.contains(" hooks ingest") || $0.contains(" hooks settle") }
         return commands["Stop", default: []].contains { runs($0, "settle") }
@@ -98,25 +98,25 @@ private struct ClaudeHooks {
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published private(set) var cli: AgitCLI?
+    @Published private(set) var cli: SqlnCLI?
     @Published private(set) var version: String?
     @Published private(set) var whoami: Whoami?
     @Published private(set) var signedOutReason: String?
     /// Why the last sign-in check gave no answer, while it gives none.
     @Published private(set) var whoamiProblem: String?
-    /// When agit last answered who is signed in.
+    /// When sqln last answered who is signed in.
     @Published private(set) var whoamiChecked: Date?
     @Published private(set) var folders: [Folder] = []
     @Published private(set) var listProblem: String?
-    /// When agit last listed the folders, so a list that could not be read again says how old it is.
+    /// When sqln last listed the folders, so a list that could not be read again says how old it is.
     @Published private(set) var listed: Date?
-    /// Why agit's hooks are still not repaired, until a repair finishes.
+    /// Why sqln's hooks are still not repaired, until a repair finishes.
     @Published private(set) var hookProblem: String?
     @Published private(set) var listUnsupported = false
     @Published private(set) var incomplete = false
-    /// The records agit named as unreadable for the latest list.
+    /// The records sqln named as unreadable for the latest list.
     @Published private(set) var unreadableRecords: [ProjectList.UnreadableRecord] = []
-    /// An installed agit that waits for the running one to hand over, with why.
+    /// An installed sqln that waits for the running one to hand over, with why.
     @Published private(set) var pendingUpgrade: LocalDaemonStatus.PendingUpgrade?
     @Published private(set) var refreshing = false
     @Published private(set) var lastRefresh: Date?
@@ -137,9 +137,9 @@ final class AppModel: ObservableObject {
     @Published var notice: String?
     /// Public automatic uploads switched on with no person answering, not yet acknowledged here.
     @Published private(set) var unattended: [UnattendedSwitchOn] = []
-    /// Branches whose newest automatic upload didn't go through, as agit last listed them.
+    /// Branches whose newest automatic upload didn't go through, as sqln last listed them.
     @Published private(set) var notThrough: [UploadNotThrough] = []
-    /// What agit couldn't read of its upload records, so a short list says it may be short.
+    /// What sqln couldn't read of its upload records, so a short list says it may be short.
     @Published private(set) var notThroughUnreadable: [UploadsNotThrough.Unreadable] = []
 
     private var timer: Timer?
@@ -148,15 +148,15 @@ final class AppModel: ObservableObject {
     private var wasSignedIn: Bool?
     private var refreshAgain = false
     private var waiting: [String: [Job]] = [:]
-    /// The agit that lists folders when the chosen one predates the folder list.
-    private var lister: AgitCLI?
-    /// `AgitCLI.stamp` of the chosen agit `lister` was found for.
+    /// The sqln that lists folders when the chosen one predates the folder list.
+    private var lister: SqlnCLI?
+    /// `SqlnCLI.stamp` of the chosen sqln `lister` was found for.
     private var listerChosenFor: String?
-    /// `AgitCLI.stamp` of the program `version` was read from.
+    /// `SqlnCLI.stamp` of the program `version` was read from.
     private var versionStamp: String?
     /// When a hook repair that has not finished was last tried.
     private var repairTried: Date?
-    /// `AgitCLI.stamp` of a program found not to have the permission hook.
+    /// `SqlnCLI.stamp` of a program found not to have the permission hook.
     private var lacksPermissionHook: String?
     private let defaults = UserDefaults.standard
     private static let historyKey = "uploadHistory"
@@ -175,7 +175,7 @@ final class AppModel: ObservableObject {
             history = saved
         }
         paused = defaults.dictionary(forKey: Self.pausedKey) as? [String: String] ?? [:]
-        cli = AgitCLI.locate()
+        cli = SqlnCLI.locate()
         Task { await refresh() }
         timer = Timer.scheduledTimer(withTimeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.refresh() }
@@ -190,8 +190,8 @@ final class AppModel: ObservableObject {
         var problems: [Problem] = []
         if cli == nil {
             problems.append(Problem(
-                id: "cli", title: "agit was not found on this Mac",
-                detail: "Install it with npx -y create-agit@latest, or choose the agit program.",
+                id: "cli", title: "sqln was not found on this Mac",
+                detail: "Install it with npx -y create-sqln@latest, or choose the sqln program.",
                 fix: .chooseCLI))
             return problems
         }
@@ -201,10 +201,10 @@ final class AppModel: ObservableObject {
             problems.append(Problem(
                 id: "failed:\(key)", title: failure.title, detail: onRow ? nil : failure.reason, fix: .dismiss(key)))
         }
-        if let chosen = defaults.string(forKey: AgitCLI.pathKey), let cli, chosen != cli.executable.path {
+        if let chosen = defaults.string(forKey: SqlnCLI.pathKey), let cli, chosen != cli.executable.path {
             // An explicit choice that cannot run is never passed over without saying so.
             problems.append(Problem(
-                id: "chosen-cli", title: "The agit program you chose can't be run",
+                id: "chosen-cli", title: "The sqln program you chose can't be run",
                 detail: "\(Words.tilde(chosen)) is not a program this Mac can start, so the app uses "
                     + "\(Words.tilde(cli.executable.path)) instead.",
                 fix: .chooseCLI))
@@ -224,24 +224,24 @@ final class AppModel: ObservableObject {
         if let hookProblem {
             problems.append(Problem(
                 id: "hooks", title: "Conversations may not be saved",
-                detail: hookProblem.contains("agit doctor")
+                detail: hookProblem.contains("sqln doctor")
                     ? hookProblem
-                    : "\(hookProblem) Running agit doctor in a terminal shows what is wrong.",
+                    : "\(hookProblem) Running sqln doctor in a terminal shows what is wrong.",
                 fix: .checkAgain))
         }
         if listUnsupported {
-            // No released agit may list folders yet, so this names the release that does rather
+            // No released sqln may list folders yet, so this names the release that does rather
             // than asking for an update that would not help.
             problems.append(Problem(
-                id: "list-unsupported", title: "This agit doesn't list folders yet",
-                detail: "\(version ?? "The installed agit") predates the folder list, which comes with "
-                    + "agit \(AgitCLI.listingVersion).",
+                id: "list-unsupported", title: "This sqln doesn't list folders yet",
+                detail: "\(version ?? "The installed sqln") predates the folder list, which comes with "
+                    + "sqln \(SqlnCLI.listingVersion).",
                 fix: .chooseCLI))
         } else if let listProblem {
-            let age = folders.isEmpty ? "" : listed.map { " The folders below are as agit listed them \(Words.ago($0))." } ?? ""
+            let age = folders.isEmpty ? "" : listed.map { " The folders below are as sqln listed them \(Words.ago($0))." } ?? ""
             let reason = age.isEmpty || listProblem.hasSuffix(".") ? listProblem : listProblem + "."
             problems.append(Problem(
-                id: "list", title: "Could not read agit's folders", detail: reason + age, fix: .chooseCLI))
+                id: "list", title: "Could not read sqln's folders", detail: reason + age, fix: .chooseCLI))
         }
         for folder in folders {
             guard let held = folder.held, held.code != "push_auto_off" else { continue }
@@ -253,9 +253,9 @@ final class AppModel: ObservableObject {
         }
         for folder in folders where folder.isOn {
             // Only a runtime the person uses here: an installed Codex that never ran in this
-            // folder costs it nothing, and its step stays on the folder's row. agit's `used_here`
+            // folder costs it nothing, and its step stays on the folder's row. sqln's `used_here`
             // looks at every conversation; the recent ones shown are a few, which can't tell
-            // "never used" from "not lately", so they are only the answer of an agit without it.
+            // "never used" from "not lately", so they are only the answer of an sqln without it.
             // Claude Code's hooks are the app's own check, said once above.
             for capture in folder.notCapturing where capture.runtime != "claude-code"
                 && (capture.usedHere ?? folder.recent.contains { $0.runtime == capture.runtime }) {
@@ -330,7 +330,7 @@ final class AppModel: ObservableObject {
 
     var headline: String {
         switch health {
-        case .starting: return "Checking agit…"
+        case .starting: return "Checking sqln…"
         case .attention:
             return problems.count == 1 ? "Needs your attention" : "\(problems.count) things need your attention"
         case .syncing:
@@ -356,18 +356,18 @@ final class AppModel: ObservableObject {
         defer { refreshing = false }
         repeat {
             refreshAgain = false
-            if cli == nil { cli = AgitCLI.locate() }
+            if cli == nil { cli = SqlnCLI.locate() }
             guard let cli else {
                 lastRefresh = Date()
                 return
             }
-            // A reader found for an earlier chosen agit is not kept for a new one, which may list.
+            // A reader found for an earlier chosen sqln is not kept for a new one, which may list.
             if listerChosenFor != cli.stamp { lister = nil }
             let listing = lister ?? cli
             async let whoamiResult = Self.attempt { try await cli.run(["whoami"], timeout: 20) }
             async let listResult = Self.attempt { try await listing.run(["project", "list"], timeout: 120) }
             var (who, list) = await (whoamiResult, listResult)
-            // A reader that no longer starts or lists is dropped, and the chosen agit is asked
+            // A reader that no longer starts or lists is dropped, and the chosen sqln is asked
             // first again: keeping it would retry a moved or deleted program on every poll.
             if lister != nil, (try? list.get()) == nil || (try? list.get())?.kind == "parse_error" {
                 lister = nil
@@ -384,7 +384,7 @@ final class AppModel: ObservableObject {
             applyList(list)
             // A program that no longer starts is looked for again, instead of being retried as
             // if it were only slow.
-            if case .failure(let error) = who, case .notFound? = error as? CLIError { self.cli = AgitCLI.locate() }
+            if case .failure(let error) = who, case .notFound? = error as? CLIError { self.cli = SqlnCLI.locate() }
             let daemon = try? await cli.run(["rc", "local", "status"], timeout: 10)
             pendingUpgrade = (try? daemon?.decode(LocalDaemonStatus.self))??.pendingUpgrade
             lastRefresh = Date()
@@ -399,10 +399,10 @@ final class AppModel: ObservableObject {
         do { return .success(try await work()) } catch { return .failure(error) }
     }
 
-    /// An installed agit that lists folders, with its answer, for a chosen agit that predates the
-    /// folder list. Only the list is read through it; every action still runs the chosen agit.
-    private func listingAlternative(to cli: AgitCLI) async -> (cli: AgitCLI, result: CLIResult)? {
-        func lists(_ candidate: AgitCLI) async -> CLIResult? {
+    /// An installed sqln that lists folders, with its answer, for a chosen sqln that predates the
+    /// folder list. Only the list is read through it; every action still runs the chosen sqln.
+    private func listingAlternative(to cli: SqlnCLI) async -> (cli: SqlnCLI, result: CLIResult)? {
+        func lists(_ candidate: SqlnCLI) async -> CLIResult? {
             guard let result = try? await candidate.run(["project", "list"], timeout: 120),
                   result.kind != "parse_error" else { return nil }
             return result
@@ -416,9 +416,9 @@ final class AppModel: ObservableObject {
         return nil
     }
 
-    /// Reads `agit --version`. A read that fails leaves the stamp unset, so the next poll reads
+    /// Reads `sqln --version`. A read that fails leaves the stamp unset, so the next poll reads
     /// again.
-    private func readVersion(_ cli: AgitCLI) async {
+    private func readVersion(_ cli: SqlnCLI) async {
         let stamp = cli.stamp
         version = await cli.version()
         guard version != nil else {
@@ -429,14 +429,14 @@ final class AppModel: ObservableObject {
         repairTried = nil
     }
 
-    /// Repairs agit's hooks once for each program path and version. A hook keeps the program path
-    /// it was installed with, so a hook that no longer starts is repaired only by an agit run
+    /// Repairs sqln's hooks once for each program path and version. A hook keeps the program path
+    /// it was installed with, so a hook that no longer starts is repaired only by an sqln run
     /// outside the hooks; `--installed-only` rewrites just the broken command text of hooks that
     /// already exist and installs none, so no runtime gains a hook it was never given. A repair
     /// that does not finish is tried again on a later poll, at most once per `repairRetry`. What
     /// it repaired is announced once, because until then nothing was being saved, and a repair
     /// that left a hook file broken says so instead of saying all is well.
-    private func repairHooks(_ cli: AgitCLI) async {
+    private func repairHooks(_ cli: SqlnCLI) async {
         guard let version, versionStamp == cli.stamp else { return }
         let key = "\(cli.executable.path)\n\(version)"
         guard defaults.string(forKey: Self.hooksRepairedKey) != key else { return }
@@ -446,7 +446,7 @@ final class AppModel: ObservableObject {
         do {
             result = try await cli.run(["setup", "--hooks", "--installed-only"], timeout: 60)
         } catch {
-            hookProblem = "agit could not check its hooks: \(error.localizedDescription)"
+            hookProblem = "sqln could not check its hooks: \(error.localizedDescription)"
             return
         }
         let repaired = (try? result.decode(HookRepair.self))?.hookFilesRepaired ?? 0
@@ -454,13 +454,13 @@ final class AppModel: ObservableObject {
             notifier.post(
                 key: "hooks-repaired",
                 title: "Conversations save again",
-                body: "AgentGit's hooks could not start, so conversations were not saved. They are repaired; "
-                    + "the previous settings are kept beside them with .agit-backup added to the name.")
+                body: "Sqlana's hooks could not start, so conversations were not saved. They are repaired; "
+                    + "the previous settings are kept beside them with .sqln-backup added to the name.")
         } else if repaired > 0 {
             notifier.post(
                 key: "hooks-partly-repaired",
                 title: "Some conversations still cannot be saved",
-                body: "AgentGit repaired some of its hooks, but not all of them. \(Notifier.firstLine(result.reason))")
+                body: "Sqlana repaired some of its hooks, but not all of them. \(Notifier.firstLine(result.reason))")
         }
         if result.ok {
             defaults.set(key, forKey: Self.hooksRepairedKey)
@@ -473,12 +473,12 @@ final class AppModel: ObservableObject {
     }
 
     /// Offers, once for each settings file, to add the Claude Code hook that lets approvals
-    /// answered in AgentGit decide its permission requests. Where Claude Code's security default is
+    /// answered in Sqlana decide its permission requests. Where Claude Code's security default is
     /// in force it keeps plugins from seeing those requests, and only this hook carries the answer.
-    /// The offer comes only where this agit already settles Claude Code's turns and runs every agit
-    /// capture hook, and only from an agit that has the hook, so adding it turns capture on nowhere
+    /// The offer comes only where this sqln already settles Claude Code's turns and runs every sqln
+    /// capture hook, and only from an sqln that has the hook, so adding it turns capture on nowhere
     /// new and moves no hook to another program.
-    private func offerPermissionHook(_ cli: AgitCLI) async {
+    private func offerPermissionHook(_ cli: SqlnCLI) async {
         let settings = ClaudeHooks.settings
         var asked = defaults.stringArray(forKey: Self.permissionHookAskedKey) ?? []
         guard !asked.contains(settings.path), lacksPermissionHook != cli.stamp,
@@ -496,28 +496,28 @@ final class AppModel: ObservableObject {
         if let result, result.ok, ClaudeHooks(settings)?.answersPermissions == true {
             notifier.post(
                 key: "permission-hook",
-                title: "Claude Code's permission requests reach AgentGit",
-                body: "Approvals you answer in AgentGit now allow or deny them on this computer.")
+                title: "Claude Code's permission requests reach Sqlana",
+                body: "Approvals you answer in Sqlana now allow or deny them on this computer.")
         } else {
-            let reason = result?.reason ?? "agit did not finish."
+            let reason = result?.reason ?? "sqln did not finish."
             notifier.post(
                 key: "permission-hook",
-                title: "AgentGit could not add the permission hook",
-                body: "\(Notifier.firstLine(reason)) Running agit setup in a terminal adds it.")
+                title: "Sqlana could not add the permission hook",
+                body: "\(Notifier.firstLine(reason)) Running sqln setup in a terminal adds it.")
         }
     }
 
-    /// Cancel is the default: once added, an answer given in AgentGit decides for this computer.
+    /// Cancel is the default: once added, an answer given in Sqlana decides for this computer.
     private func confirmPermissionHook(_ settings: URL) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Answer Claude Code's permission requests from AgentGit?"
+        alert.messageText = "Answer Claude Code's permission requests from Sqlana?"
         alert.informativeText = """
-        This lets approvals you answer in AgentGit allow or deny Claude Code's permission requests \
+        This lets approvals you answer in Sqlana allow or deny Claude Code's permission requests \
         on this computer. Claude Code still shows its own dialog, and answering there works as before.
 
-        agit rewrites \(Words.tilde(settings.path)) to add it, which can change the order of its \
-        settings. The file as it was before AgentGit first changed it stays beside it, with \
-        .agit-backup added to the name.
+        sqln rewrites \(Words.tilde(settings.path)) to add it, which can change the order of its \
+        settings. The file as it was before Sqlana first changed it stays beside it, with \
+        .sqln-backup added to the name.
         """
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Add")
@@ -551,7 +551,7 @@ final class AppModel: ObservableObject {
         if wasSignedIn == true && !nowSignedIn {
             notifier.post(
                 key: "sign-in",
-                title: "Sign in to AgentGit again",
+                title: "Sign in to Sqlana again",
                 body: "Conversations keep saving on this Mac but cannot upload until you sign in.")
         }
         wasSignedIn = nowSignedIn
@@ -597,7 +597,7 @@ final class AppModel: ObservableObject {
             notifier.post(
                 key: Notifier.key("unattended", switchOn.key),
                 title: "\(subject) now uploads to a public repository",
-                body: "New conversations upload to \(switchOn.repository) (public: anyone can read them). Turn it off in the AgentGit menu bar.")
+                body: "New conversations upload to \(switchOn.repository) (public: anyone can read them). Turn it off in the Sqlana menu bar.")
         }
         unattended = fresh
     }
@@ -618,7 +618,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Shows each branch whose newest automatic upload didn't go through, and notifies it once,
-    /// when it appears: an entry agit still lists is not told again, after a restart or a poll that
+    /// when it appears: an entry sqln still lists is not told again, after a restart or a poll that
     /// couldn't read its record either, and one that cleared and comes back is. One not shown, such as before notifications are
     /// allowed, is tried again at the next poll.
     private func announce(_ found: UploadsNotThrough?) {
@@ -641,7 +641,7 @@ final class AppModel: ObservableObject {
             notifier.post(
                 key: Notifier.key("not-through", key, String(sighting.since)),
                 title: "An upload from this Mac didn't go through",
-                body: "Open AgentGit in the menu bar to see which, and what to do."
+                body: "Open Sqlana in the menu bar to see which, and what to do."
             ) { [weak self] in
                 guard let self, var current = self.sightings[key] else { return }
                 current.told = true
@@ -683,7 +683,7 @@ final class AppModel: ObservableObject {
                 notifier.post(
                     key: Notifier.key("upload", folder.folder, last.error ?? ""),
                     title: "An upload from this Mac was refused",
-                    body: "Open AgentGit in the menu bar to see where and why.")
+                    body: "Open Sqlana in the menu bar to see where and why.")
             }
         }
     }
@@ -710,7 +710,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Moves `path` from the repository it goes to now to `move.to`, after one question that
-    /// names both; it is the bind agit refused, run with `--rebind`, after creating the target as
+    /// names both; it is the bind sqln refused, run with `--rebind`, after creating the target as
     /// Add a folder would. `finished` is as for `enroll`.
     func move(
         _ path: String, _ move: Move, includeHistory: Bool = false, createPrivate: Bool = false,
@@ -730,7 +730,7 @@ final class AppModel: ObservableObject {
 
     /// Asks the person, in one dialog, to turn uploads on in `path`, and on yes calls `next` with
     /// whether that yes was given in the public words. Whether `repository` is public is read
-    /// first, so the dialog for a public one says so; its yes is passed to agit as the person's
+    /// first, so the dialog for a public one says so; its yes is passed to sqln as the person's
     /// consent for exactly that repository. A check that fails asks nothing: the bind would refuse
     /// the same way, and the reason shows on the folder's row. `otherwise` runs when nothing is
     /// turned on, with whether the check failed (else the person cancelled). A failure already
@@ -756,7 +756,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Reads `repository`'s audience the way a dry-run bind of `path` reports it, in that folder's
-    /// queue, and hands `next` "public", "private", "" when agit could not read it, or nil when the
+    /// queue, and hands `next` "public", "private", "" when sqln could not read it, or nil when the
     /// check itself failed.
     private func probe(
         _ path: String, _ repository: String, rebind: Bool = false, _ next: @escaping (String?) -> Void
@@ -778,7 +778,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// `repository_visibility` from a dry-run bind's answer, or "" when agit could not read it.
+    /// `repository_visibility` from a dry-run bind's answer, or "" when sqln could not read it.
     /// What a finished sync did, from its counts. A conversation still in its first turn, or
     /// one left out, is not a failure, so it is named apart.
     private static func synced(_ result: CLIResult) -> String {
@@ -883,7 +883,7 @@ final class AppModel: ObservableObject {
         } done: { _ in "" }
     }
 
-    /// Turns uploads on in `path`. A bind made without the public consent that agit refuses as
+    /// Turns uploads on in `path`. A bind made without the public consent that sqln refuses as
     /// needing a person's answer is checked again: if the repository is public now (it turned
     /// public after the question, or one question covered several folders), the person is asked
     /// in the public words, and nothing uploads before that yes.
@@ -909,7 +909,7 @@ final class AppModel: ObservableObject {
             },
             done: { _ in said ?? "\(name) uploads automatically again." },
             then: { [weak self] ok in
-                guard let self, !ok, !publicConsent, self.lastExit[path] == AgitCLI.needsAnswer else {
+                guard let self, !ok, !publicConsent, self.lastExit[path] == SqlnCLI.needsAnswer else {
                     then?(ok)
                     return
                 }
@@ -941,7 +941,7 @@ final class AppModel: ObservableObject {
         ) { cli in
             let start = try await cli.run(["login"], timeout: 60)
             guard let value = start.value,
-                  let handoff = try? JSONDecoder.agit.decode(LoginHandoff.self, from: value),
+                  let handoff = try? JSONDecoder.sqln.decode(LoginHandoff.self, from: value),
                   let url = URL(string: handoff.authorizationUrl) else { return start }
             await MainActor.run { _ = NSWorkspace.shared.open(url) }
             let complete = Array(handoff.completeCommand.dropFirst()) + ["--wait", "600"]
@@ -951,26 +951,26 @@ final class AppModel: ObservableObject {
 
     func chooseCLI() {
         let panel = NSOpenPanel()
-        panel.title = "Choose the agit program"
+        panel.title = "Choose the sqln program"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin")
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        // The choice is kept only once it answers as agit does; otherwise the program in use stays.
-        let candidate = AgitCLI(executable: url)
+        // The choice is kept only once it answers as sqln does; otherwise the program in use stays.
+        let candidate = SqlnCLI(executable: url)
         Task {
             let version = FileManager.default.isExecutableFile(atPath: url.path) ? await candidate.version() : nil
-            guard let version, version.hasPrefix("agit ") else {
+            guard let version, version.hasPrefix("sqln ") else {
                 failed["choose-cli"] = Failure(
-                    title: "\(url.lastPathComponent) is not an agit program",
-                    reason: "It did not answer as agit does, so the app keeps using "
-                        + (cli.map { Words.tilde($0.executable.path) } ?? "no agit") + ".")
+                    title: "\(url.lastPathComponent) is not an sqln program",
+                    reason: "It did not answer as sqln does, so the app keeps using "
+                        + (cli.map { Words.tilde($0.executable.path) } ?? "no sqln") + ".")
                 return
             }
             failed["choose-cli"] = nil
-            defaults.set(url.path, forKey: AgitCLI.pathKey)
-            cli = AgitCLI.locate()
+            defaults.set(url.path, forKey: SqlnCLI.pathKey)
+            cli = SqlnCLI.locate()
             lister = nil
             notice = "The app now runs \(version) at \(Words.tilde(url.path))."
             await refresh()
@@ -1012,7 +1012,7 @@ final class AppModel: ObservableObject {
         let failure: String
         /// Whether its success resolves the key's failure: a check before the action does not.
         let clears: Bool
-        let work: (AgitCLI) async throws -> CLIResult
+        let work: (SqlnCLI) async throws -> CLIResult
         let done: (CLIResult) -> String
         let then: ((Bool) -> Void)?
     }
@@ -1024,7 +1024,7 @@ final class AppModel: ObservableObject {
         _ description: String,
         failure: String,
         clears: Bool = true,
-        _ work: @escaping (AgitCLI) async throws -> CLIResult,
+        _ work: @escaping (SqlnCLI) async throws -> CLIResult,
         done: @escaping (CLIResult) -> String,
         then: ((Bool) -> Void)? = nil
     ) {
@@ -1038,7 +1038,7 @@ final class AppModel: ObservableObject {
 
     private func start(_ job: Job, _ key: String) {
         guard let cli else {
-            fail(key, job, CLIError.notFound.errorDescription ?? "agit was not found.")
+            fail(key, job, CLIError.notFound.errorDescription ?? "sqln was not found.")
             job.then?(false)
             return
         }
@@ -1083,7 +1083,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// The move a refusal offers: agit refused because the folder already uploads to another
+    /// The move a refusal offers: sqln refused because the folder already uploads to another
     /// repository, and running the bind with `--rebind` moves it.
     private static func move(_ result: CLIResult) -> Move? {
         guard let to = result.refusalFields["repository"] else { return nil }
@@ -1102,17 +1102,17 @@ final class AppModel: ObservableObject {
     }
 
     /// Lifts a repository's automatic upload by name, once the person has agreed to exactly that:
-    /// agit's bind never lifts an explicit off by itself. The refusal, when there is one, is what
+    /// sqln's bind never lifts an explicit off by itself. The refusal, when there is one, is what
     /// the action reports.
     private static func allowAutoPush(
-        _ cli: AgitCLI, _ repository: String, _ consent: [String] = []
+        _ cli: SqlnCLI, _ repository: String, _ consent: [String] = []
     ) async throws -> CLIResult? {
         let result = try await cli.run(["config", "--repo", repository, "push.auto", "true"] + consent)
         return result.ok ? nil : result
     }
 
     /// The question for a public destination. Cancel stays the default; only "Upload publicly"
-    /// says yes, and that yes is the person's consent agit is given for exactly `repository`.
+    /// says yes, and that yes is the person's consent sqln is given for exactly `repository`.
     private func confirmPublic(
         path: String, repository: String, includeHistory: Bool, moving: Move? = nil
     ) -> Bool {
@@ -1144,9 +1144,9 @@ final class AppModel: ObservableObject {
 
         \(repository) is public: anyone can read these conversations, without signing in.
 
-        \(what) agit checks each upload for secrets first.
+        \(what) sqln checks each upload for secrets first.
 
-        To stop, turn it off here in the menu bar at any time (or run `agit project unbind \(Words.tilde(path))`).
+        To stop, turn it off here in the menu bar at any time (or run `sqln project unbind \(Words.tilde(path))`).
         """
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Cancel")
@@ -1196,7 +1196,7 @@ final class AppModel: ObservableObject {
             and anywhere else, after each turn\(release).
 
             They upload to \(hub) as \(account). Everyone who can open \(repository) there can \
-            read them; agit checks every upload for secrets first.
+            read them; sqln checks every upload for secrets first.
             """
         } else if targets.count == 1, let (path, repository) = targets.first {
             let name = (path as NSString).lastPathComponent
@@ -1208,7 +1208,7 @@ final class AppModel: ObservableObject {
             \(which) will upload to \(repository) on \(hub) as \(account) after each turn.
 
             This also turns on automatic upload for every conversation this Mac saves in \
-            \(repository). Everyone who can open \(repository) on \(hub) can read them; agit checks \
+            \(repository). Everyone who can open \(repository) on \(hub) can read them; sqln checks \
             every upload for secrets first.
             """
         } else {
@@ -1229,7 +1229,7 @@ final class AppModel: ObservableObject {
     }
 }
 
-/// The browser sign-in agit starts when it cannot ask in a terminal.
+/// The browser sign-in sqln starts when it cannot ask in a terminal.
 private struct LoginHandoff: Decodable {
     let authorizationUrl: String
     let completeCommand: [String]

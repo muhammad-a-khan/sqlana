@@ -1,6 +1,6 @@
 import Foundation
 
-/// `agit whoami --json`. Only token states and expiry times are read; agit never prints token
+/// `sqln whoami --json`. Only token states and expiry times are read; sqln never prints token
 /// values there, and this app never asks for them.
 struct Whoami: Decodable {
     let account: String?
@@ -18,30 +18,30 @@ struct Whoami: Decodable {
         let expiresAt: String?
     }
 
-    /// The sign-in can still renew itself; an expired access token alone is renewed by agit.
+    /// The sign-in can still renew itself; an expired access token alone is renewed by sqln.
     var signedIn: Bool {
         account != nil && (tokens?.refresh?.state ?? "valid") == "valid"
     }
 }
 
-/// `agit project list --json`.
+/// `sqln project list --json`.
 struct ProjectList: Decodable {
     let schemaVersion: Int
     let hub: String
     let folders: [Folder]
     let incomplete: Bool
     /// Public automatic uploads switched on with nobody at a terminal or in this app, such as by
-    /// an agent; absent from an agit that predates the record.
+    /// an agent; absent from an sqln that predates the record.
     let publicSwitchedOnUnattended: [UnattendedSwitchOn]?
-    /// Branches whose newest automatic upload didn't go through, as `agit status` lists them;
-    /// absent from an agit that predates the upload records.
+    /// Branches whose newest automatic upload didn't go through, as `sqln status` lists them;
+    /// absent from an sqln that predates the upload records.
     let uploadsNotThrough: UploadsNotThrough?
-    /// The records agit couldn't read for this list, which is then `incomplete`; absent from an
-    /// agit that doesn't name them.
+    /// The records sqln couldn't read for this list, which is then `incomplete`; absent from an
+    /// sqln that doesn't name them.
     let unreadable: [UnreadableRecord]?
 
     struct UnreadableRecord: Decodable, Equatable, Identifiable {
-        /// What the record is, in agit's words.
+        /// What the record is, in sqln's words.
         let what: String
         /// Absent for a record that isn't one file, such as a runtime's whole conversation list.
         let path: String?
@@ -50,7 +50,7 @@ struct ProjectList: Decodable {
     }
 }
 
-/// `uploads_not_through`: what agit recorded of automatic uploads that didn't go through, and
+/// `uploads_not_through`: what sqln recorded of automatic uploads that didn't go through, and
 /// what it couldn't read, so an empty list never stands for records it could not open.
 struct UploadsNotThrough: Decodable {
     let items: [UploadNotThrough]
@@ -64,7 +64,7 @@ struct UploadsNotThrough: Decodable {
 }
 
 /// One branch whose newest automatic upload didn't go through. It carries nothing of the
-/// conversation: the branch, the class of what happened in agit's words, and the command that
+/// conversation: the branch, the class of what happened in sqln's words, and the command that
 /// shows what to do.
 struct UploadNotThrough: Decodable, Equatable {
     /// `owner/repo@branch`.
@@ -81,9 +81,9 @@ struct UploadNotThrough: Decodable, Equatable {
     var key: String { Notifier.key("not-through", target, state, reason ?? "") }
     /// The repository part of `target`; a repository's name holds no `@`.
     var repository: String { String(target.prefix { $0 != "@" }) }
-    /// The description as a sentence: agit writes it to follow a colon.
+    /// The description as a sentence: sqln writes it to follow a colon.
     var sentence: String { Words.sentence(description) }
-    /// What the row says: agit's words, which name the command that goes on from most classes,
+    /// What the row says: sqln's words, which name the command that goes on from most classes,
     /// and that command where they don't. Said twice, the same command reads as two steps.
     var detail: String {
         description.contains(command) ? sentence : "\(sentence)\nIn a terminal, \(command) shows what to do."
@@ -110,10 +110,10 @@ struct Folder: Decodable, Identifiable, Equatable {
     let lastUpload: LastUpload?
     let sessionsHere: Int
     /// Conversations here that are saved and not uploaded at their saved head; absent from an
-    /// agit that predates the count.
+    /// sqln that predates the count.
     let awaitingUpload: Int?
     let recent: [Conversation]
-    /// Why a folder set to upload by itself isn't uploading; absent from an agit that doesn't say.
+    /// Why a folder set to upload by itself isn't uploading; absent from an sqln that doesn't say.
     let held: Held?
     /// The audience the Hub last reported for the repository: `public`, `private`, or unknown.
     let visibility: String?
@@ -129,7 +129,7 @@ struct Folder: Decodable, Identifiable, Equatable {
     /// Mac, so its conversations stay here until someone turns that on.
     var blocked: Bool { state == "blocked" }
     var description: String { Words.folderState(state) }
-    /// Why nothing uploads, in the words `agit project list` uses.
+    /// Why nothing uploads, in the words `sqln project list` uses.
     var blockedReason: String {
         let waiting = awaitingUpload ?? 0
         let held = waiting == 0
@@ -142,16 +142,16 @@ struct Folder: Decodable, Identifiable, Equatable {
     var detail: String {
         blocked ? "\(path)\n\(blockedReason) Turn it on with: \(autoPushCommand)" : path
     }
-    var autoPushCommand: String { "agit config --repo \(repository) push.auto true" }
+    var autoPushCommand: String { "sqln config --repo \(repository) push.auto true" }
     var isPublic: Bool { visibility == "public" }
-    /// The runtimes here that don't save this folder's conversations yet, with agit's step for
-    /// each. One agit couldn't ask in time says nothing either way and isn't listed.
+    /// The runtimes here that don't save this folder's conversations yet, with sqln's step for
+    /// each. One sqln couldn't ask in time says nothing either way and isn't listed.
     var notCapturing: [Capture] { (capture ?? []).filter { $0.ready == false && $0.fix != nil } }
 }
 
-/// Why a folder set to upload by itself isn't uploading, judged by agit from this Mac's records.
+/// Why a folder set to upload by itself isn't uploading, judged by sqln from this Mac's records.
 /// `code` is an open set: one this app doesn't know is shown by its `text`, and still needs the
-/// person's attention, so a reason agit adds later never reads as nothing to do.
+/// person's attention, so a reason sqln adds later never reads as nothing to do.
 struct Held: Decodable, Equatable {
     let code: String
     let text: String
@@ -160,14 +160,14 @@ struct Held: Decodable, Equatable {
     let account: String?
 }
 
-/// Whether one runtime installed here saves a folder's conversations by itself, and agit's step
-/// when it doesn't. `ready` is null when agit couldn't tell.
+/// Whether one runtime installed here saves a folder's conversations by itself, and sqln's step
+/// when it doesn't. `ready` is null when sqln couldn't tell.
 struct Capture: Decodable, Equatable {
     let runtime: String
     let ready: Bool?
     let fix: String?
-    /// Whether the folder has conversations of this runtime at all, from agit's whole list rather
-    /// than the few recent ones shown; absent from an agit that doesn't say.
+    /// Whether the folder has conversations of this runtime at all, from sqln's whole list rather
+    /// than the few recent ones shown; absent from an sqln that doesn't say.
     let usedHere: Bool?
 }
 
@@ -196,7 +196,7 @@ struct Conversation: Decodable, Identifiable, Equatable {
     var lastActiveDate: Date? { Words.date(lastActive) }
 }
 
-/// An upload attempt this app saw finish, kept so the menu can list recent uploads; agit itself
+/// An upload attempt this app saw finish, kept so the menu can list recent uploads; sqln itself
 /// records only a folder's last result.
 struct UploadEvent: Codable, Identifiable, Equatable {
     let folder: String
@@ -209,7 +209,7 @@ struct UploadEvent: Codable, Identifiable, Equatable {
 }
 
 enum Words {
-    /// One of agit's clauses, written to follow a colon, as a sentence of its own.
+    /// One of sqln's clauses, written to follow a colon, as a sentence of its own.
     static func sentence(_ clause: String) -> String {
         let text = clause.prefix(1).uppercased() + clause.dropFirst()
         return text.hasSuffix(".") ? text : text + "."
@@ -233,16 +233,16 @@ enum Words {
     }
 
     /// A conversation's status in a folder whose uploads are off: nothing is missing yet, the
-    /// conversation is only not saved by agit until uploads are on.
+    /// conversation is only not saved by sqln until uploads are on.
     static func statusWhileOff(_ status: String) -> String {
         switch status {
         case "uploaded": return "Uploaded"
         case "waiting", "not_uploaded": return "Saved on this Mac, not uploaded"
-        default: return "Kept by Claude Code; not saved by agit while off"
+        default: return "Kept by Claude Code; not saved by sqln while off"
         }
     }
 
-    /// A reason as the person reads it: agit's first line as the reason, and the hint and
+    /// A reason as the person reads it: sqln's first line as the reason, and the hint and
     /// continuation lines under it as the details, each trimmed and starting with a capital.
     /// A detail that tells the reader to run or change a command is left out: it is written for a
     /// terminal, and the person here clicked a button.
@@ -257,7 +257,7 @@ enum Words {
 
     /// The product's name stays as it is written, lowercase.
     private static func capitalized(_ line: String) -> String {
-        guard let first = line.first, !line.hasPrefix("agit") else { return line }
+        guard let first = line.first, !line.hasPrefix("sqln") else { return line }
         return first.uppercased() + line.dropFirst()
     }
 
@@ -313,14 +313,14 @@ enum Words {
     }
 }
 
-/// `agit rc local status --json`: only the upgrade a watcher waits to make is read.
+/// `sqln rc local status --json`: only the upgrade a watcher waits to make is read.
 struct LocalDaemonStatus: Decodable {
     let pendingUpgrade: PendingUpgrade?
 
     struct PendingUpgrade: Decodable, Equatable {
         let version: String
         let waitingFor: String
-        /// The running version cannot hand over by itself; absent from an agit that predates it.
+        /// The running version cannot hand over by itself; absent from an sqln that predates it.
         let byHand: Bool?
 
         /// The conversations that keep the old version running, when the daemon names them.
@@ -334,18 +334,18 @@ struct LocalDaemonStatus: Decodable {
         /// One calm line for the menu: what waits, and what lets it go through.
         var line: String {
             if byHand == true {
-                return "agit \(version) is installed, but the remote-control service running now is too old to hand over by itself: it has to be stopped and started again before the update takes effect."
+                return "sqln \(version) is installed, but the remote-control service running now is too old to hand over by itself: it has to be stopped and started again before the update takes effect."
             }
             let held = heldBy.count
             if held > 0 {
                 let them = held == 1 ? "1 open conversation started from the web keeps" : "\(held) open conversations started from the web keep"
-                return "agit \(version) is installed and waits to take over: \(them) the old version running. Closing \(held == 1 ? "it" : "them") lets the update finish."
+                return "sqln \(version) is installed and waits to take over: \(them) the old version running. Closing \(held == 1 ? "it" : "them") lets the update finish."
             }
             // An older running version says only that such conversations hold it, without names.
             if waitingFor.contains("cannot be detached safely") {
-                return "agit \(version) is installed and waits to take over: open conversations started from the web keep the old version running. Closing them lets the update finish."
+                return "sqln \(version) is installed and waits to take over: open conversations started from the web keep the old version running. Closing them lets the update finish."
             }
-            return "agit \(version) is installed and takes over once the running version has finished its current work."
+            return "sqln \(version) is installed and takes over once the running version has finished its current work."
         }
     }
 }

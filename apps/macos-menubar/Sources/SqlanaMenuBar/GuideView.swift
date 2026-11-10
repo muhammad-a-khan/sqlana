@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A short tour of what agit does, each item with the command that does it.
+/// A short tour of what sqln does, each item with the command that does it.
 struct GuideView: View {
     @EnvironmentObject private var model: AppModel
 
@@ -17,38 +17,38 @@ struct GuideView: View {
             title: "Save a folder's conversations automatically",
             summary: "Turn a project folder on once. Every Claude Code and Codex conversation in it is saved after each turn and uploaded to your repository on the Hub.",
             commands: [
-                "agit project bind <folder> --repo <owner/name> --history none --auto-upload",
-                "agit project list",
+                "sqln project bind <folder> --repo <owner/name> --history none --auto-upload",
+                "sqln project list",
             ]),
         Feature(
             title: "Continue any saved conversation",
             summary: "Each turn you send is one commit. Pick a conversation up again later, in the same agent or another one.",
-            commands: ["agit resume", "agit log"]),
+            commands: ["sqln resume", "sqln log"]),
         Feature(
             title: "Share one conversation",
             summary: "Create a read-only link to a conversation. Links expire on their own, and you can revoke them.",
-            commands: ["agit share", "agit share list"]),
+            commands: ["sqln share", "sqln share list"]),
         Feature(
             title: "Search everything you saved",
             summary: "Find sessions, repositories, pull requests and people on the Hub.",
-            commands: ["agit search \"<words>\""]),
+            commands: ["sqln search \"<words>\""]),
         Feature(
             title: "Fork and merge conversations",
             summary: "Start a new conversation from any earlier turn, and let a merge agent combine two of them.",
-            commands: ["agit fork", "agit merge"]),
+            commands: ["sqln fork", "sqln merge"]),
         Feature(
             title: "Control this Mac's agents remotely",
             summary: "Drive Claude Code and Codex on this Mac from the Hub.",
-            commands: ["agit rc"]),
+            commands: ["sqln rc"]),
         Feature(
             title: "Keep secrets out of uploads",
             summary: "Every upload is checked for credentials first. Register your own secrets so they never leave this Mac.",
-            commands: ["agit scan", "agit secrets"]),
+            commands: ["sqln scan", "sqln secrets"]),
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("What agit can do")
+            Text("What sqln can do")
                 .font(.system(size: 15, weight: .semibold))
                 .padding([.horizontal, .top], 20)
                 .padding(.bottom, 4)

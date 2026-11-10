@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds AgentGit.app from this package and signs it ad hoc, for running on this Mac.
+# Builds Sqlana.app from this package and signs it ad hoc, for running on this Mac.
 #
-#   ./build-app.sh            # release build into ./build/AgentGit.app
+#   ./build-app.sh            # release build into ./build/Sqlana.app
 #   ./build-app.sh --debug    # debug build
 #
 # Needs Swift 5.9 or later (Xcode or the Command Line Tools); no Xcode project is involved.
@@ -12,13 +12,13 @@ configuration=release
 [ "${1:-}" = --debug ] && configuration=debug
 
 swift build -c "$configuration"
-binary="$(swift build -c "$configuration" --show-bin-path)/AgentGitMenuBar"
+binary="$(swift build -c "$configuration" --show-bin-path)/SqlanaMenuBar"
 
-app=build/AgentGit.app
+app=build/Sqlana.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/Info.plist"
-cp "$binary" "$app/Contents/MacOS/AgentGitMenuBar"
+cp "$binary" "$app/Contents/MacOS/SqlanaMenuBar"
 
 # An ad hoc signature is enough to run on the machine that built it; distribution needs a
 # Developer ID signature and notarization (see README.md).

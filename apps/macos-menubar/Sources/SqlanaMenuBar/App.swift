@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main
-struct AgentGitMenuBarApp: App {
+struct SqlanaMenuBarApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
@@ -13,7 +13,7 @@ struct AgentGitMenuBarApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("What agit can do", id: "guide") {
+        Window("What sqln can do", id: "guide") {
             GuideView().environmentObject(delegate.model)
         }
         .windowResizability(.contentSize)
@@ -44,19 +44,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
     }
 
-    /// `AGIT_MENUBAR_OPEN=menu|guide|enroll` also shows that view in an ordinary window at launch,
+    /// `SQLN_MENUBAR_OPEN=menu|guide|enroll` also shows that view in an ordinary window at launch,
     /// for screenshots and UI checks: the system draws status items itself, so the menu cannot be
     /// opened from inside the app, and a crowded menu bar can hide its icon.
     func applicationDidFinishLaunching(_ notification: Notification) {
         let content: AnyView
-        switch ProcessInfo.processInfo.environment["AGIT_MENUBAR_OPEN"] {
+        switch ProcessInfo.processInfo.environment["SQLN_MENUBAR_OPEN"] {
         case "menu": content = AnyView(MenuView())
         case "guide": content = AnyView(GuideView())
         case "enroll": content = AnyView(EnrollView())
         default: return
         }
         let window = NSWindow(contentViewController: NSHostingController(rootView: content.environmentObject(model)))
-        window.title = "AgentGit"
+        window.title = "Sqlana"
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

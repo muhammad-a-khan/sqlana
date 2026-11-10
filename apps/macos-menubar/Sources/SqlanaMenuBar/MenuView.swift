@@ -65,7 +65,7 @@ struct MenuView: View {
 
     private var accountLine: String {
         guard let whoami = model.whoami, let account = whoami.account else {
-            if model.cli == nil { return "agit is not set up" }
+            if model.cli == nil { return "sqln is not set up" }
             return model.whoamiProblem == nil ? "Not signed in" : "Sign-in not checked"
         }
         let hub = Words.host(whoami.hub ?? "")
@@ -98,7 +98,7 @@ struct MenuView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         if model.incomplete {
-            Text("Some of agit's records could not be read; this list may be missing a folder.")
+            Text("Some of sqln's records could not be read; this list may be missing a folder.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             ForEach(model.unreadableRecords) { record in
@@ -119,7 +119,7 @@ struct MenuView: View {
 
     private var footer: some View {
         HStack(spacing: 14) {
-            Button("What agit can do") { show("guide") }
+            Button("What sqln can do") { show("guide") }
             // Resume stays offered while any folder this app paused is still paused, even when
             // others already upload again.
             if !model.paused.isEmpty {
@@ -130,12 +130,12 @@ struct MenuView: View {
             }
             Spacer()
             Menu {
-                Text("AgentGit menu bar \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                Text("Sqlana menu bar \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                 if let version = model.version { Text(version) }
                 if let path = model.cli?.executable.path { Text(Words.tilde(path)) }
-                Button("Choose the agit program…") { model.chooseCLI() }
+                Button("Choose the sqln program…") { model.chooseCLI() }
                 Divider()
-                Button("Quit AgentGit") { NSApp.terminate(nil) }
+                Button("Quit Sqlana") { NSApp.terminate(nil) }
             } label: {
                 Image(systemName: "gearshape")
             }
@@ -209,7 +209,7 @@ private struct ProblemRow: View {
             Button("Turn on automatic upload…") { model.allowAutoUpload(path) }
                 .disabled(model.busy[path] != nil)
         case .chooseCLI:
-            Button("Choose the agit program…") { model.chooseCLI() }
+            Button("Choose the sqln program…") { model.chooseCLI() }
         case .checkAgain:
             Button("Check again") { model.checkAgain() }.disabled(model.refreshing)
         case .dismiss(let key):
@@ -332,7 +332,7 @@ private struct FolderRow: View {
                 .padding(.leading, 18)
             } else if !folder.isOn && !folder.blocked && folder.sessionsHere > 0
                         && model.busy[folder.folder] == nil {
-                Text("Uploads are off here. Claude Code and Codex keep these conversations; turn this on and agit saves and uploads the new ones after each turn.")
+                Text("Uploads are off here. Claude Code and Codex keep these conversations; turn this on and sqln saves and uploads the new ones after each turn.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -468,7 +468,7 @@ private struct UploadRow: View {
     }
 }
 
-/// A reason in agit's words, its first line in `tint` and the hint and continuation lines under it
+/// A reason in sqln's words, its first line in `tint` and the hint and continuation lines under it
 /// in secondary text.
 struct ReasonText: View {
     let text: String

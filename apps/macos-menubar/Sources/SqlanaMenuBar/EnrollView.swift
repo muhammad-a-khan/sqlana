@@ -57,7 +57,7 @@ struct EnrollView: View {
             .disabled(form.running != nil)
 
             if !model.signedIn {
-                Text("Sign in first: uploads need your AgentGit account.")
+                Text("Sign in first: uploads need your Sqlana account.")
                     .font(.system(size: 11))
                     .foregroundStyle(.orange)
             }
@@ -166,7 +166,7 @@ struct EnrollView: View {
         } else {
             form.finderProblem = error == nil
                 ? "Finder has no open window."
-                : "Finder did not answer. Allow AgentGit to control Finder in System Settings → Privacy & Security → Automation, or choose the folder."
+                : "Finder did not answer. Allow Sqlana to control Finder in System Settings → Privacy & Security → Automation, or choose the folder."
         }
     }
 
