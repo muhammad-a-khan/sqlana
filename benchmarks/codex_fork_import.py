@@ -16,15 +16,15 @@ from codex_first_import import compare, verify_publication
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--agit', required=True)
-    parser.add_argument('--seed-agit', help='CLI release used to import and publish the parent')
-    parser.add_argument('--reproduce-agit', help='CLI release expected to refuse the projected parent')
+    parser.add_argument('--sqln', required=True)
+    parser.add_argument('--seed-sqln', help='CLI release used to import and publish the parent')
+    parser.add_argument('--reproduce-sqln', help='CLI release expected to refuse the projected parent')
     parser.add_argument('--repo', required=True, help='Fresh fleet-dev-test repository slug')
     args = parser.parse_args()
-    if (os.environ.get('AGIT_HUB_URL') != 'https://dev.agent-git.com' or
-            not args.repo.startswith('fleet-dev-test/') or not os.environ.get('AGIT_HOME')):
+    if (os.environ.get('SQLN_HUB_URL') != 'https://dev.sqlana.com' or
+            not args.repo.startswith('fleet-dev-test/') or not os.environ.get('SQLN_HOME')):
         parser.error('Use an isolated fleet-dev-test home on dev')
-    home = Path(os.environ['AGIT_HOME'])
+    home = Path(os.environ['SQLN_HOME'])
     parent, intermediate, child = (str(uuid.uuid4()) for _ in range(3))
     with tempfile.TemporaryDirectory() as temporary:
         work = Path(temporary).resolve()
@@ -36,11 +36,11 @@ def main():
             return sessions / f'rollout-2026-01-01T00-00-00-{session}.jsonl'
 
         def environment(session):
-            return {**os.environ, 'AGIT_HOME': str(home), 'CODEX_HOME': str(runtime), 'CODEX_THREAD_ID': session}
+            return {**os.environ, 'SQLN_HOME': str(home), 'CODEX_HOME': str(runtime), 'CODEX_THREAD_ID': session}
 
         def run(session, *arguments):
-            binary = args.seed_agit if session == parent and arguments[0] in ('import', 'push') else args.agit
-            subprocess.run([binary or args.agit, *arguments], cwd=work, check=True, env=environment(session))
+            binary = args.seed_sqln if session == parent and arguments[0] in ('import', 'push') else args.sqln
+            subprocess.run([binary or args.sqln, *arguments], cwd=work, check=True, env=environment(session))
 
         def git(*arguments):
             return subprocess.check_output(['git', '-C', home / 'repos' / args.repo, *arguments], text=True).strip()
@@ -119,13 +119,13 @@ def main():
         for branch, choice in [('archive', ['--onto', seed]), ('independent', ['--independent'])]:
             command = ['import', child, '--from', 'codex', '--into', args.repo + '@' + branch, *choice, '--yes']
             if branch == 'archive':
-                if args.reproduce_agit:
-                    rejected = subprocess.run([args.reproduce_agit, *command], cwd=work, env=environment(child), capture_output=True)
+                if args.reproduce_sqln:
+                    rejected = subprocess.run([args.reproduce_sqln, *command], cwd=work, env=environment(child), capture_output=True)
                     if not rejected.returncode or b'Codex source does not identify the projected archive' not in rejected.stderr + rejected.stdout or git('rev-parse', branch) != seed:
                         raise ValueError('Expected the previous release to refuse the unchanged archive')
                     print('Previous release refused the projected archive; seed tip retained', flush=True)
                 trace = work / 'git-trace.jsonl'
-                with subprocess.Popen([args.agit, *command], cwd=work, env={**environment(child), 'GIT_TRACE2_EVENT': str(trace)}) as importing:
+                with subprocess.Popen([args.sqln, *command], cwd=work, env={**environment(child), 'GIT_TRACE2_EVENT': str(trace)}) as importing:
                     with trace.open('a+') as events:
                         events.seek(0)
                         while importing.poll() is None:

@@ -6,16 +6,16 @@ import re
 import struct
 import zlib
 
-ISSUES = 'https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/'
-HUB = 'https://agent-git.com'
+ISSUES = 'https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/'
+HUB = 'https://sqlana.com'
 TOKEN = 'ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm'
-PLACEHOLDER = r'(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\{\{AGIT_SECRET_V[12]:[^{}]+\}\})'
+PLACEHOLDER = r'(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\{\{SQLN_SECRET_V[12]:[^{}]+\}\})'
 SESSIONS = {
-    'import': ('leopierce/night-owl-index', 'agit-f7d113cee8eb65f2e207e8365799680fce623122', '95f9834d4d00a0818957397562a34cddf68900bb'),
-    'links': ('jonahreid/weather-poetry', 'agit-a2ee913d7202709cd1acb9803e580992d34b4a7d', '942d3a2713f4f5efa511ec3f98472da2e96f4aae'),
-    'ppt': ('einsia/ppt-bench', 'agit-f2ef05924581003865ddaeea71ccbb1c8a53e55b', '11b3295de8de76d70752129783626f02a3a7ca87'),
-    'coffee': ('ethanm/coffee-evidence-map', 'agit-758354fc4907620c6ef496cf60810072cac22d64', 'e173cc9aeb00746ecc558f8d4e957b3e0f45a25c'),
-    'foreign': ('einsia/AgentGit', 'agit-f554246de2aaa6b938427df2272f31c06e73267a', '618efbbb2a60d67b075d24aa1ac402a08e5b9e4e'),
+    'import': ('leopierce/night-owl-index', 'sqln-f7d113cee8eb65f2e207e8365799680fce623122', '95f9834d4d00a0818957397562a34cddf68900bb'),
+    'links': ('jonahreid/weather-poetry', 'sqln-a2ee913d7202709cd1acb9803e580992d34b4a7d', '942d3a2713f4f5efa511ec3f98472da2e96f4aae'),
+    'ppt': ('einsia/ppt-bench', 'sqln-f2ef05924581003865ddaeea71ccbb1c8a53e55b', '11b3295de8de76d70752129783626f02a3a7ca87'),
+    'coffee': ('ethanm/coffee-evidence-map', 'sqln-758354fc4907620c6ef496cf60810072cac22d64', 'e173cc9aeb00746ecc558f8d4e957b3e0f45a25c'),
+    'foreign': ('einsia/Sqlana', 'sqln-f554246de2aaa6b938427df2272f31c06e73267a', '618efbbb2a60d67b075d24aa1ac402a08e5b9e4e'),
 }
 
 
@@ -186,8 +186,8 @@ deployment_key = "{TOKEN}"
              entropy=True, validity=[{'format': 'png-base64', 'pointer': '/mcp_result/content/0/data'},
                                      {'format': 'png-data-url', 'pointer': '/rendered_input/image_url', 'same_image_as': '/mcp_result/content/0/data'}])
 
-    legacy = '{{AGIT_SECRET_V1:10000000-0000-4000-8000-000000000001:sec_10000000000000000000000000000002}}'
-    foreign = '{{AGIT_SECRET_V2:20000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000002}}'
+    legacy = '{{SQLN_SECRET_V1:10000000-0000-4000-8000-000000000001:sec_10000000000000000000000000000002}}'
+    foreign = '{{SQLN_SECRET_V2:20000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000002}}'
     note = f'A teammate shared already-protected history: {legacy} and {foreign}.\nThe new deployment credential is {TOKEN}.\n'
     add_policy('foreign-placeholder-literals', [message(note)],
         [check('/records/0/message/content', 'rewrite', note, replacement_pattern=protected_pattern(note, TOKEN))],

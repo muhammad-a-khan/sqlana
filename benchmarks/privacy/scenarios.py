@@ -17,7 +17,7 @@ GH_TOKEN = 'ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm'
 GL_TOKEN = 'glpat-R8qW3eT6yU2iP9aS5dF7'
 PASSPHRASE = 'maple-river-7'
 OPAQUE = 'u7JmQ3pV9cL2xR8hF4aN6wK1sD5bG0tY'
-PLACEHOLDER = r'(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\{\{AGIT_SECRET_V[12]:[^{}]+\}\})'
+PLACEHOLDER = r'(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\{\{SQLN_SECRET_V[12]:[^{}]+\}\})'
 
 
 def jwt_token():

@@ -78,7 +78,7 @@ def compare(original, exported, settled):
 
 
 def verify_publication(source, home, slug, branch, claim, include=lambda record: True):
-    hub = 'https://dev.agent-git.com'
+    hub = 'https://dev.sqlana.com'
     credentials, = [value for path in (home / 'credentials').glob('*.json')
                     if (value := json.loads(path.read_bytes()))['hub'].rstrip('/') == hub]
     def get(suffix):
@@ -158,8 +158,8 @@ def measure_import(command, work, env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--agit", default="agit")
-    parser.add_argument("--seed-agit", help="Use a previous release to publish the seed and check its refusal before appending")
+    parser.add_argument("--sqln", default="sqln")
+    parser.add_argument("--seed-sqln", help="Use a previous release to publish the seed and check its refusal before appending")
     size = parser.add_mutually_exclusive_group()
     size.add_argument("--mib", default=600, type=int)
     size.add_argument('--bytes', type=int, help='Generate exactly this many completed source bytes')
@@ -168,15 +168,15 @@ def main():
     parser.add_argument('--cold', action='store_true', help='Start with only a compressed carrier; requires zstd')
     parser.add_argument("--into", required=True, help="A fresh owner/repo@branch in the test account")
     args = parser.parse_args()
-    if not os.environ.get("AGIT_HOME") or not os.environ.get("AGIT_HUB_URL"):
-        parser.error("Set AGIT_HOME and AGIT_HUB_URL for an isolated test account")
+    if not os.environ.get("SQLN_HOME") or not os.environ.get("SQLN_HUB_URL"):
+        parser.error("Set SQLN_HOME and SQLN_HUB_URL for an isolated test account")
     target_bytes = args.mib * 1024**2 if args.bytes is None else args.bytes
     if target_bytes <= 0:
         parser.error("--mib must be positive")
-    if args.seed_agit and args.tail != "none":
+    if args.seed_sqln and args.tail != "none":
         parser.error("The append comparison requires a completed seed")
-    if args.growth and (args.seed_agit or args.tail != 'none' or target_bytes <= 512 * 1024**2 or
-                        os.environ['AGIT_HUB_URL'].rstrip('/') != 'https://dev.agent-git.com' or
+    if args.growth and (args.seed_sqln or args.tail != 'none' or target_bytes <= 512 * 1024**2 or
+                        os.environ['SQLN_HUB_URL'].rstrip('/') != 'https://dev.sqlana.com' or
                         not args.into.startswith('fleet-dev-test/')):
         parser.error('Growth requires a large completed seed and a fleet-dev-test destination on dev')
     with tempfile.TemporaryDirectory() as directory:
@@ -193,14 +193,14 @@ def main():
             subprocess.run(['zstd', '-q', '--rm', str(source)], check=True)
         env = {**os.environ, "CODEX_HOME": str(runtime), "CODEX_THREAD_ID": session}
         exported = work / "export.jsonl"
-        command = [args.agit, "import", session, "--from", "codex", "--independent",
+        command = [args.sqln, "import", session, "--from", "codex", "--independent",
                    "--into", args.into, "--yes"]
-        seed = args.seed_agit or args.agit
+        seed = args.seed_sqln or args.sqln
         measure_import([seed, *command[1:]], work, env)
         usage = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         print(f"Import peak RSS: {usage * (1 if sys.platform == 'darwin' else 1024)} bytes", flush=True)
         slug, branch = args.into.rsplit("@", 1)
-        checkout = Path(env["AGIT_HOME"]) / "repos" / slug
+        checkout = Path(env["SQLN_HOME"]) / "repos" / slug
         def git(*arguments):
             return subprocess.check_output(["git", "-C", checkout, *arguments], text=True).strip()
         claim = None
@@ -217,7 +217,7 @@ def main():
             raise ValueError("Expected one session with one commit per user turn")
         subprocess.run([seed, "export", args.into, "-o", exported], check=True, cwd=work, env=env)
         count, digest = compare(source, exported, settled)
-        link = Path(env["AGIT_HOME"]) / "store/codex" / f"{session}.json"
+        link = Path(env["SQLN_HOME"]) / "store/codex" / f"{session}.json"
         checkpoint = json.loads(link.read_bytes())["native_checkpoint"]
         if (checkpoint["tip"], checkpoint["bytes"], checkpoint["sha256"]) != (git("rev-parse", branch), settled, digest):
             raise ValueError("Checkpoint does not identify the exported prefix")
@@ -228,8 +228,8 @@ def main():
                 raise ValueError("Repeated import changed the saved history or checkpoint")
         if args.growth:
             def publish():
-                subprocess.run([args.agit, 'push', args.into, '--yes'], check=True, cwd=work, env=env)
-                verify_publication(source, Path(env['AGIT_HOME']), slug, branch, claim)
+                subprocess.run([args.sqln, 'push', args.into, '--yes'], check=True, cwd=work, env=env)
+                verify_publication(source, Path(env['SQLN_HOME']), slug, branch, claim)
             publish()
             for batch in (1, 32, 2):
                 old_tip = git('rev-parse', branch)
@@ -249,14 +249,14 @@ def main():
                 if git('rev-parse', f'{branch}~{batch}') != old_tip:
                     raise ValueError('Append did not preserve the previous tip')
                 exported.unlink()
-                subprocess.run([args.agit, 'export', args.into, '-o', exported], check=True, cwd=work, env=env)
+                subprocess.run([args.sqln, 'export', args.into, '-o', exported], check=True, cwd=work, env=env)
                 settled = source.stat().st_size
                 count, digest = compare(source, exported, settled)
                 latest = json.loads(link.read_bytes())['native_checkpoint']
                 if (latest['tip'], latest['bytes'], latest['sha256']) != (git('rev-parse', branch), settled, digest):
                     raise ValueError('Appended checkpoint differs from export')
                 publish()
-        if args.seed_agit:
+        if args.seed_sqln:
             push = ["push", args.into, "--yes"]
             subprocess.run([seed, *push], check=True, cwd=work, env=env)
             old_tip = git("rev-parse", branch)
@@ -282,7 +282,7 @@ def main():
             latest = json.loads(link.read_bytes())["native_checkpoint"]
             if (latest["tip"], latest["bytes"], latest["sha256"]) != (git("rev-parse", branch), settled, digest):
                 raise ValueError("Appended checkpoint differs from export")
-            subprocess.run([args.agit, *push], check=True, cwd=work, env=env)
+            subprocess.run([args.sqln, *push], check=True, cwd=work, env=env)
             turns += 1
             print(f"Appended {old_tip} -> {latest['tip']}; marker {marker}; SHA-256 {digest}", flush=True)
         print(f"Verified {turns} turns, {count} ordered records, {settled} settled bytes, claim {claim}")
