@@ -23,14 +23,14 @@ def run(argv, env, cwd, timeout=120):
 
 
 def hermes_python(native, script, repository, env):
-    """The command agit runs a script with in the Hermes CLI's environment (adapter/hermes.rs)."""
+    """The command sqln runs a script with in the Hermes CLI's environment (adapter/hermes.rs)."""
     entry = Path(native).resolve()
     head = entry.read_bytes()[:512]
     words = head[2:].split(b"\n", 1)[0].decode().split() if head.startswith(b"#!") else []
     if words and Path(words[0]).name in ("sh", "bash", "dash", "zsh"):
-        argv = json.loads(run([native, "--print-runtime-command", "--module", "agit_hermes_entry"], env, entry.parent))
+        argv = json.loads(run([native, "--print-runtime-command", "--module", "sqln_hermes_entry"], env, entry.parent))
         entry_module = (repository / "src/adapter/hermes/entry.py").read_text()
-        argv[3] = f"AGIT_SCRIPT = {json.dumps(script)}\n{entry_module}\n{argv[3]}"
+        argv[3] = f"SQLN_SCRIPT = {json.dumps(script)}\n{entry_module}\n{argv[3]}"
         return argv
     if len(words) > 1 and Path(words[0]).name == "env":
         return [shutil.which(words[1]) or words[1], "-c", script]
@@ -38,7 +38,7 @@ def hermes_python(native, script, repository, env):
 
 
 def exercise(runtime, exe, bridge, repository, source_runtime=None):
-    root = Path(tempfile.mkdtemp(prefix=f"agit-{runtime}-smoke-")).resolve()
+    root = Path(tempfile.mkdtemp(prefix=f"sqln-{runtime}-smoke-")).resolve()
     workspace = root / "workspace"
     workspace.mkdir()
     default_workspace = root / "default-workspace"
@@ -47,8 +47,8 @@ def exercise(runtime, exe, bridge, repository, source_runtime=None):
     (default_workspace / "runtime-cwd.txt").write_text("WRONG_WORKSPACE_671\n")
     env = {key: os.environ[key] for key in ("PATH", "HOME", "USER", "TMPDIR", "LANG", "SHELL") if key in os.environ}
     env.update({
-        "AGIT_HOME": str(root / "agit"), "AGIT_HUB_URL": "https://native-runtime.invalid",
-        "AGIT_SECRETS_KEYSTORE": "file", "GIT_CONFIG_NOSYSTEM": "1",
+        "SQLN_HOME": str(root / "sqln"), "SQLN_HUB_URL": "https://native-runtime.invalid",
+        "SQLN_SECRETS_KEYSTORE": "file", "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": str(root / "gitconfig"),
     })
     (root / "gitconfig").write_text('[user]\nname = Native runtime test\nemail = runtime@example.invalid\n[commit]\ngpgsign = false\n')
@@ -137,21 +137,21 @@ def exercise(runtime, exe, bridge, repository, source_runtime=None):
             assert original == [json.loads(line) for line in Path(clone_path).read_bytes().splitlines()]
 
         host = b"native-runtime.invalid"
-        authority = "v2~" + hashlib.sha256(b"agit.hub-authority.v2\0" + len(host).to_bytes(8, "big") + host + b"\0").hexdigest()
-        credentials = root / "agit/credentials"
+        authority = "v2~" + hashlib.sha256(b"sqln.hub-authority.v2\0" + len(host).to_bytes(8, "big") + host + b"\0").hexdigest()
+        credentials = root / "sqln/credentials"
         credentials.mkdir(parents=True, exist_ok=True)
-        (credentials / (authority + ".json")).write_text(json.dumps({"username": "local", "email": "runtime@example.invalid", "hub": env["AGIT_HUB_URL"], "access_token": "synthetic-local-test", "access_expires_at": "2099-01-01T00:00:00Z", "refresh_token": "synthetic-local-test", "refresh_expires_at": "2099-01-01T00:00:00Z"}))
+        (credentials / (authority + ".json")).write_text(json.dumps({"username": "local", "email": "runtime@example.invalid", "hub": env["SQLN_HUB_URL"], "access_token": "synthetic-local-test", "access_expires_at": "2099-01-01T00:00:00Z", "refresh_token": "synthetic-local-test", "refresh_expires_at": "2099-01-01T00:00:00Z"}))
 
-        def agit(args):
+        def sqln(args):
             output = run([exe, *args], env, workspace)
-            (root / ("agit-" + args[0] + ".log")).write_text(output)
+            (root / ("sqln-" + args[0] + ".log")).write_text(output)
             return output
 
         setup = ["setup", "--runtime", runtime, "--hooks", "--skill"]
         if runtime != "openclaw":
             setup.append("--mcp")
-        agit(setup)
-        agit(["init", "native-capture", "--no-bind", "--auto-push=false", "--json"])
+        sqln(setup)
+        sqln(["init", "native-capture", "--no-bind", "--auto-push=false", "--json"])
         target = "local/native-capture@" + runtime
         source_runtime = source_runtime or runtime
         source_id = sid
@@ -164,16 +164,16 @@ def exercise(runtime, exe, bridge, repository, source_runtime=None):
                 env["WORKBUDDY_CONFIG_DIR"] = str(source_root)
                 env["CODEBUDDY_CONFIG_DIR"] = str(source_root)
             _, source_id, _ = run([bridge, "claude-code", str(source), source_runtime, str(workspace)], env, workspace).strip().splitlines()
-        agit(["import", source_id, "--from", source_runtime, "--into", target, "--independent", "--json"])
+        sqln(["import", source_id, "--from", source_runtime, "--into", target, "--independent", "--json"])
         new_args = ["new", "local/native-capture", "--as", runtime, "-b", "public-new", "--no-launch", "--fresh"]
-        launch = run([exe, *new_args, "--cwd", "workspace"], env, root) if runtime == "openclaw" else agit(new_args)
-        assert "AGIT_SESSION='local/native-capture@public-new'" in launch
+        launch = run([exe, *new_args, "--cwd", "workspace"], env, root) if runtime == "openclaw" else sqln(new_args)
+        assert "SQLN_SESSION='local/native-capture@public-new'" in launch
         assert ("workbuddy-cli" if runtime == "workbuddy" else runtime) in launch
         if runtime == "openclaw":
             resident = root / "resident-handle.mjs"
             resident.write_text('if (/\\/openclaw-[0-9a-f]+\\.mjs$/.test(process.argv[1] ?? "")) { process.stderr.write("SMOKE_RESIDENT_HANDLE\\n"); setInterval(() => {}, 60000); }\n')
             launch_env = {**env, "NODE_OPTIONS": "--import=" + str(resident)}
-            launch_line = next(line.strip() for line in launch.splitlines() if line.strip().startswith("(export AGIT_SESSION="))
+            launch_line = next(line.strip() for line in launch.splitlines() if line.strip().startswith("(export SQLN_SESSION="))
             result = subprocess.run(["sh", "-c", launch_line], input="Read runtime-cwd.txt.\nRead runtime-cwd.txt again.\n", env=launch_env, cwd=root, capture_output=True, text=True, timeout=120)
             (root / "new.stdout").write_text(result.stdout)
             (root / "new.stderr").write_text(result.stderr)
@@ -181,13 +181,13 @@ def exercise(runtime, exe, bridge, repository, source_runtime=None):
             assert result.stderr.count("SMOKE_RESIDENT_HANDLE") == 2
             assert result.returncode == 0, result.stderr
             assert result.stdout.count("RESTORE_CONFIRMED_671") == 2, "native cleanup prevented the next prompt"
-            assert "RESTORE_CONFIRMED_671" in agit(["show", "local/native-capture@public-new", "--json"])
+            assert "RESTORE_CONFIRMED_671" in sqln(["show", "local/native-capture@public-new", "--json"])
             assert any(message.get("role") == "tool" and "TARGET_WORKSPACE_671" in json.dumps(message) for request in requests for message in request["messages"]), "new session read from the configured default workspace"
             requests.clear()
         exported = root / "public-export.jsonl"
-        agit(["export", target, "--format", runtime, "-o", str(exported)])
+        sqln(["export", target, "--format", runtime, "-o", str(exported)])
         assert "ARCHIVE_MARKER_671" in exported.read_text() and "TOOL_MARKER_671" in exported.read_text()
-        prepared = agit(["resume", target, "--as", runtime, "--no-launch", "--force"])
+        prepared = sqln(["resume", target, "--as", runtime, "--no-launch", "--force"])
         match = re.search(r"--(?:resume|session-id) '([^']+)'", prepared)
         assert match, "public resume did not produce a native continuation command"
         sid = match.group(1)
@@ -224,14 +224,14 @@ def exercise(runtime, exe, bridge, repository, source_runtime=None):
         assert after.startswith(before), "native continuation rewrote the archived baseline"
         assert b"RESTORE_CONFIRMED_671" in after
         if runtime != "openclaw":
-            assert any("mcp__agit" in json.dumps(tool) or "mcp_agit" in json.dumps(tool) for request in observed for tool in request.get("tools", [])), "MCP tools were not discovered"
-        assert "RESTORE_CONFIRMED_671" in agit(["show", target, "--json"]), "completion hook did not settle the new reply"
+            assert any("mcp__sqln" in json.dumps(tool) or "mcp_sqln" in json.dumps(tool) for request in observed for tool in request.get("tools", [])), "MCP tools were not discovered"
+        assert "RESTORE_CONFIRMED_671" in sqln(["show", target, "--json"]), "completion hook did not settle the new reply"
         for attempt in range(2):
             exported = root / f"continued-export-{attempt}.jsonl"
-            agit(["export", target, "--format", runtime, "-o", str(exported)])
+            sqln(["export", target, "--format", runtime, "-o", str(exported)])
             for marker in ("ARCHIVE_MARKER_671", "TOOL_MARKER_671", "RESTORE_CONFIRMED_671"):
                 assert marker in exported.read_text(), "export lost an inherited source"
-            prepared = agit(["resume", target, "--as", runtime, "--no-launch", "--force"])
+            prepared = sqln(["resume", target, "--as", runtime, "--no-launch", "--force"])
             next_sid = re.search(r"--(?:resume|session-id) '([^']+)'", prepared).group(1)
             command = [next_sid if arg == sid else arg for arg in command]
             sid = next_sid
@@ -243,7 +243,7 @@ def exercise(runtime, exe, bridge, repository, source_runtime=None):
             messages = json.dumps(observed[0]["messages"])
             for marker in ("ARCHIVE_MARKER_671", "TOOL_MARKER_671", "RESTORE_CONFIRMED_671"):
                 assert marker in messages, "repeated restoration lost an inherited source"
-            archived = agit(["show", target, "--json"])
+            archived = sqln(["show", target, "--json"])
             assert archived.count("RESTORE_CONFIRMED_671") >= attempt + 2, "repeated continuation was not saved"
         (root / "requests.json").write_text(json.dumps(requests, indent=2))
         print(json.dumps({"runtime": runtime, "restore": "pass", "resume": "pass", "automatic_capture": "pass", "repeated_restore": "pass", "public_new": "pass", "public_export": "pass", "public_resume_from": source_runtime, "mcp": "native plugin" if runtime == "openclaw" else "pass", "evidence": str(root)}), flush=True)
@@ -259,13 +259,13 @@ def main():
     repository = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runtime", choices=("all", "openclaw", "hermes", "workbuddy"))
-    parser.add_argument("--agit", default=str(repository / "target/debug/agit"))
+    parser.add_argument("--sqln", default=str(repository / "target/debug/sqln"))
     parser.add_argument("--bridge", default=str(repository / "target/debug/examples/native-runtime-probe"))
     args = parser.parse_args()
-    exe, bridge = str(Path(args.agit).resolve()), str(Path(args.bridge).resolve())
+    exe, bridge = str(Path(args.sqln).resolve()), str(Path(args.bridge).resolve())
     for path in (exe, bridge):
         if not Path(path).is_file():
-            parser.error("Run cargo build --bin agit --example native-runtime-probe first")
+            parser.error("Run cargo build --bin sqln --example native-runtime-probe first")
     for runtime in ("workbuddy", "hermes", "openclaw") if args.runtime == "all" else (args.runtime,):
         source_runtime = ("hermes" if runtime == "workbuddy" else "workbuddy") if args.runtime == "all" else None
         exercise(runtime, exe, bridge, repository, source_runtime)

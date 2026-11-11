@@ -36,7 +36,7 @@ function associatedData(envelope) {
   assert.equal(format_version, 2);
   authenticated.session_binding = envelope.session_binding;
   const digest = createHash('sha256').update(canonical(authenticated)).digest('hex');
-  return Buffer.from(`agit-privacy-envelope-v${format_version}\0sha256:${digest}`);
+  return Buffer.from(`sqln-privacy-envelope-v${format_version}\0sha256:${digest}`);
 }
 
 const envelope = fixture.envelope;

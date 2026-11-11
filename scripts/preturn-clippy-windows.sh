@@ -7,7 +7,7 @@
 # that code, so a stand-in writes the files those tools would have written.
 set -euo pipefail
 
-target="${AGIT_ARTIFACT_TARGET:-x86_64-pc-windows-msvc}"
+target="${SQLN_ARTIFACT_TARGET:-x86_64-pc-windows-msvc}"
 # rust:test:windows's flags for this target; target features are cfgs, so they can change what is linted.
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-Ctarget-feature=+crt-static
 rustup target add "$target"
@@ -23,5 +23,5 @@ export CC_x86_64_pc_windows_msvc="$tools/cl.exe" CXX_x86_64_pc_windows_msvc="$to
 export AR_x86_64_pc_windows_msvc="$tools/lib.exe"
 command -v python3 >/dev/null || { apt-get update -qq && apt-get install -y --no-install-recommends python3; }
 python3 scripts/prepare-git-runtime.py "$target" .cache/git-runtime/windows-payload.tar.gz --cache .cache/test-lfs
-export AGIT_GIT_RUNTIME_ARCHIVE="$PWD/.cache/git-runtime/windows-payload.tar.gz"
+export SQLN_GIT_RUNTIME_ARCHIVE="$PWD/.cache/git-runtime/windows-payload.tar.gz"
 cargo clippy --locked --features bundled-git --target "$target" --lib --bins -- -D warnings

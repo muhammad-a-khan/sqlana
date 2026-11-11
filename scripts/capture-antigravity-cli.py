@@ -77,7 +77,7 @@ def collect(stream, prompts):
 
 
 def publish_local(turns):
-    root = (Path(os.environ.get("AGIT_HOME") or Path.home() / ".agit")
+    root = (Path(os.environ.get("SQLN_HOME") or Path.home() / ".sqln")
             / "captures" / "antigravity-cli")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     identity = turns[0]["conversation_id"]

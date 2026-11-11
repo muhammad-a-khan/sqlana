@@ -56,12 +56,12 @@ _runtime_spec.loader.exec_module(runtime)
 def pin_urls(pin):
     """Return where a lock pin can be read, in order: the runtime-inputs Release, then upstream.
 
-    With AGIT_RUNTIME_INPUTS_BASE set, the Release copy comes first, under the same tag and asset
+    With SQLN_RUNTIME_INPUTS_BASE set, the Release copy comes first, under the same tag and asset
     name the runtime build uses, so a pin upstream has removed still checks. fetch() takes the
     first copy whose bytes match the pin, so the Release can never change what is checked.
     """
     urls = [pin["url"]]
-    base = os.environ.get("AGIT_RUNTIME_INPUTS_BASE")
+    base = os.environ.get("SQLN_RUNTIME_INPUTS_BASE")
     if base:
         tag = runtime.inputs_tag(Path(__file__).with_name("git-runtime-lock.json").read_bytes())
         urls.insert(0, f"{base.rstrip('/')}/{tag}/{runtime.asset_name(pin)}")
@@ -100,7 +100,7 @@ def check_coverage(lock, sources, inventory):
     names = [entry["asset"] for entry in sources["sources"]]
     if len(set(names)) != len(names):
         problems.append("source archive names repeat")
-    # Release consumers select assets by name (npm downloads agit-*.tar.gz), so a source archive
+    # Release consumers select assets by name (npm downloads sqln-*.tar.gz), so a source archive
     # stays under its own prefix. GitHub renames an asset with any other character, and the
     # Release would then not carry the name SOURCES-SHA256SUMS lists.
     problems += [f"{name} is not source- followed by letters, digits, '.', '_' and '-'" for name in names if not re.fullmatch(r"source-[A-Za-z0-9._-]+", name)]
@@ -271,7 +271,7 @@ def release_notes(written, required, inventory, mingit):
     lines = [
         "### Source code of the bundled Git runtime",
         "",
-        "agit bundles a Git runtime that includes GPL- and LGPL-licensed components. These assets"
+        "sqln bundles a Git runtime that includes GPL- and LGPL-licensed components. These assets"
         " hold their corresponding source, built from the same pinned inputs as this release's"
         f" binaries. `{SUMS}` lists the same checksums.",
         "",

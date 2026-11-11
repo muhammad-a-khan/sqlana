@@ -77,7 +77,7 @@ if (!version || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
 // packages.
 const manifests = [
   'package.json',
-  'npm/create-agit/package.json',
+  'npm/create-sqln/package.json',
   'npm/platforms/linux-x64/package.json',
   'npm/platforms/linux-arm64/package.json',
   'npm/platforms/darwin-x64/package.json',
@@ -92,7 +92,7 @@ for (const rel of manifests) {
     pkg.optionalDependencies[dep] = version
   }
   for (const dep of Object.keys(pkg.dependencies || {})) {
-    if (dep === '@einsia/agent-git') pkg.dependencies[dep] = version
+    if (dep === 'sqlana') pkg.dependencies[dep] = version
   }
   writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n')
   console.log(`${rel} → ${version}`)
@@ -115,6 +115,6 @@ console.log(`
 version ${version} prepared (the CHANGELOG.md section for it is the Release body). Next:
   Commit and review the changed files on release/${version}, then merge after CI passes.
   Keep the standard merge title: Merge branch 'release/${version}' into 'main'.
-  The main pipeline publishes agit-v${version} automatically after its required jobs pass.
+  The main pipeline publishes sqln-v${version} automatically after its required jobs pass.
   Do not push tags directly to GitHub; CI uses the verified mirror commit.
   release.yml builds the binaries; on success "npm publish" publishes the npm family.`)

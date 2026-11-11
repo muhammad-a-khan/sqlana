@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # The words reach cargo as written: split on spaces, with no shell expansion.
-read -r -a words <<< "$AGIT_PRETURN_ONLY"
+read -r -a words <<< "$SQLN_PRETURN_ONLY"
 cargo test --locked "${words[@]:1}" 2>&1 | tee preturn-test.log
 # The checks below read the log without colour codes: cargo's own lines carry them.
 sed 's/\x1b\[[0-9;]*m//g' preturn-test.log > preturn-test.plain
@@ -25,5 +25,5 @@ if [ "${#ran[@]}" -gt 0 ]; then
   echo "Ran with their own harness: ${ran[*]}. They print no summary, so cargo's exit status is their result."
   exit 0
 fi
-echo "No test ran; check the filter: $AGIT_PRETURN_ONLY" >&2
+echo "No test ran; check the filter: $SQLN_PRETURN_ONLY" >&2
 exit 1

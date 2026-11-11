@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Run agit's Codex hooks against one real, isolated Codex session.
+"""Run sqln's Codex hooks against one real, isolated Codex session.
 
 The probe copies only the Codex authentication file into a temporary CODEX_HOME,
-installs hooks there through `agit setup`, and removes the directory on exit. It
+installs hooks there through `sqln setup`, and removes the directory on exit. It
 never reads or writes the user's hooks.json or config.toml.
 """
 
@@ -106,7 +106,7 @@ def read_capture(path: Path) -> list[dict[str, object]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
-def validate_capture(events: list[dict[str, object]], agit_home: Path) -> None:
+def validate_capture(events: list[dict[str, object]], sqln_home: Path) -> None:
     by_event = {str(item.get("event")): item.get("payload") for item in events}
     missing = [event for event in EVENTS if event not in by_event]
     if missing:
@@ -133,14 +133,14 @@ def validate_capture(events: list[dict[str, object]], agit_home: Path) -> None:
     if starts.get("source") != "startup":
         raise RuntimeError(f"unexpected SessionStart source: {starts.get('source')!r}")
 
-    link = agit_home / "store" / "codex" / f"{starts['session_id']}.json"
+    link = sqln_home / "store" / "codex" / f"{starts['session_id']}.json"
     if not link.is_file():
-        raise RuntimeError("agit's installed SessionStart hook did not register the Codex session")
+        raise RuntimeError("sqln's installed SessionStart hook did not register the Codex session")
     binding = json.loads(link.read_text(encoding="utf-8"))
     if binding.get("owner") != "local" or binding.get("agent") != "codex-hook-probe":
-        raise RuntimeError("agit's installed SessionStart hook registered the wrong repository")
+        raise RuntimeError("sqln's installed SessionStart hook registered the wrong repository")
     if binding.get("branch") != BRANCH:
-        raise RuntimeError("agit's installed SessionStart hook registered the wrong branch")
+        raise RuntimeError("sqln's installed SessionStart hook registered the wrong branch")
 
 
 def revision(repo_path: Path) -> str:
@@ -154,8 +154,8 @@ def revision(repo_path: Path) -> str:
     return result.stdout.strip()
 
 
-def seed_local_author(agit_home: Path) -> None:
-    credentials = agit_home / "credentials" / "127.0.0.1_1.json"
+def seed_local_author(sqln_home: Path) -> None:
+    credentials = sqln_home / "credentials" / "127.0.0.1_1.json"
     credentials.parent.mkdir(parents=True, exist_ok=True)
     credentials.write_text(
         json.dumps(
@@ -177,7 +177,7 @@ def seed_local_author(agit_home: Path) -> None:
 
 
 def probe(args: argparse.Namespace) -> int:
-    agit = Path(args.agit).resolve()
+    sqln = Path(args.sqln).resolve()
     codex = Path(args.codex).resolve()
     configured_home = os.environ.get("CODEX_HOME", "").strip()
     source_home = Path(configured_home) if configured_home else Path.home() / ".codex"
@@ -185,13 +185,13 @@ def probe(args: argparse.Namespace) -> int:
     if not source_auth.is_file():
         raise RuntimeError(f"Codex is not logged in through {source_auth}")
 
-    with tempfile.TemporaryDirectory(prefix="agit-codex-hook-probe.") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sqln-codex-hook-probe.") as temporary:
         root = Path(temporary)
         home = root / "home"
         codex_home = root / "codex"
-        agit_home = root / "agit"
+        sqln_home = root / "sqln"
         work = root / "work"
-        for directory in (home, codex_home, agit_home, work):
+        for directory in (home, codex_home, sqln_home, work):
             directory.mkdir()
         copied_auth = codex_home / "auth.json"
         shutil.copy2(source_auth, copied_auth)
@@ -201,12 +201,12 @@ def probe(args: argparse.Namespace) -> int:
         env.update(
             HOME=str(home),
             CODEX_HOME=str(codex_home),
-            AGIT_HOME=str(agit_home),
-            AGIT_HUB_URL=HUB,
-            AGIT_TUI="0",
+            SQLN_HOME=str(sqln_home),
+            SQLN_HUB_URL=HUB,
+            SQLN_TUI="0",
         )
         for name in (
-            "AGIT_SESSION",
+            "SQLN_SESSION",
             "CODEX_SESSION_ID",
             "CODEX_THREAD_ID",
             "CLAUDE_SESSION_ID",
@@ -216,13 +216,13 @@ def probe(args: argparse.Namespace) -> int:
 
         require_success(run(["git", "init", "-q"], cwd=work, env=env), "git init")
         require_success(
-            run([str(agit), "--no-tui", "init", "codex-hook-probe"], cwd=work, env=env),
-            "agit init",
+            run([str(sqln), "--no-tui", "init", "codex-hook-probe"], cwd=work, env=env),
+            "sqln init",
         )
         require_success(
             run(
                 [
-                    str(agit),
+                    str(sqln),
                     "--no-tui",
                     "--yes",
                     "new",
@@ -236,32 +236,32 @@ def probe(args: argparse.Namespace) -> int:
                 cwd=work,
                 env=env,
             ),
-            "agit new",
+            "sqln new",
         )
-        repo_result = run([str(agit), "repo", "path", REPO], cwd=work, env=env)
-        require_success(repo_result, "agit repo path")
+        repo_result = run([str(sqln), "repo", "path", REPO], cwd=work, env=env)
+        require_success(repo_result, "sqln repo path")
         repo_path = Path(repo_result.stdout.strip())
         before = revision(repo_path)
         # Hook settlement needs a commit author. A local fake identity exercises that path without
-        # copying AgentGit credentials or contacting a hub.
-        seed_local_author(agit_home)
+        # copying Sqlana credentials or contacting a hub.
+        seed_local_author(sqln_home)
         setup = run(
-            [str(agit), "--no-tui", "setup", "--runtime", "codex", "--hooks"],
+            [str(sqln), "--no-tui", "setup", "--runtime", "codex", "--hooks"],
             cwd=work,
             env=env,
         )
-        require_success(setup, "agit setup")
+        require_success(setup, "sqln setup")
 
         hooks_path = codex_home / "hooks.json"
         commands = installed_commands(hooks_path)
         if not any("hooks ingest --runtime codex" in command for command in commands["SessionStart"]):
-            raise RuntimeError("agit setup did not install the Codex SessionStart command")
+            raise RuntimeError("sqln setup did not install the Codex SessionStart command")
         if not any("hooks settle --runtime codex" in command for command in commands["Stop"]):
-            raise RuntimeError("agit setup did not install the Codex Stop command")
+            raise RuntimeError("sqln setup did not install the Codex Stop command")
 
         capture = root / "events.jsonl"
         add_recorders(hooks_path, capture)
-        env["AGIT_SESSION"] = f"{REPO}@{BRANCH}"
+        env["SQLN_SESSION"] = f"{REPO}@{BRANCH}"
         result = run(
             [
                 str(codex),
@@ -286,10 +286,10 @@ def probe(args: argparse.Namespace) -> int:
         require_success(result, "codex exec")
 
         events = read_capture(capture)
-        validate_capture(events, agit_home)
+        validate_capture(events, sqln_home)
         after = revision(repo_path)
         if before == after:
-            raise RuntimeError("agit's installed Stop hook did not settle the Codex turn")
+            raise RuntimeError("sqln's installed Stop hook did not settle the Codex turn")
         print(json.dumps(events, indent=2, sort_keys=True))
         print(f"branch {BRANCH} advanced from {before[:12]} to {after[:12]}")
         print("Codex SessionStart ingestion and Stop settlement passed end-to-end.")
@@ -299,8 +299,8 @@ def probe(args: argparse.Namespace) -> int:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--agit",
-        default=str(Path(__file__).resolve().parents[1] / "target" / "debug" / "agit"),
+        "--sqln",
+        default=str(Path(__file__).resolve().parents[1] / "target" / "debug" / "sqln"),
     )
     parser.add_argument("--codex", default=shutil.which("codex") or "codex")
     parser.add_argument("--record", metavar="EVENT", help=argparse.SUPPRESS)

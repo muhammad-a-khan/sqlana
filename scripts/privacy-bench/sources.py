@@ -14,7 +14,7 @@ REGISTRY = 'https://registry.npmjs.org'
 GITLAB = 'https://git.xiaoaojianghu.fun:114'
 PROJECT = 87
 TARGET = 'x86_64-unknown-linux-gnu'
-PACKAGE = '@einsia/agent-git-linux-x64'
+PACKAGE = 'sqlana-linux-x64'
 STABLE = re.compile(r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$')
 MAX_ARCHIVE = 256 * 1024 * 1024
 TOKEN_REQUIRED = 'BENCH_GITLAB_READ_TOKEN is required (read_api for project 87)'
@@ -78,7 +78,7 @@ class Sources:
     def release(self, selector):
         requested = selector.removeprefix('release:')
         if self.stable is None:
-            metadata = self.npm('@einsia/agent-git')
+            metadata = self.npm('sqlana')
             self.stable = sorted((v for v in metadata['versions'] if STABLE.fullmatch(v)),
                                  key=lambda v: tuple(map(int, v.split('.'))), reverse=True)
         if requested in ('latest', 'previous'):
@@ -112,8 +112,8 @@ class Sources:
         if not any(sri == 'sha512-' + base64.b64encode(hashlib.sha512(archive).digest()).decode()
                    for sri in integrities):
             raise BenchError('npm archive integrity verification failed')
-        files = tar_members(archive, ('package/bin/agit', 'package/agit', 'package/package.json'))
-        binary_names = [k for k in ('package/bin/agit', 'package/agit') if k in files]
+        files = tar_members(archive, ('package/bin/sqln', 'package/sqln', 'package/package.json'))
+        binary_names = [k for k in ('package/bin/sqln', 'package/sqln') if k in files]
         if len(binary_names) != 1:
             raise BenchError('Platform package has no unique CLI binary')
         info = json.loads(files['package/package.json'])
@@ -143,11 +143,11 @@ class Sources:
             raise BenchError('Dev selector must name a successful main dev:linux job with artifacts')
         archive = self.get(f'{GITLAB}/api/v4/projects/{PROJECT}/jobs/{job["id"]}/artifacts', True)
         with zipfile.ZipFile(io.BytesIO(archive)) as z:
-            entries = [x for x in z.infolist() if re.fullmatch(r'dist/agit-dev-[0-9a-f]+-x86_64-unknown-linux-gnu\.tar\.gz', x.filename)]
+            entries = [x for x in z.infolist() if re.fullmatch(r'dist/sqln-dev-[0-9a-f]+-x86_64-unknown-linux-gnu\.tar\.gz', x.filename)]
             if len(entries) != 1 or entries[0].file_size > MAX_ARCHIVE:
                 raise BenchError('Dev artifact has no unique bounded Linux archive')
             tarball = z.read(entries[0])
-        files = tar_members(tarball, ('agit', 'BUILD-INFO.txt', 'SHA256SUMS'))
+        files = tar_members(tarball, ('sqln', 'BUILD-INFO.txt', 'SHA256SUMS'))
         info = dict(line.split('=', 1) for line in files['BUILD-INFO.txt'].decode().splitlines())
         commit = job['commit']['id']
         if (info['channel'] != 'dev' or info['target'] != TARGET
@@ -155,10 +155,10 @@ class Sources:
                 or job['pipeline']['sha'] != commit
                 or not re.fullmatch(r'\d+\.\d+\.\d+-dev\+' + commit[:12], info['version'])):
             raise BenchError('Dev build metadata differs from the selected job')
-        digest = sha(files['agit'])
-        if not re.fullmatch(digest + r' [ *]agit\n?', files['SHA256SUMS'].decode()):
+        digest = sha(files['sqln'])
+        if not re.fullmatch(digest + r' [ *]sqln\n?', files['SHA256SUMS'].decode()):
             raise BenchError('Dev binary checksum verification failed')
-        return files['agit'], {
+        return files['sqln'], {
             'selector': selector, 'version': info['version'], 'platform': 'linux-x64',
             'target': info['target'], 'source_commit': commit,
             'project_id': PROJECT, 'pipeline_id': job['pipeline']['id'], 'job_id': job['id'],
@@ -179,7 +179,7 @@ class Sources:
         self.resolved[selector] = (binary, record)
         record = dict(record)
         directory.mkdir(parents=True, exist_ok=True)
-        path = directory / 'agit'
+        path = directory / 'sqln'
         path.write_bytes(binary)
         path.chmod(0o700)
         record['binary_sha256'] = sha(binary)

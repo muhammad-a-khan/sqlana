@@ -29,15 +29,15 @@ $testBin = Join-Path $PWD '.cache/test-bin'
 & (Join-Path $PSScriptRoot 'install-windows-nextest.ps1') -Destination $testBin -CacheDirectory (Join-Path $PWD '.cache/test-nextest') -RequireCachedArchive:$RequireCachedTools
 & (Join-Path $PSScriptRoot 'install-test-lfs.ps1') -Destination $testBin -CacheDirectory (Join-Path $PWD '.cache/test-lfs') -RequireCachedArchive:$RequireCachedTools
 $env:PATH = "$testBin;$env:PATH"
-$env:AGIT_TEST_REQUIRE_LFS = '1'
+$env:SQLN_TEST_REQUIRE_LFS = '1'
 $suites = Get-Content (Join-Path $PSScriptRoot 'windows-test-suites.json') -Raw | ConvertFrom-Json
 $cargoArgs = @('nextest', 'run', '--locked', '--target', $target, '--profile', 'windows')
 $filters = @()
 if ($Suite -ne 'integration') {
     $unitFilters = ($suites.unit | ForEach-Object { "test(~$_)" }) -join ' | '
     $tunnelFilter = ($suites.tunnel_unit | ForEach-Object { "test(=$_)" }) -join ' | '
-    $cargoArgs += @('--package', 'agit', '--package', 'agit-tunnel', '--lib', '--bin', 'agit')
-    $filters += "(package(=agit) & ((kind(lib) & ($unitFilters)) | (kind(bin) & test(~startup_tests)))) | (package(=agit-tunnel) & kind(lib) & ($tunnelFilter))"
+    $cargoArgs += @('--package', 'sqln', '--package', 'sqln-tunnel', '--lib', '--bin', 'sqln')
+    $filters += "(package(=sqln) & ((kind(lib) & ($unitFilters)) | (kind(bin) & test(~startup_tests)))) | (package(=sqln-tunnel) & kind(lib) & ($tunnelFilter))"
 }
 if ($Suite -ne 'unit') {
     foreach ($test in $suites.integration) {
@@ -49,7 +49,7 @@ if ($Suite -ne 'unit') {
 $cargoArgs += @('-E', ($filters -join ' | '))
 if ($Suite -ne 'integration') {
     $tunnelFilter = ($suites.tunnel_unit | ForEach-Object { "test(=$_)" }) -join ' | '
-    $tunnelArgs = @('--locked', '--target', $target, '--package', 'agit-tunnel', '--lib', '-E', $tunnelFilter)
+    $tunnelArgs = @('--locked', '--target', $target, '--package', 'sqln-tunnel', '--lib', '-E', $tunnelFilter)
     $inventory = (& cargo nextest list @tunnelArgs --message-format json) -join "`n"
     if ($LASTEXITCODE -ne 0) { throw 'Tunnel test enumeration failed' }
     $selected = @()
@@ -71,7 +71,7 @@ if ($testExitCode -ne 0) {
     throw "Windows $Suite tests failed: cargo nextest exited with $testExitCode (0x$testExitHex)"
 }
 if ($Suite -ne 'unit') {
-    $env:AGIT_NPM_SMOKE_BINARY = (Resolve-Path "target/$target/debug/agit.exe").Path
+    $env:SQLN_NPM_SMOKE_BINARY = (Resolve-Path "target/$target/debug/sqln.exe").Path
     & node npm/smoke.mjs
     if ($LASTEXITCODE -ne 0) { throw 'Windows npm installation smoke test failed' }
 }

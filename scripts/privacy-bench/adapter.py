@@ -14,8 +14,8 @@ from sources import BenchError
 from contracts import protected_ranges, policy_record_contracts, validate_stream, validate_workspace_files
 
 ADAPTER_VERSION = 6
-SESSION = 'agit-' + 'a' * 40
-TOKEN = re.compile(r'‹(?:secret|custom):[a-z0-9-]+:[a-z2-7]{12}›|\{\{AGIT_SECRET_V[12]:[^{}]+\}\}')
+SESSION = 'sqln-' + 'a' * 40
+TOKEN = re.compile(r'‹(?:secret|custom):[a-z0-9-]+:[a-z2-7]{12}›|\{\{SQLN_SECRET_V[12]:[^{}]+\}\}')
 ACTIVE = set()
 
 
@@ -24,11 +24,11 @@ def dumps(value):
 
 
 def clean_env(root):
-    return {'PATH': '/usr/bin:/bin', 'HOME': str(root), 'AGIT_HOME': str(root / 'agit'),
+    return {'PATH': '/usr/bin:/bin', 'HOME': str(root), 'SQLN_HOME': str(root / 'sqln'),
             'XDG_CONFIG_HOME': str(root / 'config'), 'XDG_CACHE_HOME': str(root / 'cache'),
-            'TMPDIR': str(root), 'AGIT_USE_SYSTEM_GIT': '1',
-            'AGIT_HUB_URL': 'http://127.0.0.1:9', 'AGIT_TELEMETRY_DISABLED': '1',
-            'AGIT_INTERNAL_UPDATE_RESTART': '1',
+            'TMPDIR': str(root), 'SQLN_USE_SYSTEM_GIT': '1',
+            'SQLN_HUB_URL': 'http://127.0.0.1:9', 'SQLN_TELEMETRY_DISABLED': '1',
+            'SQLN_INTERNAL_UPDATE_RESTART': '1',
             'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null',
             'GIT_TERMINAL_PROMPT': '0', 'RAYON_NUM_THREADS': '1', 'LC_ALL': 'C.UTF-8'}
 
@@ -59,7 +59,7 @@ def version(binary, root):
         output, _ = process.communicate(timeout=20)
         if process.returncode != 0 or len(output) > 512:
             raise BenchError('CLI version verification failed')
-        return output.decode().strip().removeprefix('agit ')
+        return output.decode().strip().removeprefix('sqln ')
     finally:
         terminate(process)
 
@@ -73,14 +73,14 @@ class Worker:
         self.root.mkdir(parents=True)
         self.env = clean_env(root)
         self.repo = None
-        (root / 'agit').mkdir()
-        (root / 'agit/config.json').write_text(dumps({'privacy.entropy': 'replace' if entropy else 'report'}))
+        (root / 'sqln').mkdir()
+        (root / 'sqln/config.json').write_text(dumps({'privacy.entropy': 'replace' if entropy else 'report'}))
         if policy is not None:
             self.repo = root / 'workspace'
             self.repo.mkdir()
             subprocess.run(['git', 'init', '-q', str(self.repo)], env=self.env,
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
-            (self.repo / '.git/agit').mkdir()
+            (self.repo / '.git/sqln').mkdir()
             (self.repo / 'src').mkdir()
             for relative, content in (workspace_files or {}).items():
                 target = self.repo / relative
@@ -88,7 +88,7 @@ class Worker:
                 target.write_text(content)
             config = json.loads(dumps(policy).replace('{workspace}', str(self.repo)))
             config['workspace'] = str(self.repo)
-            (self.repo / '.git/agit/privacy-policy.json').write_text(dumps(config))
+            (self.repo / '.git/sqln/privacy-policy.json').write_text(dumps(config))
         self.process = subprocess.Popen([str(binary), '__privacy-worker-v1'], cwd=root,
                                         env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, start_new_session=True, bufsize=0)

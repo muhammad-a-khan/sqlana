@@ -143,7 +143,7 @@ const NOT_SIGNALS = [
     '// 一条测试钉住一件事；这两个用例分别钉住两端。',
     '// 同一次 start 的重试遇上自己上一轮留下的拒绝项，必须换一枚新 fence。',
     '// state 是当初进入这个页面时写的，之后谁也改不了。',
-    '// 旧版 agitd 不发这个字段，所以写成可选。',
+    '// 旧版 sqlnd 不发这个字段，所以写成可选。',
     '// A lock used to serialize writes across the pool.',
 ]
 
@@ -218,7 +218,7 @@ const MUST_PASS = [
     // Past tense with a domain meaning: the runtime state of a session, git history, the guarantee
     // after a degrade, the old value of a field.
     ['src/x.rs', '/// 恢复一段**曾经**无审批跑过的会话只给 owner。'],
-    ['src/x.rs', '/// `agit revert` 于是在一份完全健康的历史上报错退出。'],
+    ['src/x.rs', '/// `sqln revert` 于是在一份完全健康的历史上报错退出。'],
     ['src/x.rs', '/// 没有收据只是退回修复前的行为（可能丢一条通知），不打断结算。'],
     ['src/x.rs', '/// `Ok(true)` establishes a previously unknown active turn; `Ok(false)` repeats it.'],
     ['src/x.rs', '/// Decide whether a strict commit covers a new (or previously committed) settlement.'],
@@ -346,7 +346,7 @@ test('nested templates, a string inside an interpolation, braces inside an inter
 // line it names holds no comment at all. Two continuations pin that every one of them is counted;
 // an implementation counting only the first fails here as well.
 test('a line continuation inside a template does not eat a line number', () => {
-    const text = ['const banner = `agit rc \\', 'a \\', 'b`', '// 这条路 2200ms。'].join('\n')
+    const text = ['const banner = `sqln rc \\', 'a \\', 'b`', '// 这条路 2200ms。'].join('\n')
     assert.deepEqual(lines('.ci/x.mjs', text), [4])
     // The load-bearing half: a wrong line number drops this hit when filtering by added lines.
     const onRealLine = scanFile('.ci/x.mjs', text, new Set([4]))

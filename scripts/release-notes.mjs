@@ -71,7 +71,7 @@ if (invokedDirectly) {
     process.stdout.write(
       releaseNotes(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), version, {
         repo,
-        tag: `agit-v${version}`,
+        tag: `sqln-v${version}`,
       }),
     )
   } catch (e) {

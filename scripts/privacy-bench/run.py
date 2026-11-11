@@ -88,7 +88,7 @@ def execute(binary, cases, annotations, work, diagnostics, checkpoint):
             probes[key] = ('protect_envelopes', '')
         else:
             probes[key] = ('project_publication', dumps({'branch': None, 'log': '', 'view': '',
-                'metadata': {'session': 'agit-' + 'a' * 40, 'runtime': case['runtime'], 'cwd': '/bench'}, 'additional': []}))
+                'metadata': {'session': 'sqln-' + 'a' * 40, 'runtime': case['runtime'], 'cwd': '/bench'}, 'additional': []}))
     for key, (mode, text) in probes.items():
         worker = Worker(binary, work / ('probe-' + key.replace(':', '-')))
         try:

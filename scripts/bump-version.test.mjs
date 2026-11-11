@@ -16,7 +16,7 @@ const VERSIONED = [
   'Cargo.toml',
   'CHANGELOG.md',
   'package.json',
-  'npm/create-agit/package.json',
+  'npm/create-sqln/package.json',
   'npm/platforms/linux-x64/package.json',
   'npm/platforms/linux-arm64/package.json',
   'npm/platforms/darwin-x64/package.json',

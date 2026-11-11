@@ -6,7 +6,7 @@
 // A mismatch is not "something renders badly": postinstall builds the download URL from the
 // package.json version, while the version inside the artifact filename comes from Cargo.toml.
 // One digit apart and npm installs a 404 — or worse, a binary of a different version, while
-// `agit --version` names a third one.
+// `sqln --version` names a third one.
 //
 // CI runs it (packaging:npm in .gitlab-ci.yml), and so does every `npm pack` / `npm publish`
 // (prepack in package.json), so drift cannot last long.
@@ -65,9 +65,9 @@ if (cargo !== pkg) {
 
 // The platform subpackages and the install shim ship in the same release: a version
 // mismatch means optionalDependencies points at nothing, which is not a failed install but
-// "installed, and running agit says there is no prebuilt binary for your platform".
+// "installed, and running sqln says there is no prebuilt binary for your platform".
 const sibPkgs = [
-  'npm/create-agit/package.json',
+  'npm/create-sqln/package.json',
   'npm/platforms/linux-x64/package.json',
   'npm/platforms/linux-arm64/package.json',
   'npm/platforms/darwin-x64/package.json',
@@ -85,9 +85,9 @@ for (const rel of sibPkgs) {
   }
   // An install shim pins the main package to an exact version; pinned to any other version, the
   // shim and the CLI it installs are not from the same release.
-  const pin = pkg.dependencies?.['@einsia/agent-git'];
+  const pin = pkg.dependencies?.['sqlana'];
   if (pin !== undefined && pin !== cargo) {
-    console.error(`[check-version] ${rel} pins @einsia/agent-git@${pin}, the main version is ${cargo}.`);
+    console.error(`[check-version] ${rel} pins sqlana@${pin}, the main version is ${cargo}.`);
     process.exit(1);
   }
 }
