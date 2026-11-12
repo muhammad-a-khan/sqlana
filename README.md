@@ -1,259 +1,220 @@
-# agit
+# SQLANA
+[![Solana crate](https://img.shields.io/crates/v/solana-core.svg)](https://crates.io/crates/solana-core)
+[![codecov](https://codecov.io/gh/solana-labs/solana/branch/master/graph/badge.svg)](https://codecov.io/gh/solana-labs/solana)
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange?logo=rust&logoColor=white)](https://www.rust-lang.org)
 
-Lossless version control for every agent session: publishable, resumable.
-Works with Claude Code, Codex, Antigravity CLI (`agy`), OpenCode, and Cursor.
 
-On disk, sessions are just JSONL files that get overwritten, compacted, and
-cleaned up at any moment. `agit` puts snapshots and versions on top of them,
-so "that conversation last Wednesday that finally cracked the bug" becomes
-something you can find, continue, and hand to a teammate.
 
-```text
-agit                              choose a session to continue
-agit new                          choose a repo and name a fresh conversation
-agit import                       choose an existing runtime conversation to adopt
-agit log                          choose a session and browse its history
-agit push                         choose a saved session to publish
-agit share                        choose a session and review link settings
-agit run owner/repo@ref           open a saved source, forking when needed
+
+A post quantum failover network for Solana.
+
+
+SQLANA is an independent, open source fork of the Agave validator client. It keeps a
+verified replica of Solana ledger and account state and it can take over transaction
+processing if classical elliptic curve cryptography stops being trustworthy. It is a
+fallback, not a replacement. Mainnet keeps running exactly as it does today and SQLANA
+stays dormant behind it.
+
+| | |
+| --- | --- |
+| status | pre release, not deployed |
+| base | Agave validator, pinned to the mainnet feature set |
+| cryptography | ML KEM 768, ML DSA 65, SLH DSA SHA2 128s |
+| scope | ledger and account state, transaction path, account migration |
+| activation | coordinated, never unilateral |
+
+## Why this exists
+
+Key material on every chain today rests on ECDSA over secp256k1 and on X25519 for key
+exchange. Both fall to Shor given a large enough machine, and the exposure starts before
+that machine exists because traffic captured now can be decrypted later.
+
+Grover only halves symmetric margins, so SHA256 at 128 bit effective and ChaCha20 stay
+usable. The asymmetric half is what breaks, and it breaks in the parts that decide who
+owns an account: signatures, key agreement, validator identity, gossip handshake.
+
+The migration window is the hard part. A chain cannot swap signature schemes in one
+epoch. Accounts must be rekeyed while the old scheme still verifies, and the old scheme
+must stop verifying before it becomes forgeable. SQLANA exists to hold that window open
+with a network that already speaks the new scheme.
+
+## Scope
+
+In scope:
+
+- post quantum signatures and key encapsulation at every protocol boundary
+- continuous replication of verified ledger and account checkpoints
+- a failover state machine with an explicit activation quorum
+- account migration that preserves balances, token accounts, program derived addresses
+  and ownership
+- SVM compatibility, unchanged program ABI
+
+Out of scope:
+
+- competing with mainnet on throughput or fee market
+- new program semantics
+- bridges to other chains
+- a token
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph M["mainnet, classical crypto"]
+    L["leader, slot N"]
+    V["vote tower"]
+  end
+  subgraph S["SQLANA replica set, post quantum"]
+    R["replicator, verify"]
+    C[("checkpoint store")]
+    SH["shadow VM, replay"]
+    A{"failover arbiter"}
+    G["PQ gateway, ML DSA ingress"]
+  end
+  L -->|"checkpoint feed"| R
+  V -->|"state digest"| SH
+  R --> C
+  C --> SH
+  SH --> A
+  A --> G
+  G -.->|"activation certificate"| M
 ```
 
-These bare commands open their interfaces in a human terminal. `agit resume`
-continues the same session and never forks; `agit run` can start a new writable
-session from a tag, historical point or another author's source.
+Replication runs continuously. The shadow VM replays every slot against the replicated
+state so the replica set never lags behind a checkpoint by more than the digest window.
+The arbiter is the only component allowed to move the network out of dormant.
 
-Inside an adopted agent session, `agit commit` saves completed turns and
-`agit push` publishes that session. For scripts, pass the target explicitly,
-for example `agit push owner/repo@branch --json`. Directory branch pins do not
-choose targets for `commit`, `push` or `share`.
+## Cryptographic suite
 
-On user-facing startup, `agit` checks for a newer release at most once a day and prints a
-reminder to stderr; it never upgrades automatically. JSON/quiet/CI and internal hook/MCP paths
-skip this reminder.
+Chosen from the NIST final set, no experimental primitives.
 
-Adopting and recording the first version are one command — the in-between
-state ("linked, but unversioned") means nothing to anyone. To mark a session
-without versioning it (e.g. offline), pass `--link-only`.
-
-Use a full native session ID and an explicit runtime and destination for lineage discovery.
-The terminal offers verified local bases, independent import, or cancellation. Noninteractive
-calls return choices without writing; pass `--onto <ref>` or `--independent` to select a path.
-`--propose-lineage` prints a read-only report without adopting the session.
-Inspecting lineage in an existing repository requires NUL-framed Git worktree output,
-normally available in Git 2.36 or newer. An unsupported Git reports `git_worktree_format`;
-explicit `--onto`, `--independent`, and `--link-only` imports retain their ordinary checks.
-
-`agit clone` fetches repository history locally. Use `agit run` or `agit resume`
-to start a runtime. A clone is **read-only by default** on the Hub: nothing is
-created in your name and `origin` points at the source. `agit clone --mine`
-creates your copy, repoints `origin` and remembers the source as `upstream`.
-
-The full command list is in `agit --help`.
-
-### Antigravity CLI (`agy`)
-
-Run `agit setup --runtime agy`, then start a new `agy` conversation in a folder
-where automatic uploads are on. Completed turns, including tool calls, are saved
-and uploaded automatically. Setup alone does not turn a folder on. If agy is
-your only installed runtime, `agit on` cannot enable a new folder. To save a
-conversation without enabling its folder, use `agit import <full-id> --from agy`.
-
-Use `agit resume owner/repo@branch --as agy` to continue a saved agy session.
-On a second device, run `agit setup --runtime agy` and `agit clone owner/repo`
-before resuming your branch. If no local session holds that branch, agy starts a
-new conversation with the saved context. Replies continue the same AgentGit branch.
-
-After renaming a folder on the same device, use `agy --conversation <id>` (the
-native ID from `agy conversations list`) or
-`agit resume owner/repo@branch --as agy --cwd <new-folder>`. New turns stay on
-the original local branch; enabling uploads at the new path does not authorize
-automatic upload of that existing conversation.
-
-To use agy remotely, run `agit rc start --detach` on the device where agy is signed in.
-Choose Antigravity CLI when starting a conversation in Hub Workspaces, or send `/new` to
-your personal Feishu bot. Use `/sessions` in Feishu to return to the same conversation.
-When agy asks to run a tool, open that conversation in Hub to allow it once or deny it.
-
-## Install
-
-### Users: npm
-
-```sh
-npx -y create-agit@latest          # one-shot: installs agit + wires skills/hooks/MCP
-# or as a global package:
-npm install -g @einsia/agent-git --allow-scripts=@einsia/agent-git
-agit --version
+```mermaid
+xychart-beta
+  title "Payload size in bytes, lower is cheaper"
+  x-axis ["MLDSA65 sig", "MLDSA87 sig", "SLHDSA sig", "MLKEM768 ct", "SHA256"]
+  y-axis "bytes" 0 --> 8000
+  bar [3309, 4627, 7856, 1088, 32]
 ```
 
-Both routes install a prebuilt binary — no Rust toolchain required. npm
-picks the platform sub-package matching your `os`/`cpu`; on platforms with no
-prebuilt binary (e.g. FreeBSD) running `agit` prints the source-build recipe.
-Details and environment variables: [`npm/README.md`](npm/README.md).
+| purpose | primitive | public key | signature or ciphertext |
+| --- | --- | --- | --- |
+| transaction signature | ML DSA 65 | 1952 B | 3309 B |
+| validator identity | ML DSA 87 | 2592 B | 4627 B |
+| account rekey proof | SLH DSA SHA2 128s | 32 B | 7856 B |
+| gossip key agreement | ML KEM 768 | 1184 B | 1088 B |
+| state digest | SHA256 | | 32 B |
 
-Windows x64 packages include the native peer RC daemon. On Windows, Linux and macOS, run
-`agit login` followed by `agit rc start --detach` to register the device and allow your own
-account to control it from Workspaces. Windows owner RPC uses a local named pipe restricted
-to the current user. RC state requires a private, user-owned directory.
+Sizes drive the envelope. A 3309 byte signature does not fit the 1232 byte legacy
+packet, so PQ transactions travel in the wide versioned envelope over QUIC. Signature
+aggregation is not available for ML DSA, which means a 64 signature block carries about
+212 KB of signatures alone.
 
-The global package wires skills, hooks and MCP from its install script. npm 12 and later
-skip an install script that has not been allowed, which is what `--allow-scripts` above is for;
-an organization policy (`strict-allow-scripts`, `ignore-scripts`) can block or skip it too. Under
-pnpm (`pnpm add -g @einsia/agent-git`) the install script configures nothing. If the install
-script did not run, run `agit setup` once yourself. It sets up the runtimes installed at the time,
-so run it again after installing another.
+## Checkpoints
 
-Setup lists the hook configuration files, events and purposes it installs.
-See [hook installation and controls](docs/01_setup.md#hook-installation-and-controls)
-for installation timing, inspection and the different scopes of pausing capture,
-stopping automatic saving and disabling a runtime hook.
+A checkpoint is a signed summary of ledger state at a slot. Replicas accept a checkpoint
+only when the digest chain matches and the signer set reaches the epoch threshold.
 
-The Linux artifact is **musl static-linked**, so no minimum glibc — the
-release pipeline runs every Linux binary inside an Alpine / Amazon Linux /
-Debian / Ubuntu container matrix before publishing.
+| field | type | meaning |
+| --- | --- | --- |
+| slot | u64 | checkpoint height |
+| parent digest | [u8; 32] | previous checkpoint |
+| state digest | [u8; 32] | account and ledger root |
+| signer bitmap | [u8; 64] | which threshold members signed |
+| aggregate | [u8; 4627] | validator identity signature |
+| epoch | u64 | signing set epoch |
 
-Prebuilt binaries include Git and Git LFS, extracted into a private cache on first
-use. Your shell PATH and global Git configuration stay unchanged. Source builds
-use system Git; `AGIT_USE_SYSTEM_GIT=1` selects it in a prebuilt binary too.
-See [runtime configuration and source prerequisites](docs/01_setup.md).
+Checkpoints are pruned after the digest window. A replica that falls behind the window
+resyncs from a snapshot instead of replaying.
 
-> Do not install `@einsia/agentgit` (no hyphen) — that is the pre-rewrite
-> CLI; its protocol does not match this branch and it will not work.
+## Failover states
 
-### Contributors / eager users: from source
-
-```sh
-git clone https://github.com/Einsia/agent-git
-cd agent-git
-./setup.sh
+```mermaid
+stateDiagram-v2
+  [*] --> DORMANT
+  DORMANT --> SHADOW: replicas replay
+  SHADOW --> ARMED: digest window stable
+  ARMED --> ACTIVE: signed activation certificate
+  ACTIVE --> RECONCILING: mainnet resumes
+  RECONCILING --> DORMANT: state converged
+  SHADOW --> DORMANT: quorum loss
+  ARMED --> DORMANT: quorum loss
+  ACTIVE --> DORMANT: quorum loss
 ```
 
-`setup.sh` checks the toolchain (rustc, a C compiler), builds, and installs
-the binary to `~/.local/bin/agit`. Common flags:
+Any state can drop back to DORMANT on a quorum loss. Activation requires a certificate
+signed by the threshold, so a single operator cannot switch the network.
 
-```sh
-./setup.sh --debug      # no LTO, much faster while hacking
-./setup.sh --test       # run cargo test --lib before installing
-./setup.sh --help
+## Migration
+
+Migration is per account and does not touch program logic.
+
+1. account owner submits a rekey proof signed with the current key
+2. the proof carries the new ML DSA public key and an SLH DSA commitment
+3. the runtime stores both keys and marks the account as dual scheme
+4. after the cutover epoch only the PQ key verifies
+
+Program derived addresses are preserved because the derivation seed is unchanged. Token
+accounts migrate with their mint and owner intact.
+
+## Threat model
+
+| adversary | capability | mitigation |
+| --- | --- | --- |
+| quantum, future | forge ECDSA given public key | PQ signatures from the cutover epoch on |
+| quantum, passive | record traffic, decrypt later | ML KEM 768 on every handshake |
+| single operator | activate early | signed activation certificate, threshold |
+| replica set split | divergent checkpoints | digest chain, highest slot wins on heal |
+| replayed checkpoint | old checkpoint resubmitted | parent digest must match the head |
+
+## Compatibility
+
+| surface | state |
+| --- | --- |
+| program ABI | unchanged |
+| transaction format | wide envelope, legacy still accepted pre cutover |
+| RPC | same methods, PQ fields added |
+| CLI | same commands, rekey subcommand added |
+| account layout | dual scheme field appended, offsets stable |
+
+## Roadmap
+
+```mermaid
+gantt
+  title Delivery plan
+  dateFormat YYYY-MM-DD
+  axisFormat %Y-%m
+  section Fork
+  PQ signature path behind a flag :a1, 2027-01-04, 88d
+  section Replication
+  checkpoint feed, shadow replay :a2, 2027-04-05, 88d
+  section Accounts
+  rekey proofs, dual scheme :a3, 2027-07-05, 88d
+  section Failover
+  arbiter, activation certificate :a4, 2027-10-04, 88d
+  section Rehearsal
+  cutover epoch drill :a5, 2028-01-03, 88d
 ```
 
-To build a binary whose built-in hub is the development deployment, set the build-time default
-explicitly. Runtime `AGIT_HUB_URL` and `agit config hub.url ...` still take precedence:
+## Open problems
 
-```sh
-AGIT_DEFAULT_HUB_URL=https://dev.agent-git.com cargo build --release --locked
-```
+- ML DSA signatures are large, a 64 signature block is 212 KB before payload
+- no aggregation primitive, so vote transactions cost more than today
+- SLH DSA verification is slow enough to matter in the rekey path
+- checkpoint feed needs a source that survives a mainnet halt
+- threshold signing set has to be geographically and organisationally split
+- account migration needs a public registry so users can audit their own rekey
 
-Internal GitLab pipelines package commit-addressed `dev` builds with this setting
-embedded. Their `agit --version` output includes the channel and source commit, and `agit upgrade`
-is disabled for them so an acceptance-test binary cannot silently turn into the public release.
-Only an existing GitHub `agit-v*` tag produces the `prod` channel. The tag push runs the Release
-workflow automatically; operators may also select the same reviewed tag through the workflow's
-manual production input to retry a failed release without creating a different artifact identity.
+## Repository layout
 
-Requires **rustc >= 1.88** and a C compiler (`rusqlite` uses the `bundled`
-feature, so sqlite's C sources are compiled during the build). The reason for
-the toolchain floor is in [`docs/01_setup.md`](docs/01_setup.md).
+| path | contents |
+| --- | --- |
+| crates | validator fork, replication, arbiter, gateway |
+| src | runtime and transaction path |
+| docs | design notes, migration, threat model |
+| scripts | local cluster bring up |
+| benchmarks | replay and signature throughput |
 
-Both paths install the same binary. npm is for "users who don't want to touch
-Rust"; `setup.sh` is for "people changing the code" and "people running
-unreleased versions".
+## Contributing
 
-## Docs
-
-| Goal                                    | Where                                                         |
-| --------------------------------------- | ------------------------------------------------------------- |
-| Build, run the backend, sign in, debug  | [`docs/01_setup.md`](docs/01_setup.md)                        |
-| How sessions are stored locally         | [`docs/02_session_store.md`](docs/02_session_store.md)        |
-| The terminal interface for humans       | [`docs/07_tui.md`](docs/07_tui.md)                            |
-| Login / token mechanics                 | [`docs/commands/auth.md`](docs/commands/auth.md)              |
-| Local low-entropy secret filtering      | [`docs/05_global_secret_filter.md`](docs/05_global_secret_filter.md) |
-| Reversible repository secret placeholders | [`docs/06_repository_secret_dictionary.md`](docs/06_repository_secret_dictionary.md) |
-| Probed storage formats of each runtime  | [`docs/mechanism-probing/`](docs/mechanism-probing/)          |
-| npm package behavior and env vars       | [`npm/README.md`](npm/README.md)                              |
-| Release artifact naming contract        | [`.github/RELEASE_ARTIFACTS.md`](.github/RELEASE_ARTIFACTS.md) |
-| What changed in each release            | [`CHANGELOG.md`](CHANGELOG.md)                                |
-
-The server (**AgentGit**) is a separate repository, deployed on its own.
-
-## Release
-
-`Cargo.toml` is the single source of the version; every npm manifest must
-agree with it (`node scripts/check-version.js` — run in CI and before
-`npm pack`). To move the version, change every spot in one shot:
-
-```sh
-node scripts/bump-version.mjs 0.1.0    # Cargo.toml + Cargo.lock + all npm manifests
-```
-
-Release notes live in [`CHANGELOG.md`](CHANGELOG.md), and they come first: write the
-version's `## [x.y.z]` section, then bump. `bump-version.mjs` refuses to touch a file for
-a version that has no section, and `check-version.js` refuses one in CI and before `npm pack`.
-The section becomes the GitHub Release body (`scripts/release-notes.mjs` extracts it in
-`release.yml`, with repository-relative links pinned to the release tag) and ships inside
-the `@einsia/agent-git` package.
-
-Only the release branch (`release/<version>`) edits `CHANGELOG.md`. Every other merge
-request puts one line per user-visible change in its description, or `Changelog: none`:
-
-```text
-Changelog: Added|Changed|Fixed|Security: <one sentence for users>
-```
-
-The release branch collects those lines into the version's section. CI's
-`changelog:released` fails any other merge request that changes the file: a line it adds
-under `## [Unreleased]` can merge into a released section without a conflict.
-
-After the release merge request passes CI and review, merge it cleanly into GitLab
-`main` with the standard `Merge branch 'release/<version>' into 'main'` title.
-After the release commit's required jobs succeed, `release:github-tag` runs automatically. The tag
-job requires that commit's Linux, macOS and Windows builds and its verified
-source-to-mirror receipt. It creates `agit-v<version>` on the recorded public
-projection, even if a later commit has advanced either main branch. It never
-substitutes a newer branch tip. Release tags are immutable.
-
-`mirror:github` does not wait for the Windows build; the release tag job does.
-The GitHub Release workflow builds and checks Windows again before npm publication.
-
-The mirror rewrites commit IDs, so the source SHA is not the release SHA. Do not
-push release tags directly to GitHub. The CI-created tag starts the GitHub Release
-workflow, which builds and checks the binaries of every target, Windows included,
-and then triggers npm publication.
-
-Distribution to users runs through the npm registry: each target ships as a
-platform sub-package (`@einsia/agent-git-linux-x64` and friends, gated by
-`os`/`cpu` — npm installs only the matching one), and the main
-`@einsia/agent-git` pulls them in via `optionalDependencies`. The GitHub
-Release holds the canonical tarballs plus `SHA256SUMS`
-([contract](.github/RELEASE_ARTIFACTS.md)).
-
-Publishing to npm is the **npm publish** workflow. It runs automatically
-once the Release workflow finishes green (and can be dispatched manually —
-Actions → npm publish — for retries, `next` dist-tag trials, or a `dry_run`).
-It publishes the whole family in dependency order — platform packages →
-`@einsia/agent-git` → `create-agit` — with a real global install of the main
-tarball as a preflight in between, authenticating via npm trusted publishing
-(OIDC, no stored token). The equivalent local fallback:
-
-```sh
-gh release download agit-v0.1.0 -p 'agit-*.tar.gz' -D /tmp/agit-dist
-node npm/publish.mjs /tmp/agit-dist        # platform packages → main → create-agit
-```
-
-`npm/create-agit/` is the one-shot installer behind `npx -y create-agit@latest` — it
-depends on the main package and turns the npx cache copy into a durable
-`~/.local/bin/agit`, then wires skills/hooks/MCP via `agit setup`. There is
-deliberately no unscoped alias package: `agit` on npm belongs to an unrelated
-project, and npm's typosquat rule blocks `agent-git` for being one punctuation
-mark away from a third party's `agentgit`.
-
-The version oracle (`GET /api/cli/version` on the hub) and `agit upgrade`
-both read the npm registry; integrity verification uses the registry's
-SRI (sha512). Self-hosted hubs that pin an internal fork set
-`AGIT_BACKEND_CLI_REPO` and the whole chain reverts to the GitHub path.
-
-`@einsia/agent-git` is a fresh package name with no existing users, so the
-first release goes straight to `latest` — no need to hide in `next` first.
-(The old `@einsia/agentgit` stays put; it points at the pre-rewrite CLI.)
+Design notes live in docs. Open an issue before a pull request that touches the
+transaction path or the checkpoint format, both are under change.
