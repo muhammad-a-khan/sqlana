@@ -1,7 +1,7 @@
 //! Emits synthetic interop data; the test key is deliberately public and must not protect data.
 
-use agit::domain::privacy_envelope::{PrivacyEnvelope, ViewingRecipient, digest_bytes};
-use agit::domain::session_privacy::{
+use sqln::domain::privacy_envelope::{PrivacyEnvelope, ViewingRecipient, digest_bytes};
+use sqln::domain::session_privacy::{
     AcceptedSnapshot, AccountIdentity, CommitterAttribution, OwnerKeyBinding,
     SESSION_ENVELOPE_VERSION, SessionPrivacy, SessionPrivacyConfig, SessionSnapshotBinding,
 };
@@ -21,7 +21,7 @@ fn main() -> anyhow::Result<()> {
     let private = b"synthetic original session and metadata bytes";
     let config = SessionPrivacyConfig {
         repository_id: "00000000-0000-0000-0000-000000000001".into(),
-        session_id: format!("agit-{}", "a".repeat(40)),
+        session_id: format!("sqln-{}", "a".repeat(40)),
         privacy: SessionPrivacy::new(Some(AccountIdentity::new(
             "https://hub.test",
             "account-alice",
@@ -32,7 +32,7 @@ fn main() -> anyhow::Result<()> {
     let binding = SessionSnapshotBinding {
         repository_id: config.repository_id.clone(),
         session_id: config.session_id.clone(),
-        published_session_id: format!("agit-{}", "b".repeat(40)),
+        published_session_id: format!("sqln-{}", "b".repeat(40)),
         owner_key,
         committer: CommitterAttribution::Account {
             account_id: "account-bob".into(),

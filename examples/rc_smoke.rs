@@ -7,10 +7,10 @@
 //!
 //! Usage: `cargo run --example rc_smoke -- [runtime] [prompt]`
 
-use agit::protocol::{Frame, method};
-use agit::protocol::{PermissionMode, SessionInfo, SessionStatus};
-use agit::rc::harness::LaunchSpec;
-use agit::rc::supervisor::{Command, MessageAttribution, Session, SessionNote};
+use sqln::protocol::{Frame, method};
+use sqln::protocol::{PermissionMode, SessionInfo, SessionStatus};
+use sqln::rc::harness::LaunchSpec;
+use sqln::rc::supervisor::{Command, MessageAttribution, Session, SessionNote};
 use tokio::sync::mpsc;
 
 #[tokio::main]
@@ -19,12 +19,12 @@ async fn main() -> anyhow::Result<()> {
     let runtime = args.next().unwrap_or_else(|| "claude-code".into());
     let prompt = args
         .next()
-        .unwrap_or_else(|| "Run `echo agit-rc-works` with Bash, then reply with just: ok".into());
+        .unwrap_or_else(|| "Run `echo sqln-rc-works` with Bash, then reply with just: ok".into());
 
-    let deny_tools = std::env::var_os("AGIT_SMOKE_DENY_TOOLS").is_some();
+    let deny_tools = std::env::var_os("SQLN_SMOKE_DENY_TOOLS").is_some();
     let permission_mode = deny_tools.then_some(PermissionMode::Plan);
 
-    let dir = std::env::temp_dir().join(format!("agit-rc-smoke-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sqln-rc-smoke-{}", std::process::id()));
     std::fs::create_dir_all(&dir)?;
     println!("cwd      {}", dir.display());
     println!("runtime  {runtime}");
@@ -34,7 +34,7 @@ async fn main() -> anyhow::Result<()> {
     let info = SessionInfo {
         lease: None,
         publication: None,
-        session_id: "agit-smoke".into(),
+        session_id: "sqln-smoke".into(),
         workspace_id: "ws-smoke".into(),
         project_id: Some("p1".into()),
         runtime: runtime.clone(),
@@ -58,9 +58,9 @@ async fn main() -> anyhow::Result<()> {
     let spec = LaunchSpec {
         cwd: dir.clone(),
         resume_from: None,
-        agit_session: None,
+        sqln_session: None,
         effort: None,
-        model: std::env::var("AGIT_SMOKE_MODEL").ok(),
+        model: std::env::var("SQLN_SMOKE_MODEL").ok(),
         dangerous: false,
         permission_mode,
         attach_only: false,
@@ -96,12 +96,12 @@ async fn main() -> anyhow::Result<()> {
     // Confinement is live in the real daemon (an owner unbinding a directory takes effect
     // immediately). The smoke script has one workspace, so a single send is enough; `_conf_tx`
     // must stay alive — dropping it makes the session's `Receiver` see the channel close.
-    let (_conf_tx, conf_rx) = tokio::sync::watch::channel(agit::rc::Confinement {
-        roots: agit::rc::policy::CanonicalRoots::from_untrusted([dir.clone()]),
+    let (_conf_tx, conf_rx) = tokio::sync::watch::channel(sqln::rc::Confinement {
+        roots: sqln::rc::policy::CanonicalRoots::from_untrusted([dir.clone()]),
         operator_heads: Default::default(),
     });
     let (_settlement_tx, settlement_rx) =
-        tokio::sync::watch::channel(agit::rc::supervisor::SettlementState {
+        tokio::sync::watch::channel(sqln::rc::supervisor::SettlementState {
             epoch: 1,
             local_owner: false,
             // The smoke harness has no hub negotiation and no repository
@@ -125,7 +125,7 @@ async fn main() -> anyhow::Result<()> {
         }
     }
 
-    let (rtx, mut rrx) = agit::rc::ticket::ticket();
+    let (rtx, mut rrx) = sqln::rc::ticket::ticket();
     ctx.send(Command::Turn {
         message: prompt,
         attribution: MessageAttribution {
@@ -163,25 +163,25 @@ async fn main() -> anyhow::Result<()> {
         match f.method() {
             method::ITEM_DELTA => { /* too chatty to print in full */ }
             method::APPROVAL_REQUEST => {
-                let p: agit::protocol::ApprovalRequest = f.params_as().unwrap();
+                let p: sqln::protocol::ApprovalRequest = f.params_as().unwrap();
                 println!("  APPROVAL  {:?}  {}", p.kind, p.summary);
-                let (a, mut b) = agit::rc::ticket::ticket();
+                let (a, mut b) = sqln::rc::ticket::ticket();
                 ctx2.send(Command::Approve {
                     // The smoke script plays owner: it runs as this machine's owner.
                     caller_is_owner: true,
                     reason_sender: None,
                     // This smoke path always answers one call, never a
                     // session-wide permission-mode suggestion.
-                    danger: agit::rc::supervisor::DangerAuthorization::NotRequired,
-                    response: agit::protocol::ApprovalResponse {
+                    danger: sqln::rc::supervisor::DangerAuthorization::NotRequired,
+                    response: sqln::protocol::ApprovalResponse {
                         approval_id: p.approval_id,
                         session_id: p.session_id.clone(),
                         decision: if deny_tools {
-                            agit::protocol::ApprovalDecision::Deny
+                            sqln::protocol::ApprovalDecision::Deny
                         } else {
-                            agit::protocol::ApprovalDecision::Allow
+                            sqln::protocol::ApprovalDecision::Allow
                         },
-                        scope: agit::protocol::ApprovalScope::Once,
+                        scope: sqln::protocol::ApprovalScope::Once,
                         answers: None,
                         message: deny_tools.then(|| "This smoke test permits no tool use.".into()),
                         by: Some("smoke".into()),
