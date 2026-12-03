@@ -1,1 +1,6 @@
-scripts/git-runtime-licenses/*.txt -text
+# keep text files normalised across checkouts
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
