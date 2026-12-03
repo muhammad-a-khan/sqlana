@@ -172,7 +172,7 @@ unicode-width = "0.2"
 # makes comfy-table measure ANSI-colored strings by their visible width;
 # without it, escape sequences inflate the column width and shift the right
 # border on otherwise valid tables.
-comfy-table = { version = "7", features = ["custom_styling"], optional = true }
+comfy-table = { version = "8", features = ["custom_styling"], optional = true }
 indicatif = { version = "0.18", optional = true }
 owo-colors = { version = "4", features = ["supports-colors"], optional = true }
 dialoguer = { version = "0.11", default-features = false, features = ["fuzzy-select", "password"], optional = true }
