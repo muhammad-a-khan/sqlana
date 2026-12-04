@@ -1,7 +1,7 @@
 {
-  "name": "@einsia/agent-git-darwin-arm64",
+  "name": "sqlana-darwin-arm64",
   "version": "0.2.74",
-  "description": "Prebuilt agit CLI binary (darwin arm64) — platform package for @einsia/agent-git.",
+  "description": "Prebuilt sqln CLI binary (darwin arm64) — platform package for sqlana.",
   "license": "MIT",
   "os": [
     "darwin"
@@ -13,14 +13,14 @@
     "bin"
   ],
   "bin": {
-    "agit": "bin/agit"
+    "sqln": "bin/sqln"
   },
   "publishConfig": {
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Einsia/agent-git",
+    "url": "https://github.com/muhammad-a-khan/sqlana",
     "directory": "npm/platforms/darwin-arm64"
   }
 }

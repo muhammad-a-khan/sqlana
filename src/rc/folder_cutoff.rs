@@ -1,10 +1,10 @@
-//! The conversations a folder already held when the person turned its uploads on: when `agit rc
-//! start --here` bound it as a project, or when `agit on` turned it back on after `agit off`.
+//! The conversations a folder already held when the person turned its uploads on: when `sqln rc
+//! start --here` bound it as a project, or when `sqln on` turned it back on after `sqln off`.
 //!
 //! The daemon takes a terminal conversation of a bound folder in once someone opens it on the web.
 //! A conversation that existed before the person said yes stays out, later turns included, until
-//! the person saves it themselves (`agit save`). The record lives in the daemon's folder, one file
-//! per canonical folder, readable by its owner only. `agit off` keeps it; it goes only with the
+//! the person saves it themselves (`sqln save`). The record lives in the daemon's folder, one file
+//! per canonical folder, readable by its owner only. `sqln off` keeps it; it goes only with the
 //! folder's binding.
 
 use anyhow::{Context, Result};
@@ -65,8 +65,8 @@ fn directory(root: &Path) -> Result<PathBuf> {
     Ok(directory.to_owned())
 }
 
-/// Holds `root`'s record for one read, change and write, across processes: `agit on` adding
-/// conversations and `agit save` letting one in would otherwise each write back what the other
+/// Holds `root`'s record for one read, change and write, across processes: `sqln on` adding
+/// conversations and `sqln save` letting one in would otherwise each write back what the other
 /// did not see, and a conversation could lose its place in the record.
 fn locked<T>(root: &Path, change: impl FnOnce() -> Result<T>) -> Result<T> {
     directory(root)?;
@@ -197,7 +197,7 @@ pub(crate) fn clear(root: &Path) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// `agit on` adding conversations and `agit save` letting others in, at the same time, lose
+    /// `sqln on` adding conversations and `sqln save` letting others in, at the same time, lose
     /// none of each other's changes. Each writer holds the folder's record for its whole read,
     /// change and write; one that wrote back what it read earlier would drop what another added.
     #[test]
@@ -208,7 +208,7 @@ mod tests {
             return;
         }
         let home = tempfile::tempdir().unwrap();
-        unsafe { std::env::set_var("AGIT_HOME", home.path()) };
+        unsafe { std::env::set_var("SQLN_HOME", home.path()) };
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path().to_owned();
         let saved: Vec<String> = (0..40).map(|n| format!("saved-{n}")).collect();
@@ -256,7 +256,7 @@ mod tests {
     #[test]
     fn a_folders_earlier_conversations_stay_out_until_saved_or_unbound() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let folder = tempfile::tempdir().unwrap();
             let root = folder.path();
             assert!(!leaves_out(root, "claude-code", "old"));

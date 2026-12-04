@@ -1,4 +1,4 @@
-//! `agit status` — the state of this machine at a glance.
+//! `sqln status` — the state of this machine at a glance.
 //!
 //! Answers four things: which sessions are adopted; which agent each is managed by and up to
 //! which version; whether anything is committed but not pushed; which sessions in this repo are
@@ -84,7 +84,7 @@ fn left_out_of_table(omitted: &[(String, usize)], repositories: usize) -> Option
             parts.join(", ")
         ),
         format!(
-            "`agit branch --repo {} --all` lists every branch of a repository",
+            "`sqln branch --repo {} --all` lists every branch of a repository",
             omitted
                 .first()
                 .map_or_else(|| "<owner/repo>".to_owned(), |(slug, _)| quote_arg(slug))
@@ -261,7 +261,7 @@ pub fn run(args: Args) -> CmdResult {
         Ok(None) => {
             println!(
                 "  {}",
-                ui::dim("no session target supplied through AGIT_SESSION")
+                ui::dim("no session target supplied through SQLN_SESSION")
             );
         }
         Err(error) => println!("  session target unavailable: {error}"),
@@ -283,7 +283,7 @@ pub fn run(args: Args) -> CmdResult {
     if let Some(said) = super::project::pi_earlier_unread(&cwd) {
         println!("  {said}");
     }
-    // A conversation whose host shows nothing agit says hears here that its last turn wasn't
+    // A conversation whose host shows nothing sqln says hears here that its last turn wasn't
     // saved.
     for (runtime, session, failure) in unsaved_turns(&cwd) {
         println!(
@@ -335,7 +335,7 @@ pub fn run(args: Args) -> CmdResult {
     }
     match capture_recovery_status(&cwd, &scope) {
         Ok(state) if state["state"] == "recovery_required" => ui::warning(
-            "this folder has queued saves without a worker; run `agit project recover .` here",
+            "this folder has queued saves without a worker; run `sqln project recover .` here",
         ),
         Ok(state) if state["state"] == "unavailable" => {
             ui::warning("this folder's queued save state could not be read");
@@ -386,7 +386,7 @@ pub fn run(args: Args) -> CmdResult {
     if store.is_none() {
         println!("  no sessions adopted yet.");
         ui::hint(
-            "`agit import` opens the session picker; use `agit import <id> --into <owner/repo>@<branch>` for an explicit target",
+            "`sqln import` opens the session picker; use `sqln import <id> --into <owner/repo>@<branch>` for an explicit target",
         );
     }
 
@@ -434,7 +434,7 @@ pub fn run(args: Args) -> CmdResult {
         for (link, row) in scoped.iter().skip(args.offset).zip(&page.rows) {
             if row[5] == sessions::NOT_SAVED {
                 ui::hint(&format!(
-                    "{} isn't saved: nothing asked agit to save this folder's conversations. `agit import {}` saves it.",
+                    "{} isn't saved: nothing asked sqln to save this folder's conversations. `sqln import {}` saves it.",
                     link::short(&link.session_id),
                     link.session_id
                 ));
@@ -461,7 +461,7 @@ pub fn run(args: Args) -> CmdResult {
             println!(
                 "{}",
                 ui::dim(&format!(
-                    "… {remaining} more; next page: `agit status{} --offset {next}{page_size}`",
+                    "… {remaining} more; next page: `sqln status{} --offset {next}{page_size}`",
                     scope_argument(&scope)
                 ))
             );
@@ -561,7 +561,7 @@ pub fn run(args: Args) -> CmdResult {
             #[cfg(not(windows))]
             use crate::ui::session::shell_arg as quote_arg;
             ui::hint(&format!(
-                "pushes leave out a branch set aside as withdrawn on the Hub; once the withdrawal is restored, `agit push {}` asks the Hub again",
+                "pushes leave out a branch set aside as withdrawn on the Hub; once the withdrawal is restored, `sqln push {}` asks the Hub again",
                 quote_arg(&example)
             ));
         }
@@ -661,7 +661,7 @@ pub fn run(args: Args) -> CmdResult {
                 println!("    {}", ui::dim(&format!("… {} more", missing.len() - 8)));
             }
             ui::hint(
-                "`agit import <session-id> --from <runtime> --into <owner/repo>@<branch>` lets you choose its lineage",
+                "`sqln import <session-id> --from <runtime> --into <owner/repo>@<branch>` lets you choose its lineage",
             );
         }
         for error in discovery.errors {
@@ -682,7 +682,7 @@ pub fn run(args: Args) -> CmdResult {
         if others > 0 {
             println!();
             println!(
-                "{others} other repositor{} on this computer: `agit status --all` reports {}",
+                "{others} other repositor{} on this computer: `sqln status --all` reports {}",
                 if others == 1 { "y" } else { "ies" },
                 if others == 1 { "it" } else { "them" }
             );
@@ -792,9 +792,9 @@ impl FolderSaved {
         let were = |n: usize| if n == 1 { "was" } else { "were" };
         let names = |n: usize| {
             if n == 1 {
-                "`agit project list` in a terminal names it"
+                "`sqln project list` in a terminal names it"
             } else {
-                "`agit project list` in a terminal names them"
+                "`sqln project list` in a terminal names them"
             }
         };
         if self.here.is_empty() {
@@ -847,7 +847,7 @@ pub(crate) fn choice_of(named: &[(String, String)], total: usize) -> Option<Stri
         .collect::<Vec<_>>();
     if named.len() > SHOWN {
         names.push(format!(
-            "and {} more (`agit status` lists them)",
+            "and {} more (`sqln status` lists them)",
             named.len() - SHOWN
         ));
     }
@@ -870,7 +870,7 @@ fn order_in(links: &mut Vec<link::Link>, cwd: &std::path::Path, scope: &Scope) -
 }
 
 /// The scope `--repo` names: every repository without it. A repository this computer has no
-/// checkout of is refused, as `agit branch --repo` refuses it, and the exit code is returned.
+/// checkout of is refused, as `sqln branch --repo` refuses it, and the exit code is returned.
 fn resolve_scope(repo: Option<&str>) -> Result<Scope, ExitCode> {
     let Some(repo) = repo else {
         return Ok(Scope::Machine);
@@ -888,7 +888,7 @@ fn resolve_scope(repo: Option<&str>) -> Result<Scope, ExitCode> {
         .any(|(owner, name, _)| format!("{owner}/{name}") == slug);
     if !known {
         ui::error(&format!("{slug} doesn’t exist locally."));
-        ui::hint(&format!("fetch it first: `agit clone {slug}`"));
+        ui::hint(&format!("fetch it first: `sqln clone {slug}`"));
         return Err(ExitCode::Precondition);
     }
     Ok(Scope::Repository(slug))
@@ -1037,7 +1037,7 @@ fn print_summary(rows: &[scope::Repository]) {
             &rows
         )
     );
-    ui::hint("`agit status --repo <owner/repo>` shows one repository");
+    ui::hint("`sqln status --repo <owner/repo>` shows one repository");
 }
 
 /// Whether a claim's recorded working directory is `folder` or below it, as written or once
@@ -1052,9 +1052,9 @@ fn ran_in(link: &link::Link, folder: &std::path::Path) -> bool {
 }
 
 /// In a git worktree its main checkout's policy covers, how many sessions from before that
-/// coverage wait for `agit save --all`; `None` anywhere else.
+/// coverage wait for `sqln save --all`; `None` anywhere else.
 /// The conversations of the folder `cwd` is in whose last settlement failed where their host
-/// shows nothing of agit's ([`super::settle_failures`]).
+/// shows nothing of sqln's ([`super::settle_failures`]).
 fn unsaved_turns(
     cwd: &std::path::Path,
 ) -> Vec<(&'static str, String, super::settle_failures::Failure)> {
@@ -1094,14 +1094,14 @@ fn print_runtime_sessions(sessions: &[super::context::RuntimeSession], with_note
                             save.repository,
                             match (save.sign_in, save.upload_off) {
                                 (super::project::SignIn::Absent, _) =>
-                                    " (once agit is signed in)".to_owned(),
+                                    " (once sqln is signed in)".to_owned(),
                                 (_, true) => format!(
-                                    " (automatic upload is off: `agit push {}` publishes it)",
+                                    " (automatic upload is off: `sqln push {}` publishes it)",
                                     save.repository
                                 ),
                                 (super::project::SignIn::Current, false) => String::new(),
                                 (super::project::SignIn::Expired, false) =>
-                                    " (uploads wait for `agit login`)".to_owned(),
+                                    " (uploads wait for `sqln login`)".to_owned(),
                             }
                         ))
                     ),
@@ -1170,7 +1170,7 @@ fn structured(args: &Args, scope: &Scope, narrowed: bool) -> CmdResult {
             "repo": context.repo, "branch": context.branch, "source": context.via,
         }),
         Ok(None) => serde_json::json!({"repo":null, "branch":null,
-            "reason":"no session target supplied through AGIT_SESSION"}),
+            "reason":"no session target supplied through SQLN_SESSION"}),
         Err(error) => serde_json::json!({"repo":null, "branch":null, "reason":error.to_string()}),
     };
     let publication_waits = crate::rc::supervisor::archive_recovery::publication_waits();
@@ -1659,7 +1659,7 @@ fn print_held_branches(scope: &Scope) {
             "{}",
             crate::domain::link::launch::explain(&hold)
         ));
-        // Status reads no conversation's content; `agit branch confirm` shows each one's opening
+        // Status reads no conversation's content; `sqln branch confirm` shows each one's opening
         // words.
         for link in crate::domain::link::launch::unconfirmed_older(&store, &hold.slug, &hold.branch)
         {
@@ -1678,8 +1678,8 @@ fn print_save_waits(scope: &Scope) {
     for (target, entry) in save_waits(scope) {
         let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs(entry.since);
         ui::warning(&format!(
-            "{target}: finished turns wait to be saved since {}; agit saves them when this turn \
-             ends, or now with: agit rc local restart --if-idle",
+            "{target}: finished turns wait to be saved since {}; sqln saves them when this turn \
+             ends, or now with: sqln rc local restart --if-idle",
             ui::ago(since),
         ));
     }
@@ -1713,7 +1713,7 @@ fn left_out_json(scope: &Scope, links: &[link::Link]) -> serde_json::Value {
             .iter()
             .filter(|(target, _)| !scope.covers_target(target))
             .count(),
-        "command": "agit status --all --json",
+        "command": "sqln status --all --json",
     })
 }
 
@@ -1854,7 +1854,7 @@ fn inspect_command(target: &str) -> String {
     use crate::ui::quote_powershell_argument as quote_arg;
     #[cfg(not(windows))]
     use crate::ui::session::shell_arg as quote_arg;
-    format!("agit push {}", quote_arg(target))
+    format!("sqln push {}", quote_arg(target))
 }
 
 /// Repositories a folder here would upload to by itself, while the repository's own setting keeps
@@ -1878,12 +1878,12 @@ fn automatic_upload_off(scope: &Scope) -> Vec<String> {
 fn print_automatic_upload_off(upload_off: &[String]) {
     for repository in upload_off {
         println!(
-            "  {repository}: automatic upload is off: turns are saved here; `agit push {repository}` publishes them"
+            "  {repository}: automatic upload is off: turns are saved here; `sqln push {repository}` publishes them"
         );
     }
 }
 
-/// The first line the push reported for `target` (`<owner/repo>@<branch>`), which `agit status`
+/// The first line the push reported for `target` (`<owner/repo>@<branch>`), which `sqln status`
 /// shows beside the class: only here, since every other line that tells a class goes into the
 /// conversation's transcript.
 fn said_at(target: &str) -> Option<String> {
@@ -1891,7 +1891,7 @@ fn said_at(target: &str) -> Option<String> {
     super::upload_outcome::said(repository, branch)
 }
 
-/// The uploads [`uploads_not_through`] found, as `agit status` shows them.
+/// The uploads [`uploads_not_through`] found, as `sqln status` shows them.
 fn print_uploads_not_through(found: &UploadsNotThrough) {
     if found.items.is_empty() && found.unreadable.is_empty() {
         return;
@@ -1968,7 +1968,7 @@ fn upload_waits_json(scope: &Scope) -> Vec<serde_json::Value> {
 #[cfg(test)]
 mod tests {
     /// A repository with more branches than the table holds leaves a row for every repository
-    /// after it, so none of them drops out of `agit status` unseen. The warning names where
+    /// after it, so none of them drops out of `sqln status` unseen. The warning names where
     /// branches were left out and how many, and the command that lists them; a warning that said
     /// only "branches or repositories" left the person no repository to name.
     #[test]
@@ -1985,7 +1985,7 @@ mod tests {
         );
         assert_eq!(
             hint,
-            "`agit branch --repo sim-hao/parley --all` lists every branch of a repository"
+            "`sqln branch --repo sim-hao/parley --all` lists every branch of a repository"
         );
         assert!(super::left_out_of_table(&[], 0).is_none());
     }

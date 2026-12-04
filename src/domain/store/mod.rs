@@ -1,7 +1,7 @@
 //! The local store: a **plain file directory** that holds nothing but links.
 //!
 //! ```text
-//! $AGIT_HOME/store/<runtime>/<session-id>.json
+//! $SQLN_HOME/store/<runtime>/<session-id>.json
 //! ```
 //!
 //! # Why this is not a git repo
@@ -18,7 +18,7 @@
 //! # Version history lives elsewhere
 //!
 //! The agent's version history is git, in [`crate::domain::repo::Repo`]
-//! (`~/.agit/repos/<owner>/<name>/`). The store takes no part in publishing and never pushes; it
+//! (`~/.sqln/repos/<owner>/<name>/`). The store takes no part in publishing and never pushes; it
 //! answers only which sessions this machine tracks, which agent each belongs to, and which
 //! snapshot each has reached.
 
@@ -38,7 +38,7 @@ impl Store {
 
     /// Open the local store, creating the directory when it does not exist.
     ///
-    /// "Create when missing" is deliberate: `agit import` may be the user's first agit command.
+    /// "Create when missing" is deliberate: `sqln import` may be the user's first sqln command.
     pub fn open_or_init() -> Result<Store> {
         let root = crate::infra::config::store_root()?;
         crate::infra::config::create_state_dir(&root)
@@ -117,12 +117,12 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn new_state_carriers_remain_owner_controlled_with_a_shared_shell_umask() {
-        const CHILD: &str = "AGIT_TEST_PRIVATE_STATE_CHILD";
+        const CHILD: &str = "SQLN_TEST_PRIVATE_STATE_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let temp = tempfile::tempdir().unwrap();
             let out = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "domain::store::tests::new_state_carriers_remain_owner_controlled_with_a_shared_shell_umask", "--nocapture"])
-                .env(CHILD, "1").env("AGIT_HOME", temp.path().join("state"))
+                .env(CHILD, "1").env("SQLN_HOME", temp.path().join("state"))
                 .output().unwrap();
             assert!(
                 out.status.success(),

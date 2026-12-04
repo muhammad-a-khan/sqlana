@@ -1,6 +1,6 @@
 # CLI recovery actions
 
-`agit --json <command>` emits the version 2 envelope described by
+`sqln --json <command>` emits the version 2 envelope described by
 [`cli-json-schema-v2.json`](cli-json-schema-v2.json). Use
 `--json --json-version 1` for the preserved version 1 envelope and
 [`cli-json-schema.json`](cli-json-schema.json). An explicit `--json-version 2`
@@ -13,9 +13,9 @@ It is empty on success and when no safe, complete action is known. The CLI only
 reports these actions. It never executes them, schedules retries, or treats an
 action as authorization.
 
-Each action has `kind: "agit_command"`, a native `argv` array whose first value is
-`agit`, an absolute `cwd`, non-secret routing overrides in `env`, and a
-`requires_interaction` flag. A consumer uses its known AgentGit executable,
+Each action has `kind: "sqln_command"`, a native `argv` array whose first value is
+`sqln`, an absolute `cwd`, non-secret routing overrides in `env`, and a
+`requires_interaction` flag. A consumer uses its known Sqlana executable,
 passes each remaining array entry as one native argument, and retains the
 original invocation's environment with the listed routing overrides. It must
 not pass the action to a shell, split values on whitespace, or interpret shell
@@ -51,7 +51,7 @@ the absence of a binding.
 
 Preparing a resume can still ask about changed workspace state or a lossy runtime
 conversion. Its action conservatively requires interaction unless the original
-invocation already supplied `--yes` or a Unicode `AGIT_YES` value. Reporting never
+invocation already supplied `--yes` or a Unicode `SQLN_YES` value. Reporting never
 adds confirmation on the caller's behalf. The consumer retains that original
 environment when executing the action.
 

@@ -8,31 +8,31 @@ workflow produces changes, this document, `npm/publish.mjs` and
 ## Trigger
 
 Wait for the source release commit to pass CI and synchronize to GitHub `main`.
-Verify the mirror's file tree, then create and push an `agit-v*` tag from that
+Verify the mirror's file tree, then create and push an `sqln-v*` tag from that
 GitHub checkout. Mirror commit IDs can differ from source commit IDs, and the
 main-branch mirror does not copy tags.
 
 ```
-git tag agit-v0.1.0
-git push git@github.com:Einsia/agent-git.git refs/tags/agit-v0.1.0
+git tag sqln-v0.1.0
+git push git@github.com:muhammad-a-khan/sqlana.git refs/tags/sqln-v0.1.0
 ```
 
-`VERSION` is the tag name with the prefix stripped: `agit-v0.1.0` →
+`VERSION` is the tag name with the prefix stripped: `sqln-v0.1.0` →
 `VERSION = 0.1.0`.
 
-The prefix is `agit-v` and not `v`: `v0.1.0` ... `v0.5.0` in this repository
+The prefix is `sqln-v` and not `v`: `v0.1.0` ... `v0.5.0` in this repository
 belong to **the project before the rewrite** and are already pushed. Reusing `v`
 hits two traps at once — `git push origin v0.1.0` is rejected outright (the tag
 exists), while the npm package's source fallback,
 `cargo install --git --tag v0.1.0`, **succeeds** and installs that old code
-(observed: it builds the old CLI, `agit-hub` and all, still stamped 0.1.0).
+(observed: it builds the old CLI, `sqln-hub` and all, still stamped 0.1.0).
 The second is the worse one, because nothing errors.
 
 A Release is only buildable when the tag agrees with the version in
 `Cargo.toml` / `package.json` — one workflow step exists to block the mismatch.
 
 When the tag already exists but the production Release workflow fails on the
-runner or the network, re-select the same `agit-v*` tag from the manual entry
+runner or the network, re-select the same `sqln-v*` tag from the manual entry
 point of the **Release** workflow in GitHub Actions. With `build_only` off, supply
 the reviewed production tag; only that tag can be published.
 
@@ -55,14 +55,14 @@ One archive per target, attached to the GitHub Release of this tag:
 
 | Target triple                | Runner        | Archive name                                       |
 | ---------------------------- | ------------- | -------------------------------------------------- |
-| `x86_64-unknown-linux-musl`  | ubuntu-latest | `agit-<VERSION>-x86_64-unknown-linux-musl.tar.gz`  |
-| `aarch64-unknown-linux-musl` | ubuntu-latest | `agit-<VERSION>-aarch64-unknown-linux-musl.tar.gz` |
-| `x86_64-apple-darwin`        | macos-latest  | `agit-<VERSION>-x86_64-apple-darwin.tar.gz`        |
-| `aarch64-apple-darwin`       | macos-latest  | `agit-<VERSION>-aarch64-apple-darwin.tar.gz`       |
-| `x86_64-pc-windows-msvc`     | windows-latest | `agit-<VERSION>-x86_64-pc-windows-msvc.tar.gz`     |
+| `x86_64-unknown-linux-musl`  | ubuntu-latest | `sqln-<VERSION>-x86_64-unknown-linux-musl.tar.gz`  |
+| `aarch64-unknown-linux-musl` | ubuntu-latest | `sqln-<VERSION>-aarch64-unknown-linux-musl.tar.gz` |
+| `x86_64-apple-darwin`        | macos-latest  | `sqln-<VERSION>-x86_64-apple-darwin.tar.gz`        |
+| `aarch64-apple-darwin`       | macos-latest  | `sqln-<VERSION>-aarch64-apple-darwin.tar.gz`       |
+| `x86_64-pc-windows-msvc`     | windows-latest | `sqln-<VERSION>-x86_64-pc-windows-msvc.tar.gz`     |
 
 ```
-agit-<VERSION>-<TARGET_TRIPLE>.tar.gz
+sqln-<VERSION>-<TARGET_TRIPLE>.tar.gz
 ```
 
 **Linux is musl static linking, not gnu.** A gnu artifact turns the build
@@ -92,12 +92,12 @@ The Windows build prerequisites follow the [AWS LC Windows build requirements](h
 
 ## Archive contents
 
-The archive **root** holds `agit.exe` on Windows and `agit` on other platforms,
+The archive **root** holds `sqln.exe` on Windows and `sqln` on other platforms,
 with no wrapping directory. Run the executable directly after extraction.
 
 Distribution builds enable `bundled-git` and embed a compressed private Git/LFS
 runtime in that executable. The one-file archive contract also covers older
-installers and self-updaters that copy only `agit` or `agit.exe`. Runtime assembly
+installers and self-updaters that copy only `sqln` or `sqln.exe`. Runtime assembly
 requires Python 3.9 or newer and checksum-verified upstream downloads pinned in
 `scripts/git-runtime-lock.json`. `scripts/prepare-git-runtime.py` writes the payload
 and target marker used by `build.rs`; the build refuses a mismatched target.
@@ -108,7 +108,7 @@ MinGit. Every payload includes Git LFS, a dependency manifest, license texts, an
 source references. See [the runtime guide](../docs/bundled-git.md) for the build
 recipe, validation, and compatibility boundaries.
 
-(The archive carries no `agit-hub`: the server side is a separate repository and
+(The archive carries no `sqln-hub`: the server side is a separate repository and
 does not ship with the client.)
 
 ## Checksums
@@ -117,8 +117,8 @@ The Release carries one more asset, `SHA256SUMS`, listing every archive by bare
 file name in `sha256sum` / `shasum -a 256` format:
 
 ```
-<sha256>  agit-<VERSION>-x86_64-unknown-linux-musl.tar.gz
-<sha256>  agit-<VERSION>-aarch64-unknown-linux-musl.tar.gz
+<sha256>  sqln-<VERSION>-x86_64-unknown-linux-musl.tar.gz
+<sha256>  sqln-<VERSION>-aarch64-unknown-linux-musl.tar.gz
 ...
 ```
 
@@ -162,7 +162,7 @@ The job stops before publishing if a source cannot be built from its pins, if a
 copyleft pin in the lock has no source, or if the pinned MinGit holds a file the
 inventory does not account for; after publishing, it checks that every source
 archive is on the Release. `SHA256SUMS` keeps listing the binary archives
-only, and no source asset name starts with `agit-`, so nothing that selects
+only, and no source asset name starts with `sqln-`, so nothing that selects
 binaries by name picks one up.
 
 When a lock change replaces a copyleft pin, the same change updates its entry in
@@ -188,14 +188,14 @@ mirrored commit while upstream still serves every pin, and
 - the corresponding source archives and `SOURCES-SHA256SUMS`, built by
   `scripts/git-runtime-sources.py` exactly as for a product Release.
 
-These Releases are never marked Latest and hold no `agit-` asset, so nothing that
+These Releases are never marked Latest and hold no `sqln-` asset, so nothing that
 selects product releases or binaries picks one up.
 
 ## Download URLs
 
 ```
-https://github.com/<owner>/<repo>/releases/download/agit-v<VERSION>/agit-<VERSION>-<TARGET_TRIPLE>.tar.gz
-https://github.com/<owner>/<repo>/releases/download/agit-v<VERSION>/SHA256SUMS
+https://github.com/<owner>/<repo>/releases/download/sqln-v<VERSION>/sqln-<VERSION>-<TARGET_TRIPLE>.tar.gz
+https://github.com/<owner>/<repo>/releases/download/sqln-v<VERSION>/SHA256SUMS
 ```
 
 (The tag in the URL path carries `v`; the version in the file name does not.)
@@ -205,16 +205,16 @@ https://github.com/<owner>/<repo>/releases/download/agit-v<VERSION>/SHA256SUMS
 1. Fix the version: `node scripts/bump-version.mjs X.Y.Z` — one pass sets
    `Cargo.toml`, `Cargo.lock` and every `package.json` on the npm side (with a
    built-in `check-version` self-check), and commit.
-2. Tag and push: `git tag agit-vX.Y.Z && git push origin agit-vX.Y.Z`.
+2. Tag and push: `git tag sqln-vX.Y.Z && git push origin sqln-vX.Y.Z`.
    → `release.yml` cross-compiles every target above, creates the Release, and
    attaches the artifacts and `SHA256SUMS`;
    → once that finishes successfully, the **npm publish** workflow takes over
    automatically through `workflow_run` and publishes the whole family in
-   dependency order: the platform packages → `@einsia/agent-git` →
-   `create-agit`, installing the main package's tarball globally for real
+   dependency order: the platform packages → `sqlana` →
+   `create-sqln`, installing the main package's tarball globally for real
    along the way as the preflight.
-3. Verify afterwards: install with `npm i -g @einsia/agent-git` (or
-   `npx -y create-agit@latest`) and check the version with `agit --version`; check the
+3. Verify afterwards: install with `npm i -g sqlana` (or
+   `npx -y create-sqln@latest`) and check the version with `sqln --version`; check the
    archive checksums as above.
 
 An npm version, once published, is taken forever, so the automatic chain is
@@ -230,13 +230,13 @@ commands for the local backstop are in the "Release" section of the README.
 ## One-time setup on the npm side
 
 - Every package name has a **Trusted Publisher** configured on npmjs.com
-  (GitHub Actions → `npm-publish.yml` of `Einsia/agent-git`); the workflow
+  (GitHub Actions → `npm-publish.yml` of `muhammad-a-khan/sqlana`); the workflow
   publishes over OIDC, and the repository holds no long-lived NPM_TOKEN.
 - A package name whose first version has never been published has no page to
   configure: the maintainer publishes the first one locally with `npm publish`,
   then hands it back to the workflow.
 
-The Windows npm platform package is `@einsia/agent-git-win32-x64`. Its initial
+The Windows npm platform package is `sqlana-win32-x64`. Its initial
 publication and Trusted Publisher setup follow the same bootstrap procedure as
 the other platform packages; configure it before publishing the first release
 that includes Windows.

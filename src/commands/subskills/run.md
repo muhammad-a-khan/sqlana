@@ -1,9 +1,9 @@
 ---
-name: agit-run
+name: sqln-run
 description: Fetch any frozen ref, decide whether to resume or fork, and start a runtime.
 ---
 
-# agit run
+# sqln run
 
 ## Purpose
 
@@ -12,15 +12,15 @@ Open a branch, tag, historical commit, or turn ref. The command fetches or locat
 ## Synopsis
 
 ```bash
-agit run <owner/repo>@<ref> [options]
-agit run <local-ref> [options]
+sqln run <owner/repo>@<ref> [options]
+sqln run <local-ref> [options]
 ```
 
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `<source>` | `owner/repo@ref` for explicit network access, or a local ref within the repo selected by `AGIT_SESSION` |
+| `<source>` | `owner/repo@ref` for explicit network access, or a local ref within the repo selected by `SQLN_SESSION` |
 | `--mine` | Copy into your namespace before forking |
 | `--as <runtime>` | Runtime to open it in; without it, the runtime that recorded its latest turn (`runtime.default` applies only to new sessions) |
 | `--cwd <dir>` | Working directory for the runtime; without it, the folder the session last ran in (from another worktree of that repository, a terminal asks, here first) |
@@ -36,9 +36,9 @@ agit run <local-ref> [options]
 ## Examples
 
 ```bash
-agit run szh/p1@version0 -b experiment --no-launch
-agit run szh/p1@feature-x
-agit run alice/notes@v2 --mine -b my-v2 --as codex
+sqln run szh/p1@version0 -b experiment --no-launch
+sqln run szh/p1@feature-x
+sqln run alice/notes@v2 --mine -b my-v2 --as codex
 ```
 
 Use `resume` when you know the session should continue, and `fork` when you know an old point should start a new line.

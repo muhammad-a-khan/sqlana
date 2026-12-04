@@ -1,4 +1,4 @@
-//! repo: `~/.agit/repos/<owner>/<name>/`, one git repository.
+//! repo: `~/.sqln/repos/<owner>/<name>/`, one git repository.
 //!
 //! # Why this has to be git
 //!
@@ -8,18 +8,18 @@
 //! ```text
 //! refs/heads/main              the default branch (the file line)
 //! refs/heads/<branch>          other branches
-//! refs/tags/agit-<40hex>       one version
+//! refs/tags/sqln-<40hex>       one version
 //! session/meta.json            session metadata for this commit (with the layout version)
 //! LOG / VIEW                   the ordered v1 event-id sequence (absent on the file line)
 //! events/a/b/c/d/<event-id>    the full v1 envelope objects (absent on the file line)
 //! memory/  skills/  AGENTS.md  shared files
 //! ```
 //!
-//! **The only copy of the content on this machine is here.** `agit commit` writes straight into
-//! this repository's working tree and makes one git commit; `agit push` is `git push`. Nothing
-//! stages in between. A staging layer under `~/.agit/drafts/<agent>/` breaks two things: the draft
+//! **The only copy of the content on this machine is here.** `sqln commit` writes straight into
+//! this repository's working tree and makes one git commit; `sqln push` is `git push`. Nothing
+//! stages in between. A staging layer under `~/.sqln/drafts/<agent>/` breaks two things: the draft
 //! is deleted once push succeeds, so the next commit loses its comparison baseline, and the hint
-//! "if the tag push fails, run `agit push` again" becomes impossible to follow (what would be
+//! "if the tag push fails, run `sqln push` again" becomes impossible to follow (what would be
 //! re-pushed is already gone). With the directory layout identical to git's, both failures are
 //! structurally impossible.
 //!
@@ -30,14 +30,14 @@
 //! upstream   the source (fetch new work, resolve where a parent came from)
 //! ```
 //!
-//! There is no third concept: `.git/config` already persists both, and agit only sets them and
+//! There is no third concept: `.git/config` already persists both, and sqln only sets them and
 //! reads them. The three kinds of repository configure their remotes like this:
 //!
 //! | How it came to be | origin | upstream |
 //! |---|---|---|
-//! | built by your own `agit import` | your copy | none |
-//! | `agit clone alice/photo` | **alice's copy** (not pushable) | none |
-//! | `agit clone alice/photo --mine` | your own copy of it | alice's copy |
+//! | built by your own `sqln import` | your copy | none |
+//! | `sqln clone alice/photo` | **alice's copy** (not pushable) | none |
+//! | `sqln clone alice/photo --mine` | your own copy of it | alice's copy |
 //!
 //! A read-only clone deliberately sets no `upstream`: its `origin` is the source, and a second
 //! remote pointing at the same place only stops "has an `upstream`" from meaning "this copy is
@@ -72,7 +72,7 @@ use std::process::Command;
 /// Remote name of your copy on the hub. Pushes go here.
 pub const ORIGIN: &str = "origin";
 
-/// Remote name of the source copy. Only your own copy (`agit clone --mine`) has one.
+/// Remote name of the source copy. Only your own copy (`sqln clone --mine`) has one.
 pub const UPSTREAM: &str = "upstream";
 
 /// Commits one publication carries. A publication plan refuses more, and every check of a
@@ -87,13 +87,13 @@ pub const MAX_TAG_CHAIN_DEPTH: usize = 32;
 ///
 /// Letters, digits, `-` and `_` only: this name doubles as a directory name and a URL path segment.
 ///
-/// The `agit-` prefix is **not** forbidden. That prefix reserves the **ref** namespace (a snapshot
-/// id is `refs/tags/agit-<sha>`, and `agit clone x/y@Z` tells by it whether Z is a version or a
+/// The `sqln-` prefix is **not** forbidden. That prefix reserves the **ref** namespace (a snapshot
+/// id is `refs/tags/sqln-<sha>`, and `sqln clone x/y@Z` tells by it whether Z is a version or a
 /// branch), while a repo name always sits in the `owner/<name>` position and never mixes with refs,
 /// so there is no ambiguity to resolve. The hub does not forbid it either, and mints such names
-/// itself (binding `~/Code/agit-web` yields `alice/agit-web`): forbidding it locally makes
-/// `agit init` / `agit push <owner/name>` reject a repo that legitimately exists on the hub and
-/// that `agit clone` fetches back. For branch names see [`valid_branch_name`].
+/// itself (binding `~/Code/sqln-web` yields `alice/sqln-web`): forbidding it locally makes
+/// `sqln init` / `sqln push <owner/name>` reject a repo that legitimately exists on the hub and
+/// that `sqln clone` fetches back. For branch names see [`valid_branch_name`].
 pub fn valid_name(name: &str) -> Result<()> {
     let n = name.trim();
     if n.is_empty() {
@@ -108,10 +108,10 @@ pub fn valid_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Whether a new branch name is valid: non-empty, and not starting with `agit-`.
+/// Whether a new branch name is valid: non-empty, and not starting with `sqln-`.
 ///
-/// The prefix belongs to snapshot ids: in `agit clone x/y@Z`, a Z starting with `agit-` is a
-/// version and anything else is a branch, so a branch named `agit-foo` always resolves on that path
+/// The prefix belongs to snapshot ids: in `sqln clone x/y@Z`, a Z starting with `sqln-` is a
+/// version and anything else is a branch, so a branch named `sqln-foo` always resolves on that path
 /// to a version that does not exist. The character set is not policed here — branch names may carry
 /// `/` and whatever else git allows, `git check-ref-format` is the source of that rule, and git
 /// itself applies it when the ref is created.
@@ -122,7 +122,7 @@ pub fn valid_branch_name(name: &str) -> Result<()> {
     }
     if n.starts_with(crate::domain::meta::ID_PREFIX) {
         bail!(
-            "branch names must not start with `agit-` — that prefix is reserved for version ids ({n})"
+            "branch names must not start with `sqln-` — that prefix is reserved for version ids ({n})"
         );
     }
     Ok(())
@@ -173,9 +173,9 @@ fn git_command() -> Command {
     // Checkout preserves pointers; explicit LFS reads choose and authenticate their remote.
     cmd.env("GIT_LFS_SKIP_SMUDGE", "1");
 
-    // Signing is turned off explicitly: an agent repo is agit's own internal record, authorship
+    // Signing is turned off explicitly: an agent repo is sqln's own internal record, authorship
     // comes from the sign-in credentials, and it carries none of the gpg policy of the user's code
-    // repo. hooks and agitd both commit in an environment with **no tty** — on a machine with a
+    // repo. hooks and sqlnd both commit in an environment with **no tty** — on a machine with a
     // global `commit.gpgsign=true`, gpg cannot ask for the passphrase and fails outright, breaking
     // the whole automatic settlement chain (`gpg: cannot open '/dev/tty'`).
     cmd.args(["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]);
@@ -217,7 +217,7 @@ fn git_failure(args: &[&str], stderr: &[u8]) -> anyhow::Error {
 pub(crate) fn checkout_write_hints(stderr: &str) -> Vec<String> {
     if reports_held_lock(stderr) {
         vec![
-            "another git process, possibly one started by another agit command, may be writing this repository; do not delete its `.lock` file while one is running".into(),
+            "another git process, possibly one started by another sqln command, may be writing this repository; do not delete its `.lock` file while one is running".into(),
             format!(
                 "{} lists running git processes; remove the lock file only once none remains",
                 if cfg!(windows) {
@@ -228,12 +228,12 @@ pub(crate) fn checkout_write_hints(stderr: &str) -> Vec<String> {
             ),
         ]
     } else if reports_refused_write(stderr) {
-        let home = crate::infra::config::agit_home()
+        let home = crate::infra::config::sqln_home()
             .map(|home| home.display().to_string())
-            .unwrap_or_else(|_| "AGIT_HOME".into());
+            .unwrap_or_else(|_| "SQLN_HOME".into());
         vec![
-            "the operating system refused a write to this repository; this commonly happens when agit runs inside an agent sandbox that only allows writes to the workspace".into(),
-            format!("allow writes to {home}, or run this agit command outside the sandbox"),
+            "the operating system refused a write to this repository; this commonly happens when sqln runs inside an agent sandbox that only allows writes to the workspace".into(),
+            format!("allow writes to {home}, or run this sqln command outside the sandbox"),
         ]
     } else {
         Vec::new()
@@ -401,7 +401,7 @@ pub enum ObjectBody<'a> {
 /// The test runs on the full refname, never on `%(refname:short)`: git abbreviates
 /// `refs/remotes/origin/HEAD` to **`origin`**, not `origin/HEAD` — so a "filter out HEAD" check
 /// never matches, and a phantom branch named `origin` slips into every answer to "which branches
-/// are there" (`agit log <owner/repo>` lists it).
+/// are there" (`sqln log <owner/repo>` lists it).
 ///
 /// It also removes a second ambiguity: under full refnames, a local branch genuinely named
 /// `origin/x` (`refs/heads/origin/x`) no longer collides with the remote `refs/remotes/origin/x`.
@@ -416,7 +416,7 @@ fn branch_name_of(refname: &str) -> Option<String> {
 /// A repo in the shape of a git repository.
 /// The git config key for the repo-level first-publish visibility preference, see
 /// [`Repo::visibility_preference`].
-pub const VISIBILITY_PREF_KEY: &str = "agit.visibility";
+pub const VISIBILITY_PREF_KEY: &str = "sqln.visibility";
 
 /// One entry of `git worktree list`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -641,7 +641,7 @@ fn inspection_operation(command: &Command) -> &'static str {
     // Only the private Git launcher's exact wrapper can be unwrapped; other shell input is opaque.
     #[cfg(unix)]
     if command.get_program() == std::ffi::OsStr::new("/bin/sh") {
-        for expected in ["-c", "umask 077; exec \"$@\"", "agit-git"] {
+        for expected in ["-c", "umask 077; exec \"$@\"", "sqln-git"] {
             if args.next() != Some(std::ffi::OsStr::new(expected)) {
                 return "other";
             }
@@ -1059,8 +1059,8 @@ impl Repo {
     /// user is standing in".
     ///
     /// The check is `is_absolute` rather than a fix to each `unwrap_or_default()`: this is one gate
-    /// shared by every call site, and "someone forgot to handle the Err" happens again. agit's own
-    /// repository paths are always `~/.agit/repos/...`, absolute, so this gate catches no real
+    /// shared by every call site, and "someone forgot to handle the Err" happens again. sqln's own
+    /// repository paths are always `~/.sqln/repos/...`, absolute, so this gate catches no real
     /// usage.
     pub fn open(root: impl Into<PathBuf>) -> Option<Repo> {
         let r = root.into();
@@ -1072,8 +1072,8 @@ impl Repo {
 
     /// Open it when it already exists, otherwise initialize it.
     ///
-    /// `agit commit` takes this path: the first commit is the moment this repo comes into
-    /// existence, and no remote has to exist first (the remote is created at `agit push`).
+    /// `sqln commit` takes this path: the first commit is the moment this repo comes into
+    /// existence, and no remote has to exist first (the remote is created at `sqln push`).
     pub fn open_or_init(root: &Path) -> Result<Repo> {
         match Repo::open(root) {
             Some(r) => Ok(r),
@@ -1088,7 +1088,7 @@ impl Repo {
     /// inexplicably.
     ///
     /// `--initial-branch` arrived in git 2.28, while Ubuntu 20.04 ships 2.25. Failing outright on
-    /// those machines means the user meets, at their first `agit import`, a failure that never
+    /// those machines means the user meets, at their first `sqln import`, a failure that never
     /// mentions the git version. So old git falls back to "init first, then move HEAD" — the same
     /// result, one step more.
     pub fn init(root: &Path) -> Result<Repo> {
@@ -1109,16 +1109,16 @@ impl Repo {
 
     /// Guarantee a usable git committer identity.
     ///
-    /// This is a repository agit manages itself and the user never commits into it by hand, so the
+    /// This is a repository sqln manages itself and the user never commits into it by hand, so the
     /// identity has a local fallback, which keeps "the user configured no global git identity" from
     /// meaning "no version can be recorded".
     ///
     /// The check runs ahead of every commit, not only at init: a repository obtained by
-    /// `agit clone` never goes through init, and it gets committed to just the same.
+    /// `sqln clone` never goes through init, and it gets committed to just the same.
     pub fn ensure_committer(&self) -> Result<()> {
         if self.committer().is_none() {
-            self.git(&["config", "user.name", "agit"])?;
-            self.git(&["config", "user.email", "agit@localhost"])?;
+            self.git(&["config", "user.name", "sqln"])?;
+            self.git(&["config", "user.email", "sqln@localhost"])?;
         }
         Ok(())
     }
@@ -1648,9 +1648,9 @@ impl Repo {
     /// Arguments go through an array, not a concatenated string: spaces, `$`, backticks and
     /// semicolons inside a path are never interpreted, and injection is impossible.
     ///
-    /// Signing is turned off explicitly: an agent repo is agit's own internal record, authorship
+    /// Signing is turned off explicitly: an agent repo is sqln's own internal record, authorship
     /// comes from the sign-in credentials, and it carries none of the gpg policy of the user's code
-    /// repo. hooks and agitd both run commit in an environment with **no tty** — on a machine with
+    /// repo. hooks and sqlnd both run commit in an environment with **no tty** — on a machine with
     /// a global `commit.gpgsign=true`, gpg cannot ask for the passphrase and fails outright,
     /// breaking the whole automatic settlement chain (`gpg: cannot open '/dev/tty'`).
     pub fn git(&self, args: &[&str]) -> Result<String> {
@@ -2349,7 +2349,7 @@ impl Repo {
         ))
     }
 
-    /// The first-publish visibility preference (`agit init --private` writes it, `agit push`
+    /// The first-publish visibility preference (`sqln init --private` writes it, `sqln push`
     /// reads it).
     ///
     /// It lives in the repository's own `.git/config` (key [`VISIBILITY_PREF_KEY`]): it is this one
@@ -2555,7 +2555,7 @@ impl Repo {
     ///
     /// The answer to "which session lines does this agent have". Asking only
     /// `refs/remotes/origin/*` counts **nothing at all before the first push** — a repository just
-    /// built by `agit init` plainly holds branches, and `agit log <owner/repo>` says "no branches"
+    /// built by `sqln init` plainly holds branches, and `sqln log <owner/repo>` says "no branches"
     /// about them. Anything that genuinely wants only the remote side (building local tracking
     /// branches after a clone) goes through [`Repo::remote_branches`].
     /// The picker cannot silently truncate names and then offer an existing branch as new.
@@ -2810,7 +2810,7 @@ impl Repo {
     ///
     /// So this read path always materializes the logical sequence by layout, regardless of whether
     /// a same-named user file sits in the tree. For the raw text of that blob (which is exactly
-    /// what `agit show <ref>:LOG` wants) go through [`Repo::show_raw_result`] — that is the other
+    /// what `sqln show <ref>:LOG` wants) go through [`Repo::show_raw_result`] — that is the other
     /// read path, and each of the two answers only one question.
     pub fn show_result(&self, git_ref: &str, path: &str) -> Result<Option<String>> {
         if matches!(
@@ -3209,7 +3209,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn cancelled_cat_file_reads_preserve_default_output_pipe_signals() {
-        const PROBE: &str = "AGIT_TEST_CAT_FILE_PIPE_STOP";
+        const PROBE: &str = "SQLN_TEST_CAT_FILE_PIPE_STOP";
         if let Ok(mode) = std::env::var(PROBE) {
             let directory = tempfile::tempdir().unwrap();
             let repo = Repo::init(directory.path()).unwrap();
@@ -3323,12 +3323,12 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn legacy_inspection_worktrees_probe() {
-        let Some(root) = std::env::var_os("AGIT_TEST_LEGACY_WORKTREE_ROOT") else {
+        let Some(root) = std::env::var_os("SQLN_TEST_LEGACY_WORKTREE_ROOT") else {
             return;
         };
         let repo = Repo::at(PathBuf::from(root));
         let result = repo.inspection_worktrees();
-        match std::env::var("AGIT_TEST_LEGACY_WORKTREE_OUTCOME")
+        match std::env::var("SQLN_TEST_LEGACY_WORKTREE_OUTCOME")
             .unwrap()
             .as_str()
         {
@@ -3337,7 +3337,7 @@ mod tests {
                 assert_eq!(entries.len(), 2);
                 assert!(entries[0].primary);
                 let linked =
-                    PathBuf::from(std::env::var_os("AGIT_TEST_LEGACY_WORKTREE_LINKED").unwrap());
+                    PathBuf::from(std::env::var_os("SQLN_TEST_LEGACY_WORKTREE_LINKED").unwrap());
                 assert_eq!(entries[1].path, linked);
             }
             "ambiguous" => {
@@ -3399,17 +3399,17 @@ done
 if [ "$is_list" = 1 ]; then
     if [ "$LC_ALL" != C ]; then exit 128; fi
     if [ "$nul" = 1 ]; then
-        printf '%s\n' nul >> "$AGIT_TEST_LEGACY_WORKTREE_LOG"
-        if [ "$AGIT_TEST_LEGACY_WORKTREE_OUTCOME" = unsupported-other ]; then
+        printf '%s\n' nul >> "$SQLN_TEST_LEGACY_WORKTREE_LOG"
+        if [ "$SQLN_TEST_LEGACY_WORKTREE_OUTCOME" = unsupported-other ]; then
             printf '%s\n' "error: unknown switch 'q'" >&2
         else
             printf '%s\n' "error: unknown switch 'z'" >&2
         fi
         exit 129
     fi
-    printf '%s\n' legacy >> "$AGIT_TEST_LEGACY_WORKTREE_LOG"
+    printf '%s\n' legacy >> "$SQLN_TEST_LEGACY_WORKTREE_LOG"
 fi
-exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
+exec "$SQLN_TEST_LEGACY_REAL_GIT" "$@"
 "#,
         )
         .unwrap();
@@ -3443,11 +3443,11 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
                 ])
                 .env("PATH", &path)
                 .env("LC_ALL", "zh_CN.UTF-8")
-                .env("AGIT_TEST_LEGACY_REAL_GIT", &real_git)
-                .env("AGIT_TEST_LEGACY_WORKTREE_ROOT", repo.root())
-                .env("AGIT_TEST_LEGACY_WORKTREE_LINKED", &linked)
-                .env("AGIT_TEST_LEGACY_WORKTREE_OUTCOME", outcome)
-                .env("AGIT_TEST_LEGACY_WORKTREE_LOG", &log)
+                .env("SQLN_TEST_LEGACY_REAL_GIT", &real_git)
+                .env("SQLN_TEST_LEGACY_WORKTREE_ROOT", repo.root())
+                .env("SQLN_TEST_LEGACY_WORKTREE_LINKED", &linked)
+                .env("SQLN_TEST_LEGACY_WORKTREE_OUTCOME", outcome)
+                .env("SQLN_TEST_LEGACY_WORKTREE_LOG", &log)
                 .output()
                 .unwrap();
             assert!(
@@ -3602,10 +3602,10 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
 
     #[test]
     fn local_inspection_repository_probe() {
-        let Some(root) = std::env::var_os("AGIT_TEST_INSPECTION_SELECTED_ROOT") else {
+        let Some(root) = std::env::var_os("SQLN_TEST_INSPECTION_SELECTED_ROOT") else {
             return;
         };
-        let expected = std::env::var("AGIT_TEST_INSPECTION_SELECTED_HEAD").unwrap();
+        let expected = std::env::var("SQLN_TEST_INSPECTION_SELECTED_HEAD").unwrap();
         let repo = Repo::at(PathBuf::from(root));
         assert_eq!(repo.git(&["rev-parse", "HEAD"]).unwrap(), expected);
         let inspected = repo.local_objects_only();
@@ -3653,8 +3653,8 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
                 "domain::repo::tests::local_inspection_repository_probe",
                 "--nocapture",
             ])
-            .env("AGIT_TEST_INSPECTION_SELECTED_ROOT", selected.root())
-            .env("AGIT_TEST_INSPECTION_SELECTED_HEAD", &selected_head)
+            .env("SQLN_TEST_INSPECTION_SELECTED_ROOT", selected.root())
+            .env("SQLN_TEST_INSPECTION_SELECTED_HEAD", &selected_head)
             .env("GIT_DIR", foreign.root().join(".git"))
             .env("GIT_COMMON_DIR", foreign.root().join(".git"))
             .env("GIT_WORK_TREE", foreign.root())
@@ -3681,9 +3681,9 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
     fn inspection_output_overflow_probe() {
         use std::io::Write as _;
 
-        if let Ok(tail) = std::env::var("AGIT_TEST_INSPECTION_TAIL") {
+        if let Ok(tail) = std::env::var("SQLN_TEST_INSPECTION_TAIL") {
             let marker = std::path::PathBuf::from(
-                std::env::var_os("AGIT_TEST_INSPECTION_CONSUMED").unwrap(),
+                std::env::var_os("SQLN_TEST_INSPECTION_CONSUMED").unwrap(),
             );
             let mut stdout = std::io::stdout();
             writeln!(stdout, "synthetic-record").unwrap();
@@ -3699,7 +3699,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
             }
             std::process::exit(1);
         }
-        let Ok(stream) = std::env::var("AGIT_TEST_INSPECTION_FLOOD") else {
+        let Ok(stream) = std::env::var("SQLN_TEST_INSPECTION_FLOOD") else {
             return;
         };
         let mut writer: Box<dyn std::io::Write> = if stream == "stderr" {
@@ -3726,7 +3726,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
                     "domain::repo::tests::inspection_output_overflow_probe",
                     "--nocapture",
                 ])
-                .env("AGIT_TEST_INSPECTION_FLOOD", stream);
+                .env("SQLN_TEST_INSPECTION_FLOOD", stream);
             let error = bounded_inspection_output(command, 1024).unwrap_err();
             let limit = if stream == "stdout" {
                 1024
@@ -3772,7 +3772,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
                     "domain::repo::tests::inspection_output_overflow_probe",
                     "--nocapture",
                 ])
-                .env("AGIT_TEST_INSPECTION_FLOOD", stream);
+                .env("SQLN_TEST_INSPECTION_FLOOD", stream);
             let error = inspection_records(command, b'\n', 1024, |_| Ok(())).unwrap_err();
             assert!(
                 error.to_string().contains(&format!("stream: {stream}")),
@@ -3794,8 +3794,8 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
                     "domain::repo::tests::inspection_output_overflow_probe",
                     "--nocapture",
                 ])
-                .env("AGIT_TEST_INSPECTION_TAIL", tail)
-                .env("AGIT_TEST_INSPECTION_CONSUMED", &marker);
+                .env("SQLN_TEST_INSPECTION_TAIL", tail)
+                .env("SQLN_TEST_INSPECTION_CONSUMED", &marker);
             let error = inspection_records(command, b'\n', 1024, |record| {
                 if record == b"synthetic-record" {
                     consumed = true;
@@ -3815,7 +3815,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
                 "domain::repo::tests::inspection_output_overflow_probe",
                 "--nocapture",
             ])
-            .env("AGIT_TEST_INSPECTION_FLOOD", "stdout");
+            .env("SQLN_TEST_INSPECTION_FLOOD", "stdout");
         let error = inspection_records(command, b'x', 1024, |_| {
             anyhow::bail!("synthetic consumer refusal")
         })
@@ -4049,18 +4049,18 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
         std::fs::write(r.root().join("a.jsonl"), "1").unwrap();
         r.add_all().unwrap();
         r.commit("one").unwrap();
-        r.git(&["tag", "agit-zzz111"]).unwrap();
+        r.git(&["tag", "sqln-zzz111"]).unwrap();
         std::fs::write(r.root().join("a.jsonl"), "2").unwrap();
         r.add_all().unwrap();
         r.commit("two").unwrap();
-        r.git(&["tag", "agit-aaa222"]).unwrap();
+        r.git(&["tag", "sqln-aaa222"]).unwrap();
 
         let v = r.versions();
         assert_eq!(v.len(), 2);
-        // Newest first: agit-aaa222 is tagged later and is newer, even though it sorts first
+        // Newest first: sqln-aaa222 is tagged later and is newer, even though it sorts first
         // lexically.
-        assert_eq!(v[0].0, "agit-aaa222");
-        assert_eq!(v[1].0, "agit-zzz111");
+        assert_eq!(v[0].0, "sqln-aaa222");
+        assert_eq!(v[1].0, "sqln-zzz111");
     }
 
     #[test]
@@ -4168,12 +4168,12 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
     fn has_ref_is_quiet_about_missing_refs() {
         let d = tempfile::tempdir().unwrap();
         let r = Repo::init(&d.path().join("a")).unwrap();
-        assert!(!r.has_ref("refs/tags/agit-nope"));
+        assert!(!r.has_ref("refs/tags/sqln-nope"));
         std::fs::write(r.root().join("a.jsonl"), "1").unwrap();
         r.add_all().unwrap();
         r.commit("one").unwrap();
-        r.git(&["tag", "agit-yes"]).unwrap();
-        assert!(r.has_ref("refs/tags/agit-yes"));
+        r.git(&["tag", "sqln-yes"]).unwrap();
+        assert!(r.has_ref("refs/tags/sqln-yes"));
     }
 
     #[test]
@@ -4187,7 +4187,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
 
     /// A cloned repository must be able to commit too.
     ///
-    /// Carrying on after `agit clone` and committing takes this path — it does not go through
+    /// Carrying on after `sqln clone` and committing takes this path — it does not go through
     /// `init`, so the identity fallback also has to take effect at commit time, or a user with no
     /// global git identity fails on this path. The fallback path for old git has to land on the
     /// same result as `--initial-branch=main`.
@@ -4260,7 +4260,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
         r.add_all().unwrap();
         r.commit("one").unwrap();
 
-        let id = "agit-1111111111111111111111111111111111111111";
+        let id = "sqln-1111111111111111111111111111111111111111";
         r.tag(id).unwrap();
         // One snapshot id points at one state, so tagging again must not fail.
         r.tag(id).unwrap();
@@ -4274,7 +4274,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
 
     /// On a detached HEAD, "how many branches are here" must be answerable.
     ///
-    /// `agit clone x/y:<the newest version>` checks out a tag, and where it lands is often exactly
+    /// `sqln clone x/y:<the newest version>` checks out a tag, and where it lands is often exactly
     /// the tip of main: nothing there needs a person to decide, and switching back changes not one
     /// commit. A detached HEAD at a fork point (no branch pointing at it) is what genuinely needs
     /// the user to say something.
@@ -4285,16 +4285,16 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
         std::fs::write(r.root().join("a.jsonl"), "1").unwrap();
         r.add_all().unwrap();
         r.commit("one").unwrap();
-        r.git(&["tag", "agit-first"]).unwrap();
+        r.git(&["tag", "sqln-first"]).unwrap();
         let first = r.head_short().unwrap();
 
         std::fs::write(r.root().join("a.jsonl"), "2").unwrap();
         r.add_all().unwrap();
         r.commit("two").unwrap();
-        r.git(&["tag", "agit-second"]).unwrap();
+        r.git(&["tag", "sqln-second"]).unwrap();
 
         // Stopped on the newest version: main is right here, unique and unambiguous.
-        r.git(&["checkout", "--quiet", "refs/tags/agit-second"])
+        r.git(&["checkout", "--quiet", "refs/tags/sqln-second"])
             .unwrap();
         assert!(
             r.current_branch().is_none(),
@@ -4388,7 +4388,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
     /// `@{upstream}` (the tracking branch) and a remote named `upstream` are two different things.
     ///
     /// The shared name is git's historical baggage. Conflating them has a concrete consequence:
-    /// `agit clone` reads `ahead_behind` for its fast-forward test, and if adding an `upstream`
+    /// `sqln clone` reads `ahead_behind` for its fast-forward test, and if adding an `upstream`
     /// remote turned that into "compare against upstream", a copy would call itself behind the
     /// author on every fetch and then fast-forward a stretch of history it must not.
     #[test]
@@ -4412,7 +4412,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
     ///
     /// `config::repo_dir(...).unwrap_or_default()` turns an Err into an empty `PathBuf` at its call
     /// sites; `"".join(".git")` is a relative path, so `.exists()` asks the CWD. Without the
-    /// `is_absolute` check, `agit fetch ../..` operates on the user's own repository.
+    /// `is_absolute` check, `sqln fetch ../..` operates on the user's own repository.
     #[test]
     fn a_relative_or_empty_root_never_opens_the_repository_the_user_is_standing_in() {
         let d = tempfile::tempdir().unwrap();
@@ -4732,7 +4732,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
             "remote-tracking branches do not exist before the first push"
         );
         // "which branches are there" must be answerable before the first push too: asking only
-        // origin makes `agit log <owner/repo>` say "no branches" about local branches that exist.
+        // origin makes `sqln log <owner/repo>` say "no branches" about local branches that exist.
         assert_eq!(r.branches(), ["main", "work"]);
 
         // After a push, local and remote each have a `main`, and merging them must not produce
@@ -4782,7 +4782,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
         // No other ref namespace is a branch.
         assert_eq!(branch_name_of("refs/tags/v1"), None);
         assert_eq!(branch_name_of("refs/remotes/upstream/main"), None);
-        assert_eq!(branch_name_of("refs/agit/layout-v0/work"), None);
+        assert_eq!(branch_name_of("refs/sqln/layout-v0/work"), None);
     }
 
     /// Two read paths, two leaves, each answering only one question — both sides pinned on one
@@ -4816,7 +4816,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
             "the Option form and the Result form must give the same answer"
         );
 
-        // The raw read: `agit show <ref>:LOG` takes this one.
+        // The raw read: `sqln show <ref>:LOG` takes this one.
         assert_eq!(
             r.show_raw_result(&head, meta::LOG_FILE).unwrap().as_deref(),
             Some(V0_SHADOWING_USER_LOG),
@@ -4857,7 +4857,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
                 .unwrap()
                 .as_deref(),
             Some("updated user log\n"),
-            "the file itself is still in the tree — `agit show HEAD:LOG` reads it"
+            "the file itself is still in the tree — `sqln show HEAD:LOG` reads it"
         );
         assert_eq!(
             r.show_raw("HEAD", meta::VIEW_FILE).as_deref(),
@@ -4866,7 +4866,7 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
     }
 
     /// Repo names and branch names answer to one rule each: the character set governs only repo
-    /// names (they double as a directory name and a URL segment), the `agit-` prefix governs only
+    /// names (they double as a directory name and a URL segment), the `sqln-` prefix governs only
     /// branch names (they have to stay apart from the snapshot id in `owner/repo@<ref>`). One
     /// merged rule over-blocks or under-blocks on one of the two sides.
     #[test]
@@ -4876,18 +4876,18 @@ exec "$AGIT_TEST_LEGACY_REAL_GIT" "$@"
         assert!(valid_name("").is_err());
         assert!(valid_name("has space").is_err());
         assert!(valid_name("has/slash").is_err());
-        // A repo name takes up no ref namespace: the `agit-` prefix has no ambiguity to resolve
+        // A repo name takes up no ref namespace: the `sqln-` prefix has no ambiguity to resolve
         // here, and the hub allows it.
-        assert!(valid_name("agit-dev").is_ok());
-        assert!(valid_name("agit-5aa76353").is_ok());
+        assert!(valid_name("sqln-dev").is_ok());
+        assert!(valid_name("sqln-5aa76353").is_ok());
 
-        // Branch names are what the prefix actually guards: `agit clone x/y@Z` tells a version
+        // Branch names are what the prefix actually guards: `sqln clone x/y@Z` tells a version
         // from a branch by it.
-        assert!(valid_branch_name("agit-dev").is_err());
-        assert!(valid_branch_name("agit-5aa76353").is_err());
+        assert!(valid_branch_name("sqln-dev").is_err());
+        assert!(valid_branch_name("sqln-5aa76353").is_err());
         assert!(valid_branch_name("").is_err());
         assert!(valid_branch_name("main").is_ok());
         assert!(valid_branch_name("hachi/hub-auth").is_ok());
-        assert!(valid_branch_name("dev-agit-web").is_ok());
+        assert!(valid_branch_name("dev-sqln-web").is_ok());
     }
 }

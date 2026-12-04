@@ -107,11 +107,11 @@ pub struct Counters {
 /// What the status bar shows.
 #[derive(Debug, Default, Clone)]
 pub struct Status {
-    /// The screen name in the top left corner, for example `agit` / `agit new`.
+    /// The screen name in the top left corner, for example `sqln` / `sqln new`.
     pub title: String,
     /// `account @ hub`. `None` when not signed in.
     pub identity: Option<String>,
-    /// Whether `agit rc` is connected. `None` uses the shared snapshot when one was collected.
+    /// Whether `sqln rc` is connected. `None` uses the shared snapshot when one was collected.
     pub rc_online: Option<bool>,
     pub counters: Counters,
 }
@@ -505,12 +505,12 @@ mod tests {
     #[test]
     fn the_status_bar_shows_only_what_needs_doing() {
         let quiet = Status {
-            title: "agit".into(),
-            identity: Some("nana @ agent-git.com".into()),
+            title: "sqln".into(),
+            identity: Some("nana @ sqlana.com".into()),
             ..Default::default()
         };
         let txt = quiet.line().to_string();
-        assert!(txt.contains("nana @ agent-git.com"));
+        assert!(txt.contains("nana @ sqlana.com"));
         assert!(
             !txt.contains("unnamed"),
             "a zero unnamed count takes up no room: {txt}"
@@ -535,7 +535,7 @@ mod tests {
     #[test]
     fn being_signed_out_is_visible_before_you_start() {
         let s = Status {
-            title: "agit".into(),
+            title: "sqln".into(),
             identity: None,
             ..Default::default()
         };
@@ -547,7 +547,7 @@ mod tests {
     fn the_frame_renders_where_the_layout_says() {
         let mut term = Terminal::new(TestBackend::new(100, 10)).unwrap();
         let status = Status {
-            title: "agit".into(),
+            title: "sqln".into(),
             identity: Some("nana @ hub".into()),
             counters: Counters { unnamed: 2 },
             ..Default::default()
@@ -563,7 +563,7 @@ mod tests {
 
         let rows = rows_of(term.backend());
         assert!(
-            rows[0].contains("agit"),
+            rows[0].contains("sqln"),
             "the status bar is the first row: {:?}",
             rows[0]
         );

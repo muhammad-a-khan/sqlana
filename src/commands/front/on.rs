@@ -1,4 +1,4 @@
-//! `agit on` and `agit off`: whether a folder's sessions save and upload by themselves.
+//! `sqln on` and `sqln off`: whether a folder's sessions save and upload by themselves.
 
 use super::{Chosen, Refusal};
 use crate::{ExitCode, commands::CmdResult, ui};
@@ -62,7 +62,7 @@ fn turn_on(mut args: OnArgs) -> CmdResult {
         }
     }
     let (root, stays_off) = folder_to_turn_on(&dir)?;
-    let mut again = String::from("agit on");
+    let mut again = String::from("sqln on");
     if let Some(repo) = &args.repo {
         again.push_str(&format!(" --repo {repo}"));
     }
@@ -75,7 +75,7 @@ fn turn_on(mut args: OnArgs) -> CmdResult {
         .as_deref()
         .is_some_and(|repo| super::bound(&root).is_some_and(|bound| bound != repo));
     let enabled = enable(&client, &root, args.repo.as_deref(), args.public, |slug| {
-        if std::env::var_os("AGIT_YES").is_some() || !ui::prompt::may_prompt() {
+        if std::env::var_os("SQLN_YES").is_some() || !ui::prompt::may_prompt() {
             return Ok(true);
         }
         let question = format!(
@@ -90,7 +90,7 @@ fn turn_on(mut args: OnArgs) -> CmdResult {
         );
         Ok(ui::prompt::confirm(&question, true)? == Some(true))
     })?;
-    // An explicit `agit on` records earlier conversations and installs the OpenCode plugin
+    // An explicit `sqln on` records earlier conversations and installs the OpenCode plugin
     // even when the folder is already on.
     let look = crate::commands::project::look_for_earlier_opencode(&root).unwrap_or(None);
     crate::commands::setup::native::bring_opencode_plugin_up();
@@ -106,10 +106,10 @@ fn turn_on(mut args: OnArgs) -> CmdResult {
     Ok(code)
 }
 
-/// The folder `agit on` turns on in `dir`, and the folder above it that stays off, if any. It is the
+/// The folder `sqln on` turns on in `dir`, and the folder above it that stays off, if any. It is the
 /// folder `dir` belongs to, except below a folder that is off: there it is `dir`'s own Git checkout,
 /// or `dir` itself, since turning on a folder inside one the person turned off must not turn that
-/// one back on with it. `agit on` in the folder that is off turns that folder back on.
+/// one back on with it. `sqln on` in the folder that is off turns that folder back on.
 fn folder_to_turn_on(dir: &Path) -> Result<(PathBuf, Option<PathBuf>)> {
     let root = super::folder(dir)?;
     let dir = dir.canonicalize()?;
@@ -202,7 +202,7 @@ pub(crate) fn enable(
     if !destination.asked && !confirm(&slug)? {
         return Err(Refusal::new(
             "nothing changed",
-            "to save somewhere else, run `agit on --repo OWNER/NAME`",
+            "to save somewhere else, run `sqln on --repo OWNER/NAME`",
             ExitCode::Ok,
         )
         .into());
@@ -226,7 +226,7 @@ pub(crate) fn enable(
     // replaces an off they recorded for it on this computer; a destination the folder chose keeps
     // that off, and the bind below leaves its automatic upload off. A bind that fails puts both
     // back, the off and the checkout's own setting the bind may already have written, so a
-    // refused `agit on` turns nothing on: the checkout's setting outranks the record.
+    // refused `sqln on` turns nothing on: the checkout's setting outranks the record.
     let (owner, name) = crate::commands::parse_slug(&slug)?;
     let checkout = crate::infra::config::repo_dir(&owner, &name)?;
     let setting_before = crate::domain::repo::Repo::open(&checkout)
@@ -265,9 +265,9 @@ pub(crate) fn enable(
     })
 }
 
-/// For a folder that is on with its uploads held, ends the hold `agit on` can end: its
+/// For a folder that is on with its uploads held, ends the hold `sqln on` can end: its
 /// repository's automatic upload switched off on this computer, and a public repository's switch
-/// on, which is asked or refused as `agit config` asks it. The repository's own switch moves only
+/// on, which is asked or refused as `sqln config` asks it. The repository's own switch moves only
 /// for a person at a terminal or with `--yes`, from any session; otherwise it is named. It moves
 /// as every choice that turns automatic upload on does: the checkout's own setting, then the off
 /// recorded for the destination, which would otherwise outrank it; with no checkout here yet, the
@@ -284,7 +284,7 @@ fn resume_held(
     else {
         return Ok((None, None));
     };
-    let attended = std::env::var_os("AGIT_YES").is_some() || ui::prompt::may_prompt();
+    let attended = std::env::var_os("SQLN_YES").is_some() || ui::prompt::may_prompt();
     if !matches!(held.code, "push_auto_off" | "public_needs_consent")
         || (held.code == "push_auto_off" && !attended)
     {
@@ -296,7 +296,7 @@ fn resume_held(
             crate::commands::push::enroll_public_destination(
                 &checkout,
                 &repository,
-                "agit on",
+                "sqln on",
                 None,
             )?;
             if held.code == "push_auto_off" {
@@ -339,7 +339,7 @@ fn grant_teams(
         return (Vec::new(), page);
     };
     let mut granted = Vec::new();
-    if std::env::var_os("AGIT_YES").is_some() || !ui::prompt::may_prompt() {
+    if std::env::var_os("SQLN_YES").is_some() || !ui::prompt::may_prompt() {
         return (granted, page);
     }
     for team in teams
@@ -360,7 +360,7 @@ fn grant_teams(
     (granted, page)
 }
 
-/// A repository made with `agit init` and never uploaded has no Hub identity yet. Its first upload
+/// A repository made with `sqln init` and never uploaded has no Hub identity yet. Its first upload
 /// creates the destination, or takes over an empty one, and records that identity, so it comes
 /// before anything else touches the Hub; the upload itself refuses a destination with other
 /// history.
@@ -389,14 +389,14 @@ fn public_refusal(root: &Path, destination: &super::Destination) -> Refusal {
                 ui::tilde(root)
             ),
             format!(
-                "`agit on --repo {}/{}-private`",
+                "`sqln on --repo {}/{}-private`",
                 destination.owner, destination.name
             ),
         ),
         _ => (
             format!("{slug} is public, so everything uploaded there can be read by anyone"),
             format!(
-                "a private one: `agit on --repo {}/{}-private`",
+                "a private one: `sqln on --repo {}/{}-private`",
                 destination.owner, destination.name
             ),
         ),
@@ -404,14 +404,14 @@ fn public_refusal(root: &Path, destination: &super::Destination) -> Refusal {
     Refusal::new(
         message,
         format!(
-            "upload to {alternative}, or to {slug} knowingly: `agit on --repo {slug} --public`"
+            "upload to {alternative}, or to {slug} knowingly: `sqln on --repo {slug} --public`"
         ),
         ExitCode::Precondition,
     )
 }
 
 /// Drops the off this computer recorded for `slug` before its checkout existed, and says so.
-/// Puts back the off a refused `agit on --repo` replaced, and the checkout's own setting as it was
+/// Puts back the off a refused `sqln on --repo` replaced, and the checkout's own setting as it was
 /// before. The off goes back first and on its own: it needs no Git configuration write, so a held
 /// configuration lock, which may be why the bind failed, can't keep it from returning. The setting
 /// is written only when the bind changed it.
@@ -446,7 +446,7 @@ fn replace_recorded_off(slug: &str) -> Result<bool> {
     Ok(true)
 }
 
-/// Enrolls the folder as a project that uploads automatically, through `agit project bind`, so
+/// Enrolls the folder as a project that uploads automatically, through `sqln project bind`, so
 /// its checks (account, write access, destination identity, hook capability) all apply.
 fn bind(root: &Path, repository: &str) -> Result<()> {
     let root_arg = root.to_string_lossy().into_owned();
@@ -490,7 +490,7 @@ pub(super) fn run_child(arguments: &[&str], cwd: &Path) -> Result<()> {
         .args(["--quiet", "--json", "--yes"])
         .args(arguments)
         .current_dir(cwd)
-        .env_remove("AGIT_SESSION")
+        .env_remove("SQLN_SESSION")
         .stdin(std::process::Stdio::null())
         .output()?;
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap_or_default();
@@ -506,11 +506,11 @@ pub(super) fn run_child(arguments: &[&str], cwd: &Path) -> Result<()> {
         .collect();
     Err(Refusal::new(
         if errors.is_empty() {
-            format!("`agit {}` failed", arguments.join(" "))
+            format!("`sqln {}` failed", arguments.join(" "))
         } else {
             errors.join("; ")
         },
-        "run the same command again; if it keeps failing, `agit doctor` checks this computer's setup",
+        "run the same command again; if it keeps failing, `sqln doctor` checks this computer's setup",
         super::exit_code(output.status.code().unwrap_or(1)),
     )
     .into())
@@ -582,7 +582,7 @@ fn report(root: &Path, enabled: &Enabled, stays_off: Option<&Path>) -> CmdResult
             format!(
                 "{folder} is on, but automatic upload to {} is off on this computer, so sessions here are saved and not uploaded; {} switches it back on{}",
                 enabled.repository,
-                ui::accent("agit on --yes"),
+                ui::accent("sqln on --yes"),
                 match super::Reader::of_this_process() {
                     super::Reader::Person => "",
                     super::Reader::Agent => " only when the user asks to",
@@ -645,14 +645,14 @@ fn report(root: &Path, enabled: &Enabled, stays_off: Option<&Path>) -> CmdResult
     }
     if let Some(parent) = stays_off {
         println!(
-            "  {} stays off; `agit on {}` turns it back on",
+            "  {} stays off; `sqln on {}` turns it back on",
             ui::tilde(parent),
             ui::tilde(parent)
         );
     }
     if let Some(previous) = &enabled.previous {
         println!(
-            "  sessions saved before stay in {previous}; teammates can read them through an invite link: `agit repo invite {previous}`"
+            "  sessions saved before stay in {previous}; teammates can read them through an invite link: `sqln repo invite {previous}`"
         );
     }
     if let Some(note) = &enabled.note {
@@ -681,7 +681,7 @@ fn report(root: &Path, enabled: &Enabled, stays_off: Option<&Path>) -> CmdResult
     for (place, count) in here.filter(|(_, count)| *count > 0) {
         println!("  {}", super::earlier_note(count, &place, reader));
     }
-    println!("  to stop: {}", ui::accent("agit off"));
+    println!("  to stop: {}", ui::accent("sqln off"));
     Ok(ExitCode::Ok)
 }
 
@@ -692,10 +692,10 @@ enum RuntimeState {
     /// Codex runs the hooks only after the person trusts them in Codex, and it did not say
     /// whether it does.
     NeedsTrust,
-    /// Codex will not run one of AgentGit's hooks here, or lists none for one of their events:
+    /// Codex will not run one of Sqlana's hooks here, or lists none for one of their events:
     /// the line names it, what that costs and how to fix it.
     Inactive(String),
-    /// Codex lists none of AgentGit's hooks, so nothing from Codex saves.
+    /// Codex lists none of Sqlana's hooks, so nothing from Codex saves.
     Missing,
     /// This Codex reports no hooks; its sessions upload when caught up.
     CatchUp,
@@ -717,23 +717,23 @@ impl RuntimeState {
         match self {
             Self::Automatic => "every finished turn saves and uploads".into(),
             Self::NeedsTrust => {
-                "every finished turn saves and uploads once you trust AgentGit's hooks: in Codex, open /hooks and trust both".into()
+                "every finished turn saves and uploads once you trust Sqlana's hooks: in Codex, open /hooks and trust both".into()
             }
             Self::Inactive(problem) => problem.clone(),
             Self::Missing => {
-                "nothing is saved yet: Codex lists none of AgentGit's hooks; to add them: `agit setup --runtime codex --hooks`".into()
+                "nothing is saved yet: Codex lists none of Sqlana's hooks; to add them: `sqln setup --runtime codex --hooks`".into()
             }
             Self::CatchUp => {
-                "this Codex has no hooks, so nothing from it is saved by itself; to upload one of its sessions here, name it: `agit save SESSION-ID`".into()
+                "this Codex has no hooks, so nothing from it is saved by itself; to upload one of its sessions here, name it: `sqln save SESSION-ID`".into()
             }
         }
     }
 }
 
 /// What each agent here does with the folder's conversations. Codex is asked whether it runs
-/// AgentGit's hooks in `root`: a folder can be on while Codex holds the hooks for review, and then
+/// Sqlana's hooks in `root`: a folder can be on while Codex holds the hooks for review, and then
 /// nothing from Codex saves, so its line says so rather than that every turn saves. Pi saves by
-/// itself only through agit's extension, so its line says so when this agit's isn't installed.
+/// itself only through sqln's extension, so its line says so when this sqln's isn't installed.
 fn runtimes(root: &Path) -> Vec<(&'static str, RuntimeState)> {
     let mut runtimes = Vec::new();
     if crate::adapter::get("claude-code").is_ok_and(|a| a.available()) {
@@ -760,7 +760,7 @@ fn runtimes(root: &Path) -> Vec<(&'static str, RuntimeState)> {
                 RuntimeState::Automatic
             } else {
                 RuntimeState::Inactive(
-                    "nothing is saved yet: agit's Pi extension isn't installed; to add it: `agit setup --runtime pi --hooks`".into(),
+                    "nothing is saved yet: sqln's Pi extension isn't installed; to add it: `sqln setup --runtime pi --hooks`".into(),
                 )
             },
         ));
@@ -768,7 +768,7 @@ fn runtimes(root: &Path) -> Vec<(&'static str, RuntimeState)> {
     runtimes
 }
 
-/// Codex's state from what it said about AgentGit's hooks, `None` when it did not answer.
+/// Codex's state from what it said about Sqlana's hooks, `None` when it did not answer.
 fn codex_state(hooks: Option<crate::commands::setup::CodexHooks>) -> RuntimeState {
     match hooks {
         None => RuntimeState::NeedsTrust,
@@ -781,7 +781,7 @@ fn codex_state(hooks: Option<crate::commands::setup::CodexHooks>) -> RuntimeStat
 }
 
 /// Turns back on the folders holding `dir` that the website binds as projects of this computer
-/// and `agit off` turned off. The conversations each holds now stay out of its uploads until the
+/// and `sqln off` turned off. The conversations each holds now stay out of its uploads until the
 /// person saves them (`rc::folder_cutoff`), as they did when it was first turned on: only those
 /// started from now on upload. `held` lists a folder's conversations (`runtime:session-id`).
 /// Returns each folder and the repository it uploads to.
@@ -820,10 +820,10 @@ fn report_bound_on(lifted: &[(PathBuf, Option<String>)]) -> CmdResult {
         ui::success(&format!("{} is on", ui::tilde(folder)));
         match repository {
             Some(repository) => println!(
-                "  sessions started from now on here upload to {repository}; the ones already here stay on this computer until you save them (`agit save`)"
+                "  sessions started from now on here upload to {repository}; the ones already here stay on this computer until you save them (`sqln save`)"
             ),
             None => println!(
-                "  sessions started from now on here upload once the website binds this folder again; the ones already here stay on this computer until you save them (`agit save`)"
+                "  sessions started from now on here upload once the website binds this folder again; the ones already here stay on this computer until you save them (`sqln save`)"
             ),
         }
     }
@@ -831,7 +831,7 @@ fn report_bound_on(lifted: &[(PathBuf, Option<String>)]) -> CmdResult {
 }
 
 /// Turns off the folders holding `dir` that the website binds as projects of this computer: their
-/// new sessions no longer upload, whatever binds them again, until `agit on`. Returns the folders
+/// new sessions no longer upload, whatever binds them again, until `sqln on`. Returns the folders
 /// turned off by this call.
 pub(crate) fn turn_off_bound_folders(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut turned = Vec::new();
@@ -874,7 +874,7 @@ fn turn_off(args: OffArgs) -> CmdResult {
                         "  new sessions here are no longer saved or uploaded; nothing was deleted"
                     ),
                 }
-                println!("  to turn it back on: {}", ui::accent("agit on"));
+                println!("  to turn it back on: {}", ui::accent("sqln on"));
             }
             Ok(ExitCode::Ok)
         }
@@ -885,7 +885,7 @@ fn turn_off(args: OffArgs) -> CmdResult {
                 } else {
                     ui::success(&format!("{} is off", ui::tilde(folder)));
                     println!("  new sessions here are no longer uploaded; nothing was deleted");
-                    println!("  to turn it back on: {}", ui::accent("agit on"));
+                    println!("  to turn it back on: {}", ui::accent("sqln on"));
                 }
             }
             Ok(ExitCode::Ok)
@@ -901,7 +901,7 @@ fn turn_off(args: OffArgs) -> CmdResult {
                 );
             } else {
                 println!(
-                    "{folder} stays off; agit won't suggest turning it on here again (`agit on` still turns it on)"
+                    "{folder} stays off; sqln won't suggest turning it on here again (`sqln on` still turns it on)"
                 );
             }
             Ok(ExitCode::Ok)
@@ -913,9 +913,9 @@ fn turn_off(args: OffArgs) -> CmdResult {
 mod tests {
     use super::{RuntimeState, codex_state};
 
-    /// `agit off` in a folder the website binds as a project stops its uploads, whatever turns
+    /// `sqln off` in a folder the website binds as a project stops its uploads, whatever turns
     /// its repository's automatic upload back on, and keeps out the conversations it held when it
-    /// was turned on. `agit on` lifts that, and keeps out every conversation the folder holds by
+    /// was turned on. `sqln on` lifts that, and keeps out every conversation the folder holds by
     /// then, the ones that ran while it was off included: only those started afterwards upload.
     #[test]
     fn a_website_bound_folder_turned_off_and_on_uploads_only_what_starts_after() {
@@ -926,7 +926,7 @@ mod tests {
         }
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path().join("agit"));
+            std::env::set_var("SQLN_HOME", home.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let folder = home.path().join("app");
@@ -935,7 +935,7 @@ mod tests {
         let repository =
             crate::rc::local_repository::ensure_repository("project", &folder).unwrap();
         let repo = crate::rc::local_repository::require(
-            &crate::rc::lineage::AgitSession::new(&repository.slug, &repository.agent_id, "main")
+            &crate::rc::lineage::SqlnSession::new(&repository.slug, &repository.agent_id, "main")
                 .unwrap(),
         )
         .unwrap();
@@ -1002,7 +1002,7 @@ mod tests {
         let root = root.path().canonicalize().unwrap();
         unsafe {
             std::env::set_var("HOME", root.join("home"));
-            std::env::set_var("AGIT_HOME", root.join("agit"));
+            std::env::set_var("SQLN_HOME", root.join("sqln"));
         }
         // The default Codex home has configuration and no session yet: an empty store, which
         // refuses nothing.
@@ -1073,9 +1073,9 @@ mod tests {
         refuses();
     }
 
-    /// A conversation recorded while the folder was off is not published after `agit on`: the
+    /// A conversation recorded while the folder was off is not published after `sqln on`: the
     /// recovery of its queued turns holds it back as the capture does, until the person saves it.
-    /// One started after `agit on` publishes.
+    /// One started after `sqln on` publishes.
     #[test]
     fn recovery_publishes_nothing_of_what_ran_while_the_folder_was_off() {
         if crate::rc::in_isolated_test(
@@ -1087,8 +1087,8 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let hub = "http://127.0.0.1:9";
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path().join("agit"));
-            std::env::set_var("AGIT_HUB_URL", hub);
+            std::env::set_var("SQLN_HOME", home.path().join("sqln"));
+            std::env::set_var("SQLN_HUB_URL", hub);
         }
         crate::rc::select_local_authority();
         let folder = home.path().join("app");
@@ -1097,7 +1097,7 @@ mod tests {
         let repository =
             crate::rc::local_repository::ensure_repository("project", &folder).unwrap();
         let lineage =
-            crate::rc::lineage::AgitSession::new(&repository.slug, &repository.agent_id, "main")
+            crate::rc::lineage::SqlnSession::new(&repository.slug, &repository.agent_id, "main")
                 .unwrap();
         let repo = crate::rc::local_repository::require(&lineage).unwrap();
         crate::rc::local_repository::publication::Selection::prepare(
@@ -1145,14 +1145,14 @@ mod tests {
 
     use crate::commands::setup::CodexHooks;
 
-    /// A folder is on for Codex only in name while Codex holds AgentGit's hooks for review: nothing
-    /// from Codex saves until the person approves them. `agit on` then says that nothing is saved
-    /// yet and how to approve them, and says every turn saves only when Codex runs an AgentGit
+    /// A folder is on for Codex only in name while Codex holds Sqlana's hooks for review: nothing
+    /// from Codex saves until the person approves them. `sqln on` then says that nothing is saved
+    /// yet and how to approve them, and says every turn saves only when Codex runs an Sqlana
     /// hook for every event. One that judged by the hooks feature alone would call an unapproved
-    /// Codex saving (#250, #138); one that trusted a Codex that lists no AgentGit hook would too,
+    /// Codex saving (#250, #138); one that trusted a Codex that lists no Sqlana hook would too,
     /// and so would one that trusted every hook listed while the Stop hook was deleted.
     #[test]
-    fn agit_on_says_nothing_saves_while_codex_holds_the_hooks_for_review() {
+    fn sqln_on_says_nothing_saves_while_codex_holds_the_hooks_for_review() {
         let held = codex_state(Some(CodexHooks {
             listed: 2,
             inactive: vec![
@@ -1187,14 +1187,14 @@ mod tests {
         let said = no_stop.describe();
         assert!(
             said.contains("no Codex turn here is saved")
-                && said.contains("`agit setup --runtime codex --hooks`"),
+                && said.contains("`sqln setup --runtime codex --hooks`"),
             "{said}"
         );
         let none = codex_state(Some(CodexHooks::default()));
         assert_eq!(none.name(), "missing");
         assert!(
             none.describe()
-                .contains("`agit setup --runtime codex --hooks`")
+                .contains("`sqln setup --runtime codex --hooks`")
         );
         // Codex that does not answer is not claimed either way.
         assert_eq!(codex_state(None).name(), "needs_trust");
@@ -1206,7 +1206,7 @@ mod undo_tests {
     use super::undo_replaced_off;
     use crate::domain::repo::{Repo, automatic_upload_off};
 
-    /// A refused `agit on --repo` puts the person's off back even when the checkout's Git
+    /// A refused `sqln on --repo` puts the person's off back even when the checkout's Git
     /// configuration can't be written, which may be why the bind failed. Restoring the setting
     /// first and returning on its error would leave the off out, and the destination would
     /// inherit an enabled preference. With the setting unchanged, nothing is written to Git at
@@ -1215,9 +1215,9 @@ mod undo_tests {
     fn the_off_returns_even_when_the_checkouts_setting_cant_be_written() {
         let home = tempfile::tempdir().unwrap();
         let _env = crate::infra::config::env_lock();
-        let old_home = std::env::var_os("AGIT_HOME");
+        let old_home = std::env::var_os("SQLN_HOME");
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         let checkout = home.path().join("repos/alice/app");
         let repo = Repo::init(&checkout).unwrap();
@@ -1236,8 +1236,8 @@ mod undo_tests {
         let changed_uploads = (repo.auto_push_enabled(), repo.auto_push_explicitly_off());
         unsafe {
             match old_home {
-                Some(value) => std::env::set_var("AGIT_HOME", value),
-                None => std::env::remove_var("AGIT_HOME"),
+                Some(value) => std::env::set_var("SQLN_HOME", value),
+                None => std::env::remove_var("SQLN_HOME"),
             }
         }
         assert!(unchanged.is_ok(), "{unchanged:?}");

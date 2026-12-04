@@ -14,7 +14,7 @@ async def run(binary, report_path, runtime_filter=None):
     path = Path(report_path)
     matrix = json.loads(path.read_text())
     root = path.parent
-    env = dict(os.environ, AGIT_HOME=matrix.get('agit_home', str(root / 'agit')))
+    env = dict(os.environ, SQLN_HOME=matrix.get('sqln_home', str(root / 'sqln')))
     client = Client(str(Path(binary).resolve()), env, root)
     report = {'checks': [], 'failures': []}
     evidence = root / f'lifecycle-{runtime_filter or "all"}-{time.time_ns()}.json'

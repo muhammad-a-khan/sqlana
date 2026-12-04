@@ -29,7 +29,7 @@ before stopping the instance. A manually paused runner is not woken by design.
 
 Queue and boot time precede the GitLab execution timeout (90 minutes for the
 test and 65 minutes for packaging). Standby pickup also depends on ECS capacity.
-Use an API or web pipeline on main with `AGIT_CHECK_WINDOWS=1` to exercise both
+Use an API or web pipeline on main with `SQLN_CHECK_WINDOWS=1` to exercise both
 native jobs on the merged configuration. Record job IDs, runner IDs and UTC
 timestamps alongside the watcher's stop/start log. Measure readiness from the
 start request to the first post-start GitLab contact observed by the watcher,

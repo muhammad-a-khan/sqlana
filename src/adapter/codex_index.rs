@@ -90,7 +90,7 @@ pub fn index_path_in(dir: &Path) -> Option<PathBuf> {
 
 /// Open the index database read-only.
 ///
-/// Read-only matters: Codex may be writing it, and agit must never hold a write lock.
+/// Read-only matters: Codex may be writing it, and sqln must never hold a write lock.
 /// How long a read waits on Codex's own lock on its index, which it holds while it writes a
 /// running conversation's row. It is set as the index is opened, before the schema and column
 /// probes: a probe that meets the lock with no wait reads as a schema Codex doesn't have.

@@ -12,7 +12,7 @@ use std::fs;
 use std::io::Write;
 
 const ALIAS_VERSION: u32 = 1;
-const ALIAS_DIRECTORY: &str = "agit";
+const ALIAS_DIRECTORY: &str = "sqln";
 const ALIAS_FILE: &str = "privacy-path-aliases.json";
 
 /// A root that may retain a logical relative path in a public projection.

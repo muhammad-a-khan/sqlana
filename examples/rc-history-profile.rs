@@ -2,12 +2,12 @@
 #[cfg(feature = "rc")]
 fn main() -> anyhow::Result<()> {
     use sha2::{Digest, Sha256};
-    agit::rc::select_local_authority();
+    sqln::rc::select_local_authority();
     let session = std::env::args().nth(1).expect("session ID is required");
     for sample in 1..=3 {
-        let mut timings = agit::rc::local_history::Timings::default();
+        let mut timings = sqln::rc::local_history::Timings::default();
         let started = std::time::Instant::now();
-        let result = agit::rc::local_history::read_timed(
+        let result = sqln::rc::local_history::read_timed(
             serde_json::json!({"session_id": session, "view": "conversation"}),
             &mut timings,
         )?;

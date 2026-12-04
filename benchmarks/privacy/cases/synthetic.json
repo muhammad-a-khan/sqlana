@@ -9324,12 +9324,12 @@
     "coverage_kind": "incident-reconstruction",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/66"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/66"
       ],
       "observed_at": "2026-11-06",
       "observation": "The frozen Hub trace contains SimpleHTTPRequestHandler in an import and a Handler subclass. Issue 66 establishes the separate file-commit corruption; the current view is workflow corroboration.",
       "session": {
-        "url": "https://agent-git.com/@leopierce/night-owl-index/s/agit-f7d113cee8eb65f2e207e8365799680fce623122?ref=95f9834d4d00a0818957397562a34cddf68900bb",
+        "url": "https://sqlana.com/@leopierce/night-owl-index/s/sqln-f7d113cee8eb65f2e207e8365799680fce623122?ref=95f9834d4d00a0818957397562a34cddf68900bb",
         "commit": "95f9834d4d00a0818957397562a34cddf68900bb"
       }
     },
@@ -9352,12 +9352,12 @@
     "coverage_kind": "incident-reconstruction",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/67"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/67"
       ],
       "observed_at": "2026-11-06",
       "observation": "The frozen Hub trace contains the reported relative PDF deliverable path and README handoff. The issue documents corruption during a later local file commit, not successful publication of a broken README.",
       "session": {
-        "url": "https://agent-git.com/@jonahreid/weather-poetry/s/agit-a2ee913d7202709cd1acb9803e580992d34b4a7d?ref=942d3a2713f4f5efa511ec3f98472da2e96f4aae",
+        "url": "https://sqlana.com/@jonahreid/weather-poetry/s/sqln-a2ee913d7202709cd1acb9803e580992d34b4a7d?ref=942d3a2713f4f5efa511ec3f98472da2e96f4aae",
         "commit": "942d3a2713f4f5efa511ec3f98472da2e96f4aae"
       }
     },
@@ -9384,13 +9384,13 @@
     "coverage_kind": "incident-reconstruction",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69",
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/66"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69",
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/66"
       ],
       "observed_at": "2026-11-06",
       "observation": "The frozen presentation session contains MSO_ANCHOR.MIDDLE and MSO_SHAPE references in generated Python. The bulk false-positive counts come from issue 69, not a count inferred from this rendered view.",
       "session": {
-        "url": "https://agent-git.com/@einsia/ppt-bench/s/agit-f2ef05924581003865ddaeea71ccbb1c8a53e55b?ref=11b3295de8de76d70752129783626f02a3a7ca87",
+        "url": "https://sqlana.com/@einsia/ppt-bench/s/sqln-f2ef05924581003865ddaeea71ccbb1c8a53e55b?ref=11b3295de8de76d70752129783626f02a3a7ca87",
         "commit": "11b3295de8de76d70752129783626f02a3a7ca87"
       }
     },
@@ -9413,8 +9413,8 @@
     "coverage_kind": "incident-reconstruction",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/114",
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/136"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/114",
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/136"
       ],
       "observed_at": "2026-11-06",
       "observation": "These reports explicitly used generated fake keys. The replacement is also synthetic, not asserted to be an issued or working provider key."
@@ -9442,8 +9442,8 @@
     "coverage_kind": "incident-reconstruction",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/99",
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/99",
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69"
       ],
       "observed_at": "2026-11-06",
       "observation": "The issue reports the failure; this case reconstructs its local protection boundary."
@@ -9466,12 +9466,12 @@
     "coverage_kind": "incident-reconstruction",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69"
       ],
       "observed_at": "2026-11-06",
       "observation": "The frozen public session visibly contains V1 placeholders in call_id fields and strings shaped as https: followed by a placeholder. Original hidden URL bytes are unavailable; the URLs here are newly constructed public-reference examples.",
       "session": {
-        "url": "https://agent-git.com/@ethanm/coffee-evidence-map/s/agit-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c",
+        "url": "https://sqlana.com/@ethanm/coffee-evidence-map/s/sqln-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c",
         "commit": "e173cc9aeb00746ecc558f8d4e957b3e0f45a25c"
       }
     },
@@ -9539,8 +9539,8 @@
     "scenario": "A native Claude call/result pair carries UUID linkage fields, while the same UUID is explicitly blocked as ordinary command/result content.",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69",
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/99"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69",
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/99"
       ],
       "observed_at": "2026-11-06",
       "observation": "The issue reports the failure; this case reconstructs its local protection boundary."
@@ -9635,13 +9635,13 @@
     "scenario": "A Codex function call uses a native call_id which also occurs as an explicitly blocked string inside its JSON-encoded command and result.",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/69",
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/123"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/69",
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/123"
       ],
       "observed_at": "2026-11-06",
       "observation": "V1 placeholders are directly visible in the frozen session call_id fields. This fixture uses new synthetic IDs to test preservation rather than replaying the broken historical IDs.",
       "session": {
-        "url": "https://agent-git.com/@ethanm/coffee-evidence-map/s/agit-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c",
+        "url": "https://sqlana.com/@ethanm/coffee-evidence-map/s/sqln-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c",
         "commit": "e173cc9aeb00746ecc558f8d4e957b3e0f45a25c"
       }
     },
@@ -9774,13 +9774,13 @@
     "scenario": "A Claude Read result stores the same small PNG in a structured image block and the native toolUseResult companion, beside diagnostic text.",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/71",
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/62"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/71",
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/62"
       ],
       "observed_at": "2026-11-06",
       "observation": "The frozen Hub session corroborates the image-to-PowerPoint workflow. The duplicate native carrier paths and import refusal are established by issue 71; rendered Hub events do not prove raw carrier equality.",
       "session": {
-        "url": "https://agent-git.com/@einsia/ppt-bench/s/agit-f2ef05924581003865ddaeea71ccbb1c8a53e55b?ref=11b3295de8de76d70752129783626f02a3a7ca87",
+        "url": "https://sqlana.com/@einsia/ppt-bench/s/sqln-f2ef05924581003865ddaeea71ccbb1c8a53e55b?ref=11b3295de8de76d70752129783626f02a3a7ca87",
         "commit": "11b3295de8de76d70752129783626f02a3a7ca87"
       }
     },
@@ -9872,13 +9872,13 @@
     "coverage_kind": "incident-reconstruction",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/62",
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/71"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/62",
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/71"
       ],
       "observed_at": "2026-11-06",
       "observation": "Issue 62 identifies raw MCP data versus an equivalent data URL. The accessible session is already protected history, so original image bytes and the earlier import rejection are not independently recovered here.",
       "session": {
-        "url": "https://agent-git.com/@ethanm/coffee-evidence-map/s/agit-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c",
+        "url": "https://sqlana.com/@ethanm/coffee-evidence-map/s/sqln-758354fc4907620c6ef496cf60810072cac22d64?ref=e173cc9aeb00746ecc558f8d4e957b3e0f45a25c",
         "commit": "e173cc9aeb00746ecc558f8d4e957b3e0f45a25c"
       }
     },
@@ -9905,7 +9905,7 @@
           "type": "user",
           "message": {
             "role": "user",
-            "content": "A teammate shared already-protected history: {{AGIT_SECRET_V1:10000000-0000-4000-8000-000000000001:sec_10000000000000000000000000000002}} and {{AGIT_SECRET_V2:20000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000002}}.\nThe new deployment credential is ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm.\n"
+            "content": "A teammate shared already-protected history: {{SQLN_SECRET_V1:10000000-0000-4000-8000-000000000001:sec_10000000000000000000000000000002}} and {{SQLN_SECRET_V2:20000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000002}}.\nThe new deployment credential is ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm.\n"
           }
         }
       ],
@@ -9924,13 +9924,13 @@
     "scenario": "A user quotes already-protected history from another dictionary alongside a newly pasted credential.",
     "evidence": {
       "issues": [
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/60",
-        "https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/work_items/353"
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/60",
+        "https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/work_items/353"
       ],
       "observed_at": "2026-11-06",
       "observation": "The frozen session user prompt directly reports publication hydration is incomplete. Issue 353 distinguishes foreign literals from locally held but unavailable records; this case covers only the foreign-literal input boundary.",
       "session": {
-        "url": "https://agent-git.com/@einsia/AgentGit/s/agit-f554246de2aaa6b938427df2272f31c06e73267a?ref=618efbbb2a60d67b075d24aa1ac402a08e5b9e4e",
+        "url": "https://sqlana.com/@einsia/Sqlana/s/sqln-f554246de2aaa6b938427df2272f31c06e73267a?ref=618efbbb2a60d67b075d24aa1ac402a08e5b9e4e",
         "commit": "618efbbb2a60d67b075d24aa1ac402a08e5b9e4e"
       }
     },

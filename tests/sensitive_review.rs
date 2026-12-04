@@ -1,14 +1,14 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
+use sqln::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
 use lab_env::LabEnv;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 const SLUG: &str = "local/sensitive-review";
-const CLAIM: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const CLAIM: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 struct Fixture {
     temporary: tempfile::TempDir,
@@ -76,7 +76,7 @@ impl Fixture {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for key in [
             "PATH",
@@ -94,9 +94,9 @@ impl Fixture {
         command
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:9")
-            .env("AGIT_TELEMETRY_DISABLED", "1")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:9")
+            .env("SQLN_TELEMETRY_DISABLED", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("CI", "1")
@@ -262,9 +262,9 @@ if [ "$2" = "--help" ]; then
   printf '%s\n' '--print --safe-mode --settings --tools --disable-slash-commands --strict-mcp-config --mcp-config --no-chrome --no-session-persistence --permission-mode --permission-prompts --output-format --json-schema'
   exit 0
 fi
-[ -z "${AGIT_SESSION+x}" ] || exit 42
+[ -z "${SQLN_SESSION+x}" ] || exit 42
 printf '%s\n' "$PWD" > "$CLAUDE_CONFIG_DIR/cwd"
-printf '%s\n' "$AGIT_HOME" > "$CLAUDE_CONFIG_DIR/agit-home"
+printf '%s\n' "$SQLN_HOME" > "$CLAUDE_CONFIG_DIR/sqln-home"
 /bin/cat > "$CLAUDE_CONFIG_DIR/input"
 /bin/cat "$CLAUDE_CONFIG_DIR/response.json"
 "#).unwrap();
@@ -322,7 +322,7 @@ fn scan_with_runtime(fixture: &Fixture, runtime: &tempfile::TempDir, extra: &[&s
         .args(extra)
         .env("PATH", std::env::join_paths(paths).unwrap())
         .env("CLAUDE_CONFIG_DIR", runtime.path())
-        .env("AGIT_SESSION", "unrelated/repo@other")
+        .env("SQLN_SESSION", "unrelated/repo@other")
         .output()
         .unwrap()
 }
@@ -356,7 +356,7 @@ fn sensitive_review_uses_only_committed_selected_view_and_returns_guarded_local_
     assert_eq!(
         report["findings"][0]["remedies"][1]["argv"],
         serde_json::json!([
-            "agit",
+            "sqln",
             "revert",
             "local/sensitive-review@selected#1.1",
             "--into",
@@ -381,7 +381,7 @@ fn sensitive_review_uses_only_committed_selected_view_and_returns_guarded_local_
         storage::materialize_pair_at(fixture.repo.root(), &reviewed).unwrap(),
         original
     );
-    let child_home = std::fs::read_to_string(runtime.path().join("agit-home")).unwrap();
+    let child_home = std::fs::read_to_string(runtime.path().join("sqln-home")).unwrap();
     assert_ne!(child_home.trim(), fixture.home.to_str().unwrap());
     assert!(!std::path::Path::new(child_home.trim()).exists());
     let legacy = scan_with_runtime(&fixture, &runtime, &["--json-version", "1"]);
@@ -463,7 +463,7 @@ fn a_shallow_scan_refuses_before_review_and_unshallowing_keeps_the_guarded_locat
     assert_eq!(
         argv,
         &serde_json::json!([
-            "agit",
+            "sqln",
             "revert",
             "local/sensitive-review@selected#2.1",
             "--into",
@@ -925,7 +925,7 @@ fn v0_review_refuses_selected_or_unknown_recovery_without_consuming_it() {
             std::fs::write(
                 fixture
                     .repo
-                    .git_path("agit-checkout-transaction.json")
+                    .git_path("sqln-checkout-transaction.json")
                     .unwrap(),
                 b"pending synthetic checkout",
             )
@@ -951,11 +951,11 @@ fn v0_review_refuses_selected_or_unknown_recovery_without_consuming_it() {
             // it, never one that uploads.
             if recovery == SLUG {
                 assert!(
-                    said.contains("`agit config --list` finishes it"),
+                    said.contains("`sqln config --list` finishes it"),
                     "{output:?}"
                 );
             }
-            assert!(!said.contains("agit save"), "{output:?}");
+            assert!(!said.contains("sqln save"), "{output:?}");
             assert_eq!(fixture.files(), before, "recovery evidence was changed");
         }
     }

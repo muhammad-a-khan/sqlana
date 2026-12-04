@@ -7,12 +7,12 @@ Session metadata observations, including runtime titles, use the same local prot
 and hydration path as conversation text. Structural identifiers retain their original values.
 
 Every successful replacement has an exact durable token-to-original record.
-New tokens have the form `{{AGIT_SECRET_V2:DICTIONARY_UUID:RECORD_UUID}}`.
+New tokens have the form `{{SQLN_SECRET_V2:DICTIONARY_UUID:RECORD_UUID}}`.
 They contain random identifiers, not hashes of secret values. Existing V1 aliases
 remain usable when the legacy dictionary can be read. Multiple devices may create
 different aliases for the same original; synchronization preserves each alias.
 
-The private SQLite journal under `AGIT_HOME/privacy/` stores immutable mapping
+The private SQLite journal under `SQLN_HOME/privacy/` stores immutable mapping
 packages, an encrypted outbox, acknowledgements, download cursors and retry
 identities. Dictionary membership and scoped policy decisions are separate.
 Allowing a false positive or disabling a block never deletes the original needed

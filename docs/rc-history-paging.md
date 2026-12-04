@@ -32,7 +32,7 @@ cache capacity and idle lifetime; the constants live in
 
 If history shows a local privacy-protection failure, inspect the executor log.
 On macOS an existing dictionary may need Keychain authorization before its key
-can migrate to repository-local storage. Run `agit secrets review --repo
+can migrate to repository-local storage. Run `sqln secrets review --repo
 <Agent-repository-path>` in an interactive terminal using the same installed CLI
 and approve the system dialog. This prints record summaries, never secret values.
 Keep the existing vault and keystore; replacing either cannot recover its key.
@@ -70,8 +70,8 @@ bound project; launching or resuming it still requires the directory.
 Build the CLI, then run:
 
 ```sh
-cargo build --bin agit
-python3 tests/desktop/history_rpc.py target/debug/agit /tmp/history-watch.json
+cargo build --bin sqln
+python3 tests/desktop/history_rpc.py target/debug/sqln /tmp/history-watch.json
 ```
 
 The test starts an isolated real daemon with synthetic Codex/Claude JSONL and an
@@ -82,7 +82,7 @@ read errors, and snapshot scope. It does not contact an LLM or a hosted workspac
 For the backend collector integration, keep the fixture daemon running:
 
 ```sh
-python3 tests/desktop/history_rpc.py target/debug/agit --serve /tmp/history-fixture.json
+python3 tests/desktop/history_rpc.py target/debug/sqln --serve /tmp/history-fixture.json
 ```
 
 The backend repository documents the collector and component commands in

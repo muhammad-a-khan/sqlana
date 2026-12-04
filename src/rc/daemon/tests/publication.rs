@@ -9,11 +9,11 @@ use crate::{
     },
     rc::{
         cloud::{ingress::Registry, store},
-        lineage::AgitSession,
+        lineage::SqlnSession,
         local_repository::publication::Selection,
     },
 };
-use agit_peer::{
+use sqln_peer::{
     access::{Access, Policy, Principal, Resource, Rule},
     cloud::{ConnectionGrant, Device, DeviceCredential, Secret, SessionController},
     publication::{Acknowledgement, Delivery, Receipt},
@@ -43,7 +43,7 @@ fn publication_delivery_retries_under_current_authority_and_recovers_receipts() 
     let home = tempfile::tempdir().unwrap();
     // Process isolation keeps worker threads on the fixture's private repository and credentials.
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path());
+        std::env::set_var("SQLN_HOME", home.path());
     }
     crate::rc::select_local_authority();
     tokio::runtime::Builder::new_current_thread()
@@ -62,7 +62,7 @@ fn ordinary_publication_delivery_retries_and_recovers_without_repository_keys() 
     }
     let home = tempfile::tempdir().unwrap();
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path());
+        std::env::set_var("SQLN_HOME", home.path());
     }
     crate::rc::select_local_authority();
     tokio::runtime::Builder::new_current_thread()
@@ -79,8 +79,8 @@ async fn exercise(home: &std::path::Path, session_encrypted: bool) {
         issuer: hub.clone(),
         account_id: "owner".into(),
     };
-    let identity = agit_peer::Identity::generate().unwrap();
-    let controller_identity = agit_peer::Identity::generate().unwrap();
+    let identity = sqln_peer::Identity::generate().unwrap();
+    let controller_identity = sqln_peer::Identity::generate().unwrap();
     let device = Device {
         id: "executor".into(),
         owner: owner.clone(),
@@ -99,18 +99,18 @@ async fn exercise(home: &std::path::Path, session_encrypted: bool) {
     })
     .unwrap();
     let machine = crate::rc::identity::identity().unwrap();
-    let lineage = AgitSession::new(
+    let lineage = SqlnSession::new(
         "desktop-local/project",
         "00000000-0000-0000-0000-000000000001",
         "s/work",
     )
     .unwrap();
     let repo = Repo::open_or_init(&lineage.repo_dir().unwrap()).unwrap();
-    repo.git(&["config", "agit.desktopIdentity", lineage.agent_id()])
+    repo.git(&["config", "sqln.desktopIdentity", lineage.agent_id()])
         .unwrap();
     repo.git(&[
         "config",
-        "agit.desktopAuthority",
+        "sqln.desktopAuthority",
         &format!("local:{}", machine.machine_fingerprint),
     ])
     .unwrap();
@@ -176,7 +176,7 @@ async fn exercise(home: &std::path::Path, session_encrypted: bool) {
             "logical",
             serde_json::from_value(json!({
                 "runtime":"codex", "thread_id":"native", "cwd":home, "workspace_id":"local-owner",
-                "agit_session":lineage.to_string(), "expected_agent_id":lineage.agent_id()
+                "sqln_session":lineage.to_string(), "expected_agent_id":lineage.agent_id()
             }))
             .unwrap(),
         )
@@ -236,7 +236,7 @@ async fn exercise(home: &std::path::Path, session_encrypted: bool) {
                     }
                 }
             }
-            assert!(length <= agit_peer::publication::MAX_NOTIFICATION_BYTES);
+            assert!(length <= sqln_peer::publication::MAX_NOTIFICATION_BYTES);
             let mut body = vec![0; length];
             stream.read_exact(&mut body).await.unwrap();
             assert!(!request_line.contains("/privacy/"));
@@ -330,7 +330,7 @@ async fn exercise(home: &std::path::Path, session_encrypted: bool) {
     {
         let mut state = daemon.lock().await;
         let row = state.roster.sessions.get_mut("logical").unwrap();
-        row.agit_session = None;
+        row.sqln_session = None;
         row.expected_agent_id = None;
     }
     let unbound = connection.call(request()).await.unwrap_err();
@@ -338,7 +338,7 @@ async fn exercise(home: &std::path::Path, session_encrypted: bool) {
     {
         let mut state = daemon.lock().await;
         let row = state.roster.sessions.get_mut("logical").unwrap();
-        row.agit_session = Some(lineage.to_string());
+        row.sqln_session = Some(lineage.to_string());
         row.expected_agent_id = Some(lineage.agent_id().into());
     }
     repo.set_auto_push(Some(false)).unwrap();
@@ -361,7 +361,7 @@ async fn exercise(home: &std::path::Path, session_encrypted: bool) {
     let consent_path = repo
         .common_dir()
         .unwrap()
-        .join("agit/privacy-auto-consent.json");
+        .join("sqln/privacy-auto-consent.json");
     assert!(!consent_path.exists());
     let result = connection.call(request()).await.unwrap();
     assert_eq!(result["items"][1]["status"], "retry", "{result}");

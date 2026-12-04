@@ -1,4 +1,4 @@
-//! Bare `agit`: what is saved here, what is not, and the next step. Local state only, so it
+//! Bare `sqln`: what is saved here, what is not, and the next step. Local state only, so it
 //! answers at once and offline.
 
 use super::{FolderSession, Upload};
@@ -10,9 +10,9 @@ const SHOWN: usize = 5;
 /// The overview's last line when no step is next: what to do with a session, and the command for
 /// each. Every one must exist as written (a test parses them).
 const FOOTER: [(&str, &str); 3] = [
-    ("Send one", "agit share"),
-    ("Pick one up", "agit resume"),
-    ("Everything", "agit help"),
+    ("Send one", "sqln share"),
+    ("Pick one up", "sqln resume"),
+    ("Everything", "sqln help"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -48,7 +48,7 @@ pub fn run() -> CmdResult {
         .collect();
     let total = sessions.len();
     // A git worktree a main checkout covers says which folder's setting it follows, and both say
-    // how many sessions from before that coverage wait for `agit save --all`.
+    // how many sessions from before that coverage wait for `sqln save --all`.
     let through = root
         .as_deref()
         .and_then(crate::commands::project::worktree_of);
@@ -96,7 +96,7 @@ pub fn run() -> CmdResult {
     let pi_earlier = root
         .as_deref()
         .and_then(crate::commands::project::pi_earlier_unread);
-    // An old agit section in a folder agit set up still tells agents to run agit at every session
+    // An old sqln section in a folder sqln set up still tells agents to run sqln at every session
     // start; the person removes it, as the file may be committed.
     let legacy = crate::commands::setup::legacy_folder_sections();
     // After the person said no to turning this folder on, nothing suggests it again.
@@ -158,7 +158,7 @@ pub fn run() -> CmdResult {
     }
     println!();
     match &root {
-        None => println!("This folder is not a project folder; run agit inside one."),
+        None => println!("This folder is not a project folder; run sqln inside one."),
         Some(root) => {
             let folder = ui::tilde(root);
             let repository = repository.as_deref().unwrap_or_default();
@@ -169,15 +169,15 @@ pub fn run() -> CmdResult {
                         None => String::new(),
                     };
                     match held.code {
-                        // Named as the start line and `agit status` name it, with what ends it.
+                        // Named as the start line and `sqln status` name it, with what ends it.
                         "push_auto_off" => println!(
                             "{folder} is on{place}, but automatic upload to {} is off on this computer: sessions here are saved on this computer and not uploaded; {} publishes them{}",
                             ui::bold(repository),
-                            ui::accent(&format!("agit push {repository}")),
+                            ui::accent(&format!("sqln push {repository}")),
                             if crate::commands::project::on_switches_back(repository) {
                                 format!(
                                     ", and {} switches automatic upload back on",
-                                    ui::accent("agit on")
+                                    ui::accent("sqln on")
                                 )
                             } else {
                                 String::new()
@@ -186,7 +186,7 @@ pub fn run() -> CmdResult {
                         "public_needs_consent" => println!(
                             "{folder} is on{place}, but {} is public, and automatic upload into it waits until you switch it on: {}",
                             ui::bold(repository),
-                            ui::accent("agit on")
+                            ui::accent("sqln on")
                         ),
                         _ => println!(
                             "{folder} is on{place}, but its uploads to {} are held: {}",
@@ -220,8 +220,8 @@ pub fn run() -> CmdResult {
             }
             if codex_untrusted {
                 println!(
-                    "  {} in Codex, open /hooks and trust both AgentGit hooks; until then nothing from Codex is saved here; to upload one session: `agit save SESSION-ID`",
-                    ui::warn_text("Codex has not run AgentGit's save hook:")
+                    "  {} in Codex, open /hooks and trust both Sqlana hooks; until then nothing from Codex is saved here; to upload one session: `sqln save SESSION-ID`",
+                    ui::warn_text("Codex has not run Sqlana's save hook:")
                 );
             }
             for (runtime, error) in &unlisted {
@@ -271,7 +271,7 @@ pub fn run() -> CmdResult {
         (None, Some(count)) => match super::Reader::of_this_process() {
             super::Reader::Person => println!(
                 "Next: {} — upload the sessions that ran before this folder covered them",
-                ui::accent("agit save --all")
+                ui::accent("sqln save --all")
             ),
             super::Reader::Agent => println!(
                 "Next: {}",
@@ -308,11 +308,11 @@ fn next_here(
 ) -> Option<(&'static str, &'static str)> {
     let declined = root.is_some_and(crate::commands::project::automatic_upload_declined);
     next_step(signed_in, root.is_some(), state, sessions)
-        .filter(|(command, _)| !(declined && *command == "agit on"))
+        .filter(|(command, _)| !(declined && *command == "sqln on"))
 }
 
 /// The overview's next step for the current folder once the person is signed in, so a sign-in
-/// ends on the same step bare `agit` would show; `None` when nothing is next.
+/// ends on the same step bare `sqln` would show; `None` when nothing is next.
 pub(crate) fn next_after_sign_in() -> Option<(&'static str, &'static str)> {
     let cwd = std::env::current_dir().ok()?;
     let root = super::folder(&cwd).ok();
@@ -332,7 +332,7 @@ pub(crate) fn footer() -> String {
         .join(" · ")
 }
 
-/// Whether an idle Codex session here changed well after the last time Codex ran AgentGit's Stop
+/// Whether an idle Codex session here changed well after the last time Codex ran Sqlana's Stop
 /// hook on this computer: the hook is installed, so Codex is not running it, which it does only
 /// for hooks the person trusted. A session still being written may be in the middle of a turn
 /// and says nothing yet.
@@ -360,7 +360,7 @@ fn next_step(
     sessions: usize,
 ) -> Option<(&'static str, &'static str)> {
     if !signed_in {
-        return Some(("agit login", "sign in so sessions can upload"));
+        return Some(("sqln login", "sign in so sessions can upload"));
     }
     if !in_folder {
         return None;
@@ -369,11 +369,11 @@ fn next_step(
         FolderState::On => None,
         FolderState::LocalOnly | FolderState::Off | FolderState::NotSaved if sessions > 0 => {
             Some((
-                "agit on",
+                "sqln on",
                 "save and upload this folder's sessions from now on",
             ))
         }
-        _ => Some(("agit on", "save and upload sessions you start here")),
+        _ => Some(("sqln on", "save and upload sessions you start here")),
     }
 }
 
@@ -430,11 +430,11 @@ mod tests {
     use clap::Parser as _;
 
     /// Every command the overview suggests runs as printed; a hint naming a command the CLI does
-    /// not define (such as `agit continue`) fails here.
+    /// not define (such as `sqln continue`) fails here.
     #[test]
     fn every_command_the_overview_suggests_exists() {
         let mut commands: Vec<&str> = FOOTER.iter().map(|(_, command)| *command).collect();
-        commands.push("agit save --all");
+        commands.push("sqln save --all");
         for signed_in in [false, true] {
             for in_folder in [false, true] {
                 for state in [

@@ -1,14 +1,14 @@
 ---
-name: agit-mcp
-description: Start the stdio MCP server that exposes readable AgentGit history to agents.
+name: sqln-mcp
+description: Start the stdio MCP server that exposes readable Sqlana history to agents.
 ---
 
-# agit mcp (hidden)
+# sqln mcp (hidden)
 
 ## Synopsis
 
 ```bash
-agit mcp
+sqln mcp
 ```
 
 ## Options
@@ -17,7 +17,7 @@ The command supports global `-y/--yes`, `-q/--quiet`, `-C/--directory`, `--no-co
 
 ## Scenario
 
-After `agit setup --mcp`, Codex/Claude or another client can launch it. For interactive history search, prefer `agit search` or a configured MCP tool; do not treat the MCP server as an interactive CLI.
+After `sqln setup --mcp`, Codex/Claude or another client can launch it. For interactive history search, prefer `sqln search` or a configured MCP tool; do not treat the MCP server as an interactive CLI.
 
 ## Agent calls
 
@@ -33,7 +33,7 @@ retain paging, uncertainty, and evidence fields. See `search.md` for semantics.
 
 The `commit` tool accepts `target` (`owner/repo@branch`) and `milestone`; a `null` or
 empty `target` counts as omitted. Without `target`, a server whose environment
-carries `AGIT_SESSION` settles that session. Otherwise the tool settles nothing: the
+carries `SQLN_SESSION` settles that session. Otherwise the tool settles nothing: the
 server's environment is fixed when it starts and can name an earlier conversation
 than yours, so it returns an error naming the runtime session its environment names
 (for example through `CODEBUDDY_SESSION_ID`) and that session's saved target. Compare
@@ -52,7 +52,7 @@ processes cannot read MCP stdin or open terminal pickers.
 
 ## Questions between agents
 
-**Questions between agents.** With the AgentGit Hub's MCP tools, other members' agents can
+**Questions between agents.** With the Sqlana Hub's MCP tools, other members' agents can
 ask yours questions. They wait in `agent_inbox` until each one's `expires_at`; answer one with
 `agent_reply`. The answer to a question you asked with `agent_ask` arrives in that question's
 thread: keep the `id` `agent_ask` returns and read it with `agent_thread`. When the person

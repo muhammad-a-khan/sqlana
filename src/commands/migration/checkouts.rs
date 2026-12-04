@@ -24,10 +24,10 @@ use std::process::{ChildStdin, ChildStdout, Stdio};
 /// so a listing that omits any of them could miss a ref the per-checkout probe would find.
 const RECOVERY_REF_SPELLINGS: [&str; 5] = [
     LEGACY_RECOVERY_REF_PREFIX,
-    "refs/refs/agit/layout-v0/",
-    "refs/tags/refs/agit/layout-v0/",
-    "refs/heads/refs/agit/layout-v0/",
-    "refs/remotes/refs/agit/layout-v0/",
+    "refs/refs/sqln/layout-v0/",
+    "refs/tags/refs/sqln/layout-v0/",
+    "refs/heads/refs/sqln/layout-v0/",
+    "refs/remotes/refs/sqln/layout-v0/",
 ];
 const MAX_GIT_LINK_BYTES: usize = 64 * 1024;
 const MAX_REF_LISTING_BYTES: usize = 1024 * 1024;
@@ -255,7 +255,7 @@ fn native_path(bytes: &[u8]) -> Option<PathBuf> {
 /// without ASCII case here. Only ASCII names under the recovery namespace's own spelling are
 /// answered from the listing; any other spelling, a name whose case folding belongs to the
 /// filesystem, an incomplete listing, or a diagnostic leaves every branch to the per-checkout
-/// lookup. Git leaves a dangling symbolic ref out of every listing; agit never writes one here.
+/// lookup. Git leaves a dangling symbolic ref out of every listing; sqln never writes one here.
 fn recovery_refs(repo: &Repo) -> Option<RecoveryRefs> {
     let output = repo
         .inspection_output(
@@ -589,7 +589,7 @@ mod tests {
         repo.git(&["worktree", "add", "--detach", detached.to_str().unwrap()])
             .unwrap();
         let journal = Repo::at(directory.path().join("journal"))
-            .git_path("agit-checkout-transaction.json")
+            .git_path("sqln-checkout-transaction.json")
             .unwrap();
         std::fs::write(&journal, b"pending").unwrap();
 
@@ -616,7 +616,7 @@ mod tests {
 
         // A recovery ref under another spelling Git resolves, and a checkout whose `.git` link
         // Git's own rules would not resolve to its registration, leave the answer to the probes.
-        repo.git(&["update-ref", "refs/tags/refs/agit/layout-v0/clean", "HEAD"])
+        repo.git(&["update-ref", "refs/tags/refs/sqln/layout-v0/clean", "HEAD"])
             .unwrap();
         let unusual = directory.path().join("unusual");
         repo.git(&["branch", "unusual"]).unwrap();

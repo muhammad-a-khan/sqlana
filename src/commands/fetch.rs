@@ -1,4 +1,4 @@
-//! `agit fetch` — objects and remote refs only.
+//! `sqln fetch` — objects and remote refs only.
 //!
 //! Local branches never move; the workspace and the runtime are never touched (the PRD's
 //! "Remote" section: push, pull and clone carry no side effects). With an `<owner/repo>` argument
@@ -8,7 +8,7 @@
 //! # A repo this machine does not have is fetched anyway
 //!
 //! Restricting "pull as a peer" to repos already on this machine splits one command into two: the
-//! caller gets "doesn't exist locally" and is sent to `agit clone`, and clone does another job —
+//! caller gets "doesn't exist locally" and is sent to `sqln clone`, and clone does another job —
 //! it creates a workspace, claims a session, loads the VIEW into the runtime — while someone
 //! taking material only wants objects and refs. The job becomes "clone a full checkout first,
 //! then pick out of it".
@@ -16,7 +16,7 @@
 //! A repo that is not here gets an empty repo created in place, `origin` attached, and one fetch.
 //! What lands is objects and `refs/remotes/origin/*`: no local branch, no checkout, no link, no
 //! binding to any directory. Reference resolution falls back to remote-tracking refs
-//! ([`crate::domain::refs`]), so `agit cherry-pick alice/notes@exp#3` works right after.
+//! ([`crate::domain::refs`]), so `sqln cherry-pick alice/notes@exp#3` works right after.
 
 use super::CmdResult;
 use crate::domain::repo::Repo;
@@ -150,11 +150,11 @@ fn fetch_slug(slug: &str, branch: Option<&str>) -> CmdResult {
                 ui::error(&format!("can’t fetch {slug}: {e:#}"));
                 if hub_refused_access(&e) {
                     ui::hint(
-                        "a private agent needs the owner’s grant — check who you are with `agit whoami`",
+                        "a private agent needs the owner’s grant — check who you are with `sqln whoami`",
                     );
                 }
                 ui::hint(&format!(
-                    "want a working checkout instead? `agit clone {slug}`"
+                    "want a working checkout instead? `sqln clone {slug}`"
                 ));
                 return Ok(super::terminal_error_code(&e, ExitCode::Network));
             }
@@ -171,7 +171,7 @@ fn fetch_slug(slug: &str, branch: Option<&str>) -> CmdResult {
                 ui::info(format_args!(
                     "{}",
                     ui::dim(&format!(
-                        "  a peer, not a checkout: objects and refs only. Take material with `agit cherry-pick {slug}@<branch>#<n>`"
+                        "  a peer, not a checkout: objects and refs only. Take material with `sqln cherry-pick {slug}@<branch>#<n>`"
                     ))
                 ));
             }
@@ -182,7 +182,7 @@ fn fetch_slug(slug: &str, branch: Option<&str>) -> CmdResult {
             ui::error(&format!("fetch failed: {e:#}"));
             if fresh {
                 // A fetch that never lands leaves nothing but an empty repo. Keeping it puts an
-                // entry with nothing in it into `agit repo list`, and the next fetch does not
+                // entry with nothing in it into `sqln repo list`, and the next fetch does not
                 // need it.
                 let _ = std::fs::remove_dir_all(&dir);
             }
@@ -197,7 +197,7 @@ fn fetch_slug(slug: &str, branch: Option<&str>) -> CmdResult {
 /// Deliberately **not** `git clone`: clone checks out a workspace, and fetch promises "objects
 /// and remote refs only". After init + fetch there is no local branch at all and
 /// `refs/remotes/origin/*` is complete — the shape taking material needs, and what makes a
-/// repeated `agit fetch` idempotent.
+/// repeated `sqln fetch` idempotent.
 fn adopt_peer(client: &Client, owner: &str, name: &str, dir: &Path) -> crate::Result<Repo> {
     // Only the server knows `clone_url` (the hub address moves), so ask first. That ask is also
     // the read-permission check: without permission it fails here, while nothing is on disk yet.
@@ -244,7 +244,7 @@ fn fetch_context() -> CmdResult {
         Ok(c) => c,
         Err(e) => {
             ui::error(&format!("{e:#}"));
-            ui::hint("or name the repo: `agit fetch <owner/repo>`");
+            ui::hint("or name the repo: `sqln fetch <owner/repo>`");
             return Ok(ExitCode::Ref);
         }
     };
@@ -258,7 +258,7 @@ fn fetch_context() -> CmdResult {
     let dir = crate::infra::config::repo_dir(&owner, &name)?;
     let Some(repo) = Repo::open(&dir) else {
         ui::error(&format!("{} doesn’t exist locally.", ctx.repo));
-        ui::hint(&format!("fetch it first: `agit clone {}`", ctx.repo));
+        ui::hint(&format!("fetch it first: `sqln clone {}`", ctx.repo));
         return Ok(ExitCode::Precondition);
     };
     super::echo::emit(
@@ -349,12 +349,12 @@ mod tests {
     ///
     /// This pins "no materialization": fetch creates the repo when this machine does not have it,
     /// and what it creates must carry no local branch and no workspace file — otherwise it is
-    /// the same command as `agit clone`, and someone taking material does not want a checkout
+    /// the same command as `sqln clone`, and someone taking material does not want a checkout
     /// that `commit` treats as a live repo.
     #[test]
     fn a_fresh_peer_has_a_remote_and_nothing_else() {
         let dir = std::env::temp_dir().join(format!(
-            "agit-fetch-peer-{}-{:?}",
+            "sqln-fetch-peer-{}-{:?}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

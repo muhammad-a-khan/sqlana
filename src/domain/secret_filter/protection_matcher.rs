@@ -105,7 +105,7 @@ pub(super) fn compile(patterns: &[&str], stable_prefix: usize) -> crate::Result<
         .map(|pattern| Sha256::digest(pattern.as_bytes()).into())
         .collect();
     let mut digest = Sha256::new();
-    digest.update(b"agit-secret-protector-segments-v1");
+    digest.update(b"sqln-secret-protector-segments-v1");
     for fingerprint in &fingerprints {
         digest.update(fingerprint);
     }

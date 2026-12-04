@@ -1,4 +1,4 @@
-//! `agit doctor --repair-worktrees OWNER/REPO`: move a repository's linked worktrees that sit in
+//! `sqln doctor --repair-worktrees OWNER/REPO`: move a repository's linked worktrees that sit in
 //! another repository's place into its own, relinking each to it.
 //!
 //! Such a worktree names one repository while its `.git` points to another, so a write through

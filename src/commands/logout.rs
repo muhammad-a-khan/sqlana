@@ -1,4 +1,4 @@
-//! `agit logout` — sign out.
+//! `sqln logout` — sign out.
 //!
 //! Revoke the server-side session first, then delete the local credentials that held it; the
 //! store is left alone — captured sessions are local assets and signing out must not affect them.
@@ -22,7 +22,7 @@
 //! daemon cannot replace it once the credential is gone. So before revoking, the sign-out sends
 //! the Hub an empty report for the device, with the access token as it stands: never renewed and
 //! never after the revoke. A device can be enrolled under both daemon namespaces, `rc` and the
-//! `desktop-rc` that `agit rc start` uses, each as its own device, so each gets its report. It is
+//! `desktop-rc` that `sqln rc start` uses, each as its own device, so each gets its report. It is
 //! best effort: a send that fails, is refused or times out, or an enrollment that cannot be read,
 //! is said but changes nothing about the sign-out, and the Hub's own staleness rules remain the
 //! backstop. A `--local-only` sign-out sends nothing.
@@ -92,7 +92,7 @@ pub fn run(args: Args) -> CmdResult {
     Ok(code)
 }
 
-/// `agit logout`: the current Hub's sign-out.
+/// `sqln logout`: the current Hub's sign-out.
 fn sign_out_here() -> crate::Result<(ExitCode, Vec<HubOutcome>)> {
     let hub = config::hub_url();
     credentials::forget_request(&hub)?;
@@ -120,14 +120,14 @@ fn sign_out_here() -> crate::Result<(ExitCode, Vec<HubOutcome>)> {
             store_unaffected();
         }
         Some(_) if !outcome.credentials_removed => ui::hint(
-            "run `agit logout` again, or `agit logout --local-only` to delete them without revoking",
+            "run `sqln logout` again, or `sqln logout --local-only` to delete them without revoking",
         ),
         Some(_) => {}
     }
     Ok((failure.unwrap_or(ExitCode::Ok), vec![outcome]))
 }
 
-/// `agit logout --local-only`: delete the current Hub's credentials without asking it anything.
+/// `sqln logout --local-only`: delete the current Hub's credentials without asking it anything.
 fn delete_here() -> crate::Result<(ExitCode, Vec<HubOutcome>)> {
     let hub = config::hub_url();
     let attachments = credentials::bound_records(&hub)
@@ -174,7 +174,7 @@ fn delete_here() -> crate::Result<(ExitCode, Vec<HubOutcome>)> {
     ))
 }
 
-/// `agit logout --all`: the sign-out of every Hub a credential record names, one Hub at a time.
+/// `sqln logout --all`: the sign-out of every Hub a credential record names, one Hub at a time.
 /// The address comes from the `hub` field inside the record: a file name keeps only the host key,
 /// which does not reverse into an address. A record that cannot be read or names no Hub cannot
 /// have its session revoked, so it stays.
@@ -252,7 +252,7 @@ fn sign_out_everywhere() -> crate::Result<(ExitCode, Vec<HubOutcome>)> {
     }
     if outcomes.iter().any(|outcome| !outcome.credentials_removed) {
         ui::hint(
-            "run `agit logout --all` again, or `agit logout --all --local-only` to delete the credentials kept without revoking",
+            "run `sqln logout --all` again, or `sqln logout --all --local-only` to delete the credentials kept without revoking",
         );
     }
     Ok((failure.unwrap_or(ExitCode::Ok), outcomes))
@@ -267,7 +267,7 @@ fn combined(failure: Option<ExitCode>, other: Option<ExitCode>) -> Option<ExitCo
     }
 }
 
-/// `agit logout --all --local-only`: delete every credential record without asking any Hub.
+/// `sqln logout --all --local-only`: delete every credential record without asking any Hub.
 fn delete_everywhere() -> crate::Result<(ExitCode, Vec<HubOutcome>)> {
     let forgot = credentials::forget_pending()?;
     let attachments = credentials::all_checked()?
@@ -635,7 +635,7 @@ fn leaving_device() {
 /// Says outright that the store is untouched — a user may fear that signing out loses sessions.
 fn store_unaffected() {
     ui::info(ui::dim(
-        "  locally captured sessions are unaffected (in $AGIT_HOME/store)",
+        "  locally captured sessions are unaffected (in $SQLN_HOME/store)",
     ));
 }
 
@@ -658,8 +658,8 @@ fn not_signed_in(hub: &str) {
 mod tests {
     use super::*;
     use crate::hub::workspaces::test_hub::TestHome;
-    use agit_peer::access::Principal;
-    use agit_peer::cloud::{Device, DeviceCredential, Secret};
+    use sqln_peer::access::Principal;
+    use sqln_peer::cloud::{Device, DeviceCredential, Secret};
     use std::io::{BufRead, BufReader, Read, Write};
     use std::sync::{Arc, Mutex};
 
@@ -750,7 +750,7 @@ mod tests {
 
     /// Enroll this device on `hub` as `id`, owned by `account`, under the daemon `namespace`.
     fn enroll(hub: &str, namespace: &str, id: &str, account: &str) {
-        let identity = agit_peer::Identity::generate().unwrap();
+        let identity = sqln_peer::Identity::generate().unwrap();
         let device = Device {
             id: id.into(),
             owner: Principal {
@@ -779,7 +779,7 @@ mod tests {
     /// Pins the order and content of a sign-out's requests for an enrolled device: first an
     /// empty team activity report for each enrollment of the device, with the access token
     /// about to be revoked, then the revoke, and nothing after it. A device enrolled by
-    /// `agit rc start`, under `desktop-rc` alone, gets its report whichever namespace this
+    /// `sqln rc start`, under `desktop-rc` alone, gets its report whichever namespace this
     /// process selected; one enrolled under both gets one per namespace. Each body lists no
     /// session and carries no other key. A device enrolled under another account gets no
     /// report, and the revoke still runs.

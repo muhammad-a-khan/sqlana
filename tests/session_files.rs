@@ -1,4 +1,4 @@
-use agit::domain::{
+use sqln::domain::{
     meta::{self, Meta},
     repo::Repo,
 };
@@ -27,7 +27,7 @@ impl Lab {
             .set_remote("https://files.test/me/files.git")
             .unwrap();
         meta::write(primary.root(), &Meta::new_file_line()).unwrap();
-        agit::domain::storage::ensure_attributes(primary.root()).unwrap();
+        sqln::domain::storage::ensure_attributes(primary.root()).unwrap();
         fs::write(primary.root().join("README.md"), "# files\n").unwrap();
         primary.add_all().unwrap();
         primary.commit("initialize").unwrap();
@@ -44,12 +44,12 @@ impl Lab {
         self.call_at(branch, args, &self.workspace)
     }
     fn call_at(&self, branch: &str, args: &[&str], cwd: &Path) -> std::process::Output {
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(cwd)
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_SESSION", format!("me/files@{branch}"))
-            .env("AGIT_HUB_URL", "http://127.0.0.1:9")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_SESSION", format!("me/files@{branch}"))
+            .env("SQLN_HUB_URL", "http://127.0.0.1:9")
             .env("GIT_AUTHOR_NAME", "Fixture")
             .env("GIT_AUTHOR_EMAIL", "fixture@example.invalid")
             .env("GIT_COMMITTER_NAME", "Fixture")
@@ -76,9 +76,9 @@ impl Lab {
 fn lfs_files_stage_pointers_and_preserve_payloads_across_file_operations() {
     let lab = Lab::new();
     let repo = lab.checkout("first");
-    if let Err(error) = agit::domain::lfs::local::require_client(&repo) {
+    if let Err(error) = sqln::domain::lfs::local::require_client(&repo) {
         assert!(
-            std::env::var_os("AGIT_TEST_REQUIRE_LFS").is_none(),
+            std::env::var_os("SQLN_TEST_REQUIRE_LFS").is_none(),
             "{error:#}"
         );
         eprintln!("Git LFS integration requires a current Git LFS client: {error:#}");
@@ -101,19 +101,19 @@ fn lfs_files_stage_pointers_and_preserve_payloads_across_file_operations() {
     let staged = repo
         .git_bytes_result(&["show", &format!(":{selected}")])
         .unwrap();
-    let pointer = agit::domain::lfs::Pointer::parse(&staged)
+    let pointer = sqln::domain::lfs::Pointer::parse(&staged)
         .unwrap()
         .expect("LFS restaging must replace an ordinary blob with a pointer");
     assert!(
-        agit::domain::lfs::local::object_path(&repo, &pointer)
+        sqln::domain::lfs::local::object_path(&repo, &pointer)
             .unwrap()
             .starts_with(&cache)
     );
     assert_eq!(pointer.size, payload.len() as u64);
     pointer.verify(&payload[..]).unwrap();
     assert_eq!(fs::read(repo.root().join(selected)).unwrap(), payload);
-    assert!(agit::domain::lfs::local::is_tracked(&repo, selected).unwrap());
-    assert!(!agit::domain::lfs::local::is_tracked(&repo, "artifacts/sample o.mp4").unwrap());
+    assert!(sqln::domain::lfs::local::is_tracked(&repo, selected).unwrap());
+    assert!(!sqln::domain::lfs::local::is_tracked(&repo, "artifacts/sample o.mp4").unwrap());
     assert!(
         lab.checkout("second")
             .git(&["status", "--porcelain"])
@@ -138,7 +138,7 @@ fn lfs_files_stage_pointers_and_preserve_payloads_across_file_operations() {
     lab.ok("first", &["file", "mv", selected, "artifacts/renamed.mp4"]);
     lab.ok("first", &["file", "commit", "-m", "rename large artifact"]);
     assert!(repo.git(&["status", "--porcelain"]).unwrap().is_empty());
-    assert!(agit::domain::lfs::local::is_tracked(&repo, "artifacts/renamed.mp4").unwrap());
+    assert!(sqln::domain::lfs::local::is_tracked(&repo, "artifacts/renamed.mp4").unwrap());
     lab.ok(
         "first",
         &[
@@ -233,9 +233,9 @@ fn permalinks_follow_the_selected_origin_instead_of_the_global_hub() {
     lab.primary
         .set_remote("https://staging.test/hub/me/files.git")
         .unwrap();
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &lab.primary,
-        &agit::hub::identity::RemoteIdentity::new(
+        &sqln::hub::identity::RemoteIdentity::new(
             "https://old.test",
             "00000000-0000-0000-0000-000000000001",
         )

@@ -20,7 +20,7 @@ pub enum Reads {
     Every,
     /// These repositories (`owner/name`): one of them stops the command, any other is left out.
     Only(BTreeSet<String>),
-    /// `agit doctor`: nothing stops it; each one is a finding.
+    /// `sqln doctor`: nothing stops it; each one is a finding.
     Findings,
 }
 
@@ -106,7 +106,7 @@ impl Uninspectable {
 
     /// The next step under the line.
     pub fn step(&self) -> String {
-        format!("{}; `agit doctor` checks the repository", self.look())
+        format!("{}; `sqln doctor` checks the repository", self.look())
     }
 
     /// The note when the command goes on without it.
@@ -118,7 +118,7 @@ impl Uninspectable {
         )
     }
 
-    /// `agit doctor`'s finding, on the repository's own row.
+    /// `sqln doctor`'s finding, on the repository's own row.
     pub fn finding(&self) -> String {
         format!("{}; {}", self.located(false), self.look())
     }

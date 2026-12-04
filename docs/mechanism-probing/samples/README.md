@@ -1,10 +1,10 @@
-# agit format-probing sample index
+# sqln format-probing sample index
 
 The files indexed here preserve measured record shapes and counts. Examples that could correlate
 private identities or infrastructure are redacted or paraphrased; surrounding analysis is English.
 
 Probed 2026-08-01. Two hosts: this machine (macOS, `nana`) and `ssh nana-data@remote-host` (Ubuntu 22.04).
-Read-only throughout; no code or session data was written under `/Users/nana/Projects/AgentGit` or on
+Read-only throughout; no code or session data was written under `/Users/nana/Projects/Sqlana` or on
 the remote host.
 
 ## Versions

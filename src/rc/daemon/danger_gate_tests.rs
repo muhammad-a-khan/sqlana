@@ -158,7 +158,7 @@ fn a_failed_danger_ledger_write_never_reaches_the_approval_driver() {
     // privileged test users; chmod-based fixtures are unreliable as root.
     std::fs::create_dir_all(home.path().join("rc/sessions.json")).unwrap();
 
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -199,7 +199,7 @@ fn a_failed_danger_ledger_write_never_reaches_the_approval_driver() {
                         cwd: "/tmp".into(),
                         workspace_id: "ws1".into(),
                         project_id: Some("project-1".into()),
-                        agit_session: None,
+                        sqln_session: None,
                         expected_agent_id: None,
                         permission_mode: Some(crate::protocol::PermissionMode::Default),
                         guard_attempts: Default::default(),
@@ -333,7 +333,7 @@ fn a_claude_transcripts_own_bypass_mode_marks_it_as_run_unchecked() {
     let home = tempfile::tempdir().unwrap();
     unsafe {
         std::env::set_var("CLAUDE_CONFIG_DIR", home.path().join("claude"));
-        std::env::set_var("AGIT_HOME", home.path().join("agit"));
+        std::env::set_var("SQLN_HOME", home.path().join("sqln"));
     }
     let cwd = std::fs::canonicalize(home.path()).unwrap();
     let cwd_text = cwd.to_string_lossy().into_owned();
@@ -418,7 +418,7 @@ fn attach_only_joins_a_live_terminal() {
     }
     let root = tempfile::tempdir().unwrap();
     unsafe {
-        std::env::set_var("AGIT_HOME", root.path().join("agit"));
+        std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         std::env::set_var("CLAUDE_CONFIG_DIR", root.path());
     }
     tokio::runtime::Builder::new_current_thread()
@@ -516,7 +516,7 @@ fn attach_only_launches_nothing_when_the_terminal_exits_before_the_driver_is_cho
     }
     let root = tempfile::tempdir().unwrap();
     unsafe {
-        std::env::set_var("AGIT_HOME", root.path().join("agit"));
+        std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         std::env::set_var("CLAUDE_CONFIG_DIR", root.path());
     }
     tokio::runtime::Builder::new_current_thread()
@@ -615,7 +615,7 @@ async fn a_colleague_drives_a_session_that_ran_without_checks() {
         let mut state = daemon.lock().await;
         // What the harness reports of the transcript's mode marks the session; recording it to
         // disk needs a bound session, which this test doesn't have, and isn't what is tested.
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let _ = state.observe_native_settings(session, 1, observed);
         });
         assert!(state.sessions[session].info.dangerous, "{session}");

@@ -21,7 +21,7 @@ impl Lab {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().join("home");
-        let store = temp.path().join("agit");
+        let store = temp.path().join("sqln");
         let cwd = temp.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&cwd).unwrap();
@@ -35,7 +35,7 @@ impl Lab {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .current_dir(&self.cwd)
@@ -43,9 +43,9 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_YES", "1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_YES", "1")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_GLOBAL", self.home.join("gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1");
@@ -238,7 +238,7 @@ fn stdin_reaches_token_login_without_secret_output() {
     });
     let mut child = lab
         .command(&["--json", "login", "--with-token"])
-        .env("AGIT_HUB_URL", hub)
+        .env("SQLN_HUB_URL", hub)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

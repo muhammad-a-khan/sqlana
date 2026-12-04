@@ -710,7 +710,7 @@ impl Adapter for ClaudeCode {
     /// Claude Code writes these around every start, stop and exit without a turn to settle: hook
     /// and duration summaries, cost counters, a copy of the last prompt, the session's mode and
     /// titles. If one is missing here, a session that merely ended after its last settlement
-    /// refuses a runtime switch while `agit commit` finds nothing to settle. Attachments and the
+    /// refuses a runtime switch while `sqln commit` finds nothing to settle. Attachments and the
     /// remaining `system` subtypes can carry context the model saw, so they stay unsettled work.
     /// Metadata is the short list of runtime state with no text, path, file body or copy of a
     /// prompt. Everything else that Claude Code writes is Content: a hook summary can hold hook
@@ -1053,7 +1053,7 @@ impl Adapter for ClaudeCode {
                 // output is a placeholder. A failed call carries `is_error`. The pairing id is
                 // minted and only has to be unique within this artifact.
                 minted += 1;
-                let tid = format!("toolu_agit_{minted}");
+                let tid = format!("toolu_sqln_{minted}");
                 let name = e
                     .tool
                     .clone()
@@ -1937,7 +1937,7 @@ mod tests {
     /// open.
     #[test]
     fn open_tool_calls_pair_tool_use_with_tool_result() {
-        let call = r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"running it"},{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"agit commit"}}]},"sessionId":"s"}"#;
+        let call = r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"running it"},{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"sqln commit"}}]},"sessionId":"s"}"#;
         let result = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"done"}]},"sessionId":"s"}"#;
         let open = ClaudeCode.open_tool_calls(&format!("{call}\n"));
         assert_eq!(
@@ -2241,8 +2241,8 @@ mod tests {
     ///
     /// This pins a real bug: the summary's `type` and `role` are both `"user"`, so taking the
     /// first user message makes a resumed session show "This session is being continued…" in
-    /// `agit log` instead of the first sentence the user actually typed — which destroys exactly
-    /// what `agit log` is for: recognizing which piece of work a session is by its opening
+    /// `sqln log` instead of the first sentence the user actually typed — which destroys exactly
+    /// what `sqln log` is for: recognizing which piece of work a session is by its opening
     /// prompt.
     #[test]
     fn compact_summary_is_not_the_gist() {
@@ -2323,7 +2323,7 @@ mod tests {
             assert!(is_synthetic_user_text(s), "must be an injection: {s}");
         }
 
-        // Real user input must never be misjudged — agit log would stop recognizing what the
+        // Real user input must never be misjudged — sqln log would stop recognizing what the
         // work was.
         for s in [
             "hi",
@@ -2379,9 +2379,9 @@ mod tests {
     #[test]
     fn a_skill_meta_message_does_not_start_a_turn() {
         let text = concat!(
-            r#"{"type":"user","sessionId":"s","message":{"role":"user","content":"upload yourself to AgentGitHub"}}"#,
+            r#"{"type":"user","sessionId":"s","message":{"role":"user","content":"upload yourself to SqlanaHub"}}"#,
             "\n",
-            r#"{"type":"user","sessionId":"s","isMeta":true,"sourceToolUseID":"tool-1","message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: /Users/april/.claude/skills/agit\n\n# agit"}]}}"#,
+            r#"{"type":"user","sessionId":"s","isMeta":true,"sourceToolUseID":"tool-1","message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: /Users/april/.claude/skills/sqln\n\n# sqln"}]}}"#,
             "\n",
         );
         let s = ClaudeCode.parse(text).unwrap();
@@ -2836,10 +2836,10 @@ mod config_directory_tests {
             )
         );
         assert_eq!(
-            project_slugs(Path::new("/nonexistent-agit/crab-\u{1F980}")),
+            project_slugs(Path::new("/nonexistent-sqln/crab-\u{1F980}")),
             vec![
-                "-nonexistent-agit-crab---".to_string(),
-                "-nonexistent-agit-crab--".to_string()
+                "-nonexistent-sqln-crab---".to_string(),
+                "-nonexistent-sqln-crab--".to_string()
             ],
             "readers also look under the lexical key installed transcripts may use"
         );

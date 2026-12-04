@@ -2,7 +2,7 @@
 
 use super::{access::launch_key, host::Renewal, ingress::Lease};
 use crate::protocol::{CallerClaim, Frame, SessionStart};
-use agit_peer::{cloud::ConnectionGrant, personal_rc::StartScope};
+use sqln_peer::{cloud::ConnectionGrant, personal_rc::StartScope};
 use anyhow::{Context, ensure};
 use std::{
     collections::HashMap,
@@ -189,7 +189,7 @@ pub(in crate::rc) async fn verify(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agit_peer::{
+    use sqln_peer::{
         Identity,
         access::{Access, Policy, Principal, Resource, Rule},
         cloud::{Device, DeviceCredential, Secret},
@@ -289,7 +289,7 @@ mod tests {
             }
         });
         let renewal = Renewal {
-            api: agit_peer::client::Client::new(&origin).unwrap(),
+            api: sqln_peer::client::Client::new(&origin).unwrap(),
             credential: DeviceCredential {
                 device: grant.target.clone(),
                 token: Secret::new("test-device".into()),

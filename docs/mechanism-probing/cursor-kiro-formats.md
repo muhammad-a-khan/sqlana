@@ -39,9 +39,9 @@ The `slug` rule (**observed** over 10+ samples): `store::slug_for(cwd)` then
 `trim_start_matches('-')`. It differs from Claude Code by one leading character:
 
 ```text
-/Users/nana/Projects/AgentGit
-  Cursor        Users-nana-Projects-AgentGit
-  Claude Code  -Users-nana-Projects-AgentGit
+/Users/nana/Projects/Sqlana
+  Cursor        Users-nana-Projects-Sqlana
+  Claude Code  -Users-nana-Projects-Sqlana
 ```
 
 Three kinds of slug **do not reverse into a cwd**, and `all_sessions()` must tolerate them
@@ -49,7 +49,7 @@ without pretending it can: `empty-window` (no folder opened), a bare-numeric wor
 `var-folders-…` (a temp directory).
 
 **The same session id appears under two slugs with diverging content** (**observed**: the same id
-has 75 lines under `Users-nana-Projects-AgentGit` and 56 under `empty-window`, and neither is a
+has 75 lines under `Users-nana-Projects-Sqlana` and 56 under `empty-window`, and neither is a
 copy). So `resolve` goes straight at the slug for the cwd and falls back to a glob only on
 failure, taking the newest mtime on that fallback. The ambiguity must be visible in `doctor`. The
 cause is undetermined; see §4.
@@ -218,7 +218,7 @@ state** (the binary has `LogEntry::apply`), rather than a conversation record th
 order. Some records ahead of a `ResetTo` are semantically withdrawn by the user while their bytes
 stay in the file.
 
-**This is a substantive problem for agit**: a naive sequential parse counts history the user
+**This is a substantive problem for sqln**: a naive sequential parse counts history the user
 explicitly rejected into the snapshot.
 
 Run a pre-pass apply inside `parse` — scan out every `ResetTo` first, mark the skips from
@@ -345,19 +345,19 @@ timestamps; folding the model back in throws half of that away — the same conv
 different model no longer hashes the same, and `fork_point` fails immediately. Integrity is the
 snapshot id's job, since it hashes the raw bytes.
 
-### 3.3 Rendering in `agit log`
+### 3.3 Rendering in `sqln log`
 
 What is rendered is **the union of models over the newly added turns**, not the whole session:
 
 ```text
-agit-3f9c8a…  +2 turns  claude-opus-5·xhigh          fix the photo thumbnail rotation bug
-agit-5b02d1…  +3 turns  claude-opus-5·xhigh +1       rework the payment module error handling
-agit-c14a77…  +2 turns  —                            (Cursor, no attribution in the transcript)
+sqln-3f9c8a…  +2 turns  claude-opus-5·xhigh          fix the photo thumbnail rotation bug
+sqln-5b02d1…  +3 turns  claude-opus-5·xhigh +1       rework the payment module error handling
+sqln-c14a77…  +2 turns  —                            (Cursor, no attribution in the transcript)
 ```
 
 With several models, print the one with the most events plus `+N` and leave the full set to
-`agit show`. **With no attribution, print `—` rather than leaving it blank** — blank reads as a
-rendering bug. `--no-model` turns it off: the core value of `agit log` is recognizing a stretch
+`sqln show`. **With no attribution, print `—` rather than leaving it blank** — blank reads as a
+rendering bug. `--no-model` turns it off: the core value of `sqln log` is recognizing a stretch
 of work by its opening prompt, and the model must not crowd out the gist.
 
 ---
@@ -413,7 +413,7 @@ assistant timestamps, model attribution, and pasted images that become dead link
 
 1. the trait changes `parse_at` + `installable()` + `infer_runtime` (pure addition for the existing two)
 2. the `Model` type + `Event.model` + `Turn::models` + a regression test pinning the hash unchanged, CC and Codex only
-3. attribution rendering in `agit log`
+3. attribution rendering in `sqln log`
 4. the Cursor adapter (read-only), with attribution left as None throughout
 5. `codex_index::Thread` gains the `model` and `reasoning_effort` columns
 6. **the Kiro adapter — collect the data before writing the code**

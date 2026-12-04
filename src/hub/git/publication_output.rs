@@ -231,7 +231,7 @@ mod tests {
     use super::*;
     use std::process::{Command, Stdio};
 
-    const MODE: &str = "AGIT_PUBLICATION_OUTPUT_CHILD";
+    const MODE: &str = "SQLN_PUBLICATION_OUTPUT_CHILD";
     const CHILD_LIMIT: Duration = Duration::from_secs(30);
 
     fn command(mode: &str) -> Command {
@@ -269,7 +269,7 @@ mod tests {
             }
             Ok("parent") => {
                 let path = std::path::PathBuf::from(
-                    std::env::var_os("AGIT_PUBLICATION_OUTPUT_SIGNALS").unwrap(),
+                    std::env::var_os("SQLN_PUBLICATION_OUTPUT_SIGNALS").unwrap(),
                 );
                 let _writer = command("writer").spawn().unwrap();
                 let deadline = Instant::now() + CHILD_LIMIT;
@@ -281,7 +281,7 @@ mod tests {
             }
             Ok("writer") => {
                 let path = std::path::PathBuf::from(
-                    std::env::var_os("AGIT_PUBLICATION_OUTPUT_SIGNALS").unwrap(),
+                    std::env::var_os("SQLN_PUBLICATION_OUTPUT_SIGNALS").unwrap(),
                 );
                 std::fs::write(path.join("ready"), b"").unwrap();
                 let deadline = Instant::now() + CHILD_LIMIT;
@@ -323,7 +323,7 @@ mod tests {
     fn inherited_writers_cannot_extend_the_wait_after_git_exits() {
         let signals = tempfile::tempdir().unwrap();
         let child = command("parent")
-            .env("AGIT_PUBLICATION_OUTPUT_SIGNALS", signals.path())
+            .env("SQLN_PUBLICATION_OUTPUT_SIGNALS", signals.path())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

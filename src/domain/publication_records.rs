@@ -136,7 +136,7 @@ pub fn record_kind(source: &str, content: &Value) -> RecordKind {
     if source == "hermes"
         && let Some(record) = content
             .as_object()
-            .filter(|record| !is_agit_marker(record) && recovered_evidence(record).is_none())
+            .filter(|record| !is_sqln_marker(record) && recovered_evidence(record).is_none())
     {
         return RecordKind(match hermes_local_session(record) {
             Some(local) => Kind::HermesSession {
@@ -151,7 +151,7 @@ pub fn record_kind(source: &str, content: &Value) -> RecordKind {
     }
     let Some(record) = content
         .as_object()
-        .filter(|record| source == "opencode" && !is_agit_marker(record))
+        .filter(|record| source == "opencode" && !is_sqln_marker(record))
         .filter(|record| recovered_evidence(record).is_none())
     else {
         return fixed(source);
@@ -249,7 +249,7 @@ impl Classifier {
     /// The next record as it is published, or `None` when it is left out.
     pub fn published(&mut self, source: &str, content: &Value) -> Option<Value> {
         let record = content.as_object()?;
-        if is_agit_marker(record) {
+        if is_sqln_marker(record) {
             return Some(content.clone());
         }
         if let Some(quote) = recovered_evidence(record) {
@@ -434,7 +434,7 @@ fn recovered_evidence(record: &Map<String, Value>) -> Option<bool> {
         })
     });
     let quoted = text.and_then(|text| text.strip_prefix(EVIDENCE_PREFIX));
-    if record.get("agit").and_then(Value::as_str) != Some(GENERATED_ORIGIN)
+    if record.get("sqln").and_then(Value::as_str) != Some(GENERATED_ORIGIN)
         && !record.contains_key(EVIDENCE_FIELD)
         && quoted.is_none()
     {
@@ -456,10 +456,10 @@ fn is_request_snapshot(content: &Value) -> bool {
         .is_some_and(|kind| kind.starts_with("api-request") || kind == "prompt_snapshot")
 }
 
-/// agit's own merge, cherry-pick and revert markers, with or without the source they name, and its
+/// sqln's own merge, cherry-pick and revert markers, with or without the source they name, and its
 /// merge summary. They carry no runtime context; a merge summary's text goes through the detector
 /// like any other.
-fn is_agit_marker(record: &Map<String, Value>) -> bool {
+fn is_sqln_marker(record: &Map<String, Value>) -> bool {
     let kind = record.get("type").and_then(Value::as_str);
     if kind == Some("system") {
         // Older markers may name no source; they carry no other field either.
@@ -468,17 +468,17 @@ fn is_agit_marker(record: &Map<String, Value>) -> bool {
             && matches!(
                 record.get("subtype").and_then(Value::as_str),
                 Some(
-                    "agit:__merge_start__"
-                        | "agit:__merge_end__"
-                        | "agit:__cherry_pick_start__"
-                        | "agit:__cherry_pick_end__"
-                        | "agit:__revert__"
+                    "sqln:__merge_start__"
+                        | "sqln:__merge_end__"
+                        | "sqln:__cherry_pick_start__"
+                        | "sqln:__cherry_pick_end__"
+                        | "sqln:__revert__"
                 )
             );
     }
     kind == Some("user")
         && record.len() == 3
-        && record.get("agit").and_then(Value::as_str) == Some("merge_summary")
+        && record.get("sqln").and_then(Value::as_str) == Some("merge_summary")
         && record.get("message").is_some_and(|message| {
             message
                 .as_object()

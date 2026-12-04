@@ -134,7 +134,7 @@ pub struct Frame {
     pub result: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<RpcError>,
-    /// Monotonic, gap-free sequence number within `stream`. Assigned by `agitd`
+    /// Monotonic, gap-free sequence number within `stream`. Assigned by `sqlnd`
     /// (the only party that sees the true event order) — see the daemon docs for
     /// why not the hub or Redis. Only event notifications carry it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -180,7 +180,7 @@ pub struct Frame {
     ///
     /// # Why the daemon cannot just trust `params`
     ///
-    /// The machine is the trust boundary: `agitd` re-checks every instruction
+    /// The machine is the trust boundary: `sqlnd` re-checks every instruction
     /// because a compromised or simply mis-implemented hub must not be able to
     /// widen what an agent may do on a real machine. But re-checking needs an
     /// input, and everything inside `params` came from the viewer — a client
@@ -546,13 +546,13 @@ impl Frame {
 /// still parse (forward compatibility) and so the frontend can grep for the
 /// literal string.
 pub mod method {
-    // ── agitd → hub ──
+    // ── sqlnd → hub ──
     pub const COMMIT_LOCAL_SETTLED: &str = "commit.localSettled";
     pub const COMMIT_SETTLED: &str = "commit.settled";
     pub const SESSION_PUBLICATION_DELIVER: &str = "session.publication.deliver";
     pub const SESSION_PUBLICATION_CHANGED: &str = "session.publication.changed";
 
-    // ── hub / viewer → agitd (relayed) ──
+    // ── hub / viewer → sqlnd (relayed) ──
     pub const WORKSPACE_LIST: &str = "workspace.list";
     pub const PROJECT_BIND: &str = "project.bind";
     pub const PROJECT_PUBLICATION_BIND: &str = "project.publication.bind";
@@ -600,14 +600,14 @@ pub mod method {
     pub const TURN_START: &str = "turn.start";
     pub const TURN_STEER: &str = "turn.steer";
     pub const TURN_INTERRUPT: &str = "turn.interrupt";
-    /// End agit's hold on a live session: a harness agit launched exits; a session attached from
+    /// End sqln's hold on a live session: a harness sqln launched exits; a session attached from
     /// its owner's own terminal is only released, never killed. The session stays resumable.
     pub const SESSION_STOP: &str = "session.stop";
     /// [`SESSION_STOP`], and this machine also stops collecting the session's native transcript.
     /// Owner only.
     pub const SESSION_CLOSE: &str = "session.close";
 
-    // ── agitd → viewer (events; carry seq + stream) ──
+    // ── sqlnd → viewer (events; carry seq + stream) ──
     pub const ITEM_STARTED: &str = "item.started";
     pub const ITEM_DELTA: &str = "item.delta";
     pub const ITEM_COMPLETED: &str = "item.completed";
@@ -657,7 +657,7 @@ mod tests {
     fn frame_forms_round_trip() {
         let r = Frame::request(
             method::TURN_STEER,
-            serde_json::json!({"session_id":"agit-x","message":"hi"}),
+            serde_json::json!({"session_id":"sqln-x","message":"hi"}),
         );
         assert!(r.is_request() && !r.is_notification() && !r.is_response());
         let s = r.to_json();
@@ -665,7 +665,7 @@ mod tests {
         assert_eq!(r, back);
 
         let n = Frame::event(
-            "agit-x",
+            "sqln-x",
             7,
             method::ITEM_DELTA,
             serde_json::json!({"text":"a"}),
@@ -675,7 +675,7 @@ mod tests {
         let j: Value = serde_json::from_str(&n.to_json()).unwrap();
         assert_eq!(j["jsonrpc"], "2.0");
         assert_eq!(j["seq"], 7);
-        assert_eq!(j["stream"], "agit-x");
+        assert_eq!(j["stream"], "sqln-x");
         assert!(j.get("id").is_none(), "notifications carry no id");
 
         let resp = Frame::response(RequestId::Num(3), serde_json::json!({"ok":true}));
@@ -740,20 +740,20 @@ mod tests {
     /// **The golden frame**. A test of the same name in the backend repository's
     /// `src/features/rc/proto.rs` pins the same bytes.
     ///
-    /// The backend pins `agit` at a rev from before the layout migration
+    /// The backend pins `sqln` at a rev from before the layout migration
     /// (`domain::snapshot` → `domain::meta`), so it cannot use this module directly yet and
     /// duplicates the **envelope** definition instead (not the IR — it stores event payloads
     /// as opaque JSON). This test is the law that duplicate obeys: a field name, an order or
     /// an omission rule changed on either side turns both repositories' CI red.
     ///
     /// Once the backend follows the layout migration, that copy goes away in favor of
-    /// `use agit::protocol::*` and this test degenerates into an ordinary round-trip test.
-    const GOLDEN_EVENT: &str = r#"{"jsonrpc":"2.0","method":"item.delta","params":{"item_id":"i1","text":"hi"},"seq":7,"stream":"agit-abc"}"#;
+    /// `use sqln::protocol::*` and this test degenerates into an ordinary round-trip test.
+    const GOLDEN_EVENT: &str = r#"{"jsonrpc":"2.0","method":"item.delta","params":{"item_id":"i1","text":"hi"},"seq":7,"stream":"sqln-abc"}"#;
 
     #[test]
     fn wire_shape_matches_the_backend() {
         let f = Frame::event(
-            "agit-abc",
+            "sqln-abc",
             7,
             method::ITEM_DELTA,
             serde_json::json!({"item_id":"i1","text":"hi"}),
@@ -763,7 +763,7 @@ mod tests {
         let back = Frame::from_json(GOLDEN_EVENT).unwrap();
         assert!(back.is_event() && !back.is_request());
         assert_eq!(back.seq, Some(7));
-        assert_eq!(back.stream.as_deref(), Some("agit-abc"));
+        assert_eq!(back.stream.as_deref(), Some("sqln-abc"));
         assert_eq!(back.method(), method::ITEM_DELTA);
     }
 
@@ -820,7 +820,7 @@ mod tests {
             paused: None,
             lease: None,
             publication: None,
-            session_id: "agit-one".into(),
+            session_id: "sqln-one".into(),
             native_source: None,
             runtime_session_id: None,
             workspace_id: "ws-1".into(),

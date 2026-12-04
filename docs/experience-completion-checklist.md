@@ -6,7 +6,7 @@ to verify it; it is not a list of proposed future changes.
 
 | Requirement | Current behavior | Evidence |
 | --- | --- | --- |
-| Basic human commands and intuitive omitted targets | `agit` chooses a session; push/log/share use transient selection; explicit flags remain available | `tests/tui_session_picker.rs`, `tests/mutation_context.rs`, `tests/explicit_push_target.rs` |
+| Basic human commands and intuitive omitted targets | `sqln` chooses a session; push/log/share use transient selection; explicit flags remain available | `tests/tui_session_picker.rs`, `tests/mutation_context.rs`, `tests/explicit_push_target.rs` |
 | Distinguish opening a source from continuation | `run` starts from a saved source, `resume` continues without creating a fork | `commands::json_cli_tests`, CLI help, bundled run/resume references |
 | Remove shared implicit branch selection | `switch` is removed; workspace/native discovery does not select an existing-session target | `tests/at_ref_session_context.rs`, `tests/explicit_session_reads.rs`, `commands::context` tests |
 | Agent-readable Skill and prompt injection | Valid YAML, executable command examples, explicit follow-up targets, current project injection | `commands::skill_bundle` contract tests, `tests/skill_agent_flow.rs`, independent YAML parsing |
@@ -18,7 +18,7 @@ to verify it; it is not a list of proposed future changes.
 | Bare import TUI | Choose the native runtime and preserve its cwd; link-only works before login | `bare_import_selects_a_native_session_and_can_register_it_without_login` |
 | Bare new TUI | Choose a local/Hub-owned repo, validate the name, then pass an explicit session identity to the runtime | `bare_new_retries_invalid_names_and_hands_the_named_branch_to_the_runtime`, `tests/tui_hub_repositories.rs` |
 | Bare log TUI | Select a session before resolving its history | `bare_log_selects_a_session_before_resolving_directory_context` |
-| Bare resume and bare agit | Both show the same adopted session picker | `bare_resume_and_bare_agit_show_the_same_adopted_session` |
+| Bare resume and bare sqln | Both show the same adopted session picker | `bare_resume_and_bare_sqln_show_the_same_adopted_session` |
 | Bare share TUI | Select source, visibility, expiry, and protection, then use the existing scan/confirmation path | `bare_share_can_select_and_cancel_without_a_workspace_binding`, `tests/share_selection.rs` |
 | Native TUI session changes and naming | Hooks follow native IDs without claiming unrelated branches; unclaimed conversations enter an explicit naming inbox | `tests/hook_stdin_session.rs`, hook annotation tests, `native_unnamed_sessions_offer_skip_then_reopen_the_naming_inbox` |
 | User Settings concepts | Profile/avatar, email, password/providers, devices, storage, shares, organizations and teams have working views | Backend accounts/auth/shares tests; frontend `routes/settings` tests; desktop/mobile browser interaction |

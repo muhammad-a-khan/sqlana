@@ -41,13 +41,13 @@ pub fn socket_path_for(rc_dir: &Path) -> crate::Result<PathBuf> {
     hash.update(sid.as_bytes());
     hash.update(security::directory_identity(rc_dir)?);
     Ok(PathBuf::from(format!(
-        r"\\.\pipe\agit-rc-{}",
+        r"\\.\pipe\sqln-rc-{}",
         hex::encode(hash.finalize())
     )))
 }
 
 pub fn pid_path() -> crate::Result<PathBuf> {
-    Ok(super::rc_dir()?.join("agitd.pid"))
+    Ok(super::rc_dir()?.join("sqlnd.pid"))
 }
 
 pub fn write_pidfile() -> crate::Result<()> {

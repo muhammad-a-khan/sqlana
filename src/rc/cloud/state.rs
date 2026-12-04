@@ -1,5 +1,5 @@
-//! Each Hub's Cloud connection as this daemon sees it now, for `agit rc status` and
-//! `agit rc start --here`. Only fixed classes are kept, never an error's text.
+//! Each Hub's Cloud connection as this daemon sees it now, for `sqln rc status` and
+//! `sqln rc start --here`. Only fixed classes are kept, never an error's text.
 
 use crate::rc::control::{CloudLine, CloudPresence, Refusing};
 use std::{collections::BTreeMap, sync::Mutex};
@@ -127,7 +127,7 @@ pub(crate) fn lines() -> Vec<CloudLine> {
 
 /// The fixed class a presence or enrollment failure is shown under.
 pub(crate) fn failure_class(error: &anyhow::Error) -> &'static str {
-    if let Some(failure) = error.downcast_ref::<agit_peer::client::HttpFailure>() {
+    if let Some(failure) = error.downcast_ref::<sqln_peer::client::HttpFailure>() {
         return match failure.status {
             401 | 403 => "not_known_to_this_hub",
             404 => "hub_without_cloud",
@@ -141,10 +141,10 @@ pub(crate) fn failure_class(error: &anyhow::Error) -> &'static str {
     {
         return "timed_out";
     }
-    if error.is::<agit_peer::client::PresenceSlept>() {
+    if error.is::<sqln_peer::client::PresenceSlept>() {
         return "machine_slept";
     }
-    if error.is::<agit_peer::client::RelayRestarting>() {
+    if error.is::<sqln_peer::client::RelayRestarting>() {
         return "relay_restarting";
     }
     if error.downcast_ref::<std::io::Error>().is_some() {

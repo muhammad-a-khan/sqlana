@@ -12,7 +12,7 @@
 
 use crate::protocol::{Frame, method};
 use crate::rc::cloud::resources::Session;
-use agit_peer::access::{Policy, Principal};
+use sqln_peer::access::{Policy, Principal};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -101,7 +101,7 @@ impl Pending {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agit_peer::access::{Access, Resource, Rule};
+    use sqln_peer::access::{Access, Resource, Rule};
 
     fn principal(account: &str) -> Principal {
         Principal {

@@ -122,7 +122,7 @@ fn write_left_out(output: &mut impl Write, left_out: &LeftOut) -> Result<()> {
         0 => {}
         n => writeln!(
             output,
-            "  {n} record{} of the conversation left out, in a format agit can't show: {}",
+            "  {n} record{} of the conversation left out, in a format sqln can't show: {}",
             plural(n),
             kinds
                 .iter()
@@ -255,7 +255,7 @@ mod tests {
         let text = report_of(&conversation, &omissions);
         assert!(
             text.contains(
-                "  2 records of the conversation left out, in a format agit can't show: 2 assistant\n"
+                "  2 records of the conversation left out, in a format sqln can't show: 2 assistant\n"
             ),
             "{text}"
         );

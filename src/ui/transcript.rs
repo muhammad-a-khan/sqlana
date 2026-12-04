@@ -1,8 +1,8 @@
 //! Session rendering: timeline and transcript.
 //!
 //! Two views:
-//! - **Timeline** (`agit log`): one column of sessions, one or two lines each. For skimming.
-//! - **Transcript** (`agit show`): the conversation inside one session. For reading.
+//! - **Timeline** (`sqln log`): one column of sessions, one or two lines each. For skimming.
+//! - **Transcript** (`sqln show`): the conversation inside one session. For reading.
 //!
 //! Both are line-oriented output a pipe can consume. Full-screen interactive browsing is a
 //! different thing, in the `--tui` branch of `commands/show.rs`.
@@ -15,7 +15,7 @@ pub struct Entry {
     pub id: String,
     pub runtime: String,
     pub when: String,
-    /// Which code repo the session ran in (the docs require `agit log` to show this).
+    /// Which code repo the session ran in (the docs require `sqln log` to show this).
     pub repo: Option<String>,
     /// The opening prompt — how the reader recognizes "this is the one about the payment
     /// module".

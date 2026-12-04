@@ -11,7 +11,7 @@ The roster persists capture kind separately from controller authority:
 | Capture kind | Local save | Publication destination |
 | --- | --- | --- |
 | `hub_linked` | Existing imported repository and branch, pinned to its immutable Hub identity | That repository's verified Hub slug and identity |
-| `device_local` | Device repository and branch, pinned to machine authority | The separately confirmed `agit.desktopPublication` destination |
+| `device_local` | Device repository and branch, pinned to machine authority | The separately confirmed `sqln.desktopPublication` destination |
 
 Capture is persisted before native launch. A restarted catalog exposes dormant logical/native
 associations without starting a writer. Resume revalidates the native claim and retained kind;

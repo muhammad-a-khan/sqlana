@@ -1,25 +1,25 @@
 # CLI usage statistics
 
-AgentGit collects account-linked usage statistics for the official Hub to improve its CLI and Hub.
+Sqlana collects account-linked usage statistics for the official Hub to improve its CLI and Hub.
 Private and public repositories use the same field restrictions. Repository upload
 and usage statistics are separate operations: allowing one does not make repository
 contents eligible for the other.
 
 ## Hub policy
 
-Usage statistics are required for `https://agent-git.com` and
-`https://www.agent-git.com`, including an explicit HTTPS port of 443. The selected
-Hub determines this policy; `agit login --hub` uses its explicit Hub for the whole
+Usage statistics are required for `https://sqlana.com` and
+`https://www.sqlana.com`, including an explicit HTTPS port of 443. The selected
+Hub determines this policy; `sqln login --hub` uses its explicit Hub for the whole
 invocation. Other hosts, staging, HTTP and nonstandard ports do not inherit it.
 
 Official Hub commands initialize statistics in interactive, redirected, JSON, CI,
 hook, MCP and RC invocations. A saved disabled preference is migrated to enabled;
 an existing enabled installation keeps its identity and install deduplication.
 The prior optional preference is retained for later use of a nonproduction Hub.
-`AGIT_TELEMETRY_DISABLED`, `DO_NOT_TRACK`, `AGIT_TELEMETRY_DEFER` and
-`AGIT_TELEMETRY_DEBUG` do not disable collection or sending for the official Hub.
+`SQLN_TELEMETRY_DISABLED`, `DO_NOT_TRACK`, `SQLN_TELEMETRY_DEFER` and
+`SQLN_TELEMETRY_DEBUG` do not disable collection or sending for the official Hub.
 Setup displays an informational notice and does not ask for a telemetry choice.
-The `agit telemetry` subcommand is removed.
+The `sqln telemetry` subcommand is removed.
 
 Help, version, invalid invocations, completion generation and
 `setup --skill --installed-only` remain lightweight and do not initialize statistics.
@@ -27,10 +27,10 @@ Local commands buffer events without starting a sender. Mandatory collection doe
 not make local operations require network access or make delivery guaranteed.
 
 Other Hubs have no implicit analytics destination. Their setup preference and
-`AGIT_TELEMETRY_DISABLED=1` / `DO_NOT_TRACK=1` overrides remain effective; a saved
-refusal is preserved. `AGIT_TELEMETRY_DEFER` continues to defer their hidden
+`SQLN_TELEMETRY_DISABLED=1` / `DO_NOT_TRACK=1` overrides remain effective; a saved
+refusal is preserved. `SQLN_TELEMETRY_DEFER` continues to defer their hidden
 installer setup. With an enabled preference and an explicitly configured
-nonproduction destination, `AGIT_TELEMETRY_DEBUG=1` prints sanitized events to
+nonproduction destination, `SQLN_TELEMETRY_DEBUG=1` prints sanitized events to
 stderr instead of queuing or sending; protocol processes suppress that output.
 
 ## Collected fields
@@ -43,7 +43,7 @@ reported under their canonical command name.
 Project commands report the selected `history` enum and boolean options. Directory
 paths and destination repositories are presence-only; their values are never
 included in telemetry. An argument whose policy is `omitted` is reviewed and never
-recorded: `agit setup --remove-skill` turns agit's Skill off by the person's choice,
+recorded: `sqln setup --remove-skill` turns sqln's Skill off by the person's choice,
 and that choice stays on this computer.
 
 | Field category | Representation |
@@ -57,11 +57,11 @@ and that choice stays on this computer.
 | Identity | Authoritative Hub account ID when available; random telemetry identifiers |
 | Environment | OS, architecture, normalized language, CPU-count bucket, CI category, independent stdin/stdout/stderr TTY flags |
 | Calling context | Direct, agent hint, hook, MCP, RC or installer; foreground/background and protocol flags |
-| Agent environment | Known runtime-marker presence, `AGIT_SESSION` presence and syntax validity, merge/RC flags |
+| Agent environment | Known runtime-marker presence, `SQLN_SESSION` presence and syntax validity, merge/RC flags |
 | Resolved facts | Runtime, bound workspace, managed-context result, prompt/TUI entry, and settled-turn count when observed by the product |
 | Results | Fixed exit category/code, failure stage, duration bucket and operation outcome |
 
-`AGIT_SESSION` is the managed-session environment variable. `AGIT_SESSION_ID` is
+`SQLN_SESSION` is the managed-session environment variable. `SQLN_SESSION_ID` is
 only a presence diagnostic. Neither value is transmitted, and a syntactically
 valid environment value does not prove a live managed session. Unknown facts stay
 unknown; telemetry does not scan transcripts or repositories to fill missing fields.
@@ -110,12 +110,12 @@ been persisted when the daemon exits may be lost.
 | `cli_integration_summary` | Aggregated hook completions or received RC requests |
 | `cli_onboarding_completed` | Setup established an enabled preference |
 | `cli_session_started` | Foreground telemetry activity started a new session |
-| `cli_install_stage` | Visible create-agit attempt start, durable copy, binary verification, integration setup and completion |
+| `cli_install_stage` | Visible create-sqln attempt start, durable copy, binary verification, integration setup and completion |
 | `cli_install_succeeded` | An installer verified the binary runs, or a new installation without an installer receipt ran its first user command; once per installation generation |
 | `cli_install_attributed` | A tagged installer associates an installation with an anonymous website acquisition |
 | `cli_acquisition_linked` | The first successful CLI login saved an authoritative account ID |
 | `cli_first_upload` | The Hub acknowledged a session reference this installation updated, automatic or by hand; once per installation generation |
-| `cli_first_share` | This installation created a read-only link (`agit share`) or an invitation (`agit repo invite`); once per installation generation |
+| `cli_first_share` | This installation created a read-only link (`sqln share`) or an invitation (`sqln repo invite`); once per installation generation |
 
 Use `cli_command_finished` and `invocation_id` for command counts. Operation events
 are detail within an invocation, not additional commands. MCP child commands carry
@@ -133,8 +133,8 @@ audit log or a complete denominator for setup acceptance.
 
 ## Buffering and sending
 
-Preferences and the unsent queue live under `AGIT_HOME/telemetry`, outside code and
-AgentGit repositories. Files are private to the local user. The queue is bounded
+Preferences and the unsent queue live under `SQLN_HOME/telemetry`, outside code and
+Sqlana repositories. Files are private to the local user. The queue is bounded
 by both event count and encoded size, individual events have a size limit, and
 unsent events expire after 24 hours. The sender uses bounded batches, a short HTTP
 timeout, backoff and stable event UUIDs/timestamps on retries. Hooks and received
@@ -154,8 +154,8 @@ identity reset. Deleting already received data is separate from local state.
 The official production CLI uses the Hub frontend's public PostHog ingestion token
 and US ingestion endpoint. No Hub authorization header is attached. Self-hosted,
 staging and development Hubs have no implicit official analytics destination.
-Operators can explicitly set both `AGIT_TELEMETRY_HOST` and
-`AGIT_TELEMETRY_KEY` to a dedicated project. HTTPS is required except for loopback
+Operators can explicitly set both `SQLN_TELEMETRY_HOST` and
+`SQLN_TELEMETRY_KEY` to a dedicated project. HTTPS is required except for loopback
 test receivers. Credentials, query strings and redirects in telemetry destinations
 are refused. On the official Hub, invalid or incomplete destination overrides fall
 back to the built-in destination. Queues are partitioned by the selected Hub and analytics destination;
@@ -174,13 +174,13 @@ The module is gated by the Cargo `cli` feature. Backend consumers using
 ## Hub download attribution
 
 Separately from usage statistics, the Hub counts repository downloads and visits
-through shared links. Git and Git LFS requests that agit sends to the configured
+through shared links. Git and Git LFS requests that sqln sends to the configured
 Hub carry two headers in addition to authorization and repository identity:
 
 | Header | Value |
 | --- | --- |
-| `X-AgentGit-Command` | The top-level command name, such as `clone`, `pull`, `fetch`, `run` or `new`; omitted when no command is dispatched |
-| `X-AgentGit-Operation` | A random UUID generated once per agit process and never stored |
+| `X-Sqlana-Command` | The top-level command name, such as `clone`, `pull`, `fetch`, `run` or `new`; omitted when no command is dispatched |
+| `X-Sqlana-Operation` | A random UUID generated once per sqln process and never stored |
 
 The Hub uses them to count one download per invocation and repository, so
 credential retries and negotiation rounds are not counted again. They contain no
@@ -190,7 +190,7 @@ header: other Git remotes, Hub REST calls and PostHog never receive them. The
 usage statistics opt-outs above do not remove them, because the Hub serving the
 request already knows the account and repository it concerns.
 
-Session page links printed by `agit show` and `agit file link` append
+Session page links printed by `sqln show` and `sqln file link` append
 `sharer=<username>` when an account is signed in to that Hub, so the Hub can
 credit visits that arrive through a pasted link. Signed out, the link is
 unchanged.
@@ -198,17 +198,17 @@ unchanged.
 ## Session reuse and invitations
 
 The Hub also counts how often a session is picked up and invited to. For that
-count, `agit run` and `agit repo invite` name a session in the Hub requests
+count, `sqln run` and `sqln repo invite` name a session in the Hub requests
 described here.
 
-**Reuse receipt.** When `agit run` continues a session line or forks from a
+**Reuse receipt.** When `sqln run` continues a session line or forks from a
 point on one, it sends one request to the Hub:
 `POST /api/agents/<owner>/<name>/sessions/<session>/reuses` with the JSON body
 `{"mode": "continue" | "fork", "commit": "<source commit>", "operation_id": "<UUID>"}`.
-It names the repository, the source session ID (`agit-` plus 40 hex characters,
+It names the repository, the source session ID (`sqln-` plus 40 hex characters,
 the ID in the session page URL), the full source commit, whether the run
 continues or forks, and the same per-process `operation_id` UUID as
-`X-AgentGit-Operation`, so a retried receipt is recorded once. No branch names,
+`X-Sqlana-Operation`, so a retried receipt is recorded once. No branch names,
 paths, transcript content or machine identifiers are sent. The Hub decides
 whether the run reuses someone else's session by comparing the caller with the
 repository owner.
@@ -217,7 +217,7 @@ The receipt carries the signed-in account's access token like other Hub REST
 calls, and no authorization when you are signed out. It never renews
 credentials: if the saved access token has expired, no receipt is sent, rather
 than one that would count your own run as anonymous. A continue is reported only
-once `agit resume` has passed its checks and the session is about to be printed
+once `sqln resume` has passed its checks and the session is about to be printed
 or launched, so a continue that is refused or cancelled sends nothing; a fork is
 reported once its branch has been created.
 
@@ -225,20 +225,20 @@ The receipt is sent only for a checkout whose origin is a repository on the
 configured Hub, so `local/` repositories and checkouts of another Hub send
 nothing, and only when the source point has a settled session (the file line
 and points with no session metadata send nothing). It names the checkout's own
-repository, except that `agit run <owner/repo>@<ref> --mine` names
+repository, except that `sqln run <owner/repo>@<ref> --mine` names
 `<owner/repo>`, the repository your copy was made from, when the copy's
 `upstream` remote records it. A run that names your copy directly, such as
-`agit run <you>/<repo>@<ref>` after `agit clone --mine`, reports the copy, which
+`sqln run <you>/<repo>@<ref>` after `sqln clone --mine`, reports the copy, which
 the Hub sees as work in your own repository and does not count.
 
 The receipt travels in the background while the session is prepared and
 launched, as a single request with a short timeout. A failure, a refusal or an
 unreachable Hub is ignored: the output, exit code and launched session are the
-same either way. `agit fork` and `agit resume` stay offline and send no receipt.
+same either way. `sqln fork` and `sqln resume` stay offline and send no receipt.
 Like the attribution headers, the receipt is not part of usage statistics, and
 the opt-outs above do not remove it.
 
-**Invitations.** `agit repo invite <owner/repo>@<branch>` sends the ID of the
+**Invitations.** `sqln repo invite <owner/repo>@<branch>` sends the ID of the
 session its link opens as `session_id` in the request that creates the
 invitation, so the Hub can count invitations per session. An invitation to the
 whole repository sends no session. The printed link still carries its token and
@@ -248,9 +248,9 @@ landing page only in the URL fragment, which browsers do not send to the Hub.
 ## Acquisition funnel contract
 
 Website `page_view` and anonymous `product_intent` events carry a random
-`acquisition_id`. Copying a create-agit install command adds the opaque
+`acquisition_id`. Copying a create-sqln install command adds the opaque
 `--acquisition-id <UUID>` option. The installer passes it to the verified binary
-as `AGIT_ACQUISITION_ID`; only random UUIDs are accepted, never command text.
+as `SQLN_ACQUISITION_ID`; only random UUIDs are accepted, never command text.
 The install receipt carries `installation_id` and the optional acquisition key.
 A tagged reinstall can emit `cli_install_attributed` to associate an existing
 receipt without counting another installation. These events are independently
@@ -262,7 +262,7 @@ pending receipt with its original timestamp. Local-only commands do not start a
 sender, and pending receipts expire after a day.
 
 **First-command receipt.** Some installations never run an installer that records
-a receipt: `npx` leaves it to create-agit, npm `--ignore-scripts` and package
+a receipt: `npx` leaves it to create-sqln, npm `--ignore-scripts` and package
 managers that skip install scripts never run it, and an unwritable telemetry
 directory cannot keep it. Such an installation records one receipt from its first
 user command instead. Receipts carry `receipt_origin`: `installer` for installer
@@ -272,28 +272,28 @@ the command time as its timestamp, and the channel the npm launcher or the saved
 installation reports. It carries no acquisition key or campaign; a later tagged
 installer can still attribute it with `cli_install_attributed`.
 
-Only a command a person or their agent runs qualifies. `agit setup`, hooks, MCP,
-RC and other background processes, child processes another `agit` invocation
+Only a command a person or their agent runs qualifies. `sqln setup`, hooks, MCP,
+RC and other background processes, child processes another `sqln` invocation
 starts (such as an automatic push after a hook settles a session), help,
 version, parse errors, completions, and any invocation with a true
-`AGIT_TELEMETRY_DEFER` or the create-agit installer environment do not, because
+`SQLN_TELEMETRY_DEFER` or the create-sqln installer environment do not, because
 installers run them before recording their own receipt or the user did not run
 them. A recorded receipt or a pending receipt for the installation suppresses it,
 pending admission runs first, and a pending receipt that expires unsent marks the
 installation as considered. Only installations whose telemetry state was created
-within the pending-receipt window, in an `AGIT_HOME` holding nothing older than
+within the pending-receipt window, in an `SQLN_HOME` holding nothing older than
 that window, qualify. Older state, state saved by releases that did not record
-its creation time, and state first created in an older `AGIT_HOME` (for example
+its creation time, and state first created in an older `SQLN_HOME` (for example
 an installation from before usage statistics that later upgrades) are marked as
 considered without sending. The marker is saved under the same state lock hold
 that queues the event, before it is queued, so an installation that cannot save
 it sends nothing. The command never waits for that lock; if a sender holds it,
-the next command tries again. With `AGIT_TELEMETRY_DEBUG=1` the receipt is
+the next command tries again. With `SQLN_TELEMETRY_DEBUG=1` the receipt is
 previewed and the marker is left unset. The event is queued like any other: a
 local-only command does not start a sender, so it waits for the next online
 operation and can expire unsent.
 
-The first `agit login` handoff URL also carries `installation_id`. The browser
+The first `sqln login` handoff URL also carries `installation_id`. The browser
 stores it through registration, so a direct npm installation can be associated
 with a website visit when the browser authorization page is opened. The CLI emits
 `cli_acquisition_linked` only after credentials containing the authoritative
@@ -335,8 +335,8 @@ receipt.
 
 ## Local campaign attribution
 
-`npx -y create-agit --campaign-url <url>` passes campaign context to the verified
-installation receipt. Native/global installers can use `AGIT_CAMPAIGN_URL`.
+`npx -y create-sqln --campaign-url <url>` passes campaign context to the verified
+installation receipt. Native/global installers can use `SQLN_CAMPAIGN_URL`.
 The CLI stores `campaign_first` and `campaign_latest` in its private telemetry
 preferences, including capture time and decoded query values. Repeated values
 are preserved. These fields are local context for later account attribution;

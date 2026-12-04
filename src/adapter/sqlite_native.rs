@@ -96,7 +96,7 @@ pub(super) fn source(
 
 pub(super) fn cache_path(runtime: &str, id: &str) -> Result<PathBuf> {
     native::validate_id(id, Limits::default())?;
-    Ok(crate::infra::config::agit_home()?
+    Ok(crate::infra::config::sqln_home()?
         .join("cache")
         .join(runtime)
         .join(format!("{id}.jsonl")))

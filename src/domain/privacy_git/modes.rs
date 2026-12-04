@@ -64,7 +64,7 @@ fn location(repo: &Repo, hub: &str, session: &str) -> Result<(std::path::PathBuf
     let scope = digest_json(&json!({"version":1,"hub":hub,"session":session}))?;
     Ok((
         repo.common_dir()?
-            .join("agit/session-publication-modes")
+            .join("sqln/session-publication-modes")
             .join(scope.trim_start_matches("sha256:")),
         scope,
     ))
@@ -119,7 +119,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let repo = Repo::init(directory.path()).unwrap();
         let actor = AccountIdentity::new("https://hub.invalid", "owner").unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let identity =
             RemoteIdentity::new(&actor.hub, "00000000-0000-0000-0000-000000000001").unwrap();
         let guard = lock(&repo, &actor.hub, &session).unwrap();

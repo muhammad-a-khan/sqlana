@@ -15,7 +15,7 @@ const tool = {
 };
 
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), 'agit-test-tools-'));
+  const root = await mkdtemp(join(tmpdir(), 'sqln-test-tools-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const path = join(root, tool.cacheDirectory, `${tool.sha256}-${tool.archive}`);
   await mkdir(dirname(path), { recursive: true });

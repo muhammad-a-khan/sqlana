@@ -2,7 +2,7 @@
 
 Status: Accepted requirements; implemented, verified, deployed, and released.
 
-This RFC specifies AgentGit's default privacy behavior, the independent local
+This RFC specifies Sqlana's default privacy behavior, the independent local
 modules that implement it, the cloud storage contract, and the implementation
 and verification plan. Privacy processing is a best-effort local transformation.
 Its failure must never reject an otherwise valid conversation operation.
@@ -498,10 +498,10 @@ transport integrity, staged/unstaged isolation, and live fragment delivery retai
 
 ### Delivery evidence
 
-- [CLI implementation and required CI](https://git.xiaoaojianghu.fun:114/dev/agentgit/agent-git/-/merge_requests/358)
+- [CLI implementation and required CI](https://git.xiaoaojianghu.fun:114/dev/agentgit/sqlana/-/merge_requests/358)
   merged as `02eb36958448b5c3c321a3b1924d8dab924ac2c4`. Pipeline `24151`
   verifies the same source tree, including native-title protection.
-- [Backend implementation](https://git.xiaoaojianghu.fun:114/dev/agentgit/AgentGit-backend/-/merge_requests/705)
+- [Backend implementation](https://git.xiaoaojianghu.fun:114/dev/agentgit/Sqlana-backend/-/merge_requests/705)
   is deployed from source `93a2f8ff345e8b4113ec35503740a8b7602d944d`.
   Expand migration 58 owns account keys and encrypted packages; its absence
   remains isolated from ordinary application readiness.
@@ -511,15 +511,15 @@ transport integrity, staged/unstaged isolation, and live fragment delivery retai
   in `ap-southeast-1`, `us-east-2`, and `us-west-2`. Production completed at
   `2026-10-01T19:54:02Z` with runtime, frontend, public transport, compatibility,
   and functional acceptance checks passing.
-- [CLI 0.2.16](https://github.com/Einsia/agent-git/releases/tag/agit-v0.2.16)
+- [CLI 0.2.16](https://github.com/muhammad-a-khan/sqlana/releases/tag/sqln-v0.2.16)
   is a published stable release from the mirrored source
   `015c555518c69fb2cbf5c84c71c436af36f2161a`.
-  [Release verification](https://github.com/Einsia/agent-git/actions/runs/36922897288)
+  [Release verification](https://github.com/muhammad-a-khan/sqlana/actions/runs/36922897288)
   passes for Linux and macOS on both architectures and Windows x64. All five
   archives are present, and `SHA256SUMS` matches their published asset digests.
-- [npm publication and installation verification](https://github.com/Einsia/agent-git/actions/runs/36927554447)
-  passes. The main package, `create-agit`, and all five platform packages are
+- [npm publication and installation verification](https://github.com/muhammad-a-khan/sqlana/actions/runs/36927554447)
+  passes. The main package, `create-sqln`, and all five platform packages are
   publicly available at `0.2.16`, with `latest` pointing to that version.
   The installation preflight resolves a published platform package and verifies
-  `agit --version`; public registry metadata confirms exact dependency versions
+  `sqln --version`; public registry metadata confirms exact dependency versions
   and provenance attestations for the complete package family.

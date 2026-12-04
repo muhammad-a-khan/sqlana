@@ -355,7 +355,7 @@ impl Client {
             .accept_encoding("identity")
             .user_agent(super::transport::USER_AGENT);
         // Every wait is bounded: hanging on an unresponsive hub buys nothing, and the user reads
-        // it as agit being dead. A total deadline would also cut a large upload that is still
+        // it as sqln being dead. A total deadline would also cut a large upload that is still
         // moving, so commands bound the connection and each wait instead.
         let cfg = match patience {
             Patience::Transfer => super::transport::transfer(cfg),
@@ -1317,7 +1317,7 @@ impl Client {
     /// The collaborator list. Returns (user, role).
     ///
     /// The server answers with a **bare array**, not `{"collaborators": [...]}`. Decoding one
-    /// wrapper layer too many makes `agit repo collab list` report "invalid type: map, expected
+    /// wrapper layer too many makes `sqln repo collab list` report "invalid type: map, expected
     /// a sequence" — serde's internal wording, which never mentions collaborators at all.
     pub fn list_collaborators(&self, owner: &str, name: &str) -> Result<Vec<(String, String)>> {
         let rows: Vec<Collaborator> =
@@ -1419,7 +1419,7 @@ impl Client {
             ),
             e => anyhow::anyhow!(
                 "cannot reach hub {}: {e}\n  \
-                 Is the hub running? Point AGIT_HUB_URL at another address.",
+                 Is the hub running? Point SQLN_HUB_URL at another address.",
                 self.base
             ),
         }
@@ -1470,7 +1470,7 @@ impl Client {
 
     /// "What the newest version is right now" — the source for self-upgrade. A failure must not
     /// block the main flow: the caller decides whether this Err is swallowed (an incidental
-    /// hint) or propagated (agit upgrade).
+    /// hint) or propagated (sqln upgrade).
     pub fn cli_version(&self) -> Result<CliVersion> {
         self.get("api/cli/version")
     }
@@ -1627,7 +1627,7 @@ impl Client {
                 req = req.header(super::identity::EXPECTED_AGENT_ID_HEADER, id);
             }
             if accept_secret_findings {
-                req = req.header("X-AgentGit-Accept-Secret-Findings", "true");
+                req = req.header("X-Sqlana-Accept-Secret-Findings", "true");
             }
             req.call()
         };
@@ -1818,7 +1818,7 @@ impl Client {
 
     /// **A server-side reverse lookup**: which agents have worked in this code repo.
     ///
-    /// This is the entry point for `agit clone` with no arguments, and the server-side duty that
+    /// This is the entry point for `sqln clone` with no arguments, and the server-side duty that
     /// comes with the decision not to write a binding file into the code repo.
     pub fn agents_for_repo(&self, repo_origin: &str) -> Result<Vec<RemoteAgent>> {
         let encoded = urlencode(repo_origin);
@@ -2315,9 +2315,9 @@ mod tests {
 
         let _env = crate::infra::config::env_lock();
         let home = tempfile::tempdir().unwrap();
-        let old_home = std::env::var_os("AGIT_HOME");
+        let old_home = std::env::var_os("SQLN_HOME");
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         let cred = credentials::HubCredential {
             account_id: None,
@@ -2335,8 +2335,8 @@ mod tests {
         let saved = credentials::load(&base);
         unsafe {
             match old_home {
-                Some(v) => std::env::set_var("AGIT_HOME", v),
-                None => std::env::remove_var("AGIT_HOME"),
+                Some(v) => std::env::set_var("SQLN_HOME", v),
+                None => std::env::remove_var("SQLN_HOME"),
             }
         }
         result.unwrap();
@@ -2378,9 +2378,9 @@ mod tests {
 
         let _env = crate::infra::config::env_lock();
         let home = tempfile::tempdir().unwrap();
-        let old_home = std::env::var_os("AGIT_HOME");
+        let old_home = std::env::var_os("SQLN_HOME");
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         let cred = credentials::HubCredential {
             account_id: None,
@@ -2399,8 +2399,8 @@ mod tests {
         let rb = b.logout();
         unsafe {
             match old_home {
-                Some(v) => std::env::set_var("AGIT_HOME", v),
-                None => std::env::remove_var("AGIT_HOME"),
+                Some(v) => std::env::set_var("SQLN_HOME", v),
+                None => std::env::remove_var("SQLN_HOME"),
             }
         }
         ra.unwrap();
@@ -2567,7 +2567,7 @@ mod tests {
     #[test]
     #[ignore = "subprocess entry point for concurrent refresh verification"]
     fn refresh_child_process() {
-        assert_eq!(std::env::var("AGIT_REFRESH_CHILD").as_deref(), Ok("1"));
+        assert_eq!(std::env::var("SQLN_REFRESH_CHILD").as_deref(), Ok("1"));
         Client::from_env().logout().unwrap();
     }
 
@@ -2668,8 +2668,8 @@ mod tests {
                     "--ignored",
                     "--nocapture",
                 ])
-                .env("AGIT_REFRESH_CHILD", "1")
-                .env("AGIT_HUB_URL", &base)
+                .env("SQLN_REFRESH_CHILD", "1")
+                .env("SQLN_HUB_URL", &base)
                 .env("NO_PROXY", "*")
                 .env("no_proxy", "*")
                 .stdout(Stdio::piped())
@@ -2744,9 +2744,9 @@ mod tests {
         fn new() -> Self {
             let lock = config::env_lock();
             let home = tempfile::tempdir().unwrap();
-            let previous_home = std::env::var_os("AGIT_HOME");
-            let previous_hub = std::env::var_os("AGIT_HUB_URL");
-            unsafe { std::env::set_var("AGIT_HOME", home.path()) };
+            let previous_home = std::env::var_os("SQLN_HOME");
+            let previous_hub = std::env::var_os("SQLN_HUB_URL");
+            unsafe { std::env::set_var("SQLN_HOME", home.path()) };
             Self {
                 _lock: lock,
                 _home: home,
@@ -2760,12 +2760,12 @@ mod tests {
         fn drop(&mut self) {
             unsafe {
                 match &self.previous_home {
-                    Some(value) => std::env::set_var("AGIT_HOME", value),
-                    None => std::env::remove_var("AGIT_HOME"),
+                    Some(value) => std::env::set_var("SQLN_HOME", value),
+                    None => std::env::remove_var("SQLN_HOME"),
                 }
                 match &self.previous_hub {
-                    Some(value) => std::env::set_var("AGIT_HUB_URL", value),
-                    None => std::env::remove_var("AGIT_HUB_URL"),
+                    Some(value) => std::env::set_var("SQLN_HUB_URL", value),
+                    None => std::env::remove_var("SQLN_HUB_URL"),
                 }
             }
         }
@@ -2774,10 +2774,10 @@ mod tests {
     #[test]
     fn publication_reads_use_the_named_hubs_saved_account() {
         let _home = CredentialTestHome::new();
-        let identity = agit_peer::Identity::generate().unwrap();
-        let device = agit_peer::cloud::Device {
+        let identity = sqln_peer::Identity::generate().unwrap();
+        let device = sqln_peer::cloud::Device {
             id: "device".into(),
-            owner: agit_peer::access::Principal {
+            owner: sqln_peer::access::Principal {
                 issuer: "https://cloud.example".into(),
                 account_id: "account".into(),
             },
@@ -2800,7 +2800,7 @@ mod tests {
             assert!(
                 request
                     .to_ascii_lowercase()
-                    .contains("x-agit-publication-plan: 2")
+                    .contains("x-sqln-publication-plan: 2")
             );
             let body =
                 if request.starts_with("GET /api/peer/devices/device/project-publications ") {
@@ -2818,7 +2818,7 @@ mod tests {
         let mut foreign = new_pair(foreign_hub, "other");
         foreign.access_token = "foreign-account-token".into();
         credentials::save(foreign_hub, &foreign).unwrap();
-        unsafe { std::env::set_var("AGIT_HUB_URL", foreign_hub) };
+        unsafe { std::env::set_var("SQLN_HUB_URL", foreign_hub) };
         let client = Client::for_stored_hub_with_timeout(&base, Duration::from_secs(5));
         let page = client.project_publication_plan("device", None).unwrap();
         assert_eq!(page.entries.len(), 1);
@@ -2881,7 +2881,7 @@ mod tests {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
-        unsafe { std::env::set_var("AGIT_HUB_URL", &base) };
+        unsafe { std::env::set_var("SQLN_HUB_URL", &base) };
         assert!(Client::from_env().ensure_destination().is_ok());
         let path = config::credentials_path(&base).unwrap();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -3164,9 +3164,9 @@ mod tests {
 
         let _env = crate::infra::config::env_lock();
         let home = tempfile::tempdir().unwrap();
-        let old_home = std::env::var_os("AGIT_HOME");
+        let old_home = std::env::var_os("SQLN_HOME");
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         let cred = old_pair(&base, "alice");
         credentials::save(&base, &cred).unwrap();
@@ -3182,8 +3182,8 @@ mod tests {
         sibling.join().unwrap();
         unsafe {
             match old_home {
-                Some(v) => std::env::set_var("AGIT_HOME", v),
-                None => std::env::remove_var("AGIT_HOME"),
+                Some(v) => std::env::set_var("SQLN_HOME", v),
+                None => std::env::remove_var("SQLN_HOME"),
             }
         }
         result.unwrap();
@@ -3212,17 +3212,17 @@ mod tests {
 
         let _env = crate::infra::config::env_lock();
         let home = tempfile::tempdir().unwrap();
-        let old_home = std::env::var_os("AGIT_HOME");
+        let old_home = std::env::var_os("SQLN_HOME");
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         // Disk already holds bob's new pair; the in-memory client still holds alice's old one.
         credentials::save(&base, &new_pair(&base, "bob")).unwrap();
         let result = Client::for_credential(&base, &old_pair(&base, "alice")).logout();
         unsafe {
             match old_home {
-                Some(v) => std::env::set_var("AGIT_HOME", v),
-                None => std::env::remove_var("AGIT_HOME"),
+                Some(v) => std::env::set_var("SQLN_HOME", v),
+                None => std::env::remove_var("SQLN_HOME"),
             }
         }
         let e = result.unwrap_err();
@@ -3240,7 +3240,7 @@ mod tests {
         let (base, hub) = fake_hub(1, |_| {
             (401, r#"{"error":"expired","kind":"unauthorized"}"#.into())
         });
-        unsafe { std::env::set_var("AGIT_HUB_URL", &base) };
+        unsafe { std::env::set_var("SQLN_HUB_URL", &base) };
         let mut cred = old_pair(&base, "alice");
         credentials::save(&base, &cred).unwrap();
         assert!(Client::from_env_with_live_access(Duration::from_secs(3)).is_none());
@@ -3327,7 +3327,7 @@ mod tests {
     #[test]
     fn an_invitation_names_the_session_only_when_its_link_opens_one() {
         let id = "00000000-0000-0000-0000-000000000001";
-        let session = format!("agit-{}", "c".repeat(40));
+        let session = format!("sqln-{}", "c".repeat(40));
         let token = "ab".repeat(32);
         let reply = serde_json::json!({
             "invitation": {"id": "inv-1", "role": "read", "created_by": "alice", "created_at": "2026-09-23T00:00:00Z"},
@@ -3373,7 +3373,7 @@ mod tests {
     #[test]
     fn a_reuse_receipt_posts_the_source_point_under_the_callers_token() {
         use super::super::reuse::{ReuseMode, SessionReuse};
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let commit = "b".repeat(40);
         let (base, hub) = fake_hub(2, |_| (204, String::new()));
         let fork = SessionReuse::new("alice", "notes", &session, &commit, ReuseMode::Fork).unwrap();
@@ -3467,7 +3467,7 @@ mod tests {
             let typed = anyhow::Error::new(api_err(401, "opaque", "opaque failure"))
                 .context("outer command diagnosis");
             assert_eq!(terminal_error_code(&typed, fallback), ExitCode::Auth);
-            let text = anyhow::anyhow!("HTTP 401; unauthorized; run agit login");
+            let text = anyhow::anyhow!("HTTP 401; unauthorized; run sqln login");
             assert_eq!(terminal_error_code(&text, fallback), fallback);
             for status in [403, 404, 409, 500] {
                 let other = anyhow::Error::new(api_err(status, "unauthorized", "HTTP 401"));
@@ -3522,7 +3522,7 @@ mod tests {
         assert!(format!("{error}").contains("operation refused"));
         assert!(passive.finish(7).fix.is_empty());
 
-        unsafe { std::env::set_var("AGIT_HUB_URL", "https://different.invalid") };
+        unsafe { std::env::set_var("SQLN_HUB_URL", "https://different.invalid") };
         let scope = crate::commands::fix::Scope::enter();
         crate::commands::fix::register_terminal_api_error(&error);
         crate::commands::fix::register_terminal_api_error(&error);
@@ -3530,9 +3530,9 @@ mod tests {
         assert_eq!(actions.as_array().unwrap().len(), 1);
         assert_eq!(
             actions[0]["argv"],
-            serde_json::json!(["agit", "login", "--hub", "http://h"])
+            serde_json::json!(["sqln", "login", "--hub", "http://h"])
         );
-        assert_eq!(actions[0]["env"]["AGIT_HUB_URL"], "http://h");
+        assert_eq!(actions[0]["env"]["SQLN_HUB_URL"], "http://h");
         assert_eq!(actions[0]["requires_interaction"], true);
 
         let ordinary = crate::commands::fix::Scope::enter();
@@ -3541,7 +3541,7 @@ mod tests {
             "unauthorized",
             "sign in",
         )));
-        crate::commands::fix::register_terminal_api_error(&anyhow::anyhow!("HTTP 401; agit login"));
+        crate::commands::fix::register_terminal_api_error(&anyhow::anyhow!("HTTP 401; sqln login"));
         assert!(ordinary.finish(5).fix.is_empty());
     }
 
@@ -3592,7 +3592,7 @@ mod tests {
 
     /// The collaborator list is a **bare array**, not `{"collaborators": [...]}`.
     ///
-    /// Decoding one wrapper layer too many makes `agit repo collab list` report "invalid type:
+    /// Decoding one wrapper layer too many makes `sqln repo collab list` report "invalid type:
     /// map, expected a sequence" — serde's internal wording, which never mentions collaborators
     /// and leaves the reader with no idea which end to look at.
     #[test]

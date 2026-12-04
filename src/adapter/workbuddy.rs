@@ -573,7 +573,7 @@ mod tests {
         database
             .execute_batch(
                 "CREATE TABLE sessions (id TEXT PRIMARY KEY, cwd TEXT NOT NULL, title TEXT, custom_title TEXT);
-                 INSERT INTO sessions VALUES ('titled', '/workspace', 'Install AgentGit', NULL);
+                 INSERT INTO sessions VALUES ('titled', '/workspace', 'Install Sqlana', NULL);
                  INSERT INTO sessions VALUES ('renamed', '/workspace', 'Generated', 'ID card guide');",
             )
             .unwrap();
@@ -588,7 +588,7 @@ mod tests {
                 .title
                 .clone()
         };
-        assert_eq!(title("titled").as_deref(), Some("Install AgentGit"));
+        assert_eq!(title("titled").as_deref(), Some("Install Sqlana"));
         assert_eq!(title("renamed").as_deref(), Some("ID card guide"));
         assert_eq!(title("cli-only"), None);
     }

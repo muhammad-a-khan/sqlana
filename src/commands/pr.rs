@@ -1,8 +1,8 @@
-//! `agit pr` — Pull Requests (hub objects).
+//! `sqln pr` — Pull Requests (hub objects).
 //!
 //! The key division of work from the PRD: **the merge agent runs before the PR is opened, on
 //! the contributor's side**; `pr merge` is approve plus land, and never starts a merge agent.
-//! To give the author a one-click merge, run `agit merge <your-branch> --into <the target's
+//! To give the author a one-click merge, run `sqln merge <your-branch> --into <the target's
 //! branch of the same name>` in your own fork first — that branch in the fork is the same
 //! logical session as the author's, and the two-parent merge commit it produces carries the
 //! author's current head as its first parent, which is what the PR proposes.
@@ -32,7 +32,7 @@ pub enum Cmd {
         /// `<owner/repo>[@<target>]`: the PR's destination
         target: String,
         /// Your branch (the source): `<owner>/<repo>@<branch>`, or a bare branch of the session
-        /// AGIT_SESSION names
+        /// SQLN_SESSION names
         #[arg(short = 'b', long, value_name = "your-branch")]
         branch: String,
         /// Description
@@ -171,7 +171,7 @@ fn create(client: &Client, target: &str, branch: &str, message: Option<&str>) ->
             ));
             println!("  {}", ui::dim("for the author to review:"));
             println!(
-                "    agit pr fetch {0} && agit show pr/{0} && agit pr merge {0}",
+                "    sqln pr fetch {0} && sqln show pr/{0} && sqln pr merge {0}",
                 pr.id
             );
             Ok(ExitCode::Ok)
@@ -184,7 +184,7 @@ fn create(client: &Client, target: &str, branch: &str, message: Option<&str>) ->
                 .is_some_and(|api| api.status == 409)
             {
                 ui::hint(&format!(
-                    "push this exact local source branch first: agit push {so}/{sn} -b {branch}"
+                    "push this exact local source branch first: sqln push {so}/{sn} -b {branch}"
                 ));
             }
             Ok(code)
@@ -317,7 +317,7 @@ fn show(client: &Client, id: u64) -> CmdResult {
             if let Some(s) = &p.summary {
                 println!("  merge_summary: {s}");
             }
-            println!("  review: agit show pr/{id} · agit diff <target>...pr/{id} --view");
+            println!("  review: sqln show pr/{id} · sqln diff <target>...pr/{id} --view");
             Ok(ExitCode::Ok)
         }
         Err(e) => {
@@ -367,7 +367,7 @@ fn fetch(client: &Client, id: u64) -> CmdResult {
         &[
             "fetch",
             "origin",
-            &format!("+refs/pr/{id}:refs/agit-pr/{id}"),
+            &format!("+refs/pr/{id}:refs/sqln-pr/{id}"),
         ],
     )?;
     if !out.ok() {
@@ -375,7 +375,7 @@ fn fetch(client: &Client, id: u64) -> CmdResult {
         return Ok(ExitCode::Network);
     }
     let _ = p;
-    ui::success(&format!("fetched pr/{id} → local ref refs/agit-pr/{id}"));
+    ui::success(&format!("fetched pr/{id} → local ref refs/sqln-pr/{id}"));
     Ok(ExitCode::Ok)
 }
 
@@ -411,7 +411,7 @@ mod tests {
         repo.git(&["rev-parse", "HEAD"]).unwrap()
     }
 
-    /// A PR's source can be named whole, so `agit pr create` works without AGIT_SESSION: an
+    /// A PR's source can be named whole, so `sqln pr create` works without SQLN_SESSION: an
     /// `<owner>/<repo>@<branch>` source selects that repository, a bare branch is left to the
     /// session context, and a turn or a repository without a branch is refused rather than
     /// proposed. Reading the whole argument as a branch name would send `owner/repo@branch` to

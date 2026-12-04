@@ -12,7 +12,7 @@ const COMPRESS_AT: usize = 32 * 1024;
 pub(super) fn encode(page: Value) -> crate::Result<Value> {
     let bytes = serde_json::to_vec(&page)?;
     ensure!(
-        bytes.len() <= agit_peer::MAX_FRAME_BYTES,
+        bytes.len() <= sqln_peer::MAX_FRAME_BYTES,
         "History page exceeds the transport limit"
     );
     if bytes.len() < COMPRESS_AT {
@@ -57,6 +57,6 @@ mod tests {
         assert_eq!(serde_json::from_slice::<Value>(&decoded).unwrap(), page);
         let small = json!({"items":[],"before":0,"has_more":false});
         assert_eq!(encode(small.clone()).unwrap(), small);
-        assert!(encode(json!({"items":"x".repeat(agit_peer::MAX_FRAME_BYTES)})).is_err());
+        assert!(encode(json!({"items":"x".repeat(sqln_peer::MAX_FRAME_BYTES)})).is_err());
     }
 }

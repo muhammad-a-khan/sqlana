@@ -254,20 +254,20 @@ mod tests {
                         "IFS= read -r request\n",
                         "printf '%s\\n' '{\"id\":1,\"result\":{}}'\n",
                         "IFS= read -r request\n",
-                        "printf '%s\\n' \"$request\" > \"$AGIT_OPENING_CAPTURE\"\n",
-                        "printf '%s\\n' \"$AGIT_OPENING_RESULT\"\n",
+                        "printf '%s\\n' \"$request\" > \"$SQLN_OPENING_CAPTURE\"\n",
+                        "printf '%s\\n' \"$SQLN_OPENING_RESULT\"\n",
                         "IFS= read -r request\n",
-                        "printf '%s\\n' \"$request\" >> \"$AGIT_OPENING_CAPTURE\"\n",
-                        "printf '%s\\n' \"$AGIT_PERSIST_RESULT\"\n",
+                        "printf '%s\\n' \"$request\" >> \"$SQLN_OPENING_CAPTURE\"\n",
+                        "printf '%s\\n' \"$SQLN_PERSIST_RESULT\"\n",
                         "while IFS= read -r request; do :; done\n"
                     )
                     .into(),
                 ],
                 &root.path().to_path_buf(),
                 &[
-                    ("AGIT_OPENING_CAPTURE".into(), capture.to_string_lossy().into()),
-                    ("AGIT_OPENING_RESULT".into(), json!({"id":2,"result":{"thread":{"id":"native","gitInfo":{"sha":"existing-sha"}},"model":"fixture"}}).to_string()),
-                    ("AGIT_PERSIST_RESULT".into(), reply.to_string()),
+                    ("SQLN_OPENING_CAPTURE".into(), capture.to_string_lossy().into()),
+                    ("SQLN_OPENING_RESULT".into(), json!({"id":2,"result":{"thread":{"id":"native","gitInfo":{"sha":"existing-sha"}},"model":"fixture"}}).to_string()),
+                    ("SQLN_PERSIST_RESULT".into(), reply.to_string()),
                 ],
             )
             .unwrap().into();
@@ -433,7 +433,7 @@ mod tests {
             LaunchSpec {
                 cwd: root.path().to_path_buf(),
                 resume_from: Some("native".into()),
-                agit_session: None,
+                sqln_session: None,
                 effort: None,
                 model: Some("must-not-override".into()),
                 dangerous: true,
@@ -485,13 +485,13 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires AGIT_NATIVE_CODEX_TEST_BINARY and starts an isolated native daemon"]
+    #[ignore = "requires SQLN_NATIVE_CODEX_TEST_BINARY and starts an isolated native daemon"]
     async fn native_shared_server_survives_driver_disconnect() {
         let executable = PathBuf::from(
-            std::env::var_os("AGIT_NATIVE_CODEX_TEST_BINARY").expect("native binary"),
+            std::env::var_os("SQLN_NATIVE_CODEX_TEST_BINARY").expect("native binary"),
         );
         let root = tempfile::Builder::new()
-            .prefix("agit-native-")
+            .prefix("sqln-native-")
             .tempdir_in("/tmp")
             .unwrap();
         let home = root.path().join("runtime");
@@ -515,7 +515,7 @@ mod tests {
         let spec = LaunchSpec {
             cwd: root.path().to_path_buf(),
             resume_from: None,
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,

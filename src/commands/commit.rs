@@ -1,4 +1,4 @@
-//! `agit commit` — settle: the content the live transcript appended since the last settlement,
+//! `sqln commit` — settle: the content the live transcript appended since the last settlement,
 //! cut at user turns into turn commits (one per turn).
 //!
 //! # Semantics (item by item against the PRD's "Recording" section)
@@ -8,7 +8,7 @@
 //! * Boundaries fall only at real user speech, leaving no dangling `tool_use`.
 //! * **An in-flight trailing turn does not settle** — there is no half-turn commit. "In
 //!   flight" has two forms: only a user prompt, with no reply of any kind yet; or a tool call the
-//!   agent started whose output has not arrived (when the agent runs `agit commit` from inside a
+//!   agent started whose output has not arrived (when the agent runs `sqln commit` from inside a
 //!   turn, that call is the open one). Both stay in the runtime until the next settlement, see
 //!   [`in_flight_tail`]. A runtime that records where its executions complete (a Claude Code
 //!   terminal reply, a Codex `task_complete`) settles up to the last completion only.
@@ -16,7 +16,7 @@
 //!   completion without a new prompt — a background task's notification wakes it, a goal turn
 //!   continues. History is never amended, so that work lands as a further commit carrying the
 //!   same turn ordinal, on top of the first. `<ref>#n` names the whole turn (its last commit),
-//!   and `agit log` marks the later commits with `+n`.
+//!   and `sqln log` marks the later commits with `+n`.
 //! * When the content is unchanged, print "nothing new since <version>" and exit 0.
 //! * `--milestone` annotates the last commit with a phase summary, `--tag` also tags it,
 //!   `--code` additionally makes one commit in the cwd's code repo and records the new sha as
@@ -69,14 +69,14 @@ use std::path::Path;
 /// The file is written only after a real transcript settlement has published
 /// its branch ref; a zero exit without this result is therefore a true no-op.
 /// The refusal of a settlement whose native transcript no longer continues the branch's
-/// settled content; `agit save` reads it to name the step that keeps both.
+/// settled content; `sqln save` reads it to name the step that keeps both.
 pub(crate) const NOT_CONTINUED: &str =
     "the native transcript does not continue this branch's settled content";
 
-pub(crate) const SUPERVISOR_RESULT_ENV: &str = "AGIT_RC_SUPERVISOR_COMMIT_RESULT";
+pub(crate) const SUPERVISOR_RESULT_ENV: &str = "SQLN_RC_SUPERVISOR_COMMIT_RESULT";
 
 /// A private readiness marker; it proves frozen input, never successful publication.
-pub(crate) const SUPERVISOR_PREPARED_ENV: &str = "AGIT_RC_SUPERVISOR_PREPARED";
+pub(crate) const SUPERVISOR_PREPARED_ENV: &str = "SQLN_RC_SUPERVISOR_PREPARED";
 
 #[cfg(test)]
 type SettlementInterleaveHook = Box<dyn FnOnce(&Repo, &str)>;
@@ -137,7 +137,7 @@ fn maybe_interleave_publication(_repo: &Repo, _branch: &str) {}
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// Target owner/repo@branch or explicit session id; omitted targets require AGIT_SESSION.
+    /// Target owner/repo@branch or explicit session id; omitted targets require SQLN_SESSION.
     #[arg(value_name = "owner/repo@branch | branch | @")]
     pub target: Option<String>,
 
@@ -235,7 +235,7 @@ pub fn run(args: Args) -> CmdResult {
         Ok(c) => super::setup::presence::after(Ok(c)),
         // Ordinary hook failures stay quiet; archive capture failures must remain observable.
         Err(ref error) if from_hook && !archive::is_failure(error) => Ok(ExitCode::Ok),
-        // A hand-typed `agit commit` runs the same run_inner, so this arm must test from_hook:
+        // A hand-typed `sqln commit` runs the same run_inner, so this arm must test from_hook:
         // swallowing every internal error into a wordless exit 0 shows whoever is diagnosing
         // "the command succeeded and nothing happened". Quiet belongs to hooks alone.
         Err(e) => {
@@ -410,13 +410,13 @@ fn run_inner(args: Args) -> CmdResult {
             via,
         } => {
             #[cfg(unix)]
-            if let Ok(expected) = std::env::var("AGIT_LOCAL_AGENT_ID") {
+            if let Ok(expected) = std::env::var("SQLN_LOCAL_AGENT_ID") {
                 anyhow::ensure!(
                     std::env::var_os(crate::hub::identity::EXPECTED_AGENT_ID_ENV).is_none(),
                     "mixed settlement authority is forbidden"
                 );
                 crate::rc::select_local_authority();
-                let lineage = crate::rc::lineage::AgitSession::new(&slug, &expected, &branch)?;
+                let lineage = crate::rc::lineage::SqlnSession::new(&slug, &expected, &branch)?;
                 crate::rc::capture::from_environment(lineage)?;
             }
             if std::env::var_os(crate::hub::identity::EXPECTED_AGENT_ID_ENV).is_some() {
@@ -473,7 +473,7 @@ fn run_inner(args: Args) -> CmdResult {
             })?;
             let namespace = link.owner.clone().filter(|owner| !owner.is_empty()).ok_or_else(|| {
                 anyhow::anyhow!(
-                    "this session has no recorded repository owner; re-adopt it explicitly with `agit import {} --from {} --into <owner>/<repo>@<branch>` before committing",
+                    "this session has no recorded repository owner; re-adopt it explicitly with `sqln import {} --from {} --into <owner>/<repo>@<branch>` before committing",
                     ui::session::shell_arg(&link.session_id),
                     ui::session::shell_arg(&link.source)
                 )
@@ -481,7 +481,7 @@ fn run_inner(args: Args) -> CmdResult {
             let repo_dir = crate::infra::config::repo_dir(&namespace, &agent)?;
             if Repo::open(&repo_dir).is_none() {
                 anyhow::bail!(
-                    "this session is claimed on {namespace}/{agent}, but that checkout is missing ({}); clone it back with `agit clone {namespace}/{agent}`",
+                    "this session is claimed on {namespace}/{agent}, but that checkout is missing ({}); clone it back with `sqln clone {namespace}/{agent}`",
                     repo_dir.display()
                 );
             }
@@ -565,7 +565,7 @@ pub(crate) fn delegated_settlement(from_hook: bool) -> crate::Result<Option<Exit
         return Ok(Some(ExitCode::Ok));
     }
     anyhow::bail!(
-        "{}; finish the turn and let agitd commit it under the live identity lease",
+        "{}; finish the turn and let sqlnd commit it under the live identity lease",
         crate::rc::harness::SUPERVISED_SETTLEMENT_MESSAGE
     );
 }
@@ -577,21 +577,21 @@ pub(crate) fn commit_author(repo: &Repo, owner: &str) -> crate::Result<(String, 
     if let Some(identity) = crate::rc::local_repository::use_commit_identity(repo)? {
         return Ok(identity);
     }
-    let email = credentials::current_email().unwrap_or_else(|| format!("{owner}@agit.local"));
+    let email = credentials::current_email().unwrap_or_else(|| format!("{owner}@sqln.local"));
     Ok((owner.to_owned(), email))
 }
 
 /// The account name a recorded version needs. Under `quiet` (from_hook) it returns None silently.
 pub fn owner_for_recording(quiet: bool) -> crate::Result<Option<String>> {
     #[cfg(unix)]
-    if let Ok(expected) = std::env::var("AGIT_LOCAL_AGENT_ID") {
+    if let Ok(expected) = std::env::var("SQLN_LOCAL_AGENT_ID") {
         anyhow::ensure!(
             std::env::var_os(crate::hub::identity::EXPECTED_AGENT_ID_ENV).is_none(),
             "mixed settlement authority is forbidden"
         );
         crate::rc::select_local_authority();
-        let route = std::env::var("AGIT_SESSION")?;
-        let lineage = crate::rc::lineage::AgitSession::parse(&route, &expected)?;
+        let route = std::env::var("SQLN_SESSION")?;
+        let lineage = crate::rc::lineage::SqlnSession::parse(&route, &expected)?;
         let lineage = crate::rc::capture::from_environment(lineage)?;
         return Ok(Some(lineage.owner().to_owned()));
     }
@@ -616,7 +616,7 @@ pub fn owner_for_recording(quiet: bool) -> crate::Result<Option<String>> {
             let next = if required.pending {
                 super::login::complete_hint(c.base())
             } else {
-                "`agit login`".to_owned()
+                "`sqln login`".to_owned()
             };
             ui::hint_with_fix(&next, || required.fix());
         }
@@ -627,7 +627,7 @@ pub fn owner_for_recording(quiet: bool) -> crate::Result<Option<String>> {
         None => {
             if !quiet {
                 ui::error("no account name in the stored credentials.");
-                ui::hint_with_fix("re-run `agit login`", || {
+                ui::hint_with_fix("re-run `sqln login`", || {
                     super::fix::FixCommand::at_hub(&["login", "--hub", c.base()], c.base(), true)
                 });
             }
@@ -636,11 +636,11 @@ pub fn owner_for_recording(quiet: bool) -> crate::Result<Option<String>> {
     }
 }
 
-/// Settle by one **link that already carries a claim** — the entry point of `agit hooks settle`.
+/// Settle by one **link that already carries a claim** — the entry point of `sqln hooks settle`.
 ///
 /// # Why this does not go through [`resolve_target`]
 ///
-/// That chain starts with context resolution, whose second step is `AGIT_SESSION`: a
+/// That chain starts with context resolution, whose second step is `SQLN_SESSION`: a
 /// process-level environment variable that goes stale the moment the user switches sessions with
 /// `/resume` / `/clear` in the runtime's TUI (`/clear` mints a new id on the spot, `/resume`
 /// switches to the id of the stretch it restored). Settling by it writes session B's content into
@@ -659,9 +659,9 @@ fn settles_in_folder(cwd: Option<&str>, line_cwd: &str) -> bool {
         })
 }
 
-/// Whether agit itself wrote `lk` for its branch, by a writer that answers for the folder: a
+/// Whether sqln itself wrote `lk` for its branch, by a writer that answers for the folder: a
 /// launch's claim, taken only in the launch's folder; the person's confirmation; an import that
-/// first bound the link, the person naming the branch (`session_privacy`); agit's own resume
+/// first bound the link, the person naming the branch (`session_privacy`); sqln's own resume
 /// (`materialized_from`). What a turn's settlement adds to a link says nothing about who wrote it.
 fn written_for_branch(lk: &Link) -> bool {
     matches!(lk.claimed_by.as_deref(), Some("launch" | "confirmed"))
@@ -680,9 +680,9 @@ pub(super) fn outside_folder(repo: &Repo, slug: &str, branch: &str, lk: &Link) -
     .then(|| {
         format!(
             "this turn isn't saved to {slug}@{branch}: this Codex conversation runs outside the \
-             branch's folder, and nothing says it belongs there. If it does, `agit branch confirm \
+             branch's folder, and nothing says it belongs there. If it does, `sqln branch confirm \
              {branch} --repo {slug}` says so; or fork at your own last turn: \
-             `agit fork {slug}@{branch}#<n> -b <new-name>`"
+             `sqln fork {slug}@{branch}#<n> -b <new-name>`"
         )
     })
 }
@@ -697,7 +697,7 @@ fn within_folder(path: &std::path::Path, folder: &std::path::Path) -> bool {
 /// Why a conversation that holds a branch isn't saved while this computer isn't signed in. It
 /// names nothing of the branch, its repository or an archive role.
 pub(crate) const SIGNED_OUT: &str =
-    "this turn isn't saved: this computer isn't signed in to agit. `agit login` signs in.";
+    "this turn isn't saved: this computer isn't signed in to sqln. `sqln login` signs in.";
 
 /// [`SIGNED_OUT`] for the conversation `lk` links, when it holds a branch outside an archive role
 /// and this computer has no account to record it under.
@@ -814,9 +814,9 @@ fn settle_link_request(
             super::settle_failures::NotSaved(format!("{slug} isn't on this computer")).into(),
         );
     }
-    // A Codex session settles only into a session line of its own folder, unless agit itself
+    // A Codex session settles only into a session line of its own folder, unless sqln itself
     // wrote its link for the branch: a session elsewhere that a shared Codex process put on this
-    // branch never lands here, and one agit continued on another computer, in a folder of its
+    // branch never lands here, and one sqln continued on another computer, in a folder of its
     // own, does.
 
     let stop_receipt = match &request {
@@ -924,7 +924,7 @@ pub(crate) fn observe_stop(lk: &Link) -> Option<StopReceipt> {
 
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "automatic saving could not read this Stop within its input allowance; this Stop was not queued; run `agit save` to save it explicitly"
+    "automatic saving could not read this Stop within its input allowance; this Stop was not queued; run `sqln save` to save it explicitly"
 )]
 pub(crate) struct StopInputUnavailable;
 
@@ -1019,7 +1019,7 @@ fn codex_stop_receipt(bytes: &[u8]) -> Option<StopReceipt> {
 /// The part we use of the JSON the harness feeds the Stop hook.
 ///
 /// Claude Code's form is `{"session_id", "transcript_path", "cwd", "hook_event_name", ...}`, the
-/// same structure SessionStart hands to `agit hooks ingest`.
+/// same structure SessionStart hands to `sqln hooks ingest`.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct HookInput {
     session_id: Option<String>,
@@ -1027,7 +1027,7 @@ struct HookInput {
 }
 
 impl HookInput {
-    /// Read only when stdin is a pipe — a person typing `agit commit --from-hook` in a terminal
+    /// Read only when stdin is a pipe — a person typing `sqln commit --from-hook` in a terminal
     /// must not hang waiting for an EOF that never comes.
     fn from_stdin() -> Option<HookInput> {
         use std::io::{IsTerminal as _, Read as _};
@@ -1081,7 +1081,7 @@ impl HookInput {
 /// The target of a hook settlement: the branch belonging to the session named on stdin, and
 /// nothing at all when there is none.
 ///
-/// The context-resolution chain is the wrong tool here. `AGIT_SESSION` is injected when the
+/// The context-resolution chain is the wrong tool here. `SQLN_SESSION` is injected when the
 /// runtime starts and is constant across the whole process tree; after `/new` or `/resume`
 /// switches sessions in the TUI it still points at the line the runtime started on, and the
 /// pinned branch and the cwd's only session equally do not know whose conversation is in front of
@@ -1089,7 +1089,7 @@ impl HookInput {
 /// transcript and reports "nothing new") or records another session's content on this line. The
 /// link is the only place that records a claim by session id: settle a claimed one, and treat a
 /// `hooks ingest` pre-registration, or no registration at all, as a conversation nobody has
-/// adopted yet — exit quietly and let `agit import` decide where it goes.
+/// adopted yet — exit quietly and let `sqln import` decide where it goes.
 #[cfg(test)]
 fn hook_target(store: &Store, session_id: &str, _hook_cwd: Option<&Path>) -> Option<Target> {
     let lk = archive::exact_session(store, session_id, None).ok()??;
@@ -1123,7 +1123,7 @@ fn link_slug(lk: &Link, agent: &str) -> Option<String> {
     let Some(owner) = lk.owner.as_deref().filter(|owner| !owner.is_empty()) else {
         ui::warning("this session link has no owner; its hook cannot select a repository");
         ui::hint(&format!(
-            "adopt it explicitly: `agit import {} --from {} --into <owner>/<repo>@<branch>`",
+            "adopt it explicitly: `sqln import {} --from {} --into <owner>/<repo>@<branch>`",
             ui::session::shell_arg(&lk.session_id),
             ui::session::shell_arg(&lk.source)
         ));
@@ -1144,7 +1144,7 @@ fn resolve_target(store: &Store, args: &Args, quiet: bool) -> crate::Result<Opti
         && let Some(lk) = superseded_harness_link(store)?
     {
         return Err(ImplicitClaimRefusal(format!(
-            "session {} was superseded by {} and cannot settle implicitly. Preserve later work with `agit import {} --from {} --into <owner>/<repo>@<new-branch>`, or name an explicit owner/repo@branch target to select its active writer.",
+            "session {} was superseded by {} and cannot settle implicitly. Preserve later work with `sqln import {} --from {} --into <owner>/<repo>@<new-branch>`, or name an explicit owner/repo@branch target to select its active writer.",
             link::short(&lk.session_id),
             lk.superseded_by.as_deref().unwrap_or("another runtime"),
             ui::session::shell_arg(&lk.session_id),
@@ -1174,7 +1174,7 @@ fn resolve_target(store: &Store, args: &Args, quiet: bool) -> crate::Result<Opti
         let Some(_repo) = Repo::open(&dir) else {
             if !quiet {
                 ui::error(&format!("{slug} doesn’t exist locally."));
-                ui::hint(&format!("fetch it first: `agit clone {slug}`"));
+                ui::hint(&format!("fetch it first: `sqln clone {slug}`"));
             }
             return Ok(None);
         };
@@ -1274,7 +1274,7 @@ fn resolve_target(store: &Store, args: &Args, quiet: bool) -> crate::Result<Opti
                                 ctx.repo
                             ));
                             ui::hint(
-                                "this branch is someone else’s history: continue it with `agit resume <branch>`; to settle the current session, `agit import` first",
+                                "this branch is someone else’s history: continue it with `sqln resume <branch>`; to settle the current session, `sqln import` first",
                             );
                         }
                         Ok(None)
@@ -1290,7 +1290,7 @@ fn resolve_target(store: &Store, args: &Args, quiet: bool) -> crate::Result<Opti
             }
         } else if !quiet {
             ui::error(&format!("{} doesn’t exist locally.", ctx.repo));
-            ui::hint(&format!("fetch it first: `agit clone {}`", ctx.repo));
+            ui::hint(&format!("fetch it first: `sqln clone {}`", ctx.repo));
             return Ok(None);
         }
     }
@@ -1310,7 +1310,7 @@ fn resolve_target(store: &Store, args: &Args, quiet: bool) -> crate::Result<Opti
                         if !quiet {
                             ui::error("this session has no claimed repository or branch.");
                             ui::hint(&format!(
-                                "agit import {} --from {} --into <owner/repo>@<branch>",
+                                "sqln import {} --from {} --into <owner/repo>@<branch>",
                                 ui::session::shell_arg(&l.session_id),
                                 ui::session::shell_arg(&l.source)
                             ));
@@ -1332,15 +1332,15 @@ fn resolve_target(store: &Store, args: &Args, quiet: bool) -> crate::Result<Opti
     }
 
     if !quiet {
-        ui::error("no explicit settlement target; provide owner/repo@branch or set AGIT_SESSION.");
+        ui::error("no explicit settlement target; provide owner/repo@branch or set SQLN_SESSION.");
         if let Some((slug, branch)) = super::status::folder_saved_session(&cwd) {
             ui::hint(&format!(
-                "the conversation saved from this folder: `agit commit {slug}@{branch}`"
+                "the conversation saved from this folder: `sqln commit {slug}@{branch}`"
             ));
         } else if let Some(choice) = super::status::folder_saved_choice(&cwd) {
             ui::hint(&choice);
         }
-        ui::hint("use `agit commit <owner>/<repo>@<branch>`, or an adopted native session id");
+        ui::hint("use `sqln commit <owner>/<repo>@<branch>`, or an adopted native session id");
     }
     Ok(None)
 }
@@ -1350,7 +1350,7 @@ fn resolve_target(store: &Store, args: &Args, quiet: bool) -> crate::Result<Opti
 /// Session ids are scoped by runtime in the store, so an exact `(runtime, id)` lookup neither
 /// guesses by prefix nor collides when two runtimes happen to use the same id.
 fn superseded_harness_link(store: &Store) -> crate::Result<Option<Link>> {
-    let line = std::env::var("AGIT_SESSION")
+    let line = std::env::var("SQLN_SESSION")
         .ok()
         .and_then(|value| super::context::decode_session_env(&value));
     let mut candidates = Vec::new();
@@ -1362,7 +1362,7 @@ fn superseded_harness_link(store: &Store) -> crate::Result<Option<Link>> {
             continue;
         }
         if let Some(link) = link::get(store, runtime, &session_id) {
-            // When AGIT_SESSION is present it is the process's line identity. Ignore inherited
+            // When SQLN_SESSION is present it is the process's line identity. Ignore inherited
             // outer-runtime links on another line; otherwise an active outer link can mask the
             // superseded inner session that actually owns this process's transcript.
             if let Some((repo, branch)) = &line {
@@ -1404,13 +1404,13 @@ fn report_multiple_links(slug: &str, branch: &str, links: &[Link]) {
     ));
     for link in links.iter().take(8) {
         println!(
-            "  {:12} {}  agit commit {}",
+            "  {:12} {}  sqln commit {}",
             link.source,
             link::short(&link.session_id),
             link.session_id
         );
     }
-    ui::hint("choose one session id above; `agit status` lists every stored link");
+    ui::hint("choose one session id above; `sqln status` lists every stored link");
 }
 
 // ───────────────────── Settlement engine ──────────────────────
@@ -1469,8 +1469,8 @@ enum InFlight {
 /// Whether the last turn is still running.
 ///
 /// Both tests are required. Looking only at "is there a reply" treats the moment the agent runs
-/// `agit commit` from inside a turn as the end of that turn — it has already spoken and already
-/// started a call (this very `agit commit`), so half a turn is cut and settled as a whole one,
+/// `sqln commit` from inside a turn as the end of that turn — it has already spoken and already
+/// started a call (this very `sqln commit`), so half a turn is cut and settled as a whole one,
 /// and the bytes appended after the turn really ends can never join it: skipping by turn ordinal
 /// finds the count unchanged and reports "nothing new". Once half a turn lands as a commit, that
 /// turn's second half can only ever hang off the next turn.
@@ -1681,7 +1681,7 @@ fn privacy_pending(
 }
 
 /// What settlement says of records the privacy check could not divide, whose largest parts it
-/// left out of what agit keeps.
+/// left out of what sqln keeps.
 fn omitted_records_warning(records: usize) -> String {
     let (count, its) = if records == 1 {
         ("a record".to_owned(), "its")
@@ -1689,7 +1689,7 @@ fn omitted_records_warning(records: usize) -> String {
         (format!("{records} records"), "their")
     };
     format!(
-        "{count} larger than the privacy check can divide had {its} largest parts left out of what agit saves and uploads; the conversation file on this computer still has them"
+        "{count} larger than the privacy check can divide had {its} largest parts left out of what sqln saves and uploads; the conversation file on this computer still has them"
     )
 }
 
@@ -1716,16 +1716,16 @@ pub(crate) fn drop_target(lk: &Link) -> Option<String> {
 pub(crate) fn refused_record_hint(target: Option<&str>) -> String {
     match target {
         Some(target) => format!(
-            "this conversation stays on this computer; to stop recording it: `agit project drop {target}` (`agit project undrop {target}` brings it back, and a later `agit save` of the conversation saves it into a new branch instead)",
+            "this conversation stays on this computer; to stop recording it: `sqln project drop {target}` (`sqln project undrop {target}` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead)",
             target = ui::session::shell_arg(target)
         ),
-        None => "this conversation stays on this computer; to stop recording it: `agit project drop` inside it (`agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead)".into(),
+        None => "this conversation stays on this computer; to stop recording it: `sqln project drop` inside it (`sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead)".into(),
     }
 }
 
 /// Tell the user why the trailing turn is not in this settlement and when it will be.
 ///
-/// Saying so is required: `agit status` reports `in sync` and `agit push` publishes without
+/// Saying so is required: `sqln status` reports `in sync` and `sqln push` publishes without
 /// complaint — neither distinguishes "the last turn is still running". Without this line, what
 /// the user sees is a turn stopped halfway on the web while every command says all is well.
 fn explain_in_flight(why: &InFlight) {
@@ -1744,7 +1744,7 @@ fn explain_in_flight(why: &InFlight) {
             println!(
                 "{}",
                 ui::dim(
-                    "  HEAD stays at the previous turn; run `agit commit` (then `agit push`) again once the agent finishes this one"
+                    "  HEAD stays at the previous turn; run `sqln commit` (then `sqln push`) again once the agent finishes this one"
                 )
             );
         }
@@ -2001,7 +2001,7 @@ fn completed_turn_chunks(
 /// agent, a goal turn) would otherwise only ever land inside the next prompt's commit. A writer
 /// that records no completions keeps the rule of [`in_flight_tail`].
 ///
-/// Every settlement path reads the same evidence, so a hook, `agit commit`, an import and a
+/// Every settlement path reads the same evidence, so a hook, `sqln commit`, an import and a
 /// project capture cut a transcript at the same place. Claude Code's `stop_hook_summary` record
 /// is not part of it: it exists only when Stop hooks are configured, lands only after they
 /// return (so a Stop never sees its own), and can follow a call that has no output; the
@@ -2219,7 +2219,7 @@ fn without_bookkeeping_only<'a>(
 ///
 /// A settlement lands what completed since the previous one. Live, a Stop normally reaches one
 /// execution, so each Stop adds one commit to its turn. A settlement that catches up on several
-/// executions of one turn (an import, a project capture, `agit commit` after several Stops)
+/// executions of one turn (an import, a project capture, `sqln commit` after several Stops)
 /// lands them together: a commit per execution would bury each prompt under the agent's own
 /// wake-ups in a session that a background task keeps waking. The kept chunk ends at the turn's
 /// last completion inside the settlement, so nothing after that completion settles, and the next
@@ -2280,7 +2280,7 @@ fn append_envelopes(base: &str, suffix: &str) -> String {
 /// line**.
 ///
 /// Three things must hold at once: the caller passed `-m`, the branch already exists, and the
-/// meta at its tip declares it a file line, or it is `main` and its tip carries no AgentGit
+/// meta at its tip declares it a file line, or it is `main` and its tip carries no Sqlana
 /// metadata, as a `main` the Hub or plain Git wrote does (an organization wiki started on the
 /// Hub). Missing any one returns `None` and leaves the caller to treat it as a session line
 /// (reporting the missing link) — a session line with no link is someone else's history, not
@@ -2309,7 +2309,7 @@ fn file_line_target(
 }
 
 /// Whether a branch whose tip carries `meta` is the file line: its meta says so, or it is
-/// `main` with no AgentGit metadata at all.
+/// `main` with no Sqlana metadata at all.
 fn file_line_at(meta: Option<&Meta>, branch: &str) -> bool {
     meta.map_or(branch == "main", Meta::is_file_line)
 }
@@ -2338,7 +2338,7 @@ fn settle_file_line(
             "{} is locked by an open merge transaction ({} → {}).",
             tx.target, tx.source, tx.target
         ));
-        ui::hint("`agit merge --status` shows progress; `--continue` to land / `--abort` to drop");
+        ui::hint("`sqln merge --status` shows progress; `--continue` to land / `--abort` to drop");
         return Ok(ExitCode::Precondition);
     }
     if super::branch::is_sealed(&repo, branch) {
@@ -2417,9 +2417,9 @@ fn settle(
     owner: &str,
     opts: SettleOpts,
 ) -> CmdResult {
-    // Every way a turn is asked to settle onto a branch passes here, by a hook, by `agit commit`
+    // Every way a turn is asked to settle onto a branch passes here, by a hook, by `sqln commit`
     // with a session id, a ref, a bare branch or none, and from the MCP tool or the supervisor,
-    // which run `agit commit`. An import records the branch the person names and is its own
+    // which run `sqln commit`. An import records the branch the person names and is its own
     // answer.
     if !opts.historical
         && let Some(repo) = Repo::open(repo_dir)
@@ -2431,7 +2431,7 @@ fn settle(
     let quiet = opts.quiet;
     let result = settle_local(store, repo_dir, slug, branch, lk, owner, opts);
     super::upload_outcome::landed();
-    if matches!(result, Ok(ExitCode::Ok)) && std::env::var_os("AGIT_LOCAL_AGENT_ID").is_none() {
+    if matches!(result, Ok(ExitCode::Ok)) && std::env::var_os("SQLN_LOCAL_AGENT_ID").is_none() {
         super::auto_push::after_settlement(repo_dir, slug, branch, before.as_deref(), quiet);
     }
     result
@@ -2470,7 +2470,7 @@ fn settle_local_telemetry_inner(
             super::import::refuse_main_branch(
                 "settle session turns onto",
                 &format!(
-                    "agit import {} --from {} --into {slug}@<session-branch> -y",
+                    "sqln import {} --from {} --into {slug}@<session-branch> -y",
                     ui::session::shell_arg(&lk.session_id),
                     ui::session::shell_arg(&lk.source)
                 ),
@@ -2535,7 +2535,7 @@ fn settle_local_telemetry_inner(
                     .unwrap_or("a newer runtime session")
             ));
             ui::hint(&format!(
-                "preserve later work on a new line with `agit import {} --from {} --into {slug}@<new-branch>`",
+                "preserve later work on a new line with `sqln import {} --from {} --into {slug}@<new-branch>`",
                 ui::session::shell_arg(&lk.session_id),
                 ui::session::shell_arg(&lk.source)
             ));
@@ -2558,7 +2558,7 @@ fn settle_local_telemetry_inner(
                 link::short(&lk.session_id)
             ));
         }
-        ui::hint("resolve the current claim again with `agit status`");
+        ui::hint("resolve the current claim again with `sqln status`");
         return Ok(ExitCode::Policy);
     }
     let fresh = !repo_dir.join(".git").exists();
@@ -2576,9 +2576,9 @@ fn settle_local_telemetry_inner(
     // Locking a repository freezes a second session running in parallel, while a merge
     // transaction only CASes the target branch's head — settling another branch never touches it.
     //
-    // The hook's suspension test reads `AGIT_MERGE_TX` from the session environment first (scoped
+    // The hook's suspension test reads `SQLN_MERGE_TX` from the session environment first (scoped
     // exactly to that merge agent session) and falls back to the lock file when it is absent. The
-    // design says "suspend automatically for a session marked with AGIT_MERGE_TX", not "the whole
+    // design says "suspend automatically for a session marked with SQLN_MERGE_TX", not "the whole
     // repository stops for the duration of the transaction".
     if quiet {
         if mergetx::hook_suspended(repo.root(), branch) {
@@ -2592,7 +2592,7 @@ fn settle_local_telemetry_inner(
             "{} is locked by an open merge transaction ({} → {}).",
             tx.target, tx.source, tx.target
         ));
-        ui::hint("`agit merge --status` shows progress; `--continue` to land / `--abort` to drop");
+        ui::hint("`sqln merge --status` shows progress; `--continue` to land / `--abort` to drop");
         return Ok(ExitCode::Precondition);
     }
     // A sealed branch is not writable.
@@ -2602,7 +2602,7 @@ fn settle_local_telemetry_inner(
         }
         ui::error(&format!("`{branch}` is sealed — read-only."));
         ui::hint(&format!(
-            "fork it to keep working: `agit fork {branch} -b <new> --resume`"
+            "fork it to keep working: `sqln fork {branch} -b <new> --resume`"
         ));
         return Ok(ExitCode::Policy);
     }
@@ -2637,7 +2637,7 @@ fn settle_local_telemetry_inner(
             return large_codex::import(store, &repo, branch, lk, owner, &opts);
         }
         ui::error(&format!(
-            "this conversation's transcript is {} MB, more than the {} MB agit saves as one conversation, so it wasn't saved",
+            "this conversation's transcript is {} MB, more than the {} MB sqln saves as one conversation, so it wasn't saved",
             size >> 20,
             cap >> 20
         ));
@@ -2992,7 +2992,7 @@ fn optional_branch_commit(repo: &Repo, branch_ref: &str) -> crate::Result<Option
 /// The historical root-commit path staged through the real index and invoked `git commit`, which
 /// meant a second first writer could silently observe the branch created by the winner and parent
 /// its already-consumed turn onto that mutable HEAD. Build the shared-file portion in a temporary
-/// index instead. AgentGit-owned paths are removed from that index and installed explicitly by
+/// index instead. Sqlana-owned paths are removed from that index and installed explicitly by
 /// [`unborn_session_snapshot_files`], so neither the real index nor the worktree changes before the
 /// expected-absent ref CAS.
 fn unborn_worktree_tree(repo: &Repo) -> crate::Result<String> {
@@ -3006,7 +3006,7 @@ fn unborn_worktree_tree(repo: &Repo) -> crate::Result<String> {
     // the worktree's ignore rules would hide them from a brand-new index. The temporary index sits
     // beside the real one so Git's split-index extension can still resolve sharedindex objects.
     let temporary_index = tempfile::Builder::new()
-        .prefix("agit-unborn-index-")
+        .prefix("sqln-unborn-index-")
         .tempfile_in(git_dir.trim())?
         .into_temp_path();
     let index: &std::path::Path = temporary_index.as_ref();
@@ -3118,11 +3118,11 @@ fn unborn_session_snapshot_files(
 
 /// Whether a native commit builds only what is new onto its base: it keeps the base's event files
 /// it would write again unchanged, and with a verified checkpoint it reads no settled event. A
-/// debug build's `AGIT_TEST_REWRITE_SNAPSHOT` turns both off, so a test can build the same
+/// debug build's `SQLN_TEST_REWRITE_SNAPSHOT` turns both off, so a test can build the same
 /// snapshot both ways and compare the trees; a release build ignores the variable.
 fn settles_incrementally() -> bool {
     #[cfg(debug_assertions)]
-    if std::env::var_os("AGIT_TEST_REWRITE_SNAPSHOT").is_some() {
+    if std::env::var_os("SQLN_TEST_REWRITE_SNAPSHOT").is_some() {
         return false;
     }
     true
@@ -3232,7 +3232,7 @@ fn settle_bytes_at(
                 "refusing to append this runtime's turns onto history that advanced independently",
             );
             ui::hint(&format!(
-                "preserve the runtime on its own line: `agit import {} --into {slug}@<new-branch> --onto {source_tip}`",
+                "preserve the runtime on its own line: `sqln import {} --into {slug}@<new-branch> --onto {source_tip}`",
                 lk.session_id
             ));
         }
@@ -3291,7 +3291,7 @@ fn settle_bytes_at(
                 "the live transcript is shorter than its materialization baseline — it was truncated.",
             );
             ui::hint(
-                "transcripts are append-only. Investigate with `agit doctor`; if unrecoverable, re-adopt with `agit import`",
+                "transcripts are append-only. Investigate with `sqln doctor`; if unrecoverable, re-adopt with `sqln import`",
             );
             return Ok(ExitCode::Policy);
         }
@@ -3303,7 +3303,7 @@ fn settle_bytes_at(
                     "the live transcript was rewritten (non-append) inside its materialization baseline.",
                 );
                 ui::hint(
-                    "those bytes belong to branch history; this session can never settle again — start a fresh line: `agit fork <branch> -b <new>`",
+                    "those bytes belong to branch history; this session can never settle again — start a fresh line: `sqln fork <branch> -b <new>`",
                 );
                 return Ok(ExitCode::Policy);
             }
@@ -3445,9 +3445,9 @@ fn settle_bytes_at(
         // A file line takes file commits only; any transcript input is refused.
         if !region.trim().is_empty() && opts.message.is_none() {
             ui::error(&format!(
-                "`{branch}` is the file line — it takes `agit commit -m` (pure files), not transcript turns."
+                "`{branch}` is the file line — it takes `sqln commit -m` (pure files), not transcript turns."
             ));
-            ui::hint("start a session: `agit new -b <name>` (inherits this line’s memory/skills)");
+            ui::hint("start a session: `sqln new -b <name>` (inherits this line’s memory/skills)");
             return Ok(ExitCode::Precondition);
         }
     }
@@ -3490,9 +3490,9 @@ fn settle_bytes_at(
     // This is where the link's cwd is filled in.
     //
     // `import` cannot reach it (claude-code's index has no cwd field), and this is the one place
-    // that makes good on the line `agit import` prints: "working dir: filled in when a version is
+    // that makes good on the line `sqln import` prints: "working dir: filled in when a version is
     // recorded". The cwd is the authority a zero-argument command resolves its context from —
-    // without it, `agit commit` and `agit status` after an import cannot tell where they are.
+    // without it, `sqln commit` and `sqln status` after an import cannot tell where they are.
     // Settlement is the first moment the transcript has actually been read, and the cwd the
     // transcript states is more trustworthy than the process's current directory; fall back to
     // the latter only when the transcript gives none.
@@ -3689,7 +3689,7 @@ fn settle_bytes_at(
                 repo,
                 &tree,
                 &[tip],
-                "agit: record native capture identity",
+                "sqln: record native capture identity",
                 (&name, &email),
             )?;
             maybe_interleave_publication(repo, branch);
@@ -3750,7 +3750,7 @@ fn settle_bytes_at(
     if opts.message.is_some() {
         ui::error("there are turns to settle — a `-m` file commit isn’t legal right now.");
         ui::hint(
-            "settle turns with `agit commit` first; shared-file changes go through `agit commit -m`",
+            "settle turns with `sqln commit` first; shared-file changes go through `sqln commit -m`",
         );
         return Ok(ExitCode::Precondition);
     }
@@ -4020,7 +4020,7 @@ fn settle_bytes_at(
 
     // --code: commit the code repo before the last chunk, so the anchor names the new sha.
     //
-    // The code checkout is the directory `agit commit --code` runs in, not the claim's recorded
+    // The code checkout is the directory `sqln commit --code` runs in, not the claim's recorded
     // cwd: the claim records where the runtime was launched, and an agent (a fork in particular)
     // may edit a different checkout. Committing in the launch directory puts the commit on the
     // user's own branch there, with none of the agent's changes in it.
@@ -4224,7 +4224,7 @@ fn settle_bytes_at(
         };
         let subject = crate::domain::turn::gist_of(&prompt);
         let mut msg = if subject.is_empty() {
-            format!("agit: turn #{turn_no}")
+            format!("sqln: turn #{turn_no}")
         } else {
             subject
         };
@@ -4382,7 +4382,7 @@ fn settle_bytes_at(
         crate::domain::privacy::pending::clear(&lk.session_id);
     }
     if !quiet {
-        // A commit that continues the turn before it carries the same ordinal; `agit log`
+        // A commit that continues the turn before it carries the same ordinal; `sqln log`
         // marks it the same way, and `#n` names the whole turn.
         let mut previous = head_meta.as_ref().and_then(|snapshot| snapshot.turn);
         for (turn_no, subject, sha) in &landed {
@@ -4519,13 +4519,13 @@ fn settle_bytes_at(
             ui::info(format_args!(
                 "{}",
                 ui::dim(&format!(
-                    "  created the local repo for {slug}; the first `agit push` will create the remote"
+                    "  created the local repo for {slug}; the first `sqln push` will create the remote"
                 ))
             ));
         }
         ui::info(format_args!(
             "{}",
-            ui::dim("  next: agit push to publish · agit log to read history")
+            ui::dim("  next: sqln push to publish · sqln log to read history")
         ));
     }
     record_supervisor_result(&last_sha)?;
@@ -4572,7 +4572,7 @@ fn name_saved_turn(
             return milestone_unprotected(quiet);
         }
         let protected = metadata.milestone.clone().unwrap_or_default();
-        let message = format!("agit: milestone for turn #{turn}\n\nmilestone: {protected}");
+        let message = format!("sqln: milestone for turn #{turn}\n\nmilestone: {protected}");
         let Ok(message) =
             privacy::protect_for_commit(Some(repo.root()), &message, PrivacyMode::ProtectText)
         else {
@@ -4667,7 +4667,7 @@ fn wait_for_turn(
             "this turn hasn't been saved yet; {what} goes on it when it is saved"
         ));
         ui::hint(
-            "the turn is saved when it ends, or by the next `agit commit`; nothing else to do",
+            "the turn is saved when it ends, or by the next `sqln commit`; nothing else to do",
         );
     }
     Ok(ExitCode::Ok)
@@ -4676,7 +4676,7 @@ fn wait_for_turn(
 fn milestone_unprotected(quiet: bool) -> CmdResult {
     if !quiet {
         ui::error("the privacy check could not run, so the milestone was not recorded");
-        ui::hint("run the same command again; `agit doctor` if it keeps failing");
+        ui::hint("run the same command again; `sqln doctor` if it keeps failing");
     }
     Ok(ExitCode::Precondition)
 }
@@ -4736,7 +4736,7 @@ pub(super) fn commit_staged_files(repo: &Repo, slug: &str, branch: &str, msg: &s
     let head = meta::read_at_ref_result(repo, tip.trim())?;
     anyhow::ensure!(
         head.is_some(),
-        "the selected branch has no AgentGit metadata"
+        "the selected branch has no Sqlana metadata"
     );
     file_commit_with_staging(
         repo,
@@ -4780,7 +4780,7 @@ fn file_commit_with_staging(
     for path in paths {
         if is_managed_file_commit_path(layout, path) {
             ui::error(&format!(
-                "`{path}` is managed by the AgentGit storage format and cannot be included in a file commit."
+                "`{path}` is managed by the Sqlana storage format and cannot be included in a file commit."
             ));
             return Ok(ExitCode::Precondition);
         }
@@ -4877,10 +4877,10 @@ fn run_file_commit_hook(repo: &Repo, name: &str, args: &[&std::ffi::OsStr]) -> c
     command
         .arg("--no-replace-objects")
         .arg("-c")
-        .arg(r#"alias.agit-run-hook=!f() { hook="$1"; shift; "$hook" "$@"; }; f"#)
+        .arg(r#"alias.sqln-run-hook=!f() { hook="$1"; shift; "$hook" "$@"; }; f"#)
         .arg("-C")
         .arg(repo.root())
-        .arg("agit-run-hook")
+        .arg("sqln-run-hook")
         .arg(&path)
         .args(args)
         .current_dir(repo.root())
@@ -5335,12 +5335,12 @@ fn validate_file_commit_tree(
             let actual = repo.git_bytes_result(&["cat-file", "blob", &entry.oid])?;
             anyhow::ensure!(
                 actual == expected,
-                "file commit hook changed the staged AgentGit metadata"
+                "file commit hook changed the staged Sqlana metadata"
             );
         }
-        (Some(_), None) => anyhow::bail!("file commit hook removed the staged AgentGit metadata"),
+        (Some(_), None) => anyhow::bail!("file commit hook removed the staged Sqlana metadata"),
         (None, Some(_)) => {
-            anyhow::bail!("file commit hook introduced AgentGit metadata on an unborn branch")
+            anyhow::bail!("file commit hook introduced Sqlana metadata on an unborn branch")
         }
         (None, None) => {}
     }
@@ -5381,7 +5381,7 @@ fn file_commit_inner(
     stage_worktree: bool,
     original: &mut FileCommitState,
 ) -> crate::Result<FileCommitOutcome> {
-    // V1 owns only the marked AgentGit blocks, not the whole shared attributes file. Normalize
+    // V1 owns only the marked Sqlana blocks, not the whole shared attributes file. Normalize
     // those blocks before any git add so user rules can be committed while malformed/symlinked
     // storage policy still fails without changing the index.
     if layout == meta::LayoutVersion::V1 {
@@ -5442,7 +5442,7 @@ fn file_commit_inner(
     if staged.is_empty() {
         if !quiet {
             ui::info(format_args!(
-                "nothing staged (changes are all on the exclusion list). `agit commit` settles turns."
+                "nothing staged (changes are all on the exclusion list). `sqln commit` settles turns."
             ));
         }
         return Ok(FileCommitOutcome::Noop);
@@ -5838,12 +5838,12 @@ fn code_commit(cwd: &str, what: &str) -> crate::Result<CodeCommit> {
     }
 
     if code_repo_dirty(p) {
-        let msg = format!("work: {what} (agit commit --code)");
+        let msg = format!("work: {what} (sqln commit --code)");
         // The same reason as the adjacent `code_repo_dirty`, and these two need guarding more
         // than `status` does: `add` runs `core.fsmonitor` and `commit` runs hooks (`pre-commit` /
         // `commit-msg` / `prepare-commit-msg`) — and this function runs **inside** the repo the
         // agent has just been writing to. One line written into `.git/hooks/pre-commit` and the
-        // next `agit commit --code` executes it for the agent, with no approval at all. See
+        // next `sqln commit --code` executes it for the agent, with no approval at all. See
         // `meta::GIT_SAFE`.
         let out = code_git(p, &["add", "-u"])?;
         if !out.status.success() {
@@ -5933,7 +5933,7 @@ fn untracked_code_paths(p: &Path) -> crate::Result<Vec<String>> {
 fn refuse_untracked_code_paths(code_dir: &str, paths: &[String]) {
     const SHOWN: usize = 10;
     ui::error(&format!(
-        "--code: {} has untracked files; agit stages only tracked changes and will not guess which of these belong to the commit:",
+        "--code: {} has untracked files; sqln stages only tracked changes and will not guess which of these belong to the commit:",
         ui::tilde(Path::new(code_dir))
     ));
     for path in paths.iter().take(SHOWN) {
@@ -5944,7 +5944,7 @@ fn refuse_untracked_code_paths(code_dir: &str, paths: &[String]) {
     }
     ui::hint("`git add` the ones that belong to this work, and remove or ignore the rest");
     ui::hint(
-        "run `agit commit --code` from the checkout the agent edited, or drop --code to settle the session only",
+        "run `sqln commit --code` from the checkout the agent edited, or drop --code to settle the session only",
     );
 }
 
@@ -6004,7 +6004,7 @@ fn locate(store: &Store, sel: &str) -> crate::Result<Located> {
     let all = link::list(store);
     if all.is_empty() {
         ui::error("no sessions adopted yet.");
-        ui::hint("adopt one with `agit import` and record the first version");
+        ui::hint("adopt one with `sqln import` and record the first version");
         return Ok(Located::Explained(ExitCode::Precondition));
     }
     let by_session: Vec<Link> = all
@@ -6029,7 +6029,7 @@ fn locate(store: &Store, sel: &str) -> crate::Result<Located> {
     }
 }
 
-/// The legacy call site of `agit import`: record the initial version (now = per-turn settlement).
+/// The legacy call site of `sqln import`: record the initial version (now = per-turn settlement).
 /// `owner` is the namespace the repo lives in (one's own name or the org it belongs to) and
 /// `author` is the signed-in account: the version is recorded in the former's repo and signed with
 /// the latter's name. When the link records a namespace, that is the directory — no guessing by
@@ -6060,7 +6060,7 @@ pub fn record(store: &Store, lk: Link, agent: &str, owner: &str, author: &str) -
 /// Import settlement uses the repository selected before its adoption writes.
 ///
 /// With `automatic_push` false the settlement stays local even when automatic pushing is on, and
-/// one line names the `agit push` that publishes it on purpose. A `milestone` lands on the named
+/// one line names the `sqln push` that publishes it on purpose. A `milestone` lands on the named
 /// turn, or on the last settled turn without one.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn record_at(
@@ -6105,7 +6105,7 @@ pub(super) fn record_at(
     {
         let target = format!("{slug}@{branch}");
         ui::warning(&format!(
-            "{target} is saved locally and not pushed automatically: this import names a session other than the current conversation; publish it on purpose with `agit push {}`",
+            "{target} is saved locally and not pushed automatically: this import names a session other than the current conversation; publish it on purpose with `sqln push {}`",
             ui::session::shell_arg(&target)
         ));
     }
@@ -6139,7 +6139,7 @@ mod tests {
 
     /// The RC supervisor reads a clean exit with nothing committed as "nothing to settle" and stops
     /// retrying, so its settlement fails when the privacy check could not run at all, and the wait
-    /// is recorded for `agit status`. A hook's settlement stays a clean exit: the next turn tries
+    /// is recorded for `sqln status`. A hook's settlement stays a clean exit: the next turn tries
     /// again, and a failing hook would show an error in the person's terminal. A clean exit for the
     /// supervisor leaves its turns unsettled with nobody told.
     #[test]
@@ -6152,7 +6152,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         // SAFETY: the isolated child runs this test alone on one thread.
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         let link = Link::new("claude-code", "session-a", None);
         let reason = Some(crate::domain::privacy::projector::Reason::SpawnFailed);
@@ -6401,7 +6401,7 @@ mod tests {
         };
         let stopped = line(
             serde_json::json!({"type": "system", "subtype": "stop_hook_summary",
-            "hookCount": 1, "hookInfos": [{"command": "agit hooks settle", "durationMs": 1}],
+            "hookCount": 1, "hookInfos": [{"command": "sqln hooks settle", "durationMs": 1}],
             "hookErrors": [], "preventedContinuation": false, "stopReason": "",
             "level": "suggestion"}),
         );
@@ -6770,7 +6770,7 @@ mod tests {
     #[test]
     fn native_source_replay_matches_whole_settlement() {
         use sha2::Digest as _;
-        const CHILD: &str = "AGIT_TEST_NATIVE_SOURCE_REPLAY_CHILD";
+        const CHILD: &str = "SQLN_TEST_NATIVE_SOURCE_REPLAY_CHILD";
         const COMPLETE: &str = "native source replay contract complete";
         if std::env::var_os(CHILD).is_none() {
             let isolated = tempfile::tempdir().unwrap();
@@ -6791,10 +6791,10 @@ mod tests {
                 .env(CHILD, "1")
                 .env("HOME", isolated.path())
                 .env("USERPROFILE", isolated.path())
-                .env("AGIT_HOME", isolated.path().join("agit"))
-                .env("AGIT_HUB_URL", "https://hub.example.invalid")
-                .env("AGIT_SKIP_SETUP", "1")
-                .env("AGIT_TELEMETRY_DISABLED", "1")
+                .env("SQLN_HOME", isolated.path().join("sqln"))
+                .env("SQLN_HUB_URL", "https://hub.example.invalid")
+                .env("SQLN_SKIP_SETUP", "1")
+                .env("SQLN_TELEMETRY_DISABLED", "1")
                 .env("CODEX_HOME", isolated.path().join("codex"))
                 .env("CLAUDE_CONFIG_DIR", isolated.path().join("claude"))
                 .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -7446,7 +7446,7 @@ mod tests {
     /// A resolved claim cannot advance history after its persisted metadata becomes unreadable.
     #[test]
     fn settlement_preserves_a_missing_or_unreadable_resolved_link() {
-        const CHILD: &str = "AGIT_TEST_SETTLEMENT_FINAL_LINK_CHILD";
+        const CHILD: &str = "SQLN_TEST_SETTLEMENT_FINAL_LINK_CHILD";
         const COMPLETE: &str = "settlement final-link controls completed";
         if std::env::var_os(CHILD).is_none() {
             let isolated = tempfile::tempdir().unwrap();
@@ -7467,7 +7467,7 @@ mod tests {
                 .env(CHILD, "1")
                 .env("HOME", isolated.path())
                 .env("USERPROFILE", isolated.path())
-                .env("AGIT_HOME", isolated.path().join("agit"))
+                .env("SQLN_HOME", isolated.path().join("sqln"))
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env(
                     "GIT_CONFIG_GLOBAL",
@@ -7566,7 +7566,7 @@ mod tests {
         use std::sync::mpsc;
         use std::time::Duration;
 
-        const CHILD: &str = "AGIT_TEST_SETTLEMENT_REROUTE";
+        const CHILD: &str = "SQLN_TEST_SETTLEMENT_REROUTE";
         let Some(root) = std::env::var_os(CHILD).map(std::path::PathBuf::from) else {
             let isolated = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -7579,10 +7579,10 @@ mod tests {
                 .env("PATH", std::env::var_os("PATH").unwrap_or_default())
                 .env(CHILD, isolated.path())
                 .env("HOME", isolated.path().join("home"))
-                .env("AGIT_HOME", isolated.path().join("agit"))
-                .env("AGIT_SECRETS_KEYSTORE", "file")
-                .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-                .env("AGIT_YES", "1")
+                .env("SQLN_HOME", isolated.path().join("sqln"))
+                .env("SQLN_SECRETS_KEYSTORE", "file")
+                .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+                .env("SQLN_YES", "1")
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")
                 .output()
@@ -7618,7 +7618,7 @@ mod tests {
 
         let hub = "http://127.0.0.1:1";
         credentials::save_at(
-            &root.join("agit/credentials").join(format!(
+            &root.join("sqln/credentials").join(format!(
                 "{}.json",
                 crate::infra::config::hub_host_key(hub).unwrap()
             )),
@@ -8835,7 +8835,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
             ),
             (
                 "attributes",
-                r#"printf '# agit:storage-v1 defaults begin\nunclosed hook block\n' > .gitattributes
+                r#"printf '# sqln:storage-v1 defaults begin\nunclosed hook block\n' > .gitattributes
 git add -- .gitattributes
 printf 'pre\n' >> .git/file-commit-hook-order"#,
                 "has no end marker",
@@ -9274,7 +9274,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
             &tree,
             &[&version],
             "qualified identity fixture",
-            ("alice", "alice@agit.local"),
+            ("alice", "alice@sqln.local"),
         )
         .unwrap();
         super::super::plumbing::update_branch_cas_and_refresh(
@@ -9380,7 +9380,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
 
     fn codex_call(id: &str) -> String {
         format!(
-            "{{\"type\":\"response_item\",\"payload\":{{\"type\":\"custom_tool_call\",\"call_id\":\"{id}\",\"name\":\"exec_command\",\"input\":\"agit commit\"}}}}\n"
+            "{{\"type\":\"response_item\",\"payload\":{{\"type\":\"custom_tool_call\",\"call_id\":\"{id}\",\"name\":\"exec_command\",\"input\":\"sqln commit\"}}}}\n"
         )
     }
 
@@ -9390,7 +9390,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
         )
     }
 
-    /// The agent runs `agit commit` from inside a turn: the turn already has a reply and a
+    /// The agent runs `sqln commit` from inside a turn: the turn already has a reply and a
     /// call, but the call has not returned — it is still half a turn and does not settle. Once
     /// the output and the wrap-up are written back, the whole turn lands as one commit and not a
     /// word of its second half is lost.
@@ -9497,7 +9497,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
                 "{{\"type\":\"assistant\",\"sessionId\":\"CC\",\"cwd\":\"/repo/one\",\"uuid\":\"{id}\",\"message\":{{\"role\":\"assistant\",\"content\":[{{\"type\":\"text\",\"text\":\"{t}\"}}]}}}}\n"
             )
         };
-        let cc_call = "{\"type\":\"assistant\",\"sessionId\":\"CC\",\"cwd\":\"/repo/one\",\"uuid\":\"u4\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"Bash\",\"input\":{\"command\":\"agit commit\"}}]}}\n";
+        let cc_call = "{\"type\":\"assistant\",\"sessionId\":\"CC\",\"cwd\":\"/repo/one\",\"uuid\":\"u4\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"Bash\",\"input\":{\"command\":\"sqln commit\"}}]}}\n";
         let cc_result = "{\"type\":\"user\",\"sessionId\":\"CC\",\"cwd\":\"/repo/one\",\"uuid\":\"u5\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\",\"content\":\"ok\"}]}}\n";
         let mut lk = Link::new("claude-code", "CC", Some(Path::new("/repo/one")));
         lk.agent = Some("photo".into());
@@ -9796,7 +9796,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
                 codex_asst("done")
             );
             let mut metadata = Meta::new(
-                format!("agit-{}", "a".repeat(40)),
+                format!("sqln-{}", "a".repeat(40)),
                 "codex".into(),
                 "/repo/one".into(),
             );
@@ -10282,14 +10282,14 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
         assert_eq!(settled.source_commit, Some("f".repeat(40)));
     }
 
-    /// The main that `agit init` creates: its meta says `line: file`, and transcript input is
+    /// The main that `sqln init` creates: its meta says `line: file`, and transcript input is
     /// refused.
     fn init_main_file_line(repo: &Repo) {
         std::fs::write(repo.root().join("AGENTS.md"), "# t\n").unwrap();
         meta::write(repo.root(), &Meta::new_file_line()).unwrap();
         storage::ensure_attributes(repo.root()).unwrap();
         repo.add_all().unwrap();
-        repo.commit("agit: init (main file line)").unwrap();
+        repo.commit("sqln: init (main file line)").unwrap();
     }
 
     fn seed_v0_session(repo: &Repo, live: &str) {
@@ -10722,7 +10722,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
 
     /// The regression test for the W1 deadlock.
     ///
-    /// `agit import -b <branch>` after `agit init --seed`: the new branch grows off main's head
+    /// `sqln import -b <branch>` after `sqln init --seed`: the new branch grows off main's head
     /// and inherits that `line: file` meta byte for byte. An implementation that infers the form
     /// from "is there a session file" takes it for a file line and refuses it (exit code 4),
     /// which blocks the whole main flow. The form is declared by the branch itself instead — born
@@ -10741,7 +10741,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
         )
         .unwrap();
         repo.add_all().unwrap();
-        repo.commit("agit: claim session line e2e").unwrap();
+        repo.commit("sqln: claim session line e2e").unwrap();
 
         let mut lk = link();
         lk.branch = Some("e2e".into());
@@ -10839,7 +10839,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
 
     /// Settling writes the cwd into the link.
     ///
-    /// `agit import` prints the line "working dir: filled in when a version is recorded", and
+    /// `sqln import` prints the line "working dir: filled in when a version is recorded", and
     /// settlement is what makes good on it: claude-code's index yields no cwd, so without this
     /// the link stays empty and every zero-argument command after an import (they resolve their
     /// context from the cwd) breaks.
@@ -11016,7 +11016,7 @@ printf 'pre\n' >> .git/file-commit-hook-order"#,
         let (_d, s) = store();
         let (_h, repo) = setup_repo();
         init_main_file_line(&repo);
-        let malformed = "# agit:storage-v1 defaults begin\n*.bin binary\n";
+        let malformed = "# sqln:storage-v1 defaults begin\n*.bin binary\n";
         std::fs::write(repo.root().join(meta::ATTRS_FILE), malformed).unwrap();
 
         let mut options = opts();

@@ -1,4 +1,4 @@
-//! The standalone `agit import` screen: choose one unmanaged runtime session and its destination.
+//! The standalone `sqln import` screen: choose one unmanaged runtime session and its destination.
 //!
 //! The screen makes no adoption decision of its own. It returns ordinary import arguments, leaves
 //! the alternate screen, and lets [`crate::commands::import`] perform every permission, lineage,
@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::SystemTime;
 
-/// The explicit arguments the screen gives back to `agit import`.
+/// The explicit arguments the screen gives back to `sqln import`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Picked {
     pub runtime: String,
@@ -279,7 +279,7 @@ fn pick_telemetry_inner(cwd: &Path) -> crate::Result<Option<Picked>> {
             ))
         );
         crate::ui::hint(
-            "session ran in another directory? give the id directly: agit import <full-session-id> --from <runtime> --into <owner/repo>@<branch>",
+            "session ran in another directory? give the id directly: sqln import <full-session-id> --from <runtime> --into <owner/repo>@<branch>",
         );
         return Ok(None);
     }
@@ -297,7 +297,7 @@ fn pick_telemetry_inner(cwd: &Path) -> crate::Result<Option<Picked>> {
                 .iter()
                 .map(|candidate| candidate.runtime.as_str()),
         );
-        let outcome = match selector::preselect(&runtimes, "agit import")? {
+        let outcome = match selector::preselect(&runtimes, "sqln import")? {
             Some(scope) => run_loop(&candidates, &repos, repo_index, scope),
             None => Ok(None),
         };
@@ -349,12 +349,12 @@ fn validate(
     }
     if !signed_in {
         return Err(
-            "recording the first version needs a sign-in. choose link-only, or quit and run `agit login`."
+            "recording the first version needs a sign-in. choose link-only, or quit and run `sqln login`."
                 .into(),
         );
     }
     let repo = repo.ok_or_else(|| {
-        "there is no local agit repo to adopt into. choose link-only, or quit and run `agit init <name>`."
+        "there is no local sqln repo to adopt into. choose link-only, or quit and run `sqln init <name>`."
             .to_string()
     })?;
     let branch = branch.trim();
@@ -548,7 +548,7 @@ fn run_loop(
                 branch.clear();
             }
             KeyCode::Char('r') => {
-                let Some(selected) = selector::preselect(&runtimes, "agit import")? else {
+                let Some(selected) = selector::preselect(&runtimes, "sqln import")? else {
                     return Ok(None);
                 };
                 scope.runtime = selected.runtime;
@@ -673,7 +673,7 @@ fn draw(
         frame,
         layout.status,
         &widgets::Status {
-            title: format!("agit import · {}", scope.label()),
+            title: format!("sqln import · {}", scope.label()),
             identity: crate::infra::credentials::current_user()
                 .map(|user| format!("{user} @ {}", crate::infra::config::hub_url())),
             rc_online: None,
@@ -939,7 +939,7 @@ fn row_lines(
         link::short(&candidate.session_id)
     );
     // A native name leads the row; runtime and id then sit next to the project so the
-    // identity `agit import` needs stays on screen.
+    // identity `sqln import` needs stays on screen.
     let (lead, detail) = match &candidate.title {
         Some(title) => (title.clone(), format!("{identity} · ")),
         None => (identity, String::new()),
@@ -1000,7 +1000,7 @@ fn detail_text(
     }
     let repo_name = repo
         .map(repos::Row::slug)
-        .unwrap_or_else(|| "no local agit repo".into());
+        .unwrap_or_else(|| "no local sqln repo".into());
     let access = if !link_only && repo.is_some_and(|repo| repo.read_only) {
         " · read-only"
     } else {
@@ -1227,7 +1227,7 @@ mod tests {
             validate(
                 &candidate(false),
                 Some(&target),
-                "agit-version",
+                "sqln-version",
                 false,
                 true
             )
@@ -1253,7 +1253,7 @@ mod tests {
     fn the_frame_exposes_session_destination_and_link_only_paths() {
         let text = rendered(120, Focus::Sessions, None);
         for expected in [
-            "agit import",
+            "sqln import",
             "codex",
             "fix the retry path",
             "nana/payments",

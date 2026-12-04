@@ -131,7 +131,7 @@ pub(super) fn rpc_test_roster_entry(
         cwd: "/tmp/project".into(),
         workspace_id: "ws-a".into(),
         project_id: None,
-        agit_session: None,
+        sqln_session: None,
         expected_agent_id: None,
         permission_mode: Some(mode),
         guard_attempts: Default::default(),

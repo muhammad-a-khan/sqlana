@@ -13,7 +13,7 @@ def run(root):
     windows = os.name == "nt"
     git = root / ("cmd/git.exe" if windows else "bin/git")
     exec_path = root / ("mingw64/libexec/git-core" if windows else "libexec/git-core")
-    with tempfile.TemporaryDirectory(prefix="agit-runtime-smoke-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sqln-runtime-smoke-") as temporary:
         home = Path(temporary).resolve()
         env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home),
                "GIT_CONFIG_GLOBAL": str(home / ".gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
@@ -60,7 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="agit-runtime-extract-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sqln-runtime-extract-") as temporary:
         root = Path(temporary).resolve()
         with tarfile.open(args.archive) as archive:
             for member in archive:

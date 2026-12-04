@@ -3,7 +3,7 @@ fn native_publication_available(repo: &Repo) -> bool {
         Ok(()) => true,
         Err(error) => {
             assert!(
-                std::env::var_os("AGIT_TEST_REQUIRE_LFS").is_none(),
+                std::env::var_os("SQLN_TEST_REQUIRE_LFS").is_none(),
                 "{error:#}"
             );
             eprintln!("native publication upload fixture skipped: Git LFS is unavailable");
@@ -82,7 +82,7 @@ fn native_lfs_object(
     );
     let headers = serde_json::json!({
         "Authorization":request.header("Authorization").unwrap(),
-        "X-AgentGit-Expected-Agent-Id":AGENT_ID,
+        "X-Sqlana-Expected-Agent-Id":AGENT_ID,
     });
     serde_json::json!({
         "oid": pointer.oid,
@@ -141,7 +141,7 @@ fn native_publication_consumes_owned_bytes_and_retains_refresh_into_refs() {
                 Some("Bearer fake-alice-fresh-access")
             );
             assert_eq!(
-                request.header("X-AgentGit-Accept-Secret-Findings"),
+                request.header("X-Sqlana-Accept-Secret-Findings"),
                 None
             );
             return native_git_reply(request, &receiver_path);
@@ -157,7 +157,7 @@ fn native_publication_consumes_owned_bytes_and_retains_refresh_into_refs() {
             assert_eq!(request.header("User-Agent"), Some("captured-native-lfs"));
         }
         assert_eq!(
-            request.header("X-AgentGit-Expected-Agent-Id"),
+            request.header("X-Sqlana-Expected-Agent-Id"),
             Some(AGENT_ID)
         );
         if request.path.ends_with("/locks/verify") {
@@ -166,10 +166,10 @@ fn native_publication_consumes_owned_bytes_and_retains_refresh_into_refs() {
         if request.path.ends_with("/objects/batch") {
             if !prepared {
                 prepared = true;
-                assert_eq!(request.header("X-AgentGit-Accept-Secret-Findings"), None);
+                assert_eq!(request.header("X-Sqlana-Accept-Secret-Findings"), None);
             } else {
                 assert_eq!(
-                    request.header("X-AgentGit-Accept-Secret-Findings"),
+                    request.header("X-Sqlana-Accept-Secret-Findings"),
                     None
                 );
                 if request.header("Authorization") == Some("Bearer fake-alice-access") {
@@ -187,7 +187,7 @@ fn native_publication_consumes_owned_bytes_and_retains_refresh_into_refs() {
             Some("Bearer fake-alice-fresh-access")
         );
         assert_eq!(
-            request.header("X-AgentGit-Accept-Secret-Findings"),
+            request.header("X-Sqlana-Accept-Secret-Findings"),
             None
         );
         if request.method == "PUT" {
@@ -289,7 +289,7 @@ fn native_publication_retains_completed_batches_and_stops_before_unattempted_ref
     let mut availability = 0;
     let mut uploads = 0;
     let hub = FakeHub::with_timeout(Duration::from_secs(120), move |request| {
-        assert_eq!(request.header("X-AgentGit-Accept-Secret-Findings"), None);
+        assert_eq!(request.header("X-Sqlana-Accept-Secret-Findings"), None);
         if request.path.ends_with("/locks/verify") {
             return native_locks_unavailable();
         }
@@ -437,7 +437,7 @@ fn native_publication_empty_and_remote_present_inventory_need_no_local_payload()
         let pointer = prepared_pointer(b"already present without local payload");
         let returned = pointer.clone();
         let hub = FakeHub::new(move |request| {
-            assert_eq!(request.header("X-AgentGit-Accept-Secret-Findings"), None);
+            assert_eq!(request.header("X-Sqlana-Accept-Secret-Findings"), None);
             if request.path.ends_with("/objects/batch") {
                 assert!(with_pointer);
                 return prepared_batch(serde_json::json!([returned]));

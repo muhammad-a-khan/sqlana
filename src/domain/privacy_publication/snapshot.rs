@@ -175,7 +175,7 @@ mod tests {
     /// Repeated quotes resolve transitive evidence even when their sources appear later in LOG.
     #[test]
     fn repeated_forward_evidence_keeps_view_identity_after_hydration() {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let original = json!({"type":"user","message":{"role":"user","content":"protected"}});
         let evidence = json!({"version":1,"source":"claude-code","session":session,"object_hash":transcript::object_hash(&original)});
         let quote = json!({"type":"user","message":{"role":"user","content":"quotation"},EVIDENCE_FIELD:evidence});

@@ -155,7 +155,7 @@ fn serve(mut socket: TcpStream, requests: &Mutex<Vec<Request>>) {
 struct Lab {
     _root: tempfile::TempDir,
     user_home: PathBuf,
-    agit_home: PathBuf,
+    sqln_home: PathBuf,
     work: PathBuf,
     git_config: PathBuf,
 }
@@ -164,36 +164,36 @@ impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let user_home = root.path().join("user");
-        let agit_home = root.path().join("agit");
+        let sqln_home = root.path().join("sqln");
         let work = root.path().join("work");
-        for path in [&user_home, &agit_home, &work] {
+        for path in [&user_home, &sqln_home, &work] {
             fs::create_dir_all(path).unwrap();
         }
-        fs::create_dir_all(agit_home.join("credentials")).unwrap();
-        fs::write(agit_home.join("layout-v1.complete"), b"1\n").unwrap();
+        fs::create_dir_all(sqln_home.join("credentials")).unwrap();
+        fs::write(sqln_home.join("layout-v1.complete"), b"1\n").unwrap();
         let git_config = root.path().join("gitconfig");
         fs::write(&git_config, b"[commit]\n\tgpgsign = false\n").unwrap();
         Self {
             _root: root,
             user_home,
-            agit_home,
+            sqln_home,
             work,
             git_config,
         }
     }
 
     fn command(&self, hub: &str, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.user_home)
             .env("USERPROFILE", &self.user_home)
-            .env("AGIT_HOME", &self.agit_home)
-            .env("AGIT_HUB_URL", hub)
-            .env("AGIT_SECRETS_KEYSTORE", "file")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_HOME", &self.sqln_home)
+            .env("SQLN_HUB_URL", hub)
+            .env("SQLN_SECRETS_KEYSTORE", "file")
+            .env("SQLN_TUI", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .env("NO_PROXY", "127.0.0.1,localhost")
@@ -214,7 +214,7 @@ impl Lab {
     }
 
     fn write(&self, name: &str, bytes: &[u8]) -> PathBuf {
-        let path = self.agit_home.join("credentials").join(name);
+        let path = self.sqln_home.join("credentials").join(name);
         fs::write(&path, bytes).unwrap();
         #[cfg(unix)]
         {
@@ -225,7 +225,7 @@ impl Lab {
     }
 
     fn credentials(&self) -> BTreeMap<PathBuf, Vec<u8>> {
-        fs::read_dir(self.agit_home.join("credentials"))
+        fs::read_dir(self.sqln_home.join("credentials"))
             .unwrap()
             .map(|entry| {
                 let path = entry.unwrap().path();
@@ -417,7 +417,7 @@ fn logout_all_keeps_what_it_cannot_settle_until_a_local_only_logout() {
             lab.write(
                 &format!(
                     "{}.json",
-                    agit::infra::config::hub_host_key(address).unwrap()
+                    sqln::infra::config::hub_host_key(address).unwrap()
                 ),
                 &serde_json::to_vec(&credential(Some(address))).unwrap(),
             );
@@ -475,7 +475,7 @@ fn invalid_current_slot_cannot_resurrect_a_valid_legacy_token() {
     lab.write(
         &format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&hub.base).unwrap()
+            sqln::infra::config::hub_host_key(&hub.base).unwrap()
         ),
         b"invalid current record",
     );
@@ -495,7 +495,7 @@ fn legacy_case_preservation_reuses_only_the_same_filesystem_record() {
         "HTTP_.json",
         &serde_json::to_vec(&credential(Some(&stored))).unwrap(),
     );
-    let alias = lab.agit_home.join("credentials/http_.json");
+    let alias = lab.sqln_home.join("credentials/http_.json");
     if !alias.exists() {
         return;
     }
@@ -556,7 +556,7 @@ fn canonical_case_aliases_are_revoked_and_removed_consistently() {
     for all in [false, true] {
         let hub = FakeHub::new();
         let lab = Lab::new();
-        let key = agit::infra::config::hub_host_key(&hub.base).unwrap();
+        let key = sqln::infra::config::hub_host_key(&hub.base).unwrap();
         let path = lab.write(
             &format!("{}.JSON", key.to_ascii_uppercase()),
             &serde_json::to_vec(&credential(Some(&hub.base))).unwrap(),
@@ -647,10 +647,10 @@ fn copied_auth_hint_preserves_native_shims_exit_and_environment() {
     let recorder = root.path().join("record.ps1");
     std::fs::write(
         &recorder,
-        "$record = @{ hub=$env:AGIT_HUB_URL; arguments=@($args) }; [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'record.json'), ($record | ConvertTo-Json -Compress))",
+        "$record = @{ hub=$env:SQLN_HUB_URL; arguments=@($args) }; [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'record.json'), ($record | ConvertTo-Json -Compress))",
     ).unwrap();
     std::fs::write(
-        root.path().join("agit.cmd"),
+        root.path().join("sqln.cmd"),
         "@echo off\r\npowershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"%~dp0record.ps1\" %*\r\nexit /b 17\r\n",
     ).unwrap();
     let restored = root.path().join("restored.json");
@@ -676,11 +676,11 @@ fn copied_auth_hint_preserves_native_shims_exit_and_environment() {
             .unwrap();
         for prior in ["$null", "''", "'https://prior.invalid'"] {
             let script = format!(
-                "$env:AGIT_HUB_URL={prior}; $before=$env:AGIT_HUB_URL; {copied}; $record=@{{ before=$before; after=$env:AGIT_HUB_URL; exit_code=$LASTEXITCODE }}; [IO.File]::WriteAllText($env:AGIT_FIXTURE_RESTORED_PATH, ($record | ConvertTo-Json -Compress))",
+                "$env:SQLN_HUB_URL={prior}; $before=$env:SQLN_HUB_URL; {copied}; $record=@{{ before=$before; after=$env:SQLN_HUB_URL; exit_code=$LASTEXITCODE }}; [IO.File]::WriteAllText($env:SQLN_FIXTURE_RESTORED_PATH, ($record | ConvertTo-Json -Compress))",
             );
             let output = std::process::Command::new("powershell.exe")
                 .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-                .env("AGIT_FIXTURE_RESTORED_PATH", &restored)
+                .env("SQLN_FIXTURE_RESTORED_PATH", &restored)
                 .env("PATHEXT", ".COM;.EXE;.BAT;.CMD")
                 .env(
                     "PATH",

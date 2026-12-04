@@ -1,8 +1,8 @@
-//! `agit init` — create a repo: the main file line + a binding for the current directory.
+//! `sqln init` — create a repo: the main file line + a binding for the current directory.
 //!
 //! main is the **file line** (PRD "the two branch forms"): a branch the scaffolding produces
 //! that never claims a session, accepts only file commits and cannot be resumed — the trunk of
-//! team memory. `agit new` starts a session off it and inherits memory/skills; merging a session
+//! team memory. `sqln new` starts a session off it and inherits memory/skills; merging a session
 //! branch back into it is distillation.
 //!
 //! Usable while signed out (owner is recorded as `local` for now and put right at the first
@@ -23,14 +23,14 @@ use std::path::{Path, PathBuf};
 pub struct Args {
     /// Repo name. Omitted: the directory name is only a suggestion — typing it yourself is what makes it real.
     /// `<org>/<name>` places it in an organization's namespace; the first push creates it there
-    /// when the organization lets you, and the checkout `agit repo create <org>/<name>` left is
+    /// when the organization lets you, and the checkout `sqln repo create <org>/<name>` left is
     /// completed in place.
     pub name: Option<String>,
     /// Fold the project’s existing assets (AGENTS.md, CLAUDE.md, .claude/skills/, ...)
     /// into main as its first file commit (confirmed item by item).
     #[arg(long)]
     pub seed: bool,
-    /// Record that the first `agit push` publishes private (overridable with `--public` then).
+    /// Record that the first `sqln push` publishes private (overridable with `--public` then).
     /// Visibility is settled at first publish only; this just records the intent in the repo.
     #[arg(long)]
     pub private: bool,
@@ -84,7 +84,7 @@ pub fn run(args: Args) -> CmdResult {
         ui::error(&format!(
             "`--auto-push {word}` would name the repository `{word}` and turn automatic pushing on; the value must be attached with `=`."
         ));
-        ui::hint(&format!("write `agit init <name> --auto-push={value}`"));
+        ui::hint(&format!("write `sqln init <name> --auto-push={value}`"));
         return Ok(ExitCode::Usage);
     }
 
@@ -132,8 +132,8 @@ pub fn run(args: Args) -> CmdResult {
             match typed {
                 Ok(Some(n)) if !n.trim().is_empty() => n.trim().to_string(),
                 _ => {
-                    ui::error("a repository name is required when agit cannot ask for one.");
-                    ui::hint(&format!("e.g. `agit init {suggestion}`"));
+                    ui::error("a repository name is required when sqln cannot ask for one.");
+                    ui::hint(&format!("e.g. `sqln init {suggestion}`"));
                     return Ok(ExitCode::Interactive);
                 }
             }
@@ -174,7 +174,7 @@ pub fn run(args: Args) -> CmdResult {
         })?;
         if result != ExitCode::Ok {
             ui::hint(&format!(
-                "once signed in, run this `agit init` again; to create it without automatic pushing: `agit init {name} --auto-push=false`"
+                "once signed in, run this `sqln init` again; to create it without automatic pushing: `sqln init {name} --auto-push=false`"
             ));
             return Ok(result);
         }
@@ -199,11 +199,11 @@ pub fn run(args: Args) -> CmdResult {
     {
         ui::error(&format!("this directory is already bound to {}", ws.repo));
         ui::hint(&format!(
-            "to create {owner}/{name} and keep this directory bound to {}: `agit init {as_given} --no-bind`",
+            "to create {owner}/{name} and keep this directory bound to {}: `sqln init {as_given} --no-bind`",
             ws.repo
         ));
         ui::hint(&format!(
-            "to bind this directory to {owner}/{name} instead: `agit init {as_given} --rebind`"
+            "to bind this directory to {owner}/{name} instead: `sqln init {as_given} --rebind`"
         ));
         ui::hint(&super::push::one_time_destination_hint(&format!(
             "{owner}/{name}"
@@ -213,7 +213,7 @@ pub fn run(args: Args) -> CmdResult {
     let dir = crate::infra::config::repo_dir(&owner, &name)?;
     let repo = match Repo::open(&dir).map(|r| (checkout_state(&r), r)) {
         Some((CheckoutState::Empty, existing)) => {
-            // The shape `agit repo create` + `agit clone` leaves behind: the remote identity
+            // The shape `sqln repo create` + `sqln clone` leaves behind: the remote identity
             // is already recorded in `.git/config`, only the main file line is missing. Lay the
             // line down in this checkout — refusing leaves a repo that can neither be init'd
             // ("already exists") nor start a session (no main).
@@ -232,7 +232,7 @@ pub fn run(args: Args) -> CmdResult {
                 dir.display()
             ));
             ui::hint(
-                "move the files out of the way (or commit them yourself) before `agit init` lays down the main file line",
+                "move the files out of the way (or commit them yourself) before `sqln init` lays down the main file line",
             );
             return Ok(ExitCode::Precondition);
         }
@@ -270,15 +270,15 @@ pub fn run(args: Args) -> CmdResult {
     if args.private {
         repo.set_visibility_preference("private")?;
         ui::info(ui::dim(
-            "  preference recorded: the first `agit push` publishes private (`--public` overrides)",
+            "  preference recorded: the first `sqln push` publishes private (`--public` overrides)",
         ));
     }
 
     repo.add_all()?;
     let msg = if seeded > 0 {
-        "agit: init (main file line + adopted project assets)"
+        "sqln: init (main file line + adopted project assets)"
     } else {
-        "agit: init (main file line)"
+        "sqln: init (main file line)"
     };
     repo.commit(msg)?;
 
@@ -289,8 +289,8 @@ pub fn run(args: Args) -> CmdResult {
             ui::tilde(repo.root())
         ));
         ui::info(ui::dim("  bound to this directory. Next:"));
-        ui::info("    agit import          adopt a running session (settles on import)");
-        ui::info("    agit new -b <name>   start a fresh session (inherits memory/skills)");
+        ui::info("    sqln import          adopt a running session (settles on import)");
+        ui::info("    sqln new -b <name>   start a fresh session (inherits memory/skills)");
     } else {
         ui::success(&format!(
             "repo created: {owner}/{name} (no directory bound)"
@@ -340,18 +340,18 @@ fn init_existing(
     }
     if !repo.auto_push_enabled()? {
         ui::info(ui::dim(&format!(
-            "  automatic push is off for {slug}; publish with `agit push`"
+            "  automatic push is off for {slug}; publish with `sqln push`"
         )));
     }
     ui::info(ui::dim("  Next:"));
-    ui::info("    agit import          adopt a running session (settles on import)");
-    ui::info("    agit new -b <name>   start a fresh session (inherits memory/skills)");
+    ui::info("    sqln import          adopt a running session (settles on import)");
+    ui::info("    sqln new -b <name>   start a fresh session (inherits memory/skills)");
     Ok(ExitCode::Ok)
 }
 
 /// The word right after a bare `--auto-push`, when it reads as a boolean.
 ///
-/// `--auto-push` takes its value only with `=`, so `agit init --auto-push false` parses as the
+/// `--auto-push` takes its value only with `=`, so `sqln init --auto-push false` parses as the
 /// repository name `false` with automatic pushing on — the opposite of what was typed. The caller
 /// refuses that parse instead of creating the repository.
 fn bare_auto_push_value(argv: &[std::ffi::OsString]) -> Option<String> {
@@ -384,7 +384,7 @@ fn wants_tui(args: &Args) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CheckoutState {
     /// No commits and no local branches, nothing in the worktree but `.git`, and an empty index
-    /// — the shell that `agit repo create` + `agit clone` leaves behind, where `init` can lay the
+    /// — the shell that `sqln repo create` + `sqln clone` leaves behind, where `init` can lay the
     /// line down in place.
     Empty,
     /// No history, but the worktree or the index already holds content. The scaffolding
@@ -436,8 +436,8 @@ pub(super) fn is_empty_checkout(repo: &Repo) -> bool {
 
 /// Lay the bare main file line (scaffolding only, nothing adopted) into an empty checkout.
 ///
-/// `agit new` comes through here for a repository that has no main yet. It must produce the same
-/// line `agit init` does, or a repo that started on the Hub is a different kind of thing from one
+/// `sqln new` comes through here for a repository that has no main yet. It must produce the same
+/// line `sqln init` does, or a repo that started on the Hub is a different kind of thing from one
 /// that started locally.
 pub(super) fn lay_down_main(repo: &Repo) -> crate::Result<()> {
     anyhow::ensure!(
@@ -447,7 +447,7 @@ pub(super) fn lay_down_main(repo: &Repo) -> crate::Result<()> {
     prepare_empty_checkout(repo)?;
     scaffold(repo.root())?;
     repo.add_all()?;
-    repo.commit("agit: init (main file line)")?;
+    repo.commit("sqln: init (main file line)")?;
     Ok(())
 }
 
@@ -464,7 +464,7 @@ fn prepare_empty_checkout(repo: &Repo) -> crate::Result<()> {
 /// Collect the project's existing memory / skills assets into the repo root (confirmed item by
 /// item); returns how many were taken.
 ///
-/// `agit import` comes through here when it creates a repo of its own — both answers to "what
+/// `sqln import` comes through here when it creates a repo of its own — both answers to "what
 /// belongs on the main file line" must be one implementation, or a repo from import is not the
 /// same kind of thing as a repo from init.
 pub(super) fn seed_into(repo_root: &Path, project: &Path) -> crate::Result<usize> {
@@ -505,7 +505,7 @@ pub(super) fn scaffold(root: &Path) -> Result<(), std::io::Error> {
     write_file_line_form(root).map_err(|e| std::io::Error::other(format!("{e:#}")))?;
     std::fs::write(
         root.join("AGENTS.md"),
-        "# Team memory\n\nShared instructions for this repo. Every session started with `agit new` carries it.\n\n\
+        "# Team memory\n\nShared instructions for this repo. Every session started with `sqln new` carries it.\n\n\
          - memory/  distilled facts and decisions (merging back to main = distillation)\n\
          - skills/  reusable skills\n",
     )?;
@@ -543,7 +543,7 @@ pub(super) fn lay_down_form_only_file_line(repo: &Repo) -> crate::Result<bool> {
     }
     write_file_line_form(repo.root())?;
     repo.git(&["add", "--", meta::FILE, meta::ATTRS_FILE])?;
-    repo.commit("agit: init (main file line)")?;
+    repo.commit("sqln: init (main file line)")?;
     Ok(true)
 }
 
@@ -604,13 +604,13 @@ fn seed_policy(tty: bool, yes: bool) -> Seed {
 fn pick_assets(found: &[(PathBuf, PathBuf)]) -> Vec<(PathBuf, PathBuf)> {
     let policy = seed_policy(
         ui::prompt::can_ask(),
-        std::env::var_os("AGIT_YES").is_some(),
+        std::env::var_os("SQLN_YES").is_some(),
     );
     if policy != Seed::AskEach {
         for (dst, src) in found {
             println!("  found {} (from {})", dst.display(), src.display());
         }
-        let how = "add one to main yourself with `agit file --into <owner/repo>@main add <file> --to <path>`, then commit and push it";
+        let how = "add one to main yourself with `sqln file --into <owner/repo>@main add <file> --to <path>`, then commit and push it";
         ui::hint(&if policy == Seed::NotByYes {
             format!(
                 "nothing adopted: a yes given in advance doesn't choose personal memory, which can carry private content; run this again at a terminal, without the yes flag, to choose each file, or {how}"
@@ -710,7 +710,7 @@ mod tests {
     }
 
     /// Only a checkout with "no commits, and an empty worktree and index" can be taken over by
-    /// `init`: that is what `agit clone` after `agit repo create` produces. With an untracked
+    /// `init`: that is what `sqln clone` after `sqln repo create` produces. With an untracked
     /// AGENTS.md sitting in the worktree the scaffolding overwrites it, so that checkout must be
     /// judged not takeable; a repo that has landed a commit has history of its own and is no
     /// longer an empty shell either. A test that only counts commits and branches silently loses
@@ -771,7 +771,7 @@ mod tests {
 
         scaffold(r.root()).unwrap();
         r.add_all().unwrap();
-        r.commit("agit: init (main file line)").unwrap();
+        r.commit("sqln: init (main file line)").unwrap();
         assert_eq!(checkout_state(&r), CheckoutState::HasHistory);
     }
 

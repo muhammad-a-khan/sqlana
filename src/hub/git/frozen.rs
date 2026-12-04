@@ -18,11 +18,11 @@ use std::process::{Command, Output};
 
 const CONFIG_LIMIT: usize = 64 * 1024;
 const REQUEST_UNITS: usize = 24 * 1024;
-const LFS_REMOTE: &str = "agit-publication";
+const LFS_REMOTE: &str = "sqln-publication";
 /// The remote a receipted receive pushes through: its refspecs come from this remote's
 /// configuration in the publication's own directory rather than the command line, so one receive
 /// takes any number of refs.
-const RECEIVE_REMOTE: &str = "agit-receive";
+const RECEIVE_REMOTE: &str = "sqln-receive";
 /// Bounds one history listing used to plan staged requests.
 const STAGE_OUTPUT_LIMIT: usize = 64 * 1024 * 1024;
 
@@ -700,7 +700,7 @@ impl FrozenPublication {
                     self.fits(&[line[start].as_str()], &published, limits, Measure::Pack)?,
                     "{branch}: the smallest fast-forward step, to {}, is more than the hub accepts \
                      in one push ({} new commits, {} MiB); it cannot be split further. Ask the hub \
-                     operator to raise AGIT_PUSH_MAX_NEW_COMMITS or AGIT_PUSH_TRANSPORT_LIMIT_MB.",
+                     operator to raise SQLN_PUSH_MAX_NEW_COMMITS or SQLN_PUSH_TRANSPORT_LIMIT_MB.",
                     &line[start][..12],
                     limits.max_new_commits,
                     limits.max_request_bytes / (1024 * 1024)
@@ -1569,7 +1569,7 @@ impl Drop for ReceiveRemote {
             .output()
             .is_ok_and(|output| output.status.success());
         if !removed {
-            eprintln!("agit: the publication's receive remote could not be removed");
+            eprintln!("sqln: the publication's receive remote could not be removed");
         }
     }
 }
@@ -1605,7 +1605,7 @@ impl Source {
         for key in ["GIT_CONFIG", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"] {
             command.env_remove(key);
         }
-        command.args(["config", "--local", "--get", "agit.remoteIdentity"]);
+        command.args(["config", "--local", "--get", "sqln.remoteIdentity"]);
         let output = bounded_inspection_output(command, CONFIG_LIMIT)?;
         ensure!(
             output.status.success() && output.stderr.is_empty(),

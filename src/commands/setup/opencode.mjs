@@ -1,18 +1,18 @@
-// agentgit-opencode-plugin __AGIT_PLUGIN_VERSION__
-// Written by `agit setup`, which replaces it with its own newer version; `agit setup --remove-skill`
-// removes it with the rest of agit's OpenCode files.
-// When an OpenCode conversation becomes idle, it hands that conversation's id and folder to agit,
+// agentgit-opencode-plugin __SQLN_PLUGIN_VERSION__
+// Written by `sqln setup`, which replaces it with its own newer version; `sqln setup --remove-skill`
+// removes it with the rest of sqln's OpenCode files.
+// When an OpenCode conversation becomes idle, it hands that conversation's id and folder to sqln,
 // which settles the finished turn and, in a folder that uploads by itself, uploads it. Nothing is
-// read from the conversation here and nothing leaves this computer from this file. agit runs
-// detached, so OpenCode never waits for it; when agit is not installed nothing happens.
+// read from the conversation here and nothing leaves this computer from this file. sqln runs
+// detached, so OpenCode never waits for it; when sqln is not installed nothing happens.
 import { spawn } from "node:child_process";
 
-const AGIT = "__AGIT_EXE__";
+const SQLN = "__SQLN_EXE__";
 
 function settle(session, directory) {
   if (typeof session !== "string" || !session || typeof directory !== "string" || !directory) return;
   try {
-    const child = spawn(AGIT, ["hooks", "settle", "--runtime", "opencode"], {
+    const child = spawn(SQLN, ["hooks", "settle", "--runtime", "opencode"], {
       detached: true,
       stdio: ["pipe", "ignore", "ignore"],
     });
@@ -53,9 +53,9 @@ function setup(ctx) {
     }
   }
   void listen().catch((error) => {
-    if (!controller.signal.aborted) console.error("agit: OpenCode event subscription stopped", error?.name);
+    if (!controller.signal.aborted) console.error("sqln: OpenCode event subscription stopped", error?.name);
   });
   return () => controller.abort();
 }
 
-export default { id: "agit", server, setup };
+export default { id: "sqln", server, setup };

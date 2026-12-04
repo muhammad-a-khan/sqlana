@@ -80,13 +80,13 @@ def fetch_mirror(pin):
 def fetch_inputs_release(pin):
     """Return the pinned bytes from the runtime-inputs Release, or None to use upstream.
 
-    With AGIT_RUNTIME_INPUTS_BASE set to a repository's release download URL, every pinned archive
+    With SQLN_RUNTIME_INPUTS_BASE set to a repository's release download URL, every pinned archive
     is first looked up as <base>/<inputs tag>/<asset name>. The Release is public and holds what
     upstream served when the lock was written, so a build survives upstream removing a pinned
     file. A missing, unreachable or wrong copy only falls back to the upstream URL, so the Release
     can neither block nor change a runtime.
     """
-    base = os.environ.get("AGIT_RUNTIME_INPUTS_BASE")
+    base = os.environ.get("SQLN_RUNTIME_INPUTS_BASE")
     if not base:
         return None
     tag = inputs_tag(Path(__file__).with_name("git-runtime-lock.json").read_bytes())
@@ -297,7 +297,7 @@ def assemble(lock, target, cache):
         b"Git sources: https://github.com/git/git/tags\n"
         b"Git for Windows sources: https://github.com/git-for-windows/git/tags\n"
         b"Git LFS sources: https://github.com/git-lfs/git-lfs/tags\n"
-        b"Each agit release at https://github.com/Einsia/agent-git/releases carries the corresponding source of\n"
+        b"Each sqln release at https://github.com/muhammad-a-khan/sqlana/releases carries the corresponding source of\n"
         b"this runtime's GPL- and LGPL-licensed components as source-* assets, listed in SOURCES-SHA256SUMS.\n"
     )
     if windows:

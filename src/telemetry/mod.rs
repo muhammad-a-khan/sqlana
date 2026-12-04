@@ -28,7 +28,7 @@ static LAST_WORKER: AtomicI64 = AtomicI64::new(0);
 
 /// A CLI that installed this one through its startup prompt execs it with this set, so its
 /// invocation continues here instead of emitting a second start.
-pub const RESTART_ENV: &str = "AGIT_INTERNAL_TELEMETRY_RESTART";
+pub const RESTART_ENV: &str = "SQLN_INTERNAL_TELEMETRY_RESTART";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -133,23 +133,23 @@ fn seed(argv: &[OsString]) -> Seed {
     let hook = command == "hooks"
         || properties.get("arg_from_hook") == Some(&json!(true))
         || properties.get("arg_from_supervisor") == Some(&json!(true));
-    let protocol = command == "mcp" || state::positive("AGIT_PROTOCOL_CHILD") || hook;
+    let protocol = command == "mcp" || state::positive("SQLN_PROTOCOL_CHILD") || hook;
     let source = if hook {
         "hook"
-    } else if command == "mcp" || state::positive("AGIT_PROTOCOL_CHILD") {
+    } else if command == "mcp" || state::positive("SQLN_PROTOCOL_CHILD") {
         "mcp"
-    } else if present("AGIT_RC") || command == "rc" {
+    } else if present("SQLN_RC") || command == "rc" {
         "rc"
     } else if command == "setup" {
         "installer"
-    } else if !runtimes.is_empty() || present("AGIT_SESSION") {
+    } else if !runtimes.is_empty() || present("SQLN_SESSION") {
         "agent"
     } else {
         "direct"
     };
     let background = hook
         || command == "mcp"
-        || present("AGIT_RC")
+        || present("SQLN_RC")
         || properties.get("command_path") == Some(&json!("rc start"));
     let runtime = match runtimes.len() {
         0 => "unknown",
@@ -181,23 +181,23 @@ fn seed(argv: &[OsString]) -> Seed {
         "stdin_tty": stdin_tty, "stdout_tty": stdout_tty, "stderr_tty": std::io::stderr().is_terminal(),
         "prompt_capable": stdin_tty && stdout_tty, "prompt_shown": false,
         "ci": ci, "ci_provider": if present("GITHUB_ACTIONS") {"github_actions"} else if present("GITLAB_CI") {"gitlab_ci"} else if ci {"other"} else {"none"},
-        "agit_session_env_present": present("AGIT_SESSION"), "agit_session_id_env_present": present("AGIT_SESSION_ID"),
-        "agit_session_state": if !present("AGIT_SESSION") {"absent"} else if crate::infra::runtime_session::has_managed_env() {"syntactically_valid"} else {"invalid"},
-        "managed_context": "unknown", "agit_merge_env_present": present("AGIT_MERGE_TX"),
-        "rc_mode": present("AGIT_RC"), "protocol_child": state::positive("AGIT_PROTOCOL_CHILD"),
+        "sqln_session_env_present": present("SQLN_SESSION"), "sqln_session_id_env_present": present("SQLN_SESSION_ID"),
+        "sqln_session_state": if !present("SQLN_SESSION") {"absent"} else if crate::infra::runtime_session::has_managed_env() {"syntactically_valid"} else {"invalid"},
+        "managed_context": "unknown", "sqln_merge_env_present": present("SQLN_MERGE_TX"),
+        "rc_mode": present("SQLN_RC"), "protocol_child": state::positive("SQLN_PROTOCOL_CHILD"),
         "os": std::env::consts::OS, "arch": std::env::consts::ARCH, "language": language,
         "cpu_count_bucket": std::thread::available_parallelism().map(|v|schema::bucket(v.get() as u64)).unwrap_or("unknown"),
         "sample_rate": 1, "$geoip_disable": true,
         "output_mode": if protocol {"protocol"} else if properties.get("arg_json") == Some(&json!(true)) {"json"} else {"text"},
         "invocation_id": uuid::Uuid::new_v4(), "failure_stage": "dispatch"
     }).as_object().unwrap().clone());
-    if let Some(parent) = std::env::var("AGIT_TELEMETRY_PARENT_ID")
+    if let Some(parent) = std::env::var("SQLN_TELEMETRY_PARENT_ID")
         .ok()
         .and_then(|v| uuid::Uuid::parse_str(&v).ok())
     {
         properties.insert("parent_invocation_id".into(), json!(parent));
     }
-    if let Some(tool) = std::env::var("AGIT_MCP_TOOL")
+    if let Some(tool) = std::env::var("SQLN_MCP_TOOL")
         .ok()
         .filter(|v| MCP_TOOLS.contains(&v.as_str()))
     {
@@ -294,7 +294,7 @@ fn context(seed: &Seed) -> anyhow::Result<Option<(Context, bool)>> {
         .unwrap_or_else(|| format!("cli-anonymous:{}", activity.anonymous));
     let mut properties = seed.properties.clone();
     properties.extend(json!({ "identity_state": identity_state, "device_id": activity.device, "session_id": activity.session,
-        "is_first_visit": first && !seed.background, "channel": match preferences.channel.as_str() {"create_agit"|"npm_global"|"source"|"archive" => preferences.channel.as_str(),_=>"unknown"}, "notice_version": preferences.notice_version,
+        "is_first_visit": first && !seed.background, "channel": match preferences.channel.as_str() {"create_sqln"|"npm_global"|"source"|"archive" => preferences.channel.as_str(),_=>"unknown"}, "notice_version": preferences.notice_version,
         "telemetry_mode": if state::required(&seed.hub) {"required"} else if matches!(preferences.decision_source, Some(state::DecisionSource::ExplicitEnable)) {"explicit_enable"} else {"default_on"},
         "decision_source": preferences.decision_source, "app_env": if destination.environment == "production" {"production"} else {"development"},
         "deployment_env": destination.environment, "hub_class": if matches!(destination.environment,"production"|"staging") {"official"} else {"other"},
@@ -490,25 +490,25 @@ fn recorded(seed: &Seed) -> bool {
 /// its parent's ID and never counts: a user-run parent already had the chance, and a hook's
 /// child would otherwise count on the hook's behalf. An automatic push is also excluded by its
 /// own marker, because the parent ID exists only when the settling invocation had a statistics
-/// context, and a hook that could not take the state lock has none. The create-agit variables
-/// count when present because create-agit always sets them; the deferral switch follows the same
-/// rule as everywhere else, so `AGIT_TELEMETRY_DEFER=0` does not defer.
+/// context, and a hook that could not take the state lock has none. The create-sqln variables
+/// count when present because create-sqln always sets them; the deferral switch follows the same
+/// rule as everywhere else, so `SQLN_TELEMETRY_DEFER=0` does not defer.
 fn user_initiated(seed: &Seed, admitted: bool) -> bool {
     let property = |name: &str| seed.properties.get(name).and_then(Value::as_str);
-    let installer = state::asserted("AGIT_TELEMETRY_DEFER")
-        || present("AGIT_INSTALLER_YES")
-        || present("AGIT_INSTALLER_ONBOARDING_HANDLED");
+    let installer = state::asserted("SQLN_TELEMETRY_DEFER")
+        || present("SQLN_INSTALLER_YES")
+        || present("SQLN_INSTALLER_ONBOARDING_HANDLED");
     admitted
         && !installer
         && !seed.properties.contains_key("parent_invocation_id")
-        && !state::asserted("AGIT_AUTO_PUSH")
+        && !state::asserted("SQLN_AUTO_PUSH")
         && !seed.background
         && !seed.hook
         && !seed.protocol
         && matches!(property("source"), Some("direct" | "agent"))
         && match property("command") {
             None | Some("unparsed" | "completions" | "setup") => false,
-            // Without a terminal a bare `agit` prints help instead of opening the TUI.
+            // Without a terminal a bare `sqln` prints help instead of opening the TUI.
             Some("bare") => seed.properties.get("prompt_capable") == Some(&json!(true)),
             Some(_) => true,
         }
@@ -926,9 +926,9 @@ mod tests {
     #[test]
     fn a_lease_poll_is_not_reported_but_the_registration_is() {
         let argv = |words: &[&str]| words.iter().map(OsString::from).collect::<Vec<_>>();
-        let poll = seed(&argv(&["agit", "hooks", "native-lease", "--session", "s"]));
+        let poll = seed(&argv(&["sqln", "hooks", "native-lease", "--session", "s"]));
         let registration = seed(&argv(&[
-            "agit",
+            "sqln",
             "hooks",
             "native-control",
             "--session",

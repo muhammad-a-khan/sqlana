@@ -12,12 +12,12 @@ const SID: &str = "aaaaaaaa-0000-4000-8000-000000000001";
 #[test]
 fn raw_missing_native_selection_refuses_without_prose_as_evidence() {
     let lab = Lab::new();
-    let empty_store = lab.home.join("empty-agit");
+    let empty_store = lab.home.join("empty-sqln");
     for json in [false, true] {
         let mut command = lab.command();
         command
-            .env("AGIT_HOME", &empty_store)
-            .env_remove("AGIT_SESSION");
+            .env("SQLN_HOME", &empty_store)
+            .env_remove("SQLN_SESSION");
         if json {
             command.arg("--json");
         }
@@ -54,7 +54,7 @@ impl Lab {
         let root = tempfile::tempdir().unwrap();
         let lab = Self {
             home: root.path().join("home"),
-            store: root.path().join("agit"),
+            store: root.path().join("sqln"),
             work: root.path().join("work"),
             _root: root,
         };
@@ -97,18 +97,18 @@ impl Lab {
     }
 
     fn command(&self) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_sqln"));
         cmd.env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_SESSION", "me/qa@work")
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_SESSION", "me/qa@work")
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("CI", "1")
-            .env("AGIT_YES", "1")
+            .env("SQLN_YES", "1")
             .env("NO_COLOR", "1")
             .current_dir(&self.work);
         cmd
@@ -202,16 +202,16 @@ fn long_session_cli_and_mcp_directories_bound_context_and_link_to_visible_turns(
 #[test]
 fn repository_show_refuses_a_corrupt_view() {
     let lab = Lab::new();
-    let repo = agit::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
+    let repo = sqln::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
     let worktree = repo
         .worktrees()
         .unwrap()
         .into_iter()
         .find(|tree| tree.branch.as_deref() == Some("work"))
         .unwrap();
-    let branch = agit::domain::repo::Repo::open(&worktree.path).unwrap();
+    let branch = sqln::domain::repo::Repo::open(&worktree.path).unwrap();
     fs::write(
-        branch.root().join(agit::domain::meta::VIEW_FILE),
+        branch.root().join(sqln::domain::meta::VIEW_FILE),
         format!("{}\n", "0".repeat(40)),
     )
     .unwrap();
@@ -243,22 +243,22 @@ fn a_turnless_session_does_not_hide_view_corruption() {
     let lab = Lab::new();
     lab.ok(&["new", "me/qa", "-b", "empty", "--no-launch"]);
     lab.ok(&["show", "me/qa@empty"]);
-    let repo = agit::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
+    let repo = sqln::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
     let tree = repo
         .worktrees()
         .unwrap()
         .into_iter()
         .find(|tree| tree.branch.as_deref() == Some("empty"))
         .unwrap();
-    let branch = agit::domain::repo::Repo::open(tree.path).unwrap();
+    let branch = sqln::domain::repo::Repo::open(tree.path).unwrap();
     assert!(
-        agit::domain::meta::resolve(branch.root())
+        sqln::domain::meta::resolve(branch.root())
             .unwrap()
             .turn
             .is_none()
     );
     fs::write(
-        branch.root().join(agit::domain::meta::VIEW_FILE),
+        branch.root().join(sqln::domain::meta::VIEW_FILE),
         format!("{}\n", "0".repeat(40)),
     )
     .unwrap();
@@ -359,7 +359,7 @@ fn log_only_exposes_hidden_history_without_widening_a_turn() {
         assert!(!String::from_utf8_lossy(&output.stdout).contains("VISIBLE-FIRST"));
     }
     let file = lab.ok(&["show", "me/qa@main:AGENTS.md"]);
-    let repo = agit::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
+    let repo = sqln::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
     assert_eq!(
         file,
         repo.show_raw_result("main", "AGENTS.md").unwrap().unwrap()
@@ -370,14 +370,14 @@ fn log_only_exposes_hidden_history_without_widening_a_turn() {
 #[test]
 fn log_only_reads_an_intact_log_beside_a_corrupt_view_and_refuses_missing_log() {
     let lab = Lab::new();
-    let repo = agit::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
+    let repo = sqln::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
     let tree = repo
         .worktrees()
         .unwrap()
         .into_iter()
         .find(|tree| tree.branch.as_deref() == Some("work"))
         .unwrap();
-    let branch = agit::domain::repo::Repo::open(tree.path).unwrap();
+    let branch = sqln::domain::repo::Repo::open(tree.path).unwrap();
     fs::write(branch.root().join("VIEW"), format!("{}\n", "0".repeat(40))).unwrap();
     branch.add_all().unwrap();
     branch
@@ -425,7 +425,7 @@ fn log_only_reads_an_intact_log_beside_a_corrupt_view_and_refuses_missing_log() 
 #[test]
 fn log_only_keeps_at_on_the_exact_local_branch() {
     let lab = Lab::new();
-    let repo = agit::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
+    let repo = sqln::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
     repo.git(&["tag", "work", "main"]).unwrap();
     let tip = repo.git(&["rev-parse", "refs/heads/work"]).unwrap();
     repo.git(&["branch", &tip, "main"]).unwrap();
@@ -439,7 +439,7 @@ fn log_only_keeps_at_on_the_exact_local_branch() {
     .unwrap();
     for target in [None, Some("@")] {
         let mut cmd = lab.command();
-        cmd.env("AGIT_SESSION", "me/qa@missing").arg("show");
+        cmd.env("SQLN_SESSION", "me/qa@missing").arg("show");
         if let Some(target) = target {
             cmd.arg(target);
         }
@@ -470,11 +470,11 @@ fn raw_preserves_native_values_and_selected_evidence_without_truncation() {
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
-    let repo = agit::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
+    let repo = sqln::domain::repo::Repo::open(lab.store.join("repos/me/qa")).unwrap();
     let frozen = repo.git(&["rev-parse", "refs/heads/work"]).unwrap();
 
     let mut stored = records.clone();
-    stored.push(json!({"type":"system", "subtype":"agit:__revert__", "source":"me/qa@work#2"}));
+    stored.push(json!({"type":"system", "subtype":"sqln:__revert__", "source":"me/qa@work#2"}));
     let visible: Vec<_> = stored
         .iter()
         .filter(|record| record["uuid"] != "user-1" && record["uuid"] != "answer-1")
@@ -535,7 +535,7 @@ fn raw_preserves_native_values_and_selected_evidence_without_truncation() {
         .into_iter()
         .find(|tree| tree.branch.as_deref() == Some("work"))
         .unwrap();
-    let branch = agit::domain::repo::Repo::open(tree.path).unwrap();
+    let branch = sqln::domain::repo::Repo::open(tree.path).unwrap();
     fs::write(branch.root().join("VIEW"), format!("{}\n", "0".repeat(40))).unwrap();
     branch.git(&["read-tree", "HEAD"]).unwrap();
     branch.git(&["add", "VIEW"]).unwrap();
@@ -566,7 +566,7 @@ fn raw_preserves_native_values_and_selected_evidence_without_truncation() {
 /// Native source groups retain interleaved records without exposing evidence outside the VIEW.
 #[test]
 fn mixed_saved_sources_render_in_order_and_raw_retains_native_values() {
-    use agit::domain::{meta, repo::Repo, storage, transcript};
+    use sqln::domain::{meta, repo::Repo, storage, transcript};
     let lab = Lab::new();
     let repo = Repo::open(lab.store.join("repos/me/qa")).unwrap();
     let tree = repo
@@ -632,7 +632,7 @@ fn mixed_saved_sources_render_in_order_and_raw_retains_native_values() {
         (
             "codex",
             'e',
-            json!({"type":"user", "agit":"merge_summary", "message":{"role":"user", "content":"MIXED-SUMMARY"}}),
+            json!({"type":"user", "sqln":"merge_summary", "message":{"role":"user", "content":"MIXED-SUMMARY"}}),
         ),
     ];
     let selected: String = records
@@ -641,7 +641,7 @@ fn mixed_saved_sources_render_in_order_and_raw_retains_native_values() {
             transcript::wrap_lines(
                 &native.to_string(),
                 source,
-                &format!("agit-{}", claim.to_string().repeat(40)),
+                &format!("sqln-{}", claim.to_string().repeat(40)),
             )
         })
         .collect();
@@ -723,10 +723,10 @@ fn mixed_saved_sources_render_in_order_and_raw_retains_native_values() {
     assert_eq!(
         roles,
         [
-            ("MIXED-OPEN-USER", agit::adapter::EventKind::UserPrompt),
+            ("MIXED-OPEN-USER", sqln::adapter::EventKind::UserPrompt),
             (
                 "MIXED-OPEN-ASSISTANT",
-                agit::adapter::EventKind::AssistantReply
+                sqln::adapter::EventKind::AssistantReply
             )
         ]
     );

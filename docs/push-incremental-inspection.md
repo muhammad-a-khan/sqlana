@@ -18,7 +18,7 @@ owner, owner-key version, destination, effective local rules and recoverable dic
 A failed privacy dependency prevents reuse of an unverified dependency fingerprint. Retries retain
 the same prepared ciphertext; they cannot fall back to plaintext after a key or registration failure.
 
-`agit scan` is an explicit diagnostic. `--audit` requests a separate interactive review;
+`sqln scan` is an explicit diagnostic. `--audit` requests a separate interactive review;
 neither is an implicit prerequisite of the default upload path. See
 [the local privacy RFC](rfc-local-privacy.md) for the accepted failure and recovery contracts.
 

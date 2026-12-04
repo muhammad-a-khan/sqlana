@@ -3,8 +3,8 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, storage, transcript};
-use agit::infra::credentials::{HubCredential, save_at};
+use sqln::domain::{meta, storage, transcript};
+use sqln::infra::credentials::{HubCredential, save_at};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -97,7 +97,7 @@ impl Hub {
                 match reply {
                     Reply::Status(status) => {
                         let body = json!({
-                            "error":"HTTP 401: agit login (synthetic status body)",
+                            "error":"HTTP 401: sqln login (synthetic status body)",
                             "kind":"unauthorized",
                             "fix":[{"kind":"authenticate"}]
                         })
@@ -200,7 +200,7 @@ impl Lab {
         let root = tempfile::tempdir().unwrap();
         let root_path = root.path().canonicalize().unwrap();
         let home = root_path.join("home");
-        let store = root_path.join("agit");
+        let store = root_path.join("sqln");
         startup_cache::seed(&store);
         let work = root_path.join("work");
         for directory in [&home, &work, &root_path.join("git-template")] {
@@ -249,9 +249,9 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
+            .env("SQLN_HOME", &self.store)
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
@@ -279,8 +279,8 @@ impl Lab {
     }
 
     fn command(&self, base: &str, args: &[&str]) -> Command {
-        let mut command = self.process(env!("CARGO_BIN_EXE_agit"));
-        command.env("AGIT_HUB_URL", base).args(args);
+        let mut command = self.process(env!("CARGO_BIN_EXE_sqln"));
+        command.env("SQLN_HUB_URL", base).args(args);
         command
     }
 
@@ -308,7 +308,7 @@ impl Lab {
             .join(".claude/projects/fixture/category-native.jsonl");
         fs::create_dir_all(native.parent().unwrap()).unwrap();
         fs::write(native, &raw).unwrap();
-        let session = format!("agit-{}", "b".repeat(40));
+        let session = format!("sqln-{}", "b".repeat(40));
         let envelope = transcript::wrap_lines(&raw, "claude-code", &session);
         storage::write_snapshot(&self.repo(), &envelope, &envelope).unwrap();
         let mut snapshot = meta::Meta::new(
@@ -325,7 +325,7 @@ impl Lab {
     fn credential_path(&self, base: &str) -> PathBuf {
         self.store.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(base).unwrap()
+            sqln::infra::config::hub_host_key(base).unwrap()
         ))
     }
 
@@ -337,7 +337,7 @@ impl Lab {
                     entry
                         .path()
                         .strip_prefix(self.root.path())
-                        .is_ok_and(|path| path.starts_with("agit/privacy"))
+                        .is_ok_and(|path| path.starts_with("sqln/privacy"))
                 })
             })
             .map(|entry| {
@@ -362,13 +362,13 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -451,10 +451,10 @@ fn assert_failure(output: &Output, mode: &str, code: i32, lab: &Lab, base: &str,
             assert_eq!(
                 value["fix"],
                 json!([{
-                    "kind":"agit_command",
-                    "argv":["agit", "login", "--hub", base],
+                    "kind":"sqln_command",
+                    "argv":["sqln", "login", "--hub", base],
                     "cwd":cwd,
-                    "env":{"AGIT_HOME":lab.store,"AGIT_HUB_URL":base},
+                    "env":{"SQLN_HOME":lab.store,"SQLN_HUB_URL":base},
                     "requires_interaction":true
                 }])
             );
@@ -470,7 +470,7 @@ fn assert_failure(output: &Output, mode: &str, code: i32, lab: &Lab, base: &str,
     let login_hint = if cfg!(windows) {
         "log in from PowerShell with"
     } else {
-        "log in with `agit login --hub"
+        "log in with `sqln login --hub"
     };
     assert_eq!(format!("{stdout}{stderr}").contains(login_hint), login);
 }
@@ -505,7 +505,7 @@ fn network_matrix(cases: &[(&[&str], &str, &str)]) {
                             String::from_utf8_lossy(&output.stdout),
                             String::from_utf8_lossy(&output.stderr)
                         )
-                        .contains("HTTP 401: agit login")
+                        .contains("HTTP 401: sqln login")
                     );
                 }
                 assert_eq!(

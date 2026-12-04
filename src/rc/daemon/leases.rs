@@ -50,7 +50,7 @@ impl Daemon {
         if let Some(path) = lease_path()
             && let Err(error) = self.leases.save(&path)
         {
-            eprintln!("agitd: could not save conversation leases: {error:#}");
+            eprintln!("sqlnd: could not save conversation leases: {error:#}");
         }
     }
 
@@ -327,13 +327,13 @@ impl Daemon {
             self.thread_list_changed(thread);
             match process {
                 Some((pid, _)) => eprintln!(
-                    "agitd: session {session_id} ended without releasing conversation {thread}; \
+                    "sqlnd: session {session_id} ended without releasing conversation {thread}; \
                      the terminal waiting for it stays held while process {pid} runs."
                 ),
                 None => eprintln!(
-                    "agitd: session {session_id} ended without releasing conversation {thread}; \
+                    "sqlnd: session {session_id} ended without releasing conversation {thread}; \
                      the terminal waiting for it stays held. Make sure no `claude -p` for it is \
-                     still running, then restart the daemon (`agit rc stop`, `agit rc start`)."
+                     still running, then restart the daemon (`sqln rc stop`, `sqln rc start`)."
                 ),
             }
         }
@@ -362,7 +362,7 @@ impl Daemon {
         if !lifted.is_empty() {
             // A fixed name and a count: which conversation is in the lease file.
             eprintln!(
-                "agitd: lease writer_ended_unobserved: {} conversation(s)",
+                "sqlnd: lease writer_ended_unobserved: {} conversation(s)",
                 lifted.len()
             );
             self.save_leases();
@@ -396,9 +396,9 @@ impl Daemon {
                 "lease_releasing",
             ),
             crate::rc::lease::State::ReleaseFailed => (
-                "not sent: agit could not confirm that the previous process for this conversation \
+                "not sent: sqln could not confirm that the previous process for this conversation \
                  has stopped",
-                "nobody can continue it until that is checked on the device and agit's \
+                "nobody can continue it until that is checked on the device and sqln's \
                  background service is restarted",
                 "lease_release_failed",
             ),
@@ -430,12 +430,12 @@ impl Daemon {
                     classified(
                         RpcError::new(
                             ErrorCode::SessionBusy,
-                            "not sent: agit could not confirm that the previous process for this \
+                            "not sent: sqln could not confirm that the previous process for this \
                              conversation has stopped",
                         )
                         .with_hint(
                             "nobody can continue it until that is checked on the device and \
-                             agit's background service is restarted",
+                             sqln's background service is restarted",
                         ),
                         false,
                         "lease_release_failed",

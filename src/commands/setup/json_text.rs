@@ -9,7 +9,7 @@ use std::ops::Range;
 /// The key that tells, while a change runs, which item of the text an array element is. An array
 /// can lose elements and gain new ones, so an element's index after the change says nothing about
 /// where its text is. The key starts with NUL, and a file that already uses it is not edited.
-const ORIGIN: &str = "\u{0}agit-origin";
+const ORIGIN: &str = "\u{0}sqln-origin";
 
 /// `text`, a JSON document, after `change`, which must turn the document `text` holds into
 /// `expected`. Values the change left equal are copied as written, items it kept keep their text

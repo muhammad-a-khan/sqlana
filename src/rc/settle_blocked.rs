@@ -1,11 +1,11 @@
 //! Conversations whose finished turns wait to be saved because the daemon couldn't start its
-//! saving step, so that `agit status` can say so. A daemon left unable to start its own image
+//! saving step, so that `sqln status` can say so. A daemon left unable to start its own image
 //! (an update replaced it on a mount shared from a host) runs on with every save failing
 //! quietly; this record is how the person hears of it. The daemon restarts into the installed
 //! build once the busy turn ends, which saves them.
 //!
 //! Each conversation's record holds its target and when the wait began, never content. It is an
-//! owner-only file of its own under AGIT_HOME, so sessions and both daemon namespaces never
+//! owner-only file of its own under SQLN_HOME, so sessions and both daemon namespaces never
 //! rewrite each other's: a wait is made whole or not at all and keeps its first start, and
 //! clearing one removes only that file. It is best effort (losing it hides the note, never a
 //! turn), and is cleared once a save of that session runs.
@@ -35,7 +35,7 @@ fn file_name(target: &str) -> String {
 }
 
 /// Every conversation, by its `owner/repo@branch`, whose turns wait. Reading never makes the
-/// directory, so `agit status` leaves nothing behind.
+/// directory, so `sqln status` leaves nothing behind.
 pub fn load() -> BTreeMap<String, Waiting> {
     let Ok(directory) = super::namespace_dir(NAMESPACE) else {
         return BTreeMap::new();
@@ -105,7 +105,7 @@ mod tests {
     #[test]
     fn a_wait_keeps_its_start_and_ends_when_its_conversation_saves() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             super::record("alice/notes@talk");
             let first = super::load()["alice/notes@talk"].since;
             super::record("alice/notes@talk");
@@ -118,10 +118,10 @@ mod tests {
 
     /// Sessions recording and clearing at once, as both daemons' sessions do, lose none of each
     /// other's waits and bring back none that was cleared. Run in a child process whose own
-    /// AGIT_HOME every thread shares.
+    /// SQLN_HOME every thread shares.
     #[test]
     fn waits_recorded_at_once_by_many_sessions_are_all_kept() {
-        const CHILD: &str = "AGIT_TEST_SETTLE_BLOCKED_HOME";
+        const CHILD: &str = "SQLN_TEST_SETTLE_BLOCKED_HOME";
         let Ok(home) = std::env::var(CHILD) else {
             let home = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -131,14 +131,14 @@ mod tests {
                     "--nocapture",
                 ])
                 .env(CHILD, home.path())
-                .env("AGIT_HOME", home.path())
+                .env("SQLN_HOME", home.path())
                 .output()
                 .unwrap();
             assert!(output.status.success(), "{output:?}");
             assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed;"));
             return;
         };
-        assert_eq!(std::env::var("AGIT_HOME").as_deref(), Ok(home.as_str()));
+        assert_eq!(std::env::var("SQLN_HOME").as_deref(), Ok(home.as_str()));
         for round in 0..20 {
             let cleared = format!("gone/{round}@main");
             super::record(&cleared);

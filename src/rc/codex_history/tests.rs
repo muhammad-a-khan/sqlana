@@ -44,7 +44,7 @@ fn metadata_defaults_only_native_legacy_and_preserves_unknown_model_histories() 
             Header::Ready(expected)
         );
     }
-    let imported = json!({"type":"session_meta","payload":{"id":"imported","originator":"agit","cli_version":"0.1.2"}});
+    let imported = json!({"type":"session_meta","payload":{"id":"imported","originator":"sqln","cli_version":"0.1.2"}});
     assert_eq!(
         read_prefix(format!("{imported}\n").as_bytes()),
         Header::Ready(HistoryMode::Model)

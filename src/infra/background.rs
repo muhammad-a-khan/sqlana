@@ -61,7 +61,7 @@ mod tests {
     fn helper_has_no_console_window_and_keeps_output() {
         const TEST: &str =
             "infra::background::tests::helper_has_no_console_window_and_keeps_output";
-        const CHILD: &str = "AGIT_BACKGROUND_CONSOLE_TEST";
+        const CHILD: &str = "SQLN_BACKGROUND_CONSOLE_TEST";
         if std::env::var_os(CHILD).is_some() {
             assert!(unsafe { windows_sys::Win32::System::Console::GetConsoleWindow() }.is_null());
             println!("background-output");
@@ -85,7 +85,7 @@ mod tests {
         use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
         const TEST: &str = "infra::background::tests::\
             a_helper_that_outlives_its_parent_does_not_hold_the_parent_output";
-        const ROLE: &str = "AGIT_BACKGROUND_HANDLES_TEST";
+        const ROLE: &str = "SQLN_BACKGROUND_HANDLES_TEST";
         let exe = std::env::current_exe().unwrap();
         match std::env::var(ROLE).as_deref() {
             Ok("helper") => {
@@ -145,7 +145,7 @@ mod tests {
         use std::io::{Read, Write};
         const TEST: &str = "infra::background::tests::\
             a_child_that_inherits_output_still_writes_to_it_after_the_sweep";
-        const ROLE: &str = "AGIT_BACKGROUND_SWEEP_TEST";
+        const ROLE: &str = "SQLN_BACKGROUND_SWEEP_TEST";
         const MARK: &str = "inherited-output-arrived";
         let exe = std::env::current_exe().unwrap();
         match std::env::var(ROLE).as_deref() {

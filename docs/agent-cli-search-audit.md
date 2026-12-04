@@ -8,8 +8,8 @@ Saved-version filters narrow the candidates before the existing index and rankin
 ## Implemented interface
 
 ```bash
-agit status --json
-agit search --query "cache failure" --query "build timeout" \
+sqln status --json
+sqln search --query "cache failure" --query "build timeout" \
   --repo alice/service --runtime codex --in tool --json
 ```
 
@@ -48,14 +48,14 @@ Noninteractive commands skip incidental startup update requests.
 
 The injected Skill introduces the machine-output contract and explicit session
 targets before its command catalog. Command-specific details remain in the
-progressive-disclosure references. Existing sessions require an explicit target or `AGIT_SESSION`; runtime discovery
+progressive-disclosure references. Existing sessions require an explicit target or `SQLN_SESSION`; runtime discovery
 and workspace bindings never substitute for one. Terminal selections apply only
 to the current operation.
 
 ## Author and time filters
 
 ```bash
-agit search --query "cache failure" --query "build timeout" \
+sqln search --query "cache failure" --query "build timeout" \
   --repo alice/service --author alice@example.org \
   --since 2026-09-01 --before 2026-10-01 --json
 ```

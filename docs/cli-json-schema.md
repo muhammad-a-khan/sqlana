@@ -1,6 +1,6 @@
-# agit CLI JSON output
+# sqln CLI JSON output
 
-`agit --json <command>` (and the compatible `agit <command> --json` spelling)
+`sqln --json <command>` (and the compatible `sqln <command> --json` spelling)
 emits exactly one JSON document on stdout. The normative machine-readable
 default contract is [`cli-json-schema-v2.json`](cli-json-schema-v2.json), checked into the
 source tree as the single source of truth. A future packaging step can install
@@ -41,10 +41,10 @@ Every supported command uses the same top-level fields:
     <repository>." or "… already uploads to …"); the terminal also shows the `--rebind` hint.
     `fix` holds the same bind with `--rebind`.
   - `commit_auto_off`: saving turns is off, so automatic upload would upload nothing. `fix` holds
-    `agit config commit.auto true`.
+    `sqln config commit.auto true`.
   - `no_capture_runtime`: no installed agent can save its conversations by itself.
   - `public_consent_required` (`repository`): switching on automatic upload into a public
-    repository needs a yes: at a terminal, from the AgentGit menu bar, or with `--yes`.
+    repository needs a yes: at a terminal, from the Sqlana menu bar, or with `--yes`.
   - `repository_not_found` (`repository`, `hub`): the repository isn't on that Hub, or it's
     private and this account can't see it; which of the two is never said.
 
@@ -76,7 +76,7 @@ account saved for that Hub, or `null`), and `upstream`. A checkout holds one
 pinned Hub, so the list is empty or holds `origin` as the upstream.
 
 `share`, when it creates a link, returns it in `result.value`: `link` (with the
-key after `#k=` for an encrypted link), `slug` (for `agit share rm`), `source`
+key after `#k=` for an encrypted link), `slug` (for `sqln share rm`), `source`
 (what was copied), `encrypted`, `expires` (the `--expire` value, or `null` for a
 link that never expires), `views` (the view cap, or `null`), `passphrase`, and
 `made_in_this_conversation`: `true` when the copied conversation is one the
@@ -107,7 +107,7 @@ invalid. Their existing protocol formats remain unchanged.
 
 ## Local import lineage reports
 
-`agit import <full-native-id> --from <runtime> --into <owner/repo@branch>
+`sqln import <full-native-id> --from <runtime> --into <owner/repo@branch>
 --propose-lineage --json` returns an `import-lineage` object inside
 `result.value`. Its separate contract is
 [`import-lineage-schema.json`](import-lineage-schema.json). Register the existing
@@ -160,14 +160,14 @@ missing objects nor treats the primary checkout's HEAD as every branch's sync st
 
 ## Folder scope in status
 
-In a folder bound to a repository this computer has, `agit status --json` without `--repo`
+In a folder bound to a repository this computer has, `sqln status --json` without `--repo`
 or `--all` reports that repository only, as the text view does: `scope` is
 `{"kind": "repository", "repository": "<owner/name>", "narrowed_to_folder": true}`, and
 `sessions`, `repositories`, `upload_waits`, `save_waits`, `uploads_not_through`,
 `automatic_upload_off`, `shared_files` and `merge_transactions` cover that repository.
 `left_out` counts what the report leaves out, without naming it: `repositories` (other local
 repositories), `sessions` (claims outside the scope, unsaved ones included), `upload_waits` and
-`save_waits`, and gives the `command` that reports everything, `agit status --all --json`.
+`save_waits`, and gives the `command` that reports everything, `sqln status --all --json`.
 An empty list in a narrowed report says nothing about other repositories; read `left_out`.
 `--repo` and `--all` report as before (`narrowed_to_folder: false`, `left_out: null`), and so
 does a folder that is not bound.
@@ -219,7 +219,7 @@ Both JSON envelope versions retain the same status fields:
 identifies the selected local branch evidence, and `local_instance` describes
 local claim evidence. A current local claim does not prove that a native process
 is alive. Status does not choose a session identity from the first row; process
-identity still requires an explicit command target or `AGIT_SESSION`.
+identity still requires an explicit command target or `SQLN_SESSION`.
 
 The appended `project` field is `here` for an exact recorded cwd match, `same-repo`
 for a recorded code-origin match, or `other` when no match is recorded. It refers
@@ -231,7 +231,7 @@ metadata blobs capped at 1 MiB each, and caps origin output at 16 KiB. Final cla
 inventory changes invalidate project labels alongside the other observed details.
 
 The appended `upload` field is `uploaded`, `waiting`, `not_uploaded` or null, with the meanings
-`agit project list --json` gives them. It is read from the recorded repository's local and
+`sqln project list --json` gives them. It is read from the recorded repository's local and
 remote-tracking refs, and from its accepted publication record, for every displayed row,
 including rows past the eighth, whose transcripts the page doesn't inspect. The ref read names
 objects without reading a commit and shares the page deadline. It is null when the claim names
@@ -254,7 +254,7 @@ variables, so more than one candidate is reported as `ambiguous` rather than
 resolved. A file-backed runtime
 counts only when its transcript exists; a database-backed runtime is not opened.
 The field is display only: `selection` and every command target still come from
-explicit arguments or `AGIT_SESSION`. Both envelope versions carry it.
+explicit arguments or `SQLN_SESSION`. Both envelope versions carry it.
 
 ## Shared files and merge transactions in status
 
@@ -275,7 +275,7 @@ escaped or truncated terminal cells. Empty arrays with `incomplete: true` do not
 
 ## Enrolled folders: project list
 
-`agit project list --json` describes every folder this machine saves conversations for, offline
+`sqln project list --json` describes every folder this machine saves conversations for, offline
 and without changing local state: it takes no lock, so a listing never delays or turns away an
 automatic upload. `result.kind` is `project` and `result.value` holds:
 
@@ -284,35 +284,35 @@ automatic upload. `result.kind` is `project` and `result.value` holds:
   apart from a partial one. `unreadable` lists each of those as `what` (`folder upload policy`,
   `folder binding`, `Claude Code conversations` or `Codex conversations`) and `path` (the file,
   or null for a runtime's conversations).
-- `folders`: one item per existing folder that has a project policy (`agit project bind`) or a
-  directory binding (`agit init`, `agit clone`); a folder with both is listed once, by its policy.
+- `folders`: one item per existing folder that has a project policy (`sqln project bind`) or a
+  directory binding (`sqln init`, `sqln clone`); a folder with both is listed once, by its policy.
 
 Each folder has:
 
 - `folder`: the canonical path. `state` says what actually happens to a new conversation there:
   `on` (saved and uploaded automatically), `blocked` (a policy that uploads automatically, but
   the repository's automatic publication is off on this machine, so conversations are saved and
-  not uploaded until `agit config --repo OWNER/NAME push.auto true`), `off` (a policy that is
-  paused or uploads only on `agit project sync`) or `local_only` (saved on this machine only, by
+  not uploaded until `sqln config --repo OWNER/NAME push.auto true`), `off` (a policy that is
+  paused or uploads only on `sqln project sync`) or `local_only` (saved on this machine only, by
   a binding without a policy).
 - `held`: null, or why a folder that should upload isn't, as `code` and `text` (the reason in plain
   words). Codes are an open set: a reader shows `text` for a code it doesn't know and counts the
   folder as needing attention. Today's codes are `push_auto_off` (the `blocked` state),
   `public_needs_consent` (the repository is public and automatic upload into it was never
-  switched on), `signed_out` (agit isn't signed in as the folder's account, or an upload failed
-  for sign-in and no sign-in was written since), `other_account` (agit is signed in as another
+  switched on), `signed_out` (sqln isn't signed in as the folder's account, or an upload failed
+  for sign-in and no sign-in was written since), `other_account` (sqln is signed in as another
   account or to another Hub; it also carries the `hub` and `account` the folder uploads as) and
   `no_write_access` (the Hub last said the account can't push to the repository). A held reason
   is judged from local state, so it clears once its cause is answered here.
 - `repository` (`owner/name`) and `repository_url`, its page on the folder's Hub.
 - `visibility`: `public` or `private` as last seen for this folder (the Hub's answer, or an upload
-  refused because the repository is public), or null when agit never learned it. The listing
+  refused because the repository is public), or null when sqln never learned it. The listing
   doesn't ask the Hub, so it can be out of date.
 - `writable`: whether the Hub last said the signed-in account may push to the repository the
-  checkout is pinned to (recorded by `agit clone` and `agit project bind`), or null when it said
+  checkout is pinned to (recorded by `sqln clone` and `sqln project bind`), or null when it said
   nothing about that account and repository.
 - `auto_push`: the repository's automatic publication preference on this machine
-  (`agit config --repo OWNER/NAME push.auto`), or null when it has no local checkout. While it is
+  (`sqln config --repo OWNER/NAME push.auto`), or null when it has no local checkout. While it is
   false, the uploads a policy attempts are refused by that choice, not failing.
 - `queued`: conversations waiting for the folder's background upload.
 - `last_upload`: null, or the last automatic or `project sync` attempt as `at`, `ok`, `error` (the
@@ -331,11 +331,11 @@ Each folder has:
   `not_uploaded` or `waiting`), counted over all of them, not only `recent`.
 - `capture`: one item per runtime installed here, as `runtime`, `ready`, `fix` and `used_here`. `ready` is
   whether that runtime's new conversations here are saved by themselves: for Claude Code, its
-  settings carry AgentGit's capture hooks; for Codex, its hooks feature is on and AgentGit's hooks
+  settings carry Sqlana's capture hooks; for Codex, its hooks feature is on and Sqlana's hooks
   are trusted, which shows as a hook seen for the folder's newest Codex conversation. `fix` is what to do when it isn't, else null. Both are null when the
   runtime couldn't be asked in time. Codex is asked from the folder, and its answer is kept for at
   most an hour, and only until Codex, its system or personal configuration, or a project
-  configuration above the folder changes. `agit project list` without `--json` uses a kept answer
+  configuration above the folder changes. `sqln project list` without `--json` uses a kept answer
   and doesn't start Codex. `used_here` is whether any of the folder's conversations, not only
   those in `recent`, is one of that runtime's.
 - `recent`: the newest of those conversations, newest first. Each has `title` (the runtime's own
@@ -344,7 +344,7 @@ Each folder has:
   or null), `saved_at` (its saved branch head's commit time, or null) and `url` (its Hub page,
   only when this checkout has seen it published).
 
-`agit project sync` prints `{project, repository, result}`. `result` has `at`, the counts above,
+`sqln project sync` prints `{project, repository, result}`. `result` has `at`, the counts above,
 and `sessions`: one row per candidate session, as `runtime`, `session_id` and `outcome`.
 `outcome.status` is `pushed` (with `branch` and `head`), `failed` (with `error` and `reason`),
 `pending` (claimed, but no turn of it has finished yet) or `skipped` (with `reason`: `dropped`,

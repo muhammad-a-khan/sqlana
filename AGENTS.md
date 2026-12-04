@@ -1,19 +1,19 @@
 
 
-<!-- agit:begin -->
-## Session version control (agit)
+<!-- sqln:begin -->
+## Session version control (sqln)
 
-Use these rules when the user requests an AgentGit operation or `AGIT_SESSION` or
-`AGIT_MERGE_TX` identifies the current managed session. Otherwise continue the
-user's task without agit checks, transcript discovery, or session adoption.
-The working directory and this file alone do not activate AgentGit.
+Use these rules when the user requests an Sqlana operation or `SQLN_SESSION` or
+`SQLN_MERGE_TX` identifies the current managed session. Otherwise continue the
+user's task without sqln checks, transcript discovery, or session adoption.
+The working directory and this file alone do not activate Sqlana.
 
-- To save, upload or share the current Claude Code or Codex conversation, run `agit save --json` and give the user the link it returns; it finds the conversation and its destination itself. In a folder that is on (see `agit --json`), turns upload by themselves and need no command.
-- Inspect `agit status --json` when the requested operation needs session or workspace state. An adopted session still needs an explicit `<owner/repo>@<branch>` or `AGIT_SESSION`; directory bindings and native runtime IDs do not select it.
-- Settle completed phases with `agit commit <owner/repo>@<branch> --milestone "<summary>"` (add `--code` when relevant). Publish with `agit push` only when the user asks to; never push on your own. Importing a session does not set `AGIT_SESSION` in the calling process.
-- If resumed as a merge agent, follow the `AGIT_MERGE_TX` protocol in the agit skill.
-- Never rebase or force-push AgentGit history; remove context with `agit revert <owner/repo>@<branch>#n.k`. `@` requires `AGIT_SESSION`.
-<!-- agit:end -->
+- To save, upload or share the current Claude Code or Codex conversation, run `sqln save --json` and give the user the link it returns; it finds the conversation and its destination itself. In a folder that is on (see `sqln --json`), turns upload by themselves and need no command.
+- Inspect `sqln status --json` when the requested operation needs session or workspace state. An adopted session still needs an explicit `<owner/repo>@<branch>` or `SQLN_SESSION`; directory bindings and native runtime IDs do not select it.
+- Settle completed phases with `sqln commit <owner/repo>@<branch> --milestone "<summary>"` (add `--code` when relevant). Publish with `sqln push` only when the user asks to; never push on your own. Importing a session does not set `SQLN_SESSION` in the calling process.
+- If resumed as a merge agent, follow the `SQLN_MERGE_TX` protocol in the sqln skill.
+- Never rebase or force-push Sqlana history; remove context with `sqln revert <owner/repo>@<branch>#n.k`. `@` requires `SQLN_SESSION`.
+<!-- sqln:end -->
 
 ## Everything here is written in English
 

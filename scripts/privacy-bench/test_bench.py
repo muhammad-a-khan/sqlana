@@ -332,7 +332,7 @@ class DistributionContract(unittest.TestCase):
         self.assertNotIn('BENCH_GITLAB_READ_TOKEN', environment)
         self.assertNotIn('CI_JOB_TOKEN', environment)
         self.assertNotIn('SSH_AUTH_SOCK', environment)
-        self.assertEqual(environment['AGIT_TELEMETRY_DISABLED'], '1')
+        self.assertEqual(environment['SQLN_TELEMETRY_DISABLED'], '1')
         for status in (401, 403):
             error = urllib.error.HTTPError('https://git.xiaoaojianghu.fun:114/api/v4/projects/87/jobs',
                                            status, 'synthetic-noncredential', {}, None)
@@ -362,7 +362,7 @@ class DistributionContract(unittest.TestCase):
                         sources_for(selectors, token)
                     self.assertEqual(str(caught.exception), 'BENCH_GITLAB_READ_TOKEN is required (read_api for project 87)')
         source.stable = ['1.0.0']
-        metadata = {'name': '@einsia/agent-git-linux-x64', 'version': '1.0.0',
+        metadata = {'name': 'sqlana-linux-x64', 'version': '1.0.0',
                     'dist': {'tarball': 'https://registry.npmjs.org/fixture.tgz', 'integrity': 'sha512-invalid'}}
         with patch.object(source, 'npm', return_value=metadata), \
              patch.object(source, 'get', return_value=b'tampered') as get:
@@ -377,7 +377,7 @@ class DistributionContract(unittest.TestCase):
     def test_archive_integrity_links_and_duplicate_members_are_not_executed(self):
         source = Sources('synthetic-noncredential')
         source.stable = ['1.0.0']
-        metadata = {'name': '@einsia/agent-git-linux-x64', 'version': '1.0.0',
+        metadata = {'name': 'sqlana-linux-x64', 'version': '1.0.0',
                     'dist': {'tarball': 'https://registry.npmjs.org/fixture.tgz', 'integrity': 'sha512-invalid'}}
         with patch.object(source, 'npm', return_value=metadata), patch.object(source, 'get', return_value=b'tampered'):
             with self.assertRaisesRegex(BenchError, 'integrity verification failed'):
@@ -385,7 +385,7 @@ class DistributionContract(unittest.TestCase):
         for linked in (False, True):
             stream = io.BytesIO()
             with tarfile.open(fileobj=stream, mode='w:gz') as archive:
-                item = tarfile.TarInfo('agit')
+                item = tarfile.TarInfo('sqln')
                 if linked:
                     item.type = tarfile.SYMTYPE
                     item.linkname = '/etc/passwd'
@@ -394,7 +394,7 @@ class DistributionContract(unittest.TestCase):
                     archive.addfile(item, io.BytesIO())
                     archive.addfile(item, io.BytesIO())
             with self.assertRaises(BenchError):
-                tar_members(stream.getvalue(), ('agit',))
+                tar_members(stream.getvalue(), ('sqln',))
 
     def test_dev_selection_uses_successful_jobs_not_pipeline_status_and_never_falls_back(self):
         source = Sources('synthetic-noncredential')

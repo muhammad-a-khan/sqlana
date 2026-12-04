@@ -1,9 +1,9 @@
 ---
-name: agit-project
+name: sqln-project
 description: Bind an explicitly selected project directory, import its history, and opt into hook capture.
 ---
 
-# agit project
+# sqln project
 
 Use only when the user explicitly requests project enrollment or synchronization.
 Project enrollment is consent for the selected directory and repository, not permission
@@ -11,16 +11,16 @@ to collect every session on the machine. Ordinary session commands still require
 explicit session target; a project binding never selects a branch for them.
 
 ```bash
-agit project bind /work/app --repo team/app --history all --auto-upload --dry-run
-agit project bind /work/app --repo team/app --history all --auto-upload
-agit project bind /work/new-app --repo team/new-app --history none --auto-upload
-agit project bind /work/app --repo team/other-app --history none --rebind
-agit project sync /work/app --dry-run
-agit project sync /work/app
-agit project status /work/app
-agit project unbind /work/app
-agit project drop                       # the conversation this command runs in
-agit project drop team/app@project-claude-code-0123456789abcdef01234567
+sqln project bind /work/app --repo team/app --history all --auto-upload --dry-run
+sqln project bind /work/app --repo team/app --history all --auto-upload
+sqln project bind /work/new-app --repo team/new-app --history none --auto-upload
+sqln project bind /work/app --repo team/other-app --history none --rebind
+sqln project sync /work/app --dry-run
+sqln project sync /work/app
+sqln project status /work/app
+sqln project unbind /work/app
+sqln project drop                       # the conversation this command runs in
+sqln project drop team/app@project-claude-code-0123456789abcdef01234567
 ```
 
 Run configuration from the device's terminal, outside an RC supervisor. The repository
@@ -62,7 +62,7 @@ retain their supervisor lifecycle and source publication authority.
 
 Hooks adopt only a conversation that started inside the bound folder. Every push, automatic
 or manual, checks that rule again together with the project's exclusions, and refuses a
-project branch that breaks it whatever its claim says; agit drops such conversations on its
+project branch that breaks it whatever its claim says; sqln drops such conversations on its
 own and says once which. `drop` stops uploading a conversation from this computer: the named
 one, or without a target the conversation it runs in. It stops recording into its branch and
 the project no longer captures it; its local history stays. A copy already on the Hub stays
@@ -70,9 +70,9 @@ there. `undrop OWNER/REPO@BRANCH` undoes a drop of that branch: the conversation
 it again, the folders' exclusions the drop added are lifted, and nothing else changes. It
 refuses, changing nothing, when something took the branch's place since: the conversation was
 saved into another branch, another conversation records into it, or the branch moved without
-it. A later `agit save` of a dropped conversation saves it into a new branch instead, and the
+it. A later `sqln save` of a dropped conversation saves it into a new branch instead, and the
 dropped branch stays as it was. Run `drop` and `undrop` only when the user asks for them, and
-say this before running `drop`. A conversation the user dropped is uploaded again only when the user asks for it. Don't run the `agit save` a push names for a dropped conversation on your own.
+say this before running `drop`. A conversation the user dropped is uploaded again only when the user asks for it. Don't run the `sqln save` a push names for a dropped conversation on your own.
 
 `status` reads the local policy and last sync result. It does not claim Hub indexing is
 complete. `unbind` pauses project hook capture and automatic publication for the selected

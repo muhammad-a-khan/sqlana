@@ -27,7 +27,7 @@ use std::{
 
 const MAX_COMMIT: usize = 1024 * 1024;
 #[cfg(test)]
-const LEGACY_COMMIT_SUFFIX: &str = "author AgentGit Privacy <privacy@agentgit.local> 0 +0000\ncommitter AgentGit Privacy <privacy@agentgit.local> 0 +0000\n\nPrivacy-projected snapshot\n";
+const LEGACY_COMMIT_SUFFIX: &str = "author Sqlana Privacy <privacy@agentgit.local> 0 +0000\ncommitter Sqlana Privacy <privacy@agentgit.local> 0 +0000\n\nPrivacy-projected snapshot\n";
 
 mod accepted;
 #[cfg(test)]
@@ -55,12 +55,12 @@ pub(crate) struct MissingAcceptedObjects {
     pub published: String,
 }
 
-/// The accepted ledger is local bookkeeping that only agit writes, so no user command repairs
+/// The accepted ledger is local bookkeeping that only sqln writes, so no user command repairs
 /// it; deleting it or publishing again could republish commits under new public ids. Its
 /// refusal therefore asks for a report instead of naming a recovery.
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "this checkout's record of what it already published to the Hub is missing or does not match its commits, so agit cannot tell which commits are already public. Your local commits are unchanged. This is most likely a bug in agit, not something you did, and running the command again will not fix it. Keep this checkout as it is and report the problem with this message and the output of `agit status`"
+    "this checkout's record of what it already published to the Hub is missing or does not match its commits, so sqln cannot tell which commits are already public. Your local commits are unchanged. This is most likely a bug in sqln, not something you did, and running the command again will not fix it. Keep this checkout as it is and report the problem with this message and the output of `sqln status`"
 )]
 pub(crate) struct InconsistentAcceptedMapping;
 
@@ -345,7 +345,7 @@ impl Projections {
         }
     }
 
-    /// [`Projections::open`], with every Git read within `deadline`: `agit status` reads the
+    /// [`Projections::open`], with every Git read within `deadline`: `sqln status` reads the
     /// record this way and must not wait on Git. Empty once the deadline has passed.
     #[cfg(feature = "cli")]
     pub(crate) fn open_within(repo: &Repo, deadline: crate::infra::local_git::Deadline) -> Self {
@@ -680,7 +680,7 @@ pub(crate) fn publication_envelope(
     identity: &crate::hub::identity::RemoteIdentity,
 ) -> Result<(String, Option<Vec<u8>>)> {
     super::session_privacy::validate_oid(commit)?;
-    let parent = source.common_dir()?.join("agit/privacy-publication");
+    let parent = source.common_dir()?.join("sqln/privacy-publication");
     let lock_path = parent.join("lock");
     let lock = crate::infra::config::state_file_options()
         .read(true)
@@ -733,7 +733,7 @@ fn receipt_cache(
         receipt.mode.uses_generated_history(),
         "ordinary publication does not use generated history"
     );
-    let parent = source.common_dir()?.join("agit/privacy-publication");
+    let parent = source.common_dir()?.join("sqln/privacy-publication");
     let lock_path = parent.join("lock");
     let lock = crate::infra::config::state_file_options()
         .read(true)
@@ -912,7 +912,7 @@ pub(crate) fn schedule_compaction(root: &Path) {
 }
 
 /// Whether `root` is a repository [`COMPACT`] may compact: a publication store, or a checkout in
-/// agit's own repositories directory, each judged by its real path. The argument comes from this
+/// sqln's own repositories directory, each judged by its real path. The argument comes from this
 /// binary, but the entry must not become a way to repack, or to delete leftovers in, an arbitrary
 /// repository, a symbolic link to one included, whether the link is the repository or its `.git`.
 fn compactable(root: &Path) -> bool {
@@ -981,7 +981,7 @@ pub fn compaction_entry(args: &[std::ffi::OsString]) -> Option<i32> {
         return Some(4);
     }
     let compacted = (|| -> Result<()> {
-        let lock_path = root.join(".git/agit-compact.lock");
+        let lock_path = root.join(".git/sqln-compact.lock");
         let lock = crate::infra::config::state_file_options()
             .read(true)
             .write(true)
@@ -1006,9 +1006,9 @@ pub fn compaction_entry(args: &[std::ffi::OsString]) -> Option<i32> {
     Some(if compacted.is_ok() { 0 } else { 4 })
 }
 
-/// Compact the publication store or agit checkout at `root` once it holds many packs or loose
+/// Compact the publication store or sqln checkout at `root` once it holds many packs or loose
 /// objects, and say whether it did. Every publication imports into a store and nothing else packs
-/// it, and Git's own maintenance stays off for the fetches agit runs into a checkout, so each
+/// it, and Git's own maintenance stays off for the fetches sqln runs into a checkout, so each
 /// would keep every pack and loose object it is given for good.
 ///
 /// Packs are rolled up geometrically (`--geometric=2`): the small packs and the loose objects go
@@ -1095,7 +1095,7 @@ fn kept_pack_bytes(packs: &[(u64, u64)]) -> u64 {
 /// The publication stores kept for the repository whose common Git directory is `common`, each
 /// with the bytes it occupies.
 pub(crate) fn publication_stores(common: &Path) -> Vec<(PathBuf, u64)> {
-    let Ok(entries) = fs::read_dir(common.join("agit/privacy-publication")) else {
+    let Ok(entries) = fs::read_dir(common.join("sqln/privacy-publication")) else {
         return Vec::new();
     };
     entries
@@ -1516,7 +1516,7 @@ mod projection_tests {
     use crate::infra::local_git::Deadline;
 
     /// The bounded record read opens what `open` opens while its deadline holds, and nothing
-    /// once it has passed, its Git reads included: `agit status` must not wait on Git.
+    /// once it has passed, its Git reads included: `sqln status` must not wait on Git.
     #[test]
     fn the_bounded_record_read_opens_only_within_its_deadline() {
         let d = tempfile::tempdir().unwrap();
@@ -1545,7 +1545,7 @@ mod projection_tests {
 mod store_tests {
     use super::*;
 
-    /// Runs Git the way agit does for the store, so the fixture and the compaction share one Git.
+    /// Runs Git the way sqln does for the store, so the fixture and the compaction share one Git.
     fn git(root: &Path, args: &[&str]) -> String {
         let identity = [
             "-c",
@@ -1645,31 +1645,31 @@ mod store_tests {
     /// alone. A compaction that pruned (`gc`) or dropped unreachable packed objects (`repack -a -d`
     /// without `-k`) loses the orphaned blob; a full repack rewrites the large pack, needing the
     /// whole store's size free on its disk each time.
-    /// The compaction entry takes only a publication store or a checkout in agit's own
+    /// The compaction entry takes only a publication store or a checkout in sqln's own
     /// repositories directory, judged by its real path, and in one it deletes the temporary packs
     /// an interrupted repack left more than a day ago, never a younger one, which a repack may still
-    /// be writing. An entry that followed a symbolic link out of agit's directory, at the
+    /// be writing. An entry that followed a symbolic link out of sqln's directory, at the
     /// repository or at its `.git`, would repack, and delete files in, a repository that isn't
-    /// agit's.
+    /// sqln's.
     #[cfg(unix)]
     #[test]
-    fn compaction_clears_old_leftovers_only_in_agits_own_repositories() {
-        const CHILD: &str = "AGIT_COMPACTION_ENTRY_TEST_CHILD";
+    fn compaction_clears_old_leftovers_only_in_sqlns_own_repositories() {
+        const CHILD: &str = "SQLN_COMPACTION_ENTRY_TEST_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let home = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
-                    "domain::privacy_git::store_tests::compaction_clears_old_leftovers_only_in_agits_own_repositories",
+                    "domain::privacy_git::store_tests::compaction_clears_old_leftovers_only_in_sqlns_own_repositories",
                 ])
                 .env(CHILD, "1")
-                .env("AGIT_HOME", home.path())
+                .env("SQLN_HOME", home.path())
                 .output()
                 .unwrap();
             assert!(output.status.success(), "{output:?}");
             return;
         }
-        let home = crate::infra::config::agit_home().unwrap();
+        let home = crate::infra::config::sqln_home().unwrap();
         let repos = crate::infra::config::repos_dir().unwrap();
         let repository = |root: &Path| -> (PathBuf, PathBuf) {
             fs::create_dir_all(root).unwrap();
@@ -1689,7 +1689,7 @@ mod store_tests {
             (old, young)
         };
         let entry = |root: &Path| {
-            compaction_entry(&["agit".into(), COMPACT.into(), root.as_os_str().to_owned()])
+            compaction_entry(&["sqln".into(), COMPACT.into(), root.as_os_str().to_owned()])
         };
 
         let checkout = repos.join("alice/app");
@@ -1742,7 +1742,7 @@ mod store_tests {
         git(root, &["init", "-q", "-b", "main"]);
         git(root, &["config", "core.logAllRefUpdates", "false"]);
         // `git commit` past the pack threshold would start Git's own background gc, which deletes
-        // packs while this test reads them. agit writes a store only with plumbing commands.
+        // packs while this test reads them. sqln writes a store only with plumbing commands.
         git(root, &["config", "gc.auto", "0"]);
         git(root, &["config", "maintenance.auto", "false"]);
         git(root, &["switch", "-q", "-c", "candidate"]);

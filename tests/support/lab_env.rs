@@ -1,6 +1,6 @@
-//! The environment every agit a test starts begins from.
+//! The environment every sqln a test starts begins from.
 //!
-//! A test's AGIT_HOME is new, so the first command the binary runs reports a new installation.
+//! A test's SQLN_HOME is new, so the first command the binary runs reports a new installation.
 //! With no Hub set the binary takes the production Hub, and that report and the command's usage
 //! statistics go to production. A command cleared here keeps nothing from the parent but a Hub on
 //! a local port nothing listens on; a test that serves a Hub sets its own after this, which wins.
@@ -33,20 +33,20 @@ pub trait LabEnv {
 
 impl LabEnv for Command {
     fn env_clear_local(&mut self) -> &mut Self {
-        self.env_clear().env("AGIT_HUB_URL", LOCAL_HUB)
+        self.env_clear().env("SQLN_HUB_URL", LOCAL_HUB)
     }
 
     fn telemetry_sink(&mut self, port: u16) -> &mut Self {
-        self.env("AGIT_TELEMETRY_HOST", format!("http://127.0.0.1:{port}"))
-            .env("AGIT_TELEMETRY_KEY", SINK_KEY)
+        self.env("SQLN_TELEMETRY_HOST", format!("http://127.0.0.1:{port}"))
+            .env("SQLN_TELEMETRY_KEY", SINK_KEY)
     }
 }
 
-/// The agent runtimes a command can find on PATH and ask about themselves, as `agit doctor` does.
+/// The agent runtimes a command can find on PATH and ask about themselves, as `sqln doctor` does.
 const RUNTIMES: [&str; 3] = ["claude", "codex", "opencode"];
 
 /// The parent's PATH without the agent runtimes installed on the computer running the tests.
-/// `agit doctor` asks each runtime it finds on PATH about itself, so a test that passed PATH on
+/// `sqln doctor` asks each runtime it finds on PATH about itself, so a test that passed PATH on
 /// reached whichever runtimes that computer had, and waited as long as they took to answer
 /// (#417). Each folder holding a runtime is left out.
 pub fn path_without_runtimes() -> std::ffi::OsString {
@@ -86,7 +86,7 @@ fn git_alone(folder: &std::path::Path) -> std::path::PathBuf {
         return scratch.clone();
     }
     let scratch = tempfile::Builder::new()
-        .prefix("agit-test-git-")
+        .prefix("sqln-test-git-")
         .tempdir()
         .unwrap()
         .keep();
@@ -101,7 +101,7 @@ fn git_alone(folder: &std::path::Path) -> std::path::PathBuf {
 #[cfg(windows)]
 fn git_alone(folder: &std::path::Path) -> std::path::PathBuf {
     panic!(
-        "test setup, not agit: git and an agent runtime share {} on this computer's PATH, so the \
+        "test setup, not sqln: git and an agent runtime share {} on this computer's PATH, so the \
          tests can't leave the runtime out without losing git; put git on PATH from a folder that \
          holds no codex, claude or opencode",
         folder.display()
@@ -113,13 +113,13 @@ fn git_alone(folder: &std::path::Path) -> std::path::PathBuf {
 impl LabEnv for portable_pty::CommandBuilder {
     fn env_clear_local(&mut self) -> &mut Self {
         self.env_clear();
-        self.env("AGIT_HUB_URL", LOCAL_HUB);
+        self.env("SQLN_HUB_URL", LOCAL_HUB);
         self
     }
 
     fn telemetry_sink(&mut self, port: u16) -> &mut Self {
-        self.env("AGIT_TELEMETRY_HOST", format!("http://127.0.0.1:{port}"));
-        self.env("AGIT_TELEMETRY_KEY", SINK_KEY);
+        self.env("SQLN_TELEMETRY_HOST", format!("http://127.0.0.1:{port}"));
+        self.env("SQLN_TELEMETRY_KEY", SINK_KEY);
         self
     }
 }

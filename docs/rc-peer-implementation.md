@@ -1,7 +1,7 @@
 # Daemon peer implementation
 
 The standard CLI includes both controller and executor. The executable composes
-`agit-controller` with the existing local session executor through
+`sqln-controller` with the existing local session executor through
 `src/rc/peers.rs` and the owner-authenticated local RPC listener. The controller
 crate builds independently of the CLI and executor.
 
@@ -13,11 +13,11 @@ installation/version probe remain Desktop setup operations.
 
 ## Local Claude Code messages
 
-After upgrading, an ordinary agit command adds the missing inbox hook to an
+After upgrading, an ordinary sqln command adds the missing inbox hook to an
 existing Claude Code integration when local remote control is configured. It
 backs up the settings, preserves existing hooks, and respects a later removal.
 Restart Claude Code to load it. If the automatic update cannot preserve the
-settings, agit asks you to run `agit setup --runtime claude-code --hooks` instead.
+settings, sqln asks you to run `sqln setup --runtime claude-code --hooks` instead.
 The new session starts its inbox relay through an asynchronous SessionStart hook,
 so receiving an authorized Workspace message does not require finishing a turn
 in Bypass first. A running session must restart to load the hook configuration.
@@ -39,7 +39,7 @@ implementation branch.
 The inherited Hub path waits for the exact child and Hub registration before
 reporting detached startup readiness. Its reconnect history resets only after
 sustained registration. These are retained implementation details, not the cloud
-architecture selected by the RFC. Cloud RC will move to the shared `agitd`
+architecture selected by the RFC. Cloud RC will move to the shared `sqlnd`
 controller; merging these branches preserves work and review history without
 making the existing Hub control flow a design constraint.
 
@@ -55,7 +55,7 @@ real-harness acceptance below. The separate Web controller host remains future w
   owns its pending request map, generation, pinned fingerprint, and retry state.
 - Tunnel workers run as separate processes and own provider I/O. SSH children
   belong to the worker process tree. The CLI supplies the remote argument vector;
-  the tunnel crate contains no Agit session or command vocabulary.
+  the tunnel crate contains no Sqln session or command vocabulary.
 - Local RPC authenticates the operating-system user before routing to either the
   controller or local executor. The remote owner bridge independently checks the
   remote operating-system identity. This path does not grant delegated cloud
@@ -133,14 +133,14 @@ Controller tests exercise out-of-order responses, stream namespaces, identity
 pinning, reconnects, read retries, ambiguous mutations, and request isolation
 within one peer and across peers.
 
-`tests/desktop/peer_rpc.py` starts two isolated real daemons with separate Agit
+`tests/desktop/peer_rpc.py` starts two isolated real daemons with separate Sqln
 homes. Its SSH executable shim connects the worker to the second daemon without
 requiring a network service. It verifies distinct process ownership, UI detach,
 concurrent local/remote requests, worker replacement, and unchanged executor
 identity. This fixture is process integration coverage, not a real SSH test.
 
 The Desktop Rust SSH integration test was also run over real OpenSSH from macOS
-to chiikawa with a temporary remote Agit home and its existing compatible owner
+to chiikawa with a temporary remote Sqln home and its existing compatible owner
 bridge. Repeated attachments retained the remote daemon instance. Killing the
 local SSH tunnel worker advanced the peer generation and replaced the worker;
 both daemon instances remained unchanged and session discovery still worked.
@@ -165,8 +165,8 @@ tests (20) on macOS, including cancellation, ambiguous outcomes, native alias
 reservations, and missing supervisor exit notes. Workspace/all-target Clippy,
 no-default-feature Clippy, formatting, and the CLI build passed.
 
-`python3 tests/desktop/launch_rpc.py target/debug/agit` exercises real owner RPC
-with isolated Agit/Codex homes and a synthetic native harness. Concurrent clients
+`python3 tests/desktop/launch_rpc.py target/debug/sqln` exercises real owner RPC
+with isolated Sqln/Codex homes and a synthetic native harness. Concurrent clients
 reuse one keyed start, competing resumes keep the same native identity without
 creating another writer, and killing one harness preserves the other session
 and daemon instance. The existing local and daemon-peer process fixtures also
@@ -182,7 +182,7 @@ Formatting and diff checks passed. Native Windows execution was not repeated.
 The native-opening follow-up passed the Codex driver suite (69 tests), the
 daemon suite (146 tests), inbox validation, workspace/all-target Clippy, and the
 synthetic launch process fixture. `tests/desktop/native_writer_rpc.py` also
-passed with installed Codex 0.153.2, isolated native/Agit homes, seeded synthetic
+passed with installed Codex 0.153.2, isolated native/Sqln homes, seeded synthetic
 history, and no model request. Direct and peer RPC both rejected an externally
 locked roster session despite an old transcript timestamp. Repeated refusals
 left the external process and transcript intact. After release, peer resume
@@ -192,7 +192,7 @@ The SSH shim in this fixture is process coverage, not a real network test.
 These results establish the tested Codex opening behavior, not a universal
 native ownership contract. In an isolated Claude Code 2.1.222 probe using
 only local synthetic model responses, competing processes resumed the same
-native session and both continued accepting input. Agit-only reservations do
+native session and both continued accepting input. Sqln-only reservations do
 not establish exclusion against such external applications. Further ownership
 work remains separate from controller/tunnel architecture acceptance.
 
@@ -248,7 +248,7 @@ The values stay in local diagnostics and contain no remote addresses, headers,
 credentials, or conversation content.
 
 The parent opts its child into the extended worker reply using
-`AGIT_TUNNEL_CONNECT_TIMING=1`. Without that opt-in the reply retains its original
+`SQLN_TUNNEL_CONNECT_TIMING=1`. Without that opt-in the reply retains its original
 shape; a parent also accepts replies with no timings. This keeps worker startup
 compatible when an executable is replaced while an older daemon remains alive.
 
@@ -262,12 +262,12 @@ the executor. The field describes identity only; it does not start a harness or
 claim that the session is active. Ordinary catalog requests remain unchanged.
 
 Local owner daemons retain structured metadata at
-`$AGIT_HOME/desktop-rc/diagnostics-<instance-id>.jsonl` (normally under `~/.agit`).
+`$SQLN_HOME/desktop-rc/diagnostics-<instance-id>.jsonl` (normally under `~/.sqln`).
 `machine.describe` returns the exact path as `diagnostic_log`; it is null if the
 log cannot be opened, and startup stderr explains that failure. Detached startup
 and Desktop's `bridge --ensure` also preserve stdout/stderr in private
-`agitd-*.log` files in that directory. The existing Desktop diagnostic log remains
-`~/.agit/desktop.log`.
+`sqlnd-*.log` files in that directory. The existing Desktop diagnostic log remains
+`~/.sqln/desktop.log`.
 
 Structured records include timestamps, daemon PID/instance, peer route and
 generation, tunnel-worker PID, client/request IDs, executor dispatch correlation,
@@ -327,7 +327,7 @@ Native Windows execution and a second full CLI workspace run are not claimed her
 
 ## Cloud peer ingress implementation
 
-`agit rc start --detach` persists a private endpoint identity and device credential
+`sqln rc start --detach` persists a private endpoint identity and device credential
 in the local daemon namespace. The signed-in account receives
 an explicit machine-admin policy only when no machine rule already exists.
 `devices`, `status`, `policy`, and `grant` inspect or update enrollment and
@@ -381,15 +381,15 @@ so a newly bound project can immediately launch a session. TLS adapters close
 both byte pumps when either side stops; an idle endpoint observes tunnel failure
 and lets the controller reconnect.
 
-Set `AGIT_PEER_CLI` to the built CLI and `AGIT_PEER_PROCESS_TEST` to the absolute
-script path when invoking the backend test. `AGIT_PEER_DESKTOP_TEST` optionally
+Set `SQLN_PEER_CLI` to the built CLI and `SQLN_PEER_PROCESS_TEST` to the absolute
+script path when invoking the backend test. `SQLN_PEER_DESKTOP_TEST` optionally
 adds the Desktop `cloud_bridge_ipc` Rust test executable to the same fixture.
 These are test-only inputs. A synthetic harness does not establish a successful
 real-model conversation or a deployed cloud service.
 
 ### Deployed cloud acceptance on 2026-09-15
 
-`tests/desktop/cloud_live.py` passed against `https://dev.agent-git.com`, an
+`tests/desktop/cloud_live.py` passed against `https://dev.sqlana.com`, an
 isolated chiikawa executor, and a real Codex harness using `gpt-5.6-sol`.
 The Desktop native IPC adapter submitted a turn through its local controller,
 independent tunnel workers, and the cloud relay, then observed the matching
@@ -405,7 +405,7 @@ and removed their saved credentials. The installed Desktop daemon was untouched.
 Backend deployment pipeline 18086 and dev runtime configuration pipeline 18093
 passed. Private evidence is retained locally at
 `/private/tmp/agd-cloud-live-gx9miu7b` and on chiikawa at
-`/tmp/agit-cloud-chain-01a0a312/live-18093-a`. The event journal contains test
+`/tmp/sqln-cloud-chain-01a0a312/live-18093-a`. The event journal contains test
 conversation evidence; daemon diagnostic logs contain metadata only.
 
 ## Remaining acceptance work
@@ -431,7 +431,7 @@ of these remaining executor and cloud requirements.
 
 ## Grants on the presence channel
 
-Executors request `X-Agit-Peer-Offer: grant-v1` on their authenticated presence
+Executors request `X-Sqln-Peer-Offer: grant-v1` on their authenticated presence
 WebSocket. A supporting Hub attaches the verified connection grant to the offer,
 avoiding a separate executor HTTP verification round trip. The executor validates
 the issuer, expiry, exact target credential and source identity before endpoint

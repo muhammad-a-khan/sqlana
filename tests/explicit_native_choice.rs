@@ -22,12 +22,12 @@ fn refuses_implicit_import(target: Option<&str>) {
     let tmp = tempfile::tempdir().unwrap();
     let work = tmp.path().join("work");
     let home = tmp.path().join("home");
-    let store = tmp.path().join("agit");
+    let store = tmp.path().join("sqln");
     fs::create_dir_all(&work).unwrap();
     let work = work.canonicalize().unwrap();
     let project = home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&work));
+        .join(sqln::adapter::claude_code::slug_for(&work));
     fs::create_dir_all(&project).unwrap();
     fs::write(
         project.join(format!("{SESSION}.jsonl")),
@@ -38,13 +38,13 @@ fn refuses_implicit_import(target: Option<&str>) {
         .to_string(),
     )
     .unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .current_dir(&work)
         .env_clear_local()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", &home)
-        .env("AGIT_HOME", &store)
+        .env("SQLN_HOME", &store)
         .env("CLAUDE_CODE_SESSION_ID", SESSION)
         .args(["--no-tui", "import", "--link-only"]);
     if let Some(target) = target {

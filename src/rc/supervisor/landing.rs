@@ -14,7 +14,7 @@ pub(super) struct Landing {
     native_source: Option<crate::protocol::NativeSourceRef>,
     lease: SettlementState,
     settlement: tokio::sync::watch::Receiver<SettlementState>,
-    agit_session: Option<crate::rc::lineage::AgitSession>,
+    sqln_session: Option<crate::rc::lineage::SqlnSession>,
     archive_handoff: Option<crate::commands::commit::archive::RcHandoff>,
     landed_thread: Option<String>,
     runtime: String,
@@ -32,7 +32,7 @@ impl Landing {
             native_source: session.info.native_source.clone(),
             lease,
             settlement: session.settlement.clone(),
-            agit_session: session.agit_session.clone(),
+            sqln_session: session.sqln_session.clone(),
             archive_handoff: session.archive_handoff.clone(),
             landed_thread: None,
             runtime: session.info.runtime.clone(),
@@ -57,7 +57,7 @@ impl Landing {
         // through to commit/push.
         self.landed_thread = None;
         let expected_archive = self.archive_handoff.clone();
-        let Some(agit_session) = self.agit_session.clone() else {
+        let Some(sqln_session) = self.sqln_session.clone() else {
             // Unmanaged (no project bound) means there is nowhere to land, which is not a
             // failure.
             if expected_archive.is_none() {
@@ -70,9 +70,9 @@ impl Landing {
         // Built by hand here, one rename becomes a subprocess call that always fails and only
         // mutters about it in the log.
         let mut args = crate::commands::rc::land_argv(
-            &agit_session.slug(),
-            agit_session.agent_id(),
-            agit_session.branch(),
+            &sqln_session.slug(),
+            sqln_session.agent_id(),
+            sqln_session.branch(),
             &self.runtime,
             thread_id,
             &self.cwd.to_string_lossy(),
@@ -92,11 +92,11 @@ impl Landing {
             let mut command = exe.command();
             command.args(&args).env(
                 crate::hub::identity::EXPECTED_AGENT_ID_ENV,
-                agit_session.agent_id(),
+                sqln_session.agent_id(),
             );
             if lease.local_owner {
                 command.env_remove(crate::hub::identity::EXPECTED_AGENT_ID_ENV);
-                if let Some(kind) = &agit_session.capture {
+                if let Some(kind) = &sqln_session.capture {
                     let Ok(kind) = serde_json::to_string(kind) else {
                         return;
                     };
@@ -142,8 +142,8 @@ impl Landing {
                             if handoff.native.session_id == thread_id
                                 && crate::adapter::normalize(&self.runtime).ok()
                                     == Some(handoff.native.runtime.as_str())
-                                && handoff.role.slug == agit_session.slug()
-                                && handoff.role.branch == agit_session.branch()
+                                && handoff.role.slug == sqln_session.slug()
+                                && handoff.role.branch == sqln_session.branch()
                                 && expected_archive
                                     .as_ref()
                                     .is_none_or(|expected| expected == &handoff)
@@ -164,11 +164,11 @@ impl Landing {
                 }
             }
             Some(o) => tracing_note(&format!(
-                "lineage landing failed for {agit_session}: {} (will retry next turn)",
+                "lineage landing failed for {sqln_session}: {} (will retry next turn)",
                 String::from_utf8_lossy(&o.stderr).trim()
             )),
             None => tracing_note(&format!(
-                "lineage landing could not run for {agit_session} (will retry next turn)"
+                "lineage landing could not run for {sqln_session} (will retry next turn)"
             )),
         }
         trace_phase(&self.session_id, "lineage.land", started);
@@ -221,7 +221,7 @@ impl Session {
     /// before it saves: a landing step that couldn't start means the turns wait.
     async fn landing_ran(&mut self, landing: &Landing) {
         if landing.unstartable
-            && let Some(session) = &landing.agit_session
+            && let Some(session) = &landing.sqln_session
         {
             self.settlement_unstartable(&session.slug(), session.branch())
                 .await;

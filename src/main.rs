@@ -1,4 +1,4 @@
-//! agit entry point.
+//! sqln entry point.
 //!
 //! Does exactly three things: restore SIGPIPE, parse the subcommand, dispatch to the matching
 //! file under `commands/`. No business logic belongs here.
@@ -18,11 +18,11 @@
 //! Export/ops  export · scan · setup · doctor
 //! ```
 
-use agit::commands::{self, Cli, Commands};
+use sqln::commands::{self, Cli, Commands};
 use std::process::exit;
 
 fn main() {
-    // git-parity: the Rust runtime ignores SIGPIPE by default, so in `agit log | head` the first
+    // git-parity: the Rust runtime ignores SIGPIPE by default, so in `sqln log | head` the first
     // println! after the pipe closes panics (exit code 101). Restore the default disposition
     // before any output.
     #[cfg(unix)]
@@ -31,20 +31,20 @@ fn main() {
     }
 
     // Before anything else: a child of another build must do nothing at all.
-    agit::infra::own_image::refuse_foreign_parent();
-    agit::infra::background::keep_inherited_handles_private();
+    sqln::infra::own_image::refuse_foreign_parent();
+    sqln::infra::background::keep_inherited_handles_private();
     let raw_args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     // SAFETY: no threads or helper processes have started on this entry path.
     if let Some(code) = unsafe { commands::hooks::relay_entry(&raw_args) } {
         exit(code);
     }
-    if let Some(code) = agit::domain::privacy::bench::entry(&raw_args) {
+    if let Some(code) = sqln::domain::privacy::bench::entry(&raw_args) {
         exit(code);
     }
-    if let Some(code) = agit::domain::privacy::worker::entry(&raw_args) {
+    if let Some(code) = sqln::domain::privacy::worker::entry(&raw_args) {
         exit(code);
     }
-    if let Some(code) = agit::domain::privacy_git::compaction_entry(&raw_args) {
+    if let Some(code) = sqln::domain::privacy_git::compaction_entry(&raw_args) {
         exit(code);
     }
     // Metadata inspection must enter before Git extraction or telemetry touches local state.
@@ -82,8 +82,8 @@ fn main() {
     }
     // The private transport worker forwards packets without local Git or store state.
     let transport_worker = raw_args.len() == 3 && raw_args[1] == "rc" && raw_args[2] == "tunnel";
-    if !transport_worker && let Err(error) = agit::infra::git_runtime::initialize() {
-        let code = agit::ExitCode::Precondition.as_i32();
+    if !transport_worker && let Err(error) = sqln::infra::git_runtime::initialize() {
+        let code = sqln::ExitCode::Precondition.as_i32();
         if raw_args.iter().any(|arg| arg == "--json") {
             exit(commands::json::emit_rejection_version(
                 &commands::json::command_from_argv(&raw_args),
@@ -96,14 +96,14 @@ fn main() {
         eprintln!("{error:#}");
         exit(code);
     }
-    let telemetry_restart = std::env::var(agit::telemetry::RESTART_ENV).ok();
+    let telemetry_restart = std::env::var(sqln::telemetry::RESTART_ENV).ok();
     // Consume invocation state before helpers or the requested command can inherit it.
-    unsafe { std::env::remove_var(agit::telemetry::RESTART_ENV) };
+    unsafe { std::env::remove_var(sqln::telemetry::RESTART_ENV) };
     if let Some(code) = commands::status::native_observation_worker(&raw_args) {
         exit(code);
     }
     if raw_args.len() == 2 && raw_args[1] == "--internal-telemetry-flush" {
-        let _ = agit::telemetry::transport::flush();
+        let _ = sqln::telemetry::transport::flush();
         return;
     }
     if raw_args
@@ -111,30 +111,30 @@ fn main() {
         .is_some_and(|arg| arg == "--internal-install-completed")
         && (raw_args.len() == 2 || (raw_args.len() == 3 && raw_args[2] == "--defer-notice"))
     {
-        let _ = agit::telemetry::acquisition::installed(raw_args.len() == 3);
+        let _ = sqln::telemetry::acquisition::installed(raw_args.len() == 3);
         return;
     }
     if raw_args.len() == 3 && raw_args[1] == "--internal-install-stage" {
         if let Some(raw) = raw_args[2].to_str() {
-            let _ = agit::telemetry::installation::record(raw);
+            let _ = sqln::telemetry::installation::record(raw);
         }
         return;
     }
-    agit::telemetry::begin(&raw_args, telemetry_restart.as_deref());
+    sqln::telemetry::begin(&raw_args, telemetry_restart.as_deref());
     let hook = hook_invocation(&raw_args);
     let mut code = run(raw_args);
     // Hook runtimes read exit 2 as "block, and hand stderr to the model". No outcome of a hook
     // means that, so a usage failure leaves a hook as a plain failure.
-    if hook && code == agit::ExitCode::Usage.as_i32() {
-        code = agit::ExitCode::Failure.as_i32();
+    if hook && code == sqln::ExitCode::Usage.as_i32() {
+        code = sqln::ExitCode::Failure.as_i32();
     }
-    agit::domain::privacy::service::shutdown();
-    agit::telemetry::finish(code);
+    sqln::domain::privacy::service::shutdown();
+    sqln::telemetry::finish(code);
     exit(code);
 }
 
 /// Whether a runtime started this process as a hook. Judged from argv before parsing, so an
-/// argument this build cannot parse is still a hook's failure: every hook command agit writes
+/// argument this build cannot parse is still a hook's failure: every hook command sqln writes
 /// starts with `hooks`, and the retired Stop hook is `commit --from-hook`.
 fn hook_invocation(raw_args: &[std::ffi::OsString]) -> bool {
     match raw_args.get(1).and_then(|arg| arg.to_str()) {
@@ -153,8 +153,8 @@ fn run(raw_args: Vec<std::ffi::OsString>) -> i32 {
     let cli = match <Cli as clap::Parser>::try_parse_from(raw_args.clone()) {
         Ok(cli) => cli,
         Err(error) => {
-            agit::telemetry::observe(agit::telemetry::Observation::Stage("parse"));
-            agit::telemetry::observe(agit::telemetry::Observation::Parse(error.kind()));
+            sqln::telemetry::observe(sqln::telemetry::Observation::Stage("parse"));
+            sqln::telemetry::observe(sqln::telemetry::Observation::Parse(error.kind()));
             use clap::error::ErrorKind;
             if json_hint
                 && !matches!(
@@ -183,7 +183,7 @@ fn run(raw_args: Vec<std::ffi::OsString>) -> i32 {
             clap::error::ErrorKind::MissingRequiredArgument,
             "--json-version requires --json",
         );
-        agit::telemetry::observe(agit::telemetry::Observation::Stage("parse"));
+        sqln::telemetry::observe(sqln::telemetry::Observation::Stage("parse"));
         let code = error.exit_code();
         let _ = error.print();
         return code;
@@ -192,34 +192,34 @@ fn run(raw_args: Vec<std::ffi::OsString>) -> i32 {
         unsafe { std::env::set_var("NO_COLOR", "1") };
     }
     if cli.yes {
-        unsafe { std::env::set_var("AGIT_YES", "1") };
+        unsafe { std::env::set_var("SQLN_YES", "1") };
     }
     if cli.quiet {
-        unsafe { std::env::set_var("AGIT_QUIET", "1") };
+        unsafe { std::env::set_var("SQLN_QUIET", "1") };
     }
     // Three states: a flag that is given states its position, an absent flag writes nothing —
-    // writing nothing and writing "0" are different things, and the latter overrides the AGIT_TUI
+    // writing nothing and writing "0" are different things, and the latter overrides the SQLN_TUI
     // the user exported themselves.
     if cli.tui {
-        unsafe { std::env::set_var("AGIT_TUI", "1") };
+        unsafe { std::env::set_var("SQLN_TUI", "1") };
     }
     if cli.no_tui {
-        unsafe { std::env::set_var("AGIT_TUI", "0") };
+        unsafe { std::env::set_var("SQLN_TUI", "0") };
     }
     // `--json` turns the TUI off, and **overrides `--tui`** — so it is written after it.
     //
-    // The fourth entry test has no `AGIT_JSON` environment variable to read: JSON is a parameter
-    // passed down through `dispatch`. Without this line, `agit --json <cmd>` opens the full-screen
+    // The fourth entry test has no `SQLN_JSON` environment variable to read: JSON is a parameter
+    // passed down through `dispatch`. Without this line, `sqln --json <cmd>` opens the full-screen
     // interface in a terminal while `json::capture` is collecting its stdout into the JSON
     // envelope — a screenful of escape sequences poured into it.
     //
     // The global flag is enough: the subcommand-level forms `scan --json` / `view --json` have no
     // TUI entry point. Once they do, this has to follow `json_requested` instead.
     if cli.json {
-        unsafe { std::env::set_var("AGIT_TUI", "0") };
+        unsafe { std::env::set_var("SQLN_TUI", "0") };
     }
 
-    // Bare `agit` shows the overview. Only an explicit `--tui` still opens the session picker.
+    // Bare `sqln` shows the overview. Only an explicit `--tui` still opens the session picker.
     let command = match cli.command {
         None if !cli.tui => Some(Commands::Overview),
         command => command,
@@ -232,8 +232,8 @@ fn run(raw_args: Vec<std::ffi::OsString>) -> i32 {
         // binary that is a parse error — it happens before any store access. Migrating first puts
         // migration warnings ahead of the help and pays for a full scan on a command that does
         // nothing.
-        match agit::tui::should_enter() {
-            agit::tui::Verdict::Enter => {
+        match sqln::tui::should_enter() {
+            sqln::tui::Verdict::Enter => {
                 if !skip_update {
                     commands::upgrade::maybe_startup_nudge("resume");
                 }
@@ -256,24 +256,24 @@ fn run(raw_args: Vec<std::ffi::OsString>) -> i32 {
     if !json && matches!(&command, Commands::Push(args) if args.audit) {
         use std::io::IsTerminal;
         if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
-            agit::ui::error(
+            sqln::ui::error(
                 "push --audit requires an interactive terminal for review and final confirmation",
             );
-            exit(agit::ExitCode::Interactive.as_i32());
+            exit(sqln::ExitCode::Interactive.as_i32());
         }
         if let Err(error) = commands::push::check_audit_environment() {
-            agit::ui::error(&error.to_string());
-            exit(agit::ExitCode::Usage.as_i32());
+            sqln::ui::error(&error.to_string());
+            exit(sqln::ExitCode::Usage.as_i32());
         }
     }
     let command_name = commands::command_name(&command);
     let startup = startup_for(&command);
     if json && let Some(reason) = commands::json::incompatible(&command) {
-        agit::telemetry::observe(agit::telemetry::Observation::Stage("json_admission"));
+        sqln::telemetry::observe(sqln::telemetry::Observation::Stage("json_admission"));
         return commands::json::emit_rejection_version(
             command_name,
             json_version,
-            agit::ExitCode::Interactive.as_i32(),
+            sqln::ExitCode::Interactive.as_i32(),
             reason,
             if json_version == commands::json::Version::V2 {
                 commands::json::incompatible_fixes(
@@ -339,12 +339,12 @@ fn prepare_startup(
     startup: Startup,
     reads: impl FnOnce() -> commands::migration::Reads,
 ) -> Option<i32> {
-    agit::telemetry::observe(agit::telemetry::Observation::Stage("startup"));
+    sqln::telemetry::observe(sqln::telemetry::Observation::Stage("startup"));
     if let Some(d) = directory
         && let Err(e) = std::env::set_current_dir(d)
     {
-        agit::ui::error(&format!("cannot enter {}: {e}", d.display()));
-        return Some(agit::ExitCode::Usage.as_i32());
+        sqln::ui::error(&format!("cannot enter {}: {e}", d.display()));
+        return Some(sqln::ExitCode::Usage.as_i32());
     }
     let prepared = match startup {
         Startup::Inspect => commands::migration::check_readonly_startup(reads),
@@ -366,18 +366,18 @@ fn prepare_startup(
     };
     if let Err(e) = prepared {
         if let Some(interrupted) = e.downcast_ref::<commands::migration::Interrupted>() {
-            agit::ui::error(&interrupted.to_string());
-            agit::ui::hint(interrupted.step());
+            sqln::ui::error(&interrupted.to_string());
+            sqln::ui::hint(interrupted.step());
         } else {
-            agit::ui::error(&format!("local storage preparation failed: {e:#}"));
+            sqln::ui::error(&format!("local storage preparation failed: {e:#}"));
             if let Some(step) = commands::migration::uninspectable_step(&e) {
-                agit::ui::hint(&step);
+                sqln::ui::hint(&step);
             }
         }
-        return Some(agit::ExitCode::Precondition.as_i32());
+        return Some(sqln::ExitCode::Precondition.as_i32());
     }
     // A conversation can send the memory index its folder held when it started, so the first
-    // process of a version that prepares local state, a hook's included, takes agit's old
+    // process of a version that prepares local state, a hook's included, takes sqln's old
     // sections out of every index. A read-only command changes no local state, so it doesn't.
     if matches!(
         startup,
@@ -569,26 +569,26 @@ fn startup_for(command: &Commands) -> Startup {
 ///
 /// The branch that enters the interface sits at the call site: it has to cd and run the startup
 /// migration first, and this path must not touch the store. It prints the help, which is what
-/// `arg_required_else_help` does: in a pipe, in CI and in an agent session, `agit`'s output is
+/// `arg_required_else_help` does: in a pipe, in CI and in an agent session, `sqln`'s output is
 /// unchanged down to the byte.
-fn bare_help(verdict: agit::tui::Verdict, json: bool, version: commands::json::Version) -> i32 {
+fn bare_help(verdict: sqln::tui::Verdict, json: bool, version: commands::json::Version) -> i32 {
     match verdict {
         // `--tui` asks for the interface explicitly and there is no terminal: error out, do not
         // silently degrade into a help page. A silent degradation lets a script believe the flag
         // took effect.
-        agit::tui::Verdict::NoTerminal => return agit::ExitCode::Interactive.as_i32(),
-        agit::tui::Verdict::Explain(note) => agit::tui::warn_skipped(&note),
-        agit::tui::Verdict::Enter | agit::tui::Verdict::Skip => {}
+        sqln::tui::Verdict::NoTerminal => return sqln::ExitCode::Interactive.as_i32(),
+        sqln::tui::Verdict::Explain(note) => sqln::tui::warn_skipped(&note),
+        sqln::tui::Verdict::Enter | sqln::tui::Verdict::Skip => {}
     }
     // clap prints the help itself.
     //
     // A hand-written `print_help()` has the same content, but clap's `arg_required_else_help` goes
     // down the **error** channel: stderr, exit code 2. Printing it here writes stdout instead, so
-    // `agit 2>/dev/null` turns from "prints nothing" into "prints the whole help". Behavior on the
+    // `sqln 2>/dev/null` turns from "prints nothing" into "prints the whole help". Behavior on the
     // pipe side must not change by a single byte, so reuse clap's own path rather than reproducing
     // its output. A `--json` consumer reads an envelope, not a screenful of help text.
     //
-    // With the subcommand required, `agit --json` is itself a parse failure and the block at the
+    // With the subcommand required, `sqln --json` is itself a parse failure and the block at the
     // top of `main` wraps it into a `parse_error` envelope. With the subcommand optional it parses
     // **successfully**, that path is bypassed entirely, and the caller gets text it cannot parse.
     //
@@ -598,7 +598,7 @@ fn bare_help(verdict: agit::tui::Verdict, json: bool, version: commands::json::V
     // `<COMMAND>` is a lie.
     if json {
         let argv: Vec<std::ffi::OsString> = std::env::args_os().collect();
-        let mut strict = agit::commands::cli_def().subcommand_required(true);
+        let mut strict = sqln::commands::cli_def().subcommand_required(true);
         let code = match strict.try_get_matches_from_mut(&argv) {
             Err(e) => commands::json::emit_parse_error_version(
                 commands::json::command_from_argv(&argv),
@@ -608,20 +608,20 @@ fn bare_help(verdict: agit::tui::Verdict, json: bool, version: commands::json::V
             ),
             // Impossible: this definition requires a subcommand, and reaching here means there
             // is none.
-            Ok(_) => agit::ExitCode::Usage.as_i32(),
+            Ok(_) => sqln::ExitCode::Usage.as_i32(),
         };
         return code;
     }
 
-    let mut cmd = agit::commands::cli_def().arg_required_else_help(true);
-    match cmd.try_get_matches_from_mut(["agit"]) {
+    let mut cmd = sqln::commands::cli_def().arg_required_else_help(true);
+    match cmd.try_get_matches_from_mut(["sqln"]) {
         Err(e) => {
             let _ = e.print();
             e.exit_code()
         }
         // Impossible: with no subcommand this definition always raises that error. Reaching here
         // anyway counts as a usage error.
-        Ok(_) => agit::ExitCode::Usage.as_i32(),
+        Ok(_) => sqln::ExitCode::Usage.as_i32(),
     }
 }
 
@@ -638,7 +638,7 @@ fn dispatch(cmd: Commands, json: bool) -> i32 {
     if !metadata_only && !matches!(cmd, Commands::Hooks(_) | Commands::Setup(_)) {
         commands::setup::refresh_claude_relay();
     }
-    agit::telemetry::observe(agit::telemetry::Observation::Stage("dispatch"));
+    sqln::telemetry::observe(sqln::telemetry::Observation::Stage("dispatch"));
     if !metadata_only {
         recheck_project_claims(&cmd);
     }
@@ -721,27 +721,27 @@ fn dispatch(cmd: Commands, json: bool) -> i32 {
         Ok(code) => code.as_i32(),
         Err(e) if e.is::<commands::Cancelled>() => {
             println!("{}", commands::Cancelled::MESSAGE);
-            agit::ExitCode::Ok.as_i32()
+            sqln::ExitCode::Ok.as_i32()
         }
         Err(e) => {
             commands::fix::register_terminal_error(&e);
-            agit::ui::error(&commands::terminal_error_message(&e));
+            sqln::ui::error(&commands::terminal_error_message(&e));
             if let Some(hinted) = e.downcast_ref::<commands::Hinted>() {
-                agit::ui::hint(&hinted.hint);
+                sqln::ui::hint(&hinted.hint);
             }
             // A repository a command inspects that another command left part-way names its step.
             if let Some(step) = commands::migration::interrupted_step(&e) {
-                agit::ui::hint(step);
+                sqln::ui::hint(step);
             }
             if let Some(step) = commands::migration::uninspectable_step(&e) {
-                agit::ui::hint(&step);
+                sqln::ui::hint(&step);
             }
             // An unwritable home or a held lock carries its own next steps, including that a
             // lock file must not be deleted while its holder runs.
-            for hint in agit::infra::local_state::hints(&e) {
-                agit::ui::hint(&hint);
+            for hint in sqln::infra::local_state::hints(&e) {
+                sqln::ui::hint(&hint);
             }
-            commands::terminal_error_code(&e, agit::ExitCode::Failure).as_i32()
+            commands::terminal_error_code(&e, sqln::ExitCode::Failure).as_i32()
         }
     }
 }
@@ -760,28 +760,28 @@ mod startup_tests {
             setup_notice(&Cli::try_parse_from(arguments).unwrap().command.unwrap())
         };
         for arguments in [
-            &["agit", "on"][..],
-            &["agit", "save"],
-            &["agit", "new"],
-            &["agit", "resume"],
-            &["agit", "run", "me/repo@work"],
-            &["agit", "commit"],
-            &["agit", "import", "abc", "--into", "me/repo@work"],
+            &["sqln", "on"][..],
+            &["sqln", "save"],
+            &["sqln", "new"],
+            &["sqln", "resume"],
+            &["sqln", "run", "me/repo@work"],
+            &["sqln", "commit"],
+            &["sqln", "import", "abc", "--into", "me/repo@work"],
         ] {
             assert_eq!(notice(arguments), Some(true), "{arguments:?}");
         }
-        assert_eq!(notice(&["agit", "login"]), Some(false));
+        assert_eq!(notice(&["sqln", "login"]), Some(false));
         for arguments in [
-            &["agit", "status"][..],
-            &["agit", "show", "me/repo@work"],
-            &["agit", "log", "me/repo@work"],
-            &["agit", "whoami"],
-            &["agit", "doctor"],
-            &["agit", "diff"],
-            &["agit", "fetch"],
-            &["agit", "setup"],
+            &["sqln", "status"][..],
+            &["sqln", "show", "me/repo@work"],
+            &["sqln", "log", "me/repo@work"],
+            &["sqln", "whoami"],
+            &["sqln", "doctor"],
+            &["sqln", "diff"],
+            &["sqln", "fetch"],
+            &["sqln", "setup"],
             &[
-                "agit",
+                "sqln",
                 "import",
                 "abc",
                 "--from",
@@ -798,7 +798,7 @@ mod startup_tests {
     #[test]
     fn desktop_protocol_commands_do_not_migrate_unrelated_repositories() {
         for action in ["start", "status", "bridge", "catalog"] {
-            let cli = Cli::try_parse_from(["agit", "rc", "local", action]).unwrap();
+            let cli = Cli::try_parse_from(["sqln", "rc", "local", action]).unwrap();
             let startup = startup_for(&cli.command.unwrap());
             assert_eq!(startup, Startup::ToolDispatcher);
             assert!(!startup.allows_nudge());
@@ -808,23 +808,23 @@ mod startup_tests {
     #[test]
     fn audited_push_defers_storage_and_never_admits_an_update_nudge() {
         for arguments in [
-            vec!["agit", "push", "me/repo@work", "--audit"],
-            vec!["agit", "push", "me/repo@work", "--audit", "--dry-run"],
-            vec!["agit", "--yes", "push", "me/repo@work", "--audit"],
+            vec!["sqln", "push", "me/repo@work", "--audit"],
+            vec!["sqln", "push", "me/repo@work", "--audit", "--dry-run"],
+            vec!["sqln", "--yes", "push", "me/repo@work", "--audit"],
         ] {
             let cli = Cli::try_parse_from(arguments).unwrap();
             let startup = startup_for(&cli.command.unwrap());
             assert_eq!(startup, Startup::ScopedReview);
             assert!(!startup.allows_nudge());
         }
-        let ordinary = Cli::try_parse_from(["agit", "push", "me/repo@work"]).unwrap();
+        let ordinary = Cli::try_parse_from(["sqln", "push", "me/repo@work"]).unwrap();
         assert_eq!(startup_for(&ordinary.command.unwrap()), Startup::Migrate);
     }
 
     #[test]
     fn explicit_raw_log_review_skips_global_migration_and_nudges() {
         let cli = Cli::try_parse_from([
-            "agit",
+            "sqln",
             "show",
             "audit/source@0123456789012345678901234567890123456789",
             "--log-only",
@@ -836,9 +836,9 @@ mod startup_tests {
         assert_eq!(startup, Startup::ScopedReview);
         assert!(!startup.allows_nudge());
         for args in [
-            vec!["agit", "show", "audit/source@main", "--raw"],
-            vec!["agit", "show", "audit/source@main", "--log-only"],
-            vec!["agit", "show", "--raw", "--log-only"],
+            vec!["sqln", "show", "audit/source@main", "--raw"],
+            vec!["sqln", "show", "audit/source@main", "--log-only"],
+            vec!["sqln", "show", "--raw", "--log-only"],
         ] {
             let cli = Cli::try_parse_from(args).unwrap();
             assert_eq!(startup_for(&cli.command.unwrap()), Startup::Migrate);
@@ -850,8 +850,8 @@ mod startup_tests {
     #[test]
     fn listing_remotes_neither_prepares_storage_nor_checks_for_updates() {
         for arguments in [
-            vec!["agit", "remote"],
-            vec!["agit", "--json", "remote", "-v", "a/b"],
+            vec!["sqln", "remote"],
+            vec!["sqln", "--json", "remote", "-v", "a/b"],
         ] {
             let cli = Cli::try_parse_from(arguments).unwrap();
             let startup = startup_for(&cli.command.unwrap());
@@ -862,22 +862,22 @@ mod startup_tests {
 
     #[test]
     fn mcp_defers_storage_and_nudges_to_each_tool() {
-        let cli = Cli::try_parse_from(["agit", "mcp"]).unwrap();
+        let cli = Cli::try_parse_from(["sqln", "mcp"]).unwrap();
         let startup = startup_for(&cli.command.unwrap());
         assert_eq!(startup, Startup::ToolDispatcher);
         assert!(!startup.allows_nudge());
-        let commit = Cli::try_parse_from(["agit", "commit"]).unwrap();
+        let commit = Cli::try_parse_from(["sqln", "commit"]).unwrap();
         assert_eq!(startup_for(&commit.command.unwrap()), Startup::Migrate);
     }
 
     #[test]
     fn local_search_never_admits_a_startup_nudge_before_validation_or_login() {
         for arguments in [
-            vec!["agit", "search", "--local", "needle"],
-            vec!["agit", "search", "--local", "--counts", "needle"],
-            vec!["agit", "search", "--local", "--query", "\"\""],
-            vec!["agit", "--quiet", "search", "--local", "needle"],
-            vec!["agit", "--json", "search", "--local", "needle"],
+            vec!["sqln", "search", "--local", "needle"],
+            vec!["sqln", "search", "--local", "--counts", "needle"],
+            vec!["sqln", "search", "--local", "--query", "\"\""],
+            vec!["sqln", "--quiet", "search", "--local", "needle"],
+            vec!["sqln", "--json", "search", "--local", "needle"],
         ] {
             let cli = Cli::try_parse_from(arguments).unwrap();
             let startup = startup_for(&cli.command.unwrap());
@@ -887,7 +887,7 @@ mod startup_tests {
                 "TTY and production mode cannot admit a local update request"
             );
         }
-        let remote = Cli::try_parse_from(["agit", "search", "needle"]).unwrap();
+        let remote = Cli::try_parse_from(["sqln", "search", "needle"]).unwrap();
         let startup = startup_for(&remote.command.unwrap());
         assert_eq!(startup, Startup::RemoteSearch);
         assert!(

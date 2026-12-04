@@ -11,8 +11,8 @@ use serde::Deserialize;
 
 /// The vendored gitleaks rule set; the file header carries its provenance and MIT license.
 const GITLEAKS_TOML: &str = include_str!("gitleaks.toml");
-/// agit's own rules: shapes gitleaks cannot have, or does not reach and that have bitten us.
-const AGIT_TOML: &str = include_str!("agit-rules.toml");
+/// sqln's own rules: shapes gitleaks cannot have, or does not reach and that have bitten us.
+const SQLN_TOML: &str = include_str!("sqln-rules.toml");
 
 /// Complex literal alternations must fit within a bounded compiled program.
 const SIZE_LIMIT: usize = 64 << 20;
@@ -206,7 +206,7 @@ impl Rule {
         {
             return false;
         }
-        if self.id == "agit-basic-authorization" {
+        if self.id == "sqln-basic-authorization" {
             use base64::Engine;
             let decoded = base64::engine::general_purpose::STANDARD
                 .decode(secret)
@@ -326,7 +326,7 @@ static SET: LazyLock<RuleSet> = LazyLock::new(|| {
     let mut rules = vec![];
     let mut global = vec![];
     let gitleaks_loaded = parse(GITLEAKS_TOML, &mut rules, &mut global);
-    let agit_loaded = parse(AGIT_TOML, &mut rules, &mut global);
+    let sqln_loaded = parse(SQLN_TOML, &mut rules, &mut global);
 
     // Shared keywords occupy one automaton pattern with all owning rules attached.
     let mut index: HashMap<String, usize> = HashMap::new();
@@ -352,7 +352,7 @@ static SET: LazyLock<RuleSet> = LazyLock::new(|| {
         .build(&words)
         .ok();
     RuleSet {
-        healthy: gitleaks_loaded && agit_loaded && prefilter.is_some(),
+        healthy: gitleaks_loaded && sqln_loaded && prefilter.is_some(),
         rules,
         global,
         prefilter,
@@ -475,11 +475,11 @@ mod tests {
             );
         }
         for id in [
-            "agit-token",
-            "agit-private-key-header",
-            "agit-credentials-in-url",
+            "sqln-token",
+            "sqln-private-key-header",
+            "sqln-credentials-in-url",
         ] {
-            assert!(all().iter().any(|r| r.id == id), "agit rule {id} must load");
+            assert!(all().iter().any(|r| r.id == id), "sqln rule {id} must load");
         }
     }
 

@@ -1,14 +1,14 @@
 ---
-name: agit-log
+name: sqln-log
 description: View Agent repo turn, merge, VIEW, and file history from a session perspective.
 ---
 
-# agit log
+# sqln log
 
 ## Synopsis
 
 ```bash
-agit log [ref|owner/repo] [options] [-- <path>...]
+sqln log [ref|owner/repo] [options] [-- <path>...]
 ```
 
 With no arguments at a terminal, this opens a full-screen browser instead of printing. It stays text in pipes, in CI, and inside an agent session — the last is why you will normally not see it. `--no-tui` forces text; so does any of `--json`, `-q`, `-y`, or any narrowing option (`-n`, `--kind`, `--grep`, `--since`, `--oneline`, `--graph`, `--branches`).
@@ -17,7 +17,7 @@ With no arguments at a terminal, this opens a full-screen browser instead of pri
 
 | Option | Meaning |
 |---|---|
-| `[ref|owner/repo]` | Branch, tag, commit, `@`, or repo; the branch supplied through `AGIT_SESSION` when omitted |
+| `[ref|owner/repo]` | Branch, tag, commit, `@`, or repo; the branch supplied through `SQLN_SESSION` when omitted |
 | `-n, --limit <count>` | Maximum matching turn-history entries; default 20 |
 | `--graph` | Show the commit graph for the selected repository; conflicts with `--branches` |
 | `--branches` | Show the branch overview; conflicts with `--graph` |
@@ -50,14 +50,14 @@ unavailable counts; missing or corrupt declared LOG evidence is an error, never 
 ## Examples
 
 ```bash
-agit log @ --oneline -n 30
-agit log szh/p1 --branches
-agit log szh/p1 --graph
-agit log @ --kind merge --grep "auth"
-agit log alice/payments@investigation --json --kind turn -n 10
+sqln log @ --oneline -n 30
+sqln log szh/p1 --branches
+sqln log szh/p1 --graph
+sqln log @ --kind merge --grep "auth"
+sqln log alice/payments@investigation --json --kind turn -n 10
 ```
 
-`agit log` is AgentGit context history. Use `git -C <project> log` for project-code history.
+`sqln log` is Sqlana context history. Use `git -C <project> log` for project-code history.
 
 ## Structured reads
 
@@ -69,7 +69,7 @@ has `schema_version: 1`, `repo`, and a `view` discriminator:
   `milestone`, and `committed_at` (Unix seconds). Non-turn events have a null `turn`.
   `total` counts the entries that passed the filters, and `truncated` is true when `-n` kept
   only the newest of them; text output then starts with a line saying how many were left out.
-- `branches`: `branches` has the same structured records as `agit branch --json`.
+- `branches`: `branches` has the same structured records as `sqln branch --json`.
   A local branch takes precedence over its origin tracking copy; remote-only branches retain
   their full `refs/remotes/origin/...` reference.
 - `graph`: `commits` contains full `oid`, `parents`, `subject`, and `committed_at`; `refs`

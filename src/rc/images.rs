@@ -11,7 +11,7 @@
 //! build judging that copy unheld and deleting it, it would run on with every subprocess pointing
 //! at a path that is gone.
 //!
-//! The copy is something agit runs, so it is made the way an install is: in an owner-only
+//! The copy is something sqln runs, so it is made the way an install is: in an owner-only
 //! directory, written to a temporary name and renamed into place, and checked against the running
 //! image before it is reused, never run when it differs.
 
@@ -28,9 +28,9 @@ const IN_USE: &str = "in-use.lock";
 const IMAGES_LOCK: &str = "images.lock";
 
 #[cfg(windows)]
-const NAME: &str = "agit.exe";
+const NAME: &str = "sqln.exe";
 #[cfg(not(windows))]
-const NAME: &str = "agit";
+const NAME: &str = "sqln";
 
 /// A copy of the running image, held for as long as the value lives: no other daemon removes it
 /// meanwhile.
@@ -296,7 +296,7 @@ mod tests {
     #[test]
     fn one_copy_per_build_is_reused_checked_and_removed_when_unheld() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let root = crate::rc::rc_dir().unwrap().join("images");
             let held_old = root.join("held-build");
             let unheld_old = root.join("unheld-build");
@@ -354,7 +354,7 @@ mod tests {
     fn a_pinned_copy_still_starts_once_the_installed_file_is_gone() {
         use std::os::unix::fs::PermissionsExt;
         let home = tempfile::tempdir().unwrap();
-        let installed = home.path().join("installed-agit");
+        let installed = home.path().join("installed-sqln");
         std::fs::write(&installed, b"#!/bin/sh\necho copy-of-this-build\n").unwrap();
         std::fs::set_permissions(&installed, std::fs::Permissions::from_mode(0o755)).unwrap();
         let root = home.path().join("images");

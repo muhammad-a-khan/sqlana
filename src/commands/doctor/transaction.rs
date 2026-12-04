@@ -58,11 +58,11 @@ pub(super) fn inspect(root: &Path, slug: &str) -> Option<String> {
     };
     if tx.target.len() > MAX_DISPLAY_TARGET_BYTES {
         return Some(format!(
-            "merge transaction: {status}; inspect with `agit merge --status` and the explicit `--into` target"
+            "merge transaction: {status}; inspect with `sqln merge --status` and the explicit `--into` target"
         ));
     }
     Some(format!(
-        "merge transaction: {status}; inspect with `agit merge --into {} --status`",
+        "merge transaction: {status}; inspect with `sqln merge --into {} --status`",
         crate::commands::import::selection_arg(&format!("{slug}@{}", tx.target))
     ))
 }

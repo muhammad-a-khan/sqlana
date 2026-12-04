@@ -15,7 +15,7 @@ pub struct Args {
 pub enum Cmd {
     /// Invite an existing account as a member; membership starts when they accept.
     ///
-    /// Requires an organization owner's normal `agit login`. Personal access tokens cannot
+    /// Requires an organization owner's normal `sqln login`. Personal access tokens cannot
     /// invite. Review or revoke invitations in the Hub's organization settings.
     Invite {
         #[arg(value_name = "org", value_parser = explicit_name)]
@@ -48,7 +48,7 @@ fn invite(org: &str, user: &str, json: bool) -> CmdResult {
     let client = super::require_login()?;
     let account = client
         .credential_username()
-        .ok_or_else(|| anyhow::anyhow!("the selected account is unavailable; run `agit login`"))?;
+        .ok_or_else(|| anyhow::anyhow!("the selected account is unavailable; run `sqln login`"))?;
     let settings = format!("{}/settings/organizations?org={org}", client.base());
     if !json {
         println!(
@@ -69,7 +69,7 @@ fn invite(org: &str, user: &str, json: bool) -> CmdResult {
                         "the organization or recipient is unavailable, you are not its owner, or this Hub does not support CLI organization invitations",
                     ),
                     403 => ui::error(
-                        "invitation refused; use an organization owner's normal `agit login` (personal access tokens cannot invite)",
+                        "invitation refused; use an organization owner's normal `sqln login` (personal access tokens cannot invite)",
                     ),
                     500.. => ui::error(
                         "invitation outcome is unconfirmed; check organization settings before trying again",
@@ -124,18 +124,18 @@ mod tests {
     fn invitations_require_an_explicit_org_and_username() {
         use clap::Parser as _;
         let parsed = crate::commands::Cli::try_parse_from([
-            "agit", "org", "invite", "Acme", "--user", "Carol",
+            "sqln", "org", "invite", "Acme", "--user", "Carol",
         ])
         .unwrap();
         assert!(matches!(parsed.command,
             Some(super::super::Commands::Org(Args { cmd: Cmd::Invite { org, user } }))
                 if org == "acme" && user == "carol"));
         for args in [
-            vec!["agit", "org", "invite", "--user", "carol"],
-            vec!["agit", "org", "invite", "acme"],
-            vec!["agit", "org", "invite", "acme/repo", "--user", "carol"],
+            vec!["sqln", "org", "invite", "--user", "carol"],
+            vec!["sqln", "org", "invite", "acme"],
+            vec!["sqln", "org", "invite", "acme/repo", "--user", "carol"],
             vec![
-                "agit",
+                "sqln",
                 "org",
                 "invite",
                 "acme",
@@ -143,7 +143,7 @@ mod tests {
                 "carol@example.com",
             ],
             vec![
-                "agit", "org", "invite", "acme", "--user", "carol", "--role", "owner",
+                "sqln", "org", "invite", "acme", "--user", "carol", "--role", "owner",
             ],
         ] {
             assert!(crate::commands::Cli::try_parse_from(args).is_err());

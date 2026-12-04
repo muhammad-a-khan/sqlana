@@ -1,9 +1,9 @@
-//! `agit remote` — the Hubs that hold a repository's publications, as this computer records them.
+//! `sqln remote` — the Hubs that hold a repository's publications, as this computer records them.
 //!
 //! **Zero network**: remotes come from the checkout's pinned identity and Git configuration, and
 //! the account from the credentials saved for each remote's Hub. A checkout holds one pin, so it
-//! lists at most `origin`, which is also its upstream (where `agit push` and automatic upload go).
-//! The repository is the one named, else the session's (`AGIT_SESSION`), else the folder's.
+//! lists at most `origin`, which is also its upstream (where `sqln push` and automatic upload go).
+//! The repository is the one named, else the session's (`SQLN_SESSION`), else the folder's.
 //!
 //! The address is shown only when the checkout's `origin` URL lies on the pinned Hub and holds
 //! nothing the code-origin sanitizer removes (credentials, a query, a fragment); a URL on
@@ -21,7 +21,7 @@ use serde::Serialize;
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// Repository (`owner/repo`); defaults to the session's (AGIT_SESSION), else this folder's.
+    /// Repository (`owner/repo`); defaults to the session's (SQLN_SESSION), else this folder's.
     #[arg(value_name = "owner/repo")]
     pub repo: Option<String>,
     /// Also show each remote's address, the account signed in on its Hub (or how to sign in), and
@@ -51,7 +51,7 @@ pub fn run(args: Args) -> CmdResult {
             Some(slug) => slug,
             None => {
                 ui::error("this folder is not on, so it has no repository to list remotes for.");
-                ui::hint("name one: `agit remote <owner/repo>`");
+                ui::hint("name one: `sqln remote <owner/repo>`");
                 return Ok(ExitCode::Ref);
             }
         },
@@ -63,17 +63,17 @@ pub fn run(args: Args) -> CmdResult {
     let dir = crate::infra::config::repo_dir(&owner, &name)?;
     let Some(repo) = Repo::open(&dir) else {
         ui::error(&format!("{slug} doesn’t exist locally."));
-        ui::hint(&format!("`agit clone {slug}`"));
+        ui::hint(&format!("`sqln clone {slug}`"));
         return Ok(ExitCode::Precondition);
     };
     super::migration::check_readonly_repo_startup_local(&repo)?;
     let remotes = remotes(&repo)?;
     if remotes.is_empty() && repo.remote_url().is_some() {
         ui::warning(&format!(
-            "{slug} has an origin URL but no pinned Hub identity, so it has no remote agit can push to."
+            "{slug} has an origin URL but no pinned Hub identity, so it has no remote sqln can push to."
         ));
         ui::hint(&format!(
-            "re-run `agit clone {slug}` into a fresh checkout to restore its identity"
+            "re-run `sqln clone {slug}` into a fresh checkout to restore its identity"
         ));
     }
     if super::json::requested() {
@@ -136,7 +136,7 @@ fn print_verbose(remote: &Remote) {
     });
     let account = match &remote.account {
         Some(account) => format!("signed in as {account}"),
-        None => format!("not signed in: agit login --hub {}", remote.hub),
+        None => format!("not signed in: sqln login --hub {}", remote.hub),
     };
     let upstream = if remote.upstream { " · upstream" } else { "" };
     println!("{}\t{address}\t{account}{upstream}", remote.name);

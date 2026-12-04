@@ -85,9 +85,9 @@ impl RecoveredSnapshot {
         let repo = repo.clone().local_objects_only();
         PrivacyEnvelope::parse(&envelope)?;
         let common = repo.common_dir()?.canonicalize()?;
-        let parent = common.join("agit/privacy-recovery");
+        let parent = common.join("sqln/privacy-recovery");
         let root = parent.join(commit);
-        for directory in [common.join("agit"), parent, root.clone()] {
+        for directory in [common.join("sqln"), parent, root.clone()] {
             let metadata = match fs::symlink_metadata(directory) {
                 Ok(metadata) => metadata,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -168,7 +168,7 @@ impl RecoveredSnapshot {
         for record in storage::parse_envelopes(&self.view)? {
             let evidence = json!({"runtime":record.source,"session":record.session_id,"record":record.content});
             let text = format!("{EVIDENCE_PREFIX}{evidence}");
-            let message = json!({"agit":GENERATED_ORIGIN,"type":"user","message":{"role":"user","content":text},
+            let message = json!({"sqln":GENERATED_ORIGIN,"type":"user","message":{"role":"user","content":text},
                 EVIDENCE_FIELD: EvidenceReference::from_record(&record)});
             output.push_str(&transcript::wrap_lines(
                 &format!("{message}\n"),
@@ -177,7 +177,7 @@ impl RecoveredSnapshot {
             ));
         }
         if !output.is_empty() {
-            let message = json!({"agit":GENERATED_ORIGIN,"type":"assistant","message":{"role":"assistant","content":CLOSING_TEXT}});
+            let message = json!({"sqln":GENERATED_ORIGIN,"type":"assistant","message":{"role":"assistant","content":CLOSING_TEXT}});
             output.push_str(&transcript::wrap_lines(
                 &format!("{message}\n"),
                 "claude-code",

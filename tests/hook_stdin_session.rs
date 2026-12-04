@@ -1,15 +1,15 @@
 //! The Stop hook settles the session named on stdin and nothing else.
 //!
-//! The scenario is `/new` inside the TUI: the runtime was launched by `agit resume`, so its
-//! process tree carries the `AGIT_SESSION` injected at launch; once the user switches to a new
-//! conversation, the Stop hook's stdin names the new session's id while `AGIT_SESSION` still
+//! The scenario is `/new` inside the TUI: the runtime was launched by `sqln resume`, so its
+//! process tree carries the `SQLN_SESSION` injected at launch; once the user switches to a new
+//! conversation, the Stop hook's stdin names the new session's id while `SQLN_SESSION` still
 //! points at the old branch. The hook must follow stdin: a session not yet adopted gets nothing,
 //! and the old session's hook settles its own branch as usual.
 
 #[path = "support/stop_requests.rs"]
 mod stop_requests;
 
-use agit::domain::repo::Repo;
+use sqln::domain::repo::Repo;
 use std::process::{Command, Stdio};
 use std::{fs, io::Write as _};
 
@@ -23,7 +23,7 @@ const B: &str = "bbbbbbbb-0000-4000-8000-000000000002";
 /// enqueue work, expose payload text, or move the branch; the next complete event still saves.
 #[test]
 fn stop_input_requires_eof_within_its_limits_before_queueing() {
-    use agit::domain::{stop_requests as journal, store::Store};
+    use sqln::domain::{stop_requests as journal, store::Store};
     use std::time::{Duration, Instant};
 
     let lab = Lab::new();
@@ -38,8 +38,8 @@ fn stop_input_requires_eof_within_its_limits_before_queueing() {
         "me/qa@s1",
         "--independent",
     ]);
-    let store = Store::at(lab.agit_home.join("store"));
-    let repo = Repo::at(lab.agit_home.join("repos/me/qa"));
+    let store = Store::at(lab.sqln_home.join("store"));
+    let repo = Repo::at(lab.sqln_home.join("repos/me/qa"));
     let tip = || repo.git(&["rev-parse", "refs/heads/s1"]).unwrap();
     let before = tip();
     lab.append(
@@ -60,7 +60,7 @@ fn stop_input_requires_eof_within_its_limits_before_queueing() {
         (b"{unfinished".to_vec(), true),
     ] {
         let mut child = lab
-            .agit(&["hooks", "settle", "--runtime", "claude-code"])
+            .sqln(&["hooks", "settle", "--runtime", "claude-code"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -114,7 +114,7 @@ enum State {
 struct Lab {
     _tmp: tempfile::TempDir,
     home: std::path::PathBuf,
-    agit_home: std::path::PathBuf,
+    sqln_home: std::path::PathBuf,
     work: std::path::PathBuf,
 }
 
@@ -122,13 +122,13 @@ impl Lab {
     fn new() -> Lab {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
-        let agit_home = tmp.path().join("agit");
+        let sqln_home = tmp.path().join("sqln");
         let work = tmp.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
-        // `agit commit` fills its author field from the credentials; the hub points at an
+        // `sqln commit` fills its author field from the credentials; the hub points at an
         // unreachable address, and commit itself never goes over the network.
-        let cred = agit::infra::credentials::HubCredential {
+        let cred = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -138,40 +138,40 @@ impl Lab {
             refresh_token: "fake".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(HUB).unwrap();
-        agit::infra::credentials::save_at(
-            &agit_home.join("credentials").join(format!("{key}.json")),
+        let key = sqln::infra::config::hub_host_key(HUB).unwrap();
+        sqln::infra::credentials::save_at(
+            &sqln_home.join("credentials").join(format!("{key}.json")),
             &cred,
         )
         .unwrap();
         Lab {
             _tmp: tmp,
             home,
-            agit_home,
+            sqln_home,
             work,
         }
     }
 
-    fn agit(&self, args: &[&str]) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_agit"));
+    fn sqln(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_sqln"));
         c.args(args)
             .current_dir(&self.work)
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.agit_home)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_YES", "1")
+            .env("SQLN_HOME", &self.sqln_home)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_YES", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0");
         c
     }
 
     fn run(&self, args: &[&str]) -> String {
-        let out = self.agit(args).output().unwrap();
+        let out = self.sqln(args).output().unwrap();
         assert!(
             out.status.success(),
-            "`agit {}` failed:\n{}{}",
+            "`sqln {}` failed:\n{}{}",
             args.join(" "),
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
@@ -181,7 +181,7 @@ impl Lab {
 
     fn choose_independent_from_hint(&self, args: &[&str]) {
         let before = self.local_state();
-        let output = self.agit(args).arg("--json").output().unwrap();
+        let output = self.sqln(args).arg("--json").output().unwrap();
         assert_eq!(output.status.code(), Some(8), "{output:?}");
         assert_eq!(self.local_state(), before);
         let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -194,9 +194,9 @@ impl Lab {
             .iter()
             .map(|value| value.as_str().unwrap())
             .collect();
-        assert_eq!(argv[0], "agit");
+        assert_eq!(argv[0], "sqln");
         assert!(argv.contains(&"--independent"));
-        let mut command = self.agit(&argv[1..]);
+        let mut command = self.sqln(&argv[1..]);
         command.current_dir(action["cwd"].as_str().unwrap());
         for (name, value) in action["env"].as_object().unwrap() {
             command.env(name, value.as_str().unwrap());
@@ -206,8 +206,8 @@ impl Lab {
     }
 
     /// Feed the hook JSON in on stdin the way Claude Code does.
-    fn hook(&self, args: &[&str], session_id: &str, agit_session: Option<&str>) {
-        self.hook_env(args, session_id, agit_session, &[]);
+    fn hook(&self, args: &[&str], session_id: &str, sqln_session: Option<&str>) {
+        self.hook_env(args, session_id, sqln_session, &[]);
     }
 
     /// The same, with extra environment variables in the process tree.
@@ -215,12 +215,12 @@ impl Lab {
         &self,
         args: &[&str],
         session_id: &str,
-        agit_session: Option<&str>,
+        sqln_session: Option<&str>,
         env: &[(&str, &str)],
     ) {
-        let mut c = self.agit(args);
-        if let Some(s) = agit_session {
-            c.env("AGIT_SESSION", s);
+        let mut c = self.sqln(args);
+        if let Some(s) = sqln_session {
+            c.env("SQLN_SESSION", s);
         }
         for (k, v) in env {
             c.env(k, v);
@@ -250,14 +250,14 @@ impl Lab {
             String::from_utf8_lossy(&out.stderr)
         );
         stop_requests::finish(
-            &mut self.agit(&[]),
-            &self.agit_home,
+            &mut self.sqln(&[]),
+            &self.sqln_home,
             "claude-code",
             session_id,
         );
     }
 
-    /// A snapshot of local agit state under `AGIT_HOME` and the runtime memory directory: the
+    /// A snapshot of local sqln state under `SQLN_HOME` and the runtime memory directory: the
     /// size and modification time of every file, and the rows of every SQLite database (see
     /// `support/local_state.rs`). Two equal snapshots mean "nothing was touched".
     fn local_state(&self) -> Vec<(String, State)> {
@@ -280,14 +280,14 @@ impl Lab {
             }
         }
         let mut out = Vec::new();
-        walk(&self.agit_home, &mut out);
+        walk(&self.sqln_home, &mut out);
         walk(&self.home.join(".claude/projects"), &mut out);
         out.sort();
         out
     }
 
     fn transcript(&self, session_id: &str) -> std::path::PathBuf {
-        let slug = agit::adapter::claude_code::slug_for(&self.work);
+        let slug = sqln::adapter::claude_code::slug_for(&self.work);
         self.home
             .join(".claude")
             .join("projects")
@@ -334,7 +334,7 @@ const HUB: &str = "http://127.0.0.1:1";
 /// Complete local saves retain evidence without occupying pending capacity when publication is unbound.
 #[test]
 fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
-    use agit::domain::{
+    use sqln::domain::{
         link,
         stop_requests::{self as journal, BlockedBy, MemoryOutcome, Phase},
         storage,
@@ -355,9 +355,9 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
         "me/qa@s1",
         "--independent",
     ]);
-    let store = Store::at(lab.agit_home.join("store"));
-    let repo = Repo::at(lab.agit_home.join("repos/me/qa"));
-    let mut policy = agit::domain::privacy::PrivacyPolicy::default();
+    let store = Store::at(lab.sqln_home.join("store"));
+    let repo = Repo::at(lab.sqln_home.join("repos/me/qa"));
+    let mut policy = sqln::domain::privacy::PrivacyPolicy::default();
     policy.memory_allow.push("preferences.md".into());
     policy.save(&repo).unwrap();
     let head = || {
@@ -370,8 +370,8 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
     let key = queue.directory().file_name().unwrap().to_str().unwrap();
     let invoke_stop = |fail: bool| {
         let mut child = lab
-            .agit(&["hooks", "settle", "--runtime", "claude-code"])
-            .env("AGIT_TEST_STOP_SPAWN_FAIL", if fail { "1" } else { "0" })
+            .sqln(&["hooks", "settle", "--runtime", "claude-code"])
+            .env("SQLN_TEST_STOP_SPAWN_FAIL", if fail { "1" } else { "0" })
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -389,7 +389,7 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
     };
     let original = head();
     lab.append(A, &lab.turn(A, 2, "queued prompt", "queued reply"));
-    let marker = lab.agit_home.join("layout-v1.complete");
+    let marker = lab.sqln_home.join("layout-v1.complete");
     let ready = fs::read(&marker).unwrap();
     fs::remove_file(&marker).unwrap();
     let refused = invoke_stop(true);
@@ -399,7 +399,7 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
     assert!(queue.pending().unwrap().is_empty());
     fs::write(&marker, ready).unwrap();
     let recovery = lab
-        .agit_home
+        .sqln_home
         .join("layout-v1-recovery/pending-stop-fixture");
     fs::create_dir_all(recovery.parent().unwrap()).unwrap();
     fs::write(&recovery, b"synthetic interrupted preparation").unwrap();
@@ -428,14 +428,14 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
 
     let own_notes = "# Memory\n\nPersonal notes.\n";
     let old_index = format!(
-        "{own_notes}\n<!-- agit:memory:begin me/qa@s1 -->\nshared notes\n<!-- agit:memory:end -->\n"
+        "{own_notes}\n<!-- sqln:memory:begin me/qa@s1 -->\nshared notes\n<!-- sqln:memory:end -->\n"
     );
     let elsewhere = lab.home.join(".claude/projects/-elsewhere/memory");
     fs::create_dir_all(&elsewhere).unwrap();
     for dir in [&memory, &elsewhere] {
         fs::write(dir.join("MEMORY.md"), &old_index).unwrap();
     }
-    let swept = lab.agit_home.join("memory-swept");
+    let swept = lab.sqln_home.join("memory-swept");
     let _ = fs::remove_file(&swept);
     let branch = link::lock_branch(&store, "me/qa", "s1").unwrap();
     let (send, receive) = std::sync::mpsc::channel();
@@ -469,7 +469,7 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
     assert!(status.contains(first.as_str()), "{status}");
 
     lab.append(A, &lab.turn(A, 3, "later prompt", "later reply"));
-    let recovered = lab.agit(&["hooks", "recover", key]).output().unwrap();
+    let recovered = lab.sqln(&["hooks", "recover", key]).output().unwrap();
     assert!(recovered.status.success(), "{recovered:?}");
     let saved = head();
     assert!(
@@ -505,7 +505,7 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
         repo.git(&[
             "for-each-ref",
             "--format=%(refname)",
-            "refs/agit/stop-requests/"
+            "refs/sqln/stop-requests/"
         ])
         .unwrap()
         .trim()
@@ -564,14 +564,14 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
             )
             .unwrap();
     }
-    let checkout = Repo::open(lab.agit_home.join("worktrees/me/qa/s1")).unwrap();
-    let baseline = checkout.git_path("agit-memory-baseline.json").unwrap();
+    let checkout = Repo::open(lab.sqln_home.join("worktrees/me/qa/s1")).unwrap();
+    let baseline = checkout.git_path("sqln-memory-baseline.json").unwrap();
     let baseline_bytes = fs::read(&baseline).unwrap();
     fs::write(&baseline, b"invalid synthetic baseline").unwrap();
-    let failed = lab.agit(&["hooks", "recover", key]).output().unwrap();
+    let failed = lab.sqln(&["hooks", "recover", key]).output().unwrap();
     assert_eq!(
         failed.status.code(),
-        Some(agit::ExitCode::Precondition as i32)
+        Some(sqln::ExitCode::Precondition as i32)
     );
     assert_eq!(head(), third);
     assert!(
@@ -579,7 +579,7 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
         Phase::Blocked { reason: BlockedBy::MemoryIncomplete, tip: Some(tip), memory: Some(MemoryOutcome::Failed) } if tip == third)
     );
     fs::write(&baseline, baseline_bytes).unwrap();
-    let recovered = lab.agit(&["hooks", "recover", key]).output().unwrap();
+    let recovered = lab.sqln(&["hooks", "recover", key]).output().unwrap();
     assert!(recovered.status.success(), "{recovered:?}");
     let with_memory = head();
     assert_ne!(with_memory, third);
@@ -615,10 +615,10 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
     let unchanged_link = link::get(&store, "claude-code", A).unwrap();
     repo.git(&["update-ref", "refs/heads/s1", &saved, &with_memory])
         .unwrap();
-    let refused = lab.agit(&["hooks", "recover", key]).output().unwrap();
+    let refused = lab.sqln(&["hooks", "recover", key]).output().unwrap();
     assert_eq!(
         refused.status.code(),
-        Some(agit::ExitCode::Precondition as i32)
+        Some(sqln::ExitCode::Precondition as i32)
     );
     assert_eq!(head(), saved);
     assert_eq!(
@@ -648,10 +648,10 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
     stop(true);
     lab.run(&["config", "commit.auto", "false"]);
     lab.run(&["config", "commit.auto", "true"]);
-    let recovered = lab.agit(&["hooks", "recover", key]).output().unwrap();
+    let recovered = lab.sqln(&["hooks", "recover", key]).output().unwrap();
     assert_eq!(
         recovered.status.code(),
-        Some(agit::ExitCode::Precondition as i32)
+        Some(sqln::ExitCode::Precondition as i32)
     );
     assert_eq!(head(), with_memory);
     assert!(queue.pending().unwrap().iter().any(|id| matches!(
@@ -668,7 +668,7 @@ fn queued_stop_recovers_its_original_execution_without_blocking_the_runtime() {
 /// be mistaken for an ordinary receipt-free save, and cold input is left for explicit preparation.
 #[test]
 fn codex_stop_admission_pins_its_prefix_and_refuses_incomplete_inspection() {
-    use agit::domain::{stop_requests as journal, storage, store::Store};
+    use sqln::domain::{stop_requests as journal, storage, store::Store};
     use sha2::{Digest as _, Sha256};
     let lab = Lab::new();
     let directory = lab.home.join(".codex/sessions/2026/11/19");
@@ -705,13 +705,13 @@ fn codex_stop_admission_pins_its_prefix_and_refuses_incomplete_inspection() {
         "me/qa@s1",
         "--independent",
     ]);
-    let store = Store::at(lab.agit_home.join("store"));
+    let store = Store::at(lab.sqln_home.join("store"));
     let queue = journal::for_session(&store, "codex", A);
     let key = queue.directory().file_name().unwrap().to_str().unwrap();
     let stop = || {
         let mut child = lab
-            .agit(&["hooks", "settle", "--runtime", "codex"])
-            .env("AGIT_TEST_STOP_SPAWN_FAIL", "1")
+            .sqln(&["hooks", "settle", "--runtime", "codex"])
+            .env("SQLN_TEST_STOP_SPAWN_FAIL", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -764,8 +764,8 @@ fn codex_stop_admission_pins_its_prefix_and_refuses_incomplete_inspection() {
         format!("{stopped}{end}{}", reply("later unfinished reply")),
     )
     .unwrap();
-    let recovered = lab.agit(&["hooks", "recover", key]).output().unwrap();
-    let repo = Repo::at(lab.agit_home.join("repos/me/qa"));
+    let recovered = lab.sqln(&["hooks", "recover", key]).output().unwrap();
+    let repo = Repo::at(lab.sqln_home.join("repos/me/qa"));
     assert!(recovered.status.success(), "{recovered:?}");
     assert!(queue.pending().unwrap().is_empty());
     let (_, view) = storage::materialize_pair_at(repo.root(), "refs/heads/s1").unwrap();
@@ -773,8 +773,8 @@ fn codex_stop_admission_pins_its_prefix_and_refuses_incomplete_inspection() {
     assert!(!view.contains("later unfinished reply"));
 }
 
-/// A session start tells the model nothing, not even for a conversation agit manages: no binding,
-/// no commands and no saved environment, since anything there invites the agent to run agit in
+/// A session start tells the model nothing, not even for a conversation sqln manages: no binding,
+/// no commands and no saved environment, since anything there invites the agent to run sqln in
 /// turns that have nothing to do with it. Here a managed conversation resumes in a folder that
 /// does not upload by itself, so the person has nothing to be told either and the hook prints
 /// nothing at all.
@@ -806,11 +806,11 @@ fn a_session_start_tells_the_model_nothing() {
         &lab.turn(A, 2, "record the current code state", "current turn done"),
     );
     lab.hook(&["hooks", "settle"], A, Some("me/qa@s1"));
-    fs::remove_dir_all(lab.agit_home.join("workspaces")).unwrap();
+    fs::remove_dir_all(lab.sqln_home.join("workspaces")).unwrap();
     fs::write(lab.work.join("later.txt"), "a newer change").unwrap();
 
     let mut child = lab
-        .agit(&["hooks", "ingest", "--runtime", "claude-code"])
+        .sqln(&["hooks", "ingest", "--runtime", "claude-code"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -838,7 +838,7 @@ fn a_session_start_tells_the_model_nothing() {
 }
 
 impl Lab {
-    /// The hook commands `agit setup --hooks` installed into this home's Claude Code settings
+    /// The hook commands `sqln setup --hooks` installed into this home's Claude Code settings
     /// for `event`.
     fn installed_hooks(&self, event: &str) -> Vec<String> {
         let path = self.home.join(".claude/settings.json");
@@ -876,8 +876,8 @@ impl Lab {
                 .env("PATH", std::env::var_os("PATH").unwrap_or_default())
                 .env("HOME", &self.home)
                 .env("CLAUDE_CONFIG_DIR", self.home.join(".claude"))
-                .env("AGIT_HOME", &self.agit_home)
-                .env("AGIT_HUB_URL", HUB)
+                .env("SQLN_HOME", &self.sqln_home)
+                .env("SQLN_HUB_URL", HUB)
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("GIT_TERMINAL_PROMPT", "0")
                 .stdin(Stdio::piped())
@@ -901,7 +901,7 @@ impl Lab {
     }
 }
 
-/// The last turn before `/exit` is settled without the person running `agit commit`.
+/// The last turn before `/exit` is settled without the person running `sqln commit`.
 ///
 /// Claude Code runs Stop hooks before its transcript writer has flushed the turn's final reply,
 /// and writes that reply, with its hook and duration summaries, only afterwards. A turn's Stop
@@ -962,7 +962,7 @@ fn the_last_turn_before_exit_settles_with_its_reply() {
 
     // Settlement may finish in a process the hooks detached, so wait a bounded time for it.
     let link = lab
-        .agit_home
+        .sqln_home
         .join("store/claude-code")
         .join(format!("{A}.json"));
     let checkpoint = || {
@@ -1055,12 +1055,12 @@ fn a_stop_hook_settles_the_stdin_session_and_nothing_else() {
     lab.append(A, &lab.turn(A, 2, "A turn 2", "A answer 2"));
     lab.append(B, &lab.turn(B, 2, "B turn 2", "B answer 2"));
 
-    // B's Stop: the process tree carries a stale AGIT_SESSION. It must neither record A's new
+    // B's Stop: the process tree carries a stale SQLN_SESSION. It must neither record A's new
     // turn onto s1 nor record B's content onto any branch — B is not adopted yet.
     lab.hook(&["commit", "--from-hook"], B, Some("me/qa@s1"));
     let log = lab.run(&["log", "me/qa@s1", "--oneline"]);
     assert_eq!(turn_subjects(&log), vec!["A turn 1"], "{log}");
-    let repo = Repo::open(lab.agit_home.join("repos/me/qa")).unwrap();
+    let repo = Repo::open(lab.sqln_home.join("repos/me/qa")).unwrap();
     assert!(
         !repo.has_ref("refs/heads/s2"),
         "an unadopted session must not grow a branch out of nowhere"
@@ -1078,7 +1078,7 @@ fn a_stop_hook_settles_the_stdin_session_and_nothing_else() {
 
 #[test]
 fn imported_history_cannot_claim_the_code_state_observed_by_a_later_hook() {
-    use agit::domain::meta::{self, Completeness, WorktreeStatus};
+    use sqln::domain::meta::{self, Completeness, WorktreeStatus};
 
     let lab = Lab::new();
     let code = Repo::init(&lab.work).unwrap();
@@ -1121,7 +1121,7 @@ fn imported_history_cannot_claim_the_code_state_observed_by_a_later_hook() {
         "--independent",
     ]);
 
-    let repo = Repo::open(lab.agit_home.join("repos/me/qa")).unwrap();
+    let repo = Repo::open(lab.sqln_home.join("repos/me/qa")).unwrap();
     let head = repo.git(&["rev-parse", "refs/heads/s1"]).unwrap();
     for reference in [head.trim().to_string(), format!("{}~1", head.trim())] {
         let historical = meta::read_at_ref(&repo, &reference).unwrap();
@@ -1178,9 +1178,9 @@ fn a_supervised_stop_hook_leaves_local_state_alone() {
         A,
         Some("me/qa@s1"),
         &[
-            (agit::rc::harness::SUPERVISED_HOOK_ENV, "1"),
+            (sqln::rc::harness::SUPERVISED_HOOK_ENV, "1"),
             (
-                agit::hub::identity::EXPECTED_AGENT_ID_ENV,
+                sqln::hub::identity::EXPECTED_AGENT_ID_ENV,
                 "0198f2a0-0000-7000-8000-00000000abcd",
             ),
         ],
@@ -1225,11 +1225,11 @@ fn someone_elses_checkout_settles_under_its_owner(stop: &[&str]) {
         "me/qa@s1",
         "--independent",
     ]);
-    let repos = lab.agit_home.join("repos");
+    let repos = lab.sqln_home.join("repos");
     fs::create_dir_all(repos.join("alice")).unwrap();
     fs::rename(repos.join("me/qa"), repos.join("alice/qa")).unwrap();
     let link_path = lab
-        .agit_home
+        .sqln_home
         .join("store/claude-code")
         .join(format!("{A}.json"));
     let mut lk: serde_json::Value =
@@ -1273,7 +1273,7 @@ fn ownerless_hook_claims_require_explicit_readoption() {
         "--independent",
     ]);
     let link_path = lab
-        .agit_home
+        .sqln_home
         .join("store/claude-code")
         .join(format!("{A}.json"));
     let mut claim: serde_json::Value =
@@ -1294,11 +1294,11 @@ fn ownerless_hook_claims_require_explicit_readoption() {
     );
     let environment = fs::read_to_string(environment_file).unwrap();
     assert!(
-        environment.starts_with("unset AGIT_SESSION\n")
-            && !environment.contains("export AGIT_SESSION="),
+        environment.starts_with("unset SQLN_SESSION\n")
+            && !environment.contains("export SQLN_SESSION="),
         "{environment}"
     );
-    let repo = Repo::open(lab.agit_home.join("repos/me/qa")).unwrap();
+    let repo = Repo::open(lab.sqln_home.join("repos/me/qa")).unwrap();
     let before = repo.git(&["rev-parse", "refs/heads/s1"]).unwrap();
     lab.append(A, &lab.turn(A, 2, "pending turn", "done"));
     for command in [["commit", "--from-hook"], ["hooks", "settle"]] {
@@ -1343,11 +1343,11 @@ fn native_id_commit_requires_the_recorded_repository_owner() {
         "me/qa@s1",
         "--independent",
     ]);
-    let repos = lab.agit_home.join("repos");
+    let repos = lab.sqln_home.join("repos");
     fs::create_dir_all(repos.join("alice")).unwrap();
     fs::rename(repos.join("me/qa"), repos.join("alice/qa")).unwrap();
     let link_path = lab
-        .agit_home
+        .sqln_home
         .join("store/claude-code")
         .join(format!("{A}.json"));
     let mut claim: serde_json::Value =
@@ -1358,7 +1358,7 @@ fn native_id_commit_requires_the_recorded_repository_owner() {
     let repo = Repo::open(repos.join("alice/qa")).unwrap();
     let before_head = repo.git(&["rev-parse", "refs/heads/s1"]).unwrap();
     lab.append(A, &lab.turn(A, 2, "new local work", "done"));
-    let output = lab.agit(&["commit", A]).output().unwrap();
+    let output = lab.sqln(&["commit", A]).output().unwrap();
     assert!(
         !output.status.success(),
         "ownerless native ID unexpectedly settled: {}{}",
@@ -1392,7 +1392,7 @@ fn new_guard_adoption_hint_preserves_the_detected_conversation() {
         &lab.turn(A, 1, "preserve this unmanaged conversation", "done"),
     );
     let output = lab
-        .agit(&["new", "me/qa", "-b", "saved", "--no-launch"])
+        .sqln(&["new", "me/qa", "-b", "saved", "--no-launch"])
         .env("CLAUDE_CODE_SESSION_ID", A)
         .output()
         .unwrap();
@@ -1401,12 +1401,12 @@ fn new_guard_adoption_hint_preserves_the_detected_conversation() {
     let hint = stderr
         .lines()
         .map(str::trim)
-        .find(|line| line.starts_with("agit import "))
+        .find(|line| line.starts_with("sqln import "))
         .expect("adoption hint");
     let arguments: Vec<_> = hint.split_whitespace().collect();
     assert_eq!(arguments[2], A, "{hint}");
     lab.choose_independent_from_hint(&arguments[1..]);
-    let repo = Repo::open(lab.agit_home.join("repos/me/qa")).unwrap();
+    let repo = Repo::open(lab.sqln_home.join("repos/me/qa")).unwrap();
     assert!(repo.has_ref("refs/heads/saved"));
     let log = lab.run(&["log", "me/qa@saved", "--oneline"]);
     assert_eq!(
@@ -1429,28 +1429,28 @@ fn unclaimed_commit_hint_records_the_selected_first_version() {
 
 fn assert_offline_adoption_hint(from_commit: bool) {
     let lab = Lab::new();
-    let credential_path = lab.agit_home.join("credentials").join(format!(
+    let credential_path = lab.sqln_home.join("credentials").join(format!(
         "{}.json",
-        agit::infra::config::hub_host_key(HUB).unwrap()
+        sqln::infra::config::hub_host_key(HUB).unwrap()
     ));
     let credentials = fs::read(&credential_path).unwrap();
     fs::remove_file(&credential_path).unwrap();
     lab.append(A, &lab.turn(A, 1, "preserve offline work", "done"));
     let output = lab.run(&["import", A, "--link-only"]);
     let link_path = lab
-        .agit_home
+        .sqln_home
         .join("store/claude-code")
         .join(format!("{A}.json"));
     let claim: serde_json::Value = serde_json::from_slice(&fs::read(&link_path).unwrap()).unwrap();
     assert!(claim.get("owner").is_none());
-    assert!(!lab.agit_home.join("repos/me/qa").exists());
+    assert!(!lab.sqln_home.join("repos/me/qa").exists());
     fs::write(&credential_path, credentials).unwrap();
     let output = if from_commit {
         let before = fs::read(&link_path).unwrap();
-        let result = lab.agit(&["commit", A]).output().unwrap();
+        let result = lab.sqln(&["commit", A]).output().unwrap();
         assert!(!result.status.success());
         assert_eq!(fs::read(&link_path).unwrap(), before);
-        assert!(!lab.agit_home.join("repos/me/qa").exists());
+        assert!(!lab.sqln_home.join("repos/me/qa").exists());
         String::from_utf8_lossy(&result.stderr).into_owned()
     } else {
         output
@@ -1458,7 +1458,7 @@ fn assert_offline_adoption_hint(from_commit: bool) {
     let hint = if from_commit {
         output
             .lines()
-            .find_map(|line| line.find("agit ").map(|start| &line[start..]))
+            .find_map(|line| line.find("sqln ").map(|start| &line[start..]))
     } else {
         output
             .lines()
@@ -1473,7 +1473,7 @@ fn assert_offline_adoption_hint(from_commit: bool) {
     assert_eq!(arguments[1], "import", "{hint}");
     assert_eq!(arguments[2], A, "{hint}");
     lab.choose_independent_from_hint(&arguments[1..]);
-    let repo = Repo::open(lab.agit_home.join("repos/me/qa")).unwrap();
+    let repo = Repo::open(lab.sqln_home.join("repos/me/qa")).unwrap();
     assert!(repo.has_ref("refs/heads/saved"));
     let claim: serde_json::Value = serde_json::from_slice(&fs::read(&link_path).unwrap()).unwrap();
     assert_eq!(claim["owner"], "me");
@@ -1497,7 +1497,7 @@ fn reimport_wording_follows_the_claim_state() {
     lab.append(A, &lab.turn(A, 1, "keep this", "kept"));
     lab.run(&["import", A, "--from", "claude-code", "--link-only"]);
     let link_path = lab
-        .agit_home
+        .sqln_home
         .join("store/claude-code")
         .join(format!("{A}.json"));
     let import = [
@@ -1510,7 +1510,7 @@ fn reimport_wording_follows_the_claim_state() {
         "--independent",
     ];
 
-    let registered = lab.agit(&import).output().unwrap();
+    let registered = lab.sqln(&import).output().unwrap();
     assert!(registered.status.success(), "{registered:?}");
     let text = format!(
         "{}{}",
@@ -1525,7 +1525,7 @@ fn reimport_wording_follows_the_claim_state() {
     assert!(!text.contains(&*link_path.to_string_lossy()), "{text}");
 
     lab.append(A, &lab.turn(A, 2, "keep more", "kept more"));
-    let saved = lab.agit(&import).output().unwrap();
+    let saved = lab.sqln(&import).output().unwrap();
     assert!(saved.status.success(), "{saved:?}");
     let text = format!(
         "{}{}",
@@ -1533,7 +1533,7 @@ fn reimport_wording_follows_the_claim_state() {
         String::from_utf8_lossy(&saved.stderr)
     );
     assert!(text.contains("is already saved at me/qa@saved"), "{text}");
-    assert!(text.contains("`agit commit me/qa@saved`"), "{text}");
+    assert!(text.contains("`sqln commit me/qa@saved`"), "{text}");
     assert!(!text.contains(&*link_path.to_string_lossy()), "{text}");
 
     // An import that cannot claim the branch leaves the other session's link as it found it:
@@ -1550,19 +1550,19 @@ fn reimport_wording_follows_the_claim_state() {
         "--independent",
         "-y",
     ];
-    let refused = lab.agit(&onto_claimed).output().unwrap();
+    let refused = lab.sqln(&onto_claimed).output().unwrap();
     assert_eq!(refused.status.code(), Some(7), "{refused:?}");
     assert!(!other_link.exists());
     lab.run(&["import", B, "--from", "claude-code", "--link-only"]);
     let registration = std::fs::read(&other_link).unwrap();
-    let refused = lab.agit(&onto_claimed).output().unwrap();
+    let refused = lab.sqln(&onto_claimed).output().unwrap();
     assert_eq!(refused.status.code(), Some(7), "{refused:?}");
     assert_eq!(std::fs::read(&other_link).unwrap(), registration);
 }
 
 /// A session aimed at `main` is refused before anything is adopted or created, with the reason
 /// and a replacement in the caller's own `--into` spelling. Refusing only at settlement leaves a
-/// new repository and a session link behind. The lab is a computer where agit was never set up,
+/// new repository and a session link behind. The lab is a computer where sqln was never set up,
 /// so a not-set-up notice shown ahead of the refusal leaves its record behind as well.
 #[test]
 fn main_branch_target_is_refused_before_adoption() {
@@ -1570,7 +1570,7 @@ fn main_branch_target_is_refused_before_adoption() {
     lab.append(A, &lab.turn(A, 1, "not for main", "ok"));
     let before = lab.local_state();
     let output = lab
-        .agit(&[
+        .sqln(&[
             "import",
             A,
             "--from",
@@ -1586,8 +1586,8 @@ fn main_branch_target_is_refused_before_adoption() {
     assert!(stderr.contains("shared files"), "{stderr}");
     assert!(stderr.contains("`--into me/qa@"), "{stderr}");
     assert!(!stderr.contains("-b <"), "{stderr}");
-    assert!(!lab.agit_home.join("repos/me/qa").exists());
-    assert!(!lab.agit_home.join("store/claude-code").exists());
+    assert!(!lab.sqln_home.join("repos/me/qa").exists());
+    assert!(!lab.sqln_home.join("store/claude-code").exists());
     assert_eq!(lab.local_state(), before);
 }
 
@@ -1603,14 +1603,14 @@ fn hook_usage_failure_exits_as_plain_failure() {
         ["hooks", "settle", "--no-such-flag"],
         ["commit", "--from-hook", "--no-such-flag"],
     ] {
-        let output = lab.agit(&args).output().unwrap();
+        let output = lab.sqln(&args).output().unwrap();
         assert_eq!(output.status.code(), Some(1), "{output:?}");
         assert!(
             String::from_utf8_lossy(&output.stderr).contains("--no-such-flag"),
             "{output:?}"
         );
     }
-    let output = lab.agit(&["status", "--no-such-flag"]).output().unwrap();
+    let output = lab.sqln(&["status", "--no-such-flag"]).output().unwrap();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
 }
 
@@ -1621,9 +1621,9 @@ fn supervised_start_hooks_leave_native_registration_to_the_supervisor() {
     lab.run(&["init", "qa"]);
     let before = lab.local_state();
     let mut child = lab
-        .agit(&["hooks", "ingest", "--runtime", "codex"])
-        .env("AGIT_SESSION", "me/qa@s1")
-        .env(agit::rc::harness::SUPERVISED_HOOK_ENV, "1")
+        .sqln(&["hooks", "ingest", "--runtime", "codex"])
+        .env("SQLN_SESSION", "me/qa@s1")
+        .env(sqln::rc::harness::SUPERVISED_HOOK_ENV, "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1652,7 +1652,7 @@ fn supervisor_settles_its_exact_native_link_and_checks_the_branch() {
         "--independent",
     ]);
     let path = lab
-        .agit_home
+        .sqln_home
         .join("store/claude-code")
         .join(format!("{B}.json"));
     fs::write(&path, serde_json::json!({"cwd":lab.home.join(".codex/memories"),"owner":"me","agent":"qa","branch":"s1"}).to_string()).unwrap();
@@ -1660,19 +1660,19 @@ fn supervisor_settles_its_exact_native_link_and_checks_the_branch() {
     let native = serde_json::json!({"runtime":"claude-code","session_id":A}).to_string();
     let before = lab.local_state();
     let wrong = lab
-        .agit(&["commit", "--from-supervisor"])
-        .env("AGIT_SESSION", "me/qa@wrong")
-        .env("AGIT_SETTLEMENT_NATIVE", &native)
+        .sqln(&["commit", "--from-supervisor"])
+        .env("SQLN_SESSION", "me/qa@wrong")
+        .env("SQLN_SETTLEMENT_NATIVE", &native)
         .output()
         .unwrap();
     assert!(!wrong.status.success(), "{wrong:?}");
     assert_eq!(lab.local_state(), before);
-    let ambiguous = lab.agit(&["commit", "me/qa@s1"]).output().unwrap();
+    let ambiguous = lab.sqln(&["commit", "me/qa@s1"]).output().unwrap();
     assert!(!ambiguous.status.success());
     let settled = lab
-        .agit(&["commit", "--from-supervisor"])
-        .env("AGIT_SESSION", "me/qa@s1")
-        .env("AGIT_SETTLEMENT_NATIVE", &native)
+        .sqln(&["commit", "--from-supervisor"])
+        .env("SQLN_SESSION", "me/qa@s1")
+        .env("SQLN_SETTLEMENT_NATIVE", &native)
         .output()
         .unwrap();
     assert!(settled.status.success(), "{settled:?}");
@@ -1683,14 +1683,14 @@ fn supervisor_settles_its_exact_native_link_and_checks_the_branch() {
     assert!(path.exists(), "Unrelated native evidence must be retained");
 }
 
-/// The branch's team memory reaches a Codex conversation only from agit's own launch for that
+/// The branch's team memory reaches a Codex conversation only from sqln's own launch for that
 /// branch, as the session-start hook's additional context: a fresh conversation that takes its
-/// launch's claim (`agit new`) and an already-linked conversation its resume launch started
-/// (`agit run`) get the index; a conversation under the same variables that isn't that launch's
+/// launch's claim (`sqln new`) and an already-linked conversation its resume launch started
+/// (`sqln run`) get the index; a conversation under the same variables that isn't that launch's
 /// gets none, and neither does the branch's own conversation resumed under variables an earlier
 /// launch left. The index names each memory file and its first heading and never a body line, a
 /// name that isn't short printable text is left out of it (its copy still written), and
-/// the copies it points at are agit's own: an edit there is written over at the next launch and
+/// the copies it points at are sqln's own: an edit there is written over at the next launch and
 /// never reaches the branch. A hook that gave the index to every conversation under the variables
 /// would hand one launch's team memory to another conversation; one that took body lines would put
 /// whatever a memory file says into the model's instructions.
@@ -1711,7 +1711,7 @@ fn a_codex_conversation_gets_the_team_memory_only_from_its_own_launch() {
         "--independent",
     ]);
     // The branch's memory: a first heading and a body line.
-    let repo = lab.agit_home.join("repos/me/qa");
+    let repo = lab.sqln_home.join("repos/me/qa");
     let git = |args: &[&str], index: Option<&std::path::Path>| -> String {
         let mut command = Command::new("git");
         command
@@ -1755,7 +1755,7 @@ fn a_codex_conversation_gets_the_team_memory_only_from_its_own_launch() {
     );
     git(&["update-ref", "refs/heads/s1", &commit], None);
 
-    let launches = lab.agit_home.join("launch-claims/codex");
+    let launches = lab.sqln_home.join("launch-claims/codex");
     fs::create_dir_all(&launches).unwrap();
     let created = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1786,7 +1786,7 @@ fn a_codex_conversation_gets_the_team_memory_only_from_its_own_launch() {
             )
             .unwrap();
         }
-        let mut command = lab.agit(&["hooks", "ingest", "--runtime", "codex"]);
+        let mut command = lab.sqln(&["hooks", "ingest", "--runtime", "codex"]);
         for (name, value) in env {
             command.env(name, value);
         }
@@ -1822,10 +1822,10 @@ fn a_codex_conversation_gets_the_team_memory_only_from_its_own_launch() {
             .map(str::to_owned)
     };
 
-    // `agit new`: a fresh conversation takes its launch's claim and gets the index.
+    // `sqln new`: a fresh conversation takes its launch's claim and gets the index.
     let fresh = "11111111-2222-4333-8444-555555555555";
     claim(fresh, "startup");
-    let launched = [("AGIT_SESSION", "me/qa@s1"), ("AGIT_LAUNCH", fresh)];
+    let launched = [("SQLN_SESSION", "me/qa@s1"), ("SQLN_LAUNCH", fresh)];
     let index = context(&start("startup", B, &launched)).expect("its own launch gets the index");
     assert!(index.contains("decisions.md: Decisions"), "{index}");
     assert!(
@@ -1844,7 +1844,7 @@ fn a_codex_conversation_gets_the_team_memory_only_from_its_own_launch() {
     let foreign = start("startup", C, &launched);
     assert_eq!(context(&foreign), None, "{foreign}");
 
-    // The copies are agit's own: an edit there is written over at the next launch, and the branch
+    // The copies are sqln's own: an edit there is written over at the next launch, and the branch
     // keeps its memory.
     let copy = index
         .split(" are in ")
@@ -1859,7 +1859,7 @@ fn a_codex_conversation_gets_the_team_memory_only_from_its_own_launch() {
     );
     fs::write(&copy, "# Decisions\n\nedited in the copy\n").unwrap();
 
-    // `agit run`: a conversation already linked to the branch, started by its resume launch,
+    // `sqln run`: a conversation already linked to the branch, started by its resume launch,
     // gets the index too, from the branch, not from the edited copy.
     let resumed = "33333333-4444-4555-8666-777777777777";
     fs::write(
@@ -1869,7 +1869,7 @@ fn a_codex_conversation_gets_the_team_memory_only_from_its_own_launch() {
         .to_string(),
     )
     .unwrap();
-    let rerun = [("AGIT_SESSION", "me/qa@s1"), ("AGIT_LAUNCH", resumed)];
+    let rerun = [("SQLN_SESSION", "me/qa@s1"), ("SQLN_LAUNCH", resumed)];
     let again = context(&start("resume", B, &rerun)).expect("its resume launch gets the index");
     assert!(again.contains("decisions.md: Decisions"), "{again}");
     assert_eq!(
@@ -1886,17 +1886,17 @@ fn a_codex_conversation_gets_the_team_memory_only_from_its_own_launch() {
     assert_eq!(context(&other), None, "{other}");
     // The branch's own conversation, resumed inside a Codex whose variables an earlier launch left
     // (no launch claim of its own): none either. It holds the branch, but not by this launch.
-    let leaked = start("resume", B, &[("AGIT_SESSION", "me/qa@s1")]);
+    let leaked = start("resume", B, &[("SQLN_SESSION", "me/qa@s1")]);
     assert_eq!(context(&leaked), None, "{leaked}");
 }
 
-/// A runtime agit launches runs the agent's tools in its own process, so the agit commands they run
-/// get the launch's variables and never this command's own flags: `agit -y -q --no-tui new` and
-/// `agit -y -q --no-tui resume` reach the runtime with `AGIT_SESSION` (and, for Codex, its
-/// `AGIT_LAUNCH`) and without `AGIT_YES`, `AGIT_QUIET` or `AGIT_TUI`. A Codex whose help offers
+/// A runtime sqln launches runs the agent's tools in its own process, so the sqln commands they run
+/// get the launch's variables and never this command's own flags: `sqln -y -q --no-tui new` and
+/// `sqln -y -q --no-tui resume` reach the runtime with `SQLN_SESSION` (and, for Codex, its
+/// `SQLN_LAUNCH`) and without `SQLN_YES`, `SQLN_QUIET` or `SQLN_TUI`. A Codex whose help offers
 /// `--no-daemon` is launched with it, outside its shared background server, whose hooks hold the
 /// variables of whatever started that server; one without the flag is launched as before. A launch
-/// that kept `-y` would confirm every agit command the agent runs, pushes included; a launch into the
+/// that kept `-y` would confirm every sqln command the agent runs, pushes included; a launch into the
 /// shared server would leave the conversation without its branch and its team memory.
 #[cfg(unix)]
 #[test]
@@ -1918,7 +1918,7 @@ fn a_launched_runtime_gets_its_launch_but_not_this_commands_flags() {
     let args = lab.home.join("launched.args");
     let names = lab.home.join("launched.env");
     // A stand-in runtime: it answers `--help` as a Codex with or without the flag, and otherwise
-    // records its arguments and the names of the AGIT variables it was started with.
+    // records its arguments and the names of the SQLN variables it was started with.
     let stand_in = |name: &str, help: &str| -> std::ffi::OsString {
         let bin = lab.home.join(format!("bin-{name}-{}", help.len()));
         fs::create_dir_all(&bin).unwrap();
@@ -1928,7 +1928,7 @@ fn a_launched_runtime_gets_its_launch_but_not_this_commands_flags() {
             format!(
                 "#!/bin/sh\nif [ \"$1\" = --help ]; then printf '{help}'; exit 0; fi\n\
                  printf '%s\\n' \"$@\" > '{}'\n\
-                 env | sed -n 's/^\\(AGIT_[A-Z_]*\\)=.*/\\1/p' > '{}'\n",
+                 env | sed -n 's/^\\(SQLN_[A-Z_]*\\)=.*/\\1/p' > '{}'\n",
                 args.display(),
                 names.display()
             ),
@@ -1943,7 +1943,7 @@ fn a_launched_runtime_gets_its_launch_but_not_this_commands_flags() {
     let launched = |path: std::ffi::OsString, command: &[&str]| -> (Vec<String>, Vec<String>) {
         let _ = fs::remove_file(&args);
         let _ = fs::remove_file(&names);
-        let out = lab.agit(command).env("PATH", path).output().unwrap();
+        let out = lab.sqln(command).env("PATH", path).output().unwrap();
         assert!(out.status.success(), "{command:?}: {out:?}");
         let lines = |file: &std::path::Path| -> Vec<String> {
             fs::read_to_string(file)
@@ -1957,14 +1957,14 @@ fn a_launched_runtime_gets_its_launch_but_not_this_commands_flags() {
     };
     let flags = ["-y", "-q", "--no-tui"];
     let without_flags = |names: &[String], command: &str| {
-        for flag in ["AGIT_YES", "AGIT_QUIET", "AGIT_TUI"] {
+        for flag in ["SQLN_YES", "SQLN_QUIET", "SQLN_TUI"] {
             assert!(
                 !names.iter().any(|name| name == flag),
                 "{command}: {names:?}"
             );
         }
         assert!(
-            names.iter().any(|name| name == "AGIT_SESSION"),
+            names.iter().any(|name| name == "SQLN_SESSION"),
             "{command}: {names:?}"
         );
     };
@@ -1982,7 +1982,7 @@ fn a_launched_runtime_gets_its_launch_but_not_this_commands_flags() {
         assert_eq!(arguments, expected, "{branch}");
         without_flags(&names, branch);
         assert!(
-            names.iter().any(|name| name == "AGIT_LAUNCH"),
+            names.iter().any(|name| name == "SQLN_LAUNCH"),
             "{branch}: {names:?}"
         );
     }
@@ -1992,11 +1992,11 @@ fn a_launched_runtime_gets_its_launch_but_not_this_commands_flags() {
 }
 
 /// Codex runs every conversation's hooks in one shared process, which keeps the variables of
-/// whichever agit launch started it. A fresh Codex conversation holds the branch only its own
+/// whichever sqln launch started it. A fresh Codex conversation holds the branch only its own
 /// launch made a claim for, and only once: a second conversation under the same variables, in the
 /// same folder or another, records nothing and is told so. An older link that holds a branch on
 /// the variables' word alone, beside another conversation, keeps that branch off the Hub, and
-/// `agit status` says so.
+/// `sqln status` says so.
 #[test]
 fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
     const C: &str = "cccccccc-0000-4000-8000-000000000003";
@@ -2014,7 +2014,7 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
         "--independent",
     ]);
     let launch = "11111111-2222-4333-8444-555555555555";
-    let launches = lab.agit_home.join("launch-claims/codex");
+    let launches = lab.sqln_home.join("launch-claims/codex");
     fs::create_dir_all(&launches).unwrap();
     let created = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -2049,7 +2049,7 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
     let hook_as =
         |source: &str, action: &str, session: &str, cwd: &std::path::Path, env: &[(&str, &str)]| {
             let transcript = rollout(session, cwd);
-            let mut command = lab.agit(&["hooks", action, "--runtime", "codex"]);
+            let mut command = lab.sqln(&["hooks", action, "--runtime", "codex"]);
             for (name, value) in env {
                 command.env(name, value);
             }
@@ -2083,14 +2083,14 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
     };
     let link = |session: &str| -> Option<serde_json::Value> {
         fs::read(
-            lab.agit_home
+            lab.sqln_home
                 .join("store/codex")
                 .join(format!("{session}.json")),
         )
         .ok()
         .map(|bytes| serde_json::from_slice(&bytes).unwrap())
     };
-    let launched = [("AGIT_SESSION", "me/qa@s1"), ("AGIT_LAUNCH", launch)];
+    let launched = [("SQLN_SESSION", "me/qa@s1"), ("SQLN_LAUNCH", launch)];
     let elsewhere = lab.home.join("elsewhere");
     fs::create_dir_all(&elsewhere).unwrap();
     for (session, cwd) in [(B, &lab.work), (C, &lab.work), (D, &elsewhere)] {
@@ -2121,7 +2121,7 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
             .to_string(),
     )
     .unwrap();
-    let resume_env = [("AGIT_SESSION", "me/qa@s1"), ("AGIT_LAUNCH", resumed)];
+    let resume_env = [("SQLN_SESSION", "me/qa@s1"), ("SQLN_LAUNCH", resumed)];
     rollout(E, &lab.work);
     rollout(F, &lab.work);
     let said = start(E, &lab.work, &resume_env);
@@ -2141,7 +2141,7 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
             .to_string(),
     )
     .unwrap();
-    let rejoin_env = [("AGIT_SESSION", "me/qa@s1"), ("AGIT_LAUNCH", rejoined)];
+    let rejoin_env = [("SQLN_SESSION", "me/qa@s1"), ("SQLN_LAUNCH", rejoined)];
     hook_as("resume", "ingest", B, &lab.work, &rejoin_env);
     assert!(
         !launches.join(format!("{rejoined}.json")).exists(),
@@ -2164,7 +2164,7 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
         .to_string(),
     )
     .unwrap();
-    let continue_env = [("AGIT_SESSION", "me/qa@s1"), ("AGIT_LAUNCH", continued)];
+    let continue_env = [("SQLN_SESSION", "me/qa@s1"), ("SQLN_LAUNCH", continued)];
     const L: &str = "dededede-0000-4000-8000-00000000000a";
     rollout(L, &lab.work);
     let said = start(L, &lab.work, &continue_env);
@@ -2193,7 +2193,7 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
     assert_eq!(k["branch"], "s1");
     // Under the variables of an older launch that made no claim, in another folder: the same.
     let before = lab.local_state();
-    let said = start(D, &elsewhere, &[("AGIT_SESSION", "me/qa@s1")]);
+    let said = start(D, &elsewhere, &[("SQLN_SESSION", "me/qa@s1")]);
     assert!(said.contains("isn't saving"), "{said}");
     let changed = |before: &[(String, State)], after: &[(String, State)]| -> Vec<String> {
         let names = |state: &[(String, State)]| -> std::collections::BTreeSet<String> {
@@ -2217,9 +2217,9 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
         "settle",
         D,
         &elsewhere,
-        &[("AGIT_SESSION", "me/qa@s1"), ("AGIT_LAUNCH", launch)],
+        &[("SQLN_SESSION", "me/qa@s1"), ("SQLN_LAUNCH", launch)],
     );
-    // Only the note that Codex runs Stop hooks at all, which `agit on` reads, is written.
+    // Only the note that Codex runs Stop hooks at all, which `sqln on` reads, is written.
     let unchanged = |state: Vec<(String, State)>| -> Vec<(String, State)> {
         state
             .into_iter()
@@ -2234,7 +2234,7 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
     // A link from before launches made claims, on the variables' word alone, beside another
     // conversation on the same branch: the branch stays on this computer.
     fs::write(
-        lab.agit_home.join("store/codex").join(format!("{D}.json")),
+        lab.sqln_home.join("store/codex").join(format!("{D}.json")),
         serde_json::json!({"cwd":lab.work,"owner":"me","agent":"qa","branch":"s1"}).to_string(),
     )
     .unwrap();
@@ -2244,12 +2244,12 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
         "{status}"
     );
     // The way on leads with the fork; lifting the hold is named second.
-    let fork = status.find("agit fork me/qa@s1").expect("names the fork");
+    let fork = status.find("sqln fork me/qa@s1").expect("names the fork");
     let unhold = status
-        .find("agit branch unhold s1")
+        .find("sqln branch unhold s1")
         .expect("names the unhold");
     assert!(fork < unhold, "{status}");
-    let pushed = lab.agit(&["push", "me/qa@s1"]).output().unwrap();
+    let pushed = lab.sqln(&["push", "me/qa@s1"]).output().unwrap();
     assert_eq!(pushed.status.code(), Some(7), "{pushed:?}");
     assert!(
         String::from_utf8_lossy(&pushed.stderr).contains("will not be uploaded"),
@@ -2258,19 +2258,19 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
     // Lifting the hold asks; with nobody to ask it changes nothing and names the command with
     // --yes. Both ways it says the branch's turns upload as they are.
     let unheld = lab
-        .agit(&["branch", "unhold", "s1", "--repo", "me/qa"])
+        .sqln(&["branch", "unhold", "s1", "--repo", "me/qa"])
         .output()
         .unwrap();
     assert_ne!(unheld.status.code(), Some(0), "{unheld:?}");
     let said = String::from_utf8_lossy(&unheld.stderr).into_owned();
     assert!(
-        said.contains("agit branch unhold s1 --repo me/qa --yes"),
+        said.contains("sqln branch unhold s1 --repo me/qa --yes"),
         "{said}"
     );
     assert!(said.contains("turns as they are"), "{said}");
-    // Moved by agit itself before any hook or push has seen it, the link leaves the hold behind.
-    let holds = lab.agit_home.join("upload-holds");
-    let legacy = lab.agit_home.join("store/codex").join(format!("{D}.json"));
+    // Moved by sqln itself before any hook or push has seen it, the link leaves the hold behind.
+    let holds = lab.sqln_home.join("upload-holds");
+    let legacy = lab.sqln_home.join("store/codex").join(format!("{D}.json"));
     let image = fs::read(&legacy).unwrap();
     fs::remove_dir_all(&holds).unwrap();
     rollout(D, &lab.work);
@@ -2289,13 +2289,13 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
         "{moved}"
     );
     assert!(holds.exists(), "the move records the hold first");
-    let pushed = lab.agit(&["push", "me/qa@s1"]).output().unwrap();
+    let pushed = lab.sqln(&["push", "me/qa@s1"]).output().unwrap();
     assert_eq!(pushed.status.code(), Some(7), "{pushed:?}");
     fs::write(&legacy, image).unwrap();
 
-    // Seen first by `agit status` (which changes nothing) and then by any Codex hook, the hold is
+    // Seen first by `sqln status` (which changes nothing) and then by any Codex hook, the hold is
     // recorded there, so it stays when the link goes before any push.
-    let status_only = lab.agit_home.join("upload-holds");
+    let status_only = lab.sqln_home.join("upload-holds");
     let _ = fs::remove_dir_all(&status_only);
     let shown = lab.run(&["status"]);
     assert!(
@@ -2306,12 +2306,12 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
     start(C, &lab.work, &[]);
     assert!(status_only.exists(), "a Codex hook records the hold");
     // The hold stays when the link goes.
-    fs::remove_file(lab.agit_home.join("store/codex").join(format!("{D}.json"))).unwrap();
-    let pushed = lab.agit(&["push", "me/qa@s1"]).output().unwrap();
+    fs::remove_file(lab.sqln_home.join("store/codex").join(format!("{D}.json"))).unwrap();
+    let pushed = lab.sqln(&["push", "me/qa@s1"]).output().unwrap();
     assert_eq!(pushed.status.code(), Some(7), "{pushed:?}");
     // With --yes it lets the branch go, saying what that means; the push is no longer held.
     let unheld = lab
-        .agit(&["branch", "unhold", "s1", "--repo", "me/qa", "--yes"])
+        .sqln(&["branch", "unhold", "s1", "--repo", "me/qa", "--yes"])
         .output()
         .unwrap();
     assert!(unheld.status.success(), "{unheld:?}");
@@ -2319,7 +2319,7 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
         String::from_utf8_lossy(&unheld.stderr).contains("turns as they are"),
         "{unheld:?}"
     );
-    let pushed = lab.agit(&["push", "me/qa@s1"]).output().unwrap();
+    let pushed = lab.sqln(&["push", "me/qa@s1"]).output().unwrap();
     assert!(
         !String::from_utf8_lossy(&pushed.stderr)
             .contains("will not be uploaded from this computer"),
@@ -2327,13 +2327,13 @@ fn a_codex_conversation_holds_only_the_branch_its_own_launch_claimed() {
     );
 }
 
-/// A Codex link an agit before launches made their claims bound to its branch at the session's
+/// A Codex link an sqln before launches made their claims bound to its branch at the session's
 /// start holds that branch on this computer until the person confirms the conversation belongs
 /// there, whatever turns it took since, and with no other conversation to compare it with. Every
 /// other writer leaves its mark and holds nothing. With two such links on a branch, each is
 /// confirmed by name, and confirming one branch leaves every other as it was.
 #[test]
-fn codex_links_an_older_agit_made_hold_their_branch_until_confirmed() {
+fn codex_links_an_older_sqln_made_hold_their_branch_until_confirmed() {
     const C: &str = "cccccccc-0000-4000-8000-000000000013";
     const D: &str = "dddddddd-0000-4000-8000-000000000014";
     const E: &str = "eeeeeeee-0000-4000-8000-000000000015";
@@ -2354,7 +2354,7 @@ fn codex_links_an_older_agit_made_hold_their_branch_until_confirmed() {
         "me/qa@s1",
         "--independent",
     ]);
-    let repo = lab.agit_home.join("repos/me/qa");
+    let repo = lab.sqln_home.join("repos/me/qa");
     for branch in ["mix", "own", "typed", "resumed", "two", "fresh"] {
         let made = Command::new("git")
             .arg("-C")
@@ -2376,16 +2376,16 @@ fn codex_links_an_older_agit_made_hold_their_branch_until_confirmed() {
                 value => body[key] = value.clone(),
             }
         }
-        let dir = lab.agit_home.join("store/codex");
+        let dir = lab.sqln_home.join("store/codex");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(format!("{session}.json")), body.to_string()).unwrap();
     };
     let status = || lab.run(&["status"]);
     let older = |branch: &str| {
-        format!("me/qa@{branch} was linked to a Codex conversation by an older agit")
+        format!("me/qa@{branch} was linked to a Codex conversation by an older sqln")
     };
     let pushed = |branch: &str| {
-        lab.agit(&["push", &format!("me/qa@{branch}")])
+        lab.sqln(&["push", &format!("me/qa@{branch}")])
             .output()
             .unwrap()
     };
@@ -2405,7 +2405,7 @@ fn codex_links_an_older_agit_made_hold_their_branch_until_confirmed() {
     written(B, "mix", serde_json::json!({}));
     // The person's own session from 0.2.41 looks the same.
     written(C, "own", serde_json::json!({}));
-    // A launch's typed claim since 0.2.43, and agit's own resume, leave their marks.
+    // A launch's typed claim since 0.2.43, and sqln's own resume, leave their marks.
     written(D, "typed", serde_json::json!({"claimed_by":"launch"}));
     written(
         E,
@@ -2441,7 +2441,7 @@ fn codex_links_an_older_agit_made_hold_their_branch_until_confirmed() {
         "--independent",
         "--project-capture",
     ]);
-    // Two conversations an older agit linked to one branch.
+    // Two conversations an older sqln linked to one branch.
     written(G, "two", serde_json::json!({}));
     written(H, "two", serde_json::json!({}));
     // Two that haven't settled a turn yet, so nothing but their claim is on record.
@@ -2461,7 +2461,7 @@ fn codex_links_an_older_agit_made_hold_their_branch_until_confirmed() {
     let refused = pushed("mix");
     assert_eq!(refused.status.code(), Some(7), "{refused:?}");
     assert!(
-        String::from_utf8_lossy(&refused.stderr).contains("agit branch confirm mix --repo me/qa"),
+        String::from_utf8_lossy(&refused.stderr).contains("sqln branch confirm mix --repo me/qa"),
         "{refused:?}"
     );
 
@@ -2476,7 +2476,7 @@ fn codex_links_an_older_agit_made_hold_their_branch_until_confirmed() {
 
     // With two, a bare confirm names both and changes nothing; each is confirmed by name.
     let bare = lab
-        .agit(&["branch", "confirm", "two", "--repo", "me/qa"])
+        .sqln(&["branch", "confirm", "two", "--repo", "me/qa"])
         .output()
         .unwrap();
     assert!(!bare.status.success(), "{bare:?}");
@@ -2523,7 +2523,7 @@ fn codex_links_an_older_agit_made_hold_their_branch_until_confirmed() {
     assert!(!held("fresh"));
 }
 
-/// A Claude Code turn that ends while this computer isn't signed in to agit says, to the person
+/// A Claude Code turn that ends while this computer isn't signed in to sqln says, to the person
 /// and as its stop goes on, that it isn't saved: the hook exits 0 with the line as its message,
 /// and blocks nothing, so nothing reaches the model and the turn doesn't go on.
 #[test]
@@ -2541,9 +2541,9 @@ fn a_signed_out_claude_code_turn_says_it_isnt_saved() {
         "--independent",
     ]);
     lab.append(A, &lab.turn(A, 2, "A turn 2", "A answer 2"));
-    fs::remove_dir_all(lab.agit_home.join("credentials")).unwrap();
+    fs::remove_dir_all(lab.sqln_home.join("credentials")).unwrap();
     let mut child = lab
-        .agit(&["hooks", "settle"])
+        .sqln(&["hooks", "settle"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -2567,7 +2567,7 @@ fn a_signed_out_claude_code_turn_says_it_isnt_saved() {
     assert_eq!(
         said["systemMessage"],
         serde_json::json!(
-            "agit: this turn isn't saved: this computer isn't signed in to agit. `agit login` signs in."
+            "sqln: this turn isn't saved: this computer isn't signed in to sqln. `sqln login` signs in."
         ),
         "{out:?}"
     );
@@ -2575,8 +2575,8 @@ fn a_signed_out_claude_code_turn_says_it_isnt_saved() {
 }
 
 /// A Pi turn that isn't saved is kept on this computer and told once. Pi's extension discards
-/// what agit prints except the notice line: the settlement prints it the first time a
-/// conversation's turn fails that way at a run Pi shows it, and `agit status` lists the
+/// what sqln prints except the notice line: the settlement prints it the first time a
+/// conversation's turn fails that way at a run Pi shows it, and `sqln status` lists the
 /// conversation until a settlement of it succeeds. A settlement that said nothing leaves the
 /// person believing the turn saved; one that said it at every failure repeats it at every run.
 #[test]
@@ -2604,15 +2604,15 @@ fn a_pi_turn_that_isnt_saved_is_told_once_and_listed_until_one_is() {
         "timestamp":"2026-11-15T00:00:00.000Z","cwd":work});
     fs::write(&file, format!("{header}\n")).unwrap();
     // The conversation holds a branch of a repository this computer doesn't have.
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let mut claim = agit::domain::link::Link::new("pi", PI, Some(&work));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let mut claim = sqln::domain::link::Link::new("pi", PI, Some(&work));
     claim.owner = Some("me".into());
     claim.agent = Some("gone".into());
     claim.branch = Some("s1".into());
-    agit::domain::link::write(&store, &claim).unwrap();
+    sqln::domain::link::write(&store, &claim).unwrap();
     let settle = |shows: bool| {
         let mut child = lab
-            .agit(&["hooks", "settle", "--runtime", "pi"])
+            .sqln(&["hooks", "settle", "--runtime", "pi"])
             .env("PI_CODING_AGENT_DIR", &pi)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -2636,7 +2636,7 @@ fn a_pi_turn_that_isnt_saved_is_told_once_and_listed_until_one_is() {
     };
     let unsaved = || {
         let out = lab
-            .agit(&["--json", "status"])
+            .sqln(&["--json", "status"])
             .env("PI_CODING_AGENT_DIR", &pi)
             .output()
             .unwrap();
@@ -2670,17 +2670,17 @@ fn a_pi_turn_that_isnt_saved_is_told_once_and_listed_until_one_is() {
     assert_eq!(
         notice,
         serde_json::json!({"notice":
-            "agit: this turn isn't saved: me/gone isn't on this computer; `agit status` here shows it again"}),
+            "sqln: this turn isn't saved: me/gone isn't on this computer; `sqln status` here shows it again"}),
         "{told:?}"
     );
     assert_eq!(settle(true), "", "the same failure was told twice");
 
     // A settlement that succeeds takes it off the list; the same failure later is listed again,
     // and not told again.
-    agit::domain::link::remove(&store, "pi", PI).unwrap();
+    sqln::domain::link::remove(&store, "pi", PI).unwrap();
     assert_eq!(settle(true), "");
     assert_eq!(unsaved(), []);
-    agit::domain::link::write(&store, &claim).unwrap();
+    sqln::domain::link::write(&store, &claim).unwrap();
     assert_eq!(settle(true), "");
     assert_eq!(unsaved(), listed);
 }

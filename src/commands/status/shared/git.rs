@@ -242,18 +242,18 @@ mod tests {
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .args(["--exact", CHILD, "--ignored", "--nocapture"])
-            .env("AGIT_TEST_SHARED_QUERY_MODE", mode)
-            .env("AGIT_TEST_SHARED_QUERY_PID", pid);
+            .env("SQLN_TEST_SHARED_QUERY_MODE", mode)
+            .env("SQLN_TEST_SHARED_QUERY_PID", pid);
         command
     }
 
     #[test]
     #[ignore = "owned child for bounded shared-file query supervision"]
     fn supervised_query_child() {
-        let Ok(mode) = std::env::var("AGIT_TEST_SHARED_QUERY_MODE") else {
+        let Ok(mode) = std::env::var("SQLN_TEST_SHARED_QUERY_MODE") else {
             return;
         };
-        let pid = std::env::var_os("AGIT_TEST_SHARED_QUERY_PID").unwrap();
+        let pid = std::env::var_os("SQLN_TEST_SHARED_QUERY_PID").unwrap();
         std::fs::write(pid, std::process::id().to_string()).unwrap();
         match mode.as_str() {
             "stdout" => {

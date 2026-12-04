@@ -15,14 +15,14 @@ fn authority_is_removed_while_provider_and_terminal_inputs_survive() {
         ("CLAUDE_CONFIG_DIR", "/native-config"),
         ("AWS_PROFILE", "review-profile"),
         ("TERM", "xterm-256color"),
-        ("AGIT_HOME", "/original-store"),
-        ("AGIT_SESSION", "owner/repo@branch"),
-        ("AGIT_MERGE_TX", "owner/repo@branch"),
-        ("AGIT_MERGE_GENERATION", "generation"),
-        ("AGIT_SETTLEMENT_NATIVE", "native"),
-        ("AGIT_SETTLEMENT_ARCHIVE_ROLE", "role"),
-        ("AGIT_RC", "1"),
-        ("AGIT_RC_SUPERVISED_HOOK", "1"),
+        ("SQLN_HOME", "/original-store"),
+        ("SQLN_SESSION", "owner/repo@branch"),
+        ("SQLN_MERGE_TX", "owner/repo@branch"),
+        ("SQLN_MERGE_GENERATION", "generation"),
+        ("SQLN_SETTLEMENT_NATIVE", "native"),
+        ("SQLN_SETTLEMENT_ARCHIVE_ROLE", "role"),
+        ("SQLN_RC", "1"),
+        ("SQLN_RC_SUPERVISED_HOOK", "1"),
         ("CLAUDECODE", "1"),
         ("CLAUDE_CODE_PERMISSION_MODE", "bypassPermissions"),
         ("CLAUDE_CODE_MANAGED_SETTINGS_PATH", "/injected-policy"),
@@ -46,7 +46,7 @@ fn authority_is_removed_while_provider_and_terminal_inputs_survive() {
     ];
     let prepared = foreground_environment(
         source.map(|(key, value)| (key.into(), value.into())),
-        Path::new("/prepared/agit-home"),
+        Path::new("/prepared/sqln-home"),
         Path::new("/prepared/empty-git-config"),
     );
     assert_eq!(prepared.len(), 12);
@@ -62,8 +62,8 @@ fn authority_is_removed_while_provider_and_terminal_inputs_survive() {
     );
     assert_eq!(value("TERM"), Some(&OsString::from("xterm-256color")));
     assert_eq!(
-        value("AGIT_HOME"),
-        Some(&OsString::from("/prepared/agit-home"))
+        value("SQLN_HOME"),
+        Some(&OsString::from("/prepared/sqln-home"))
     );
     for key in ["GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"] {
         assert_eq!(
@@ -129,7 +129,7 @@ fn foreground_arguments_keep_tools_questions_and_literal_opening_directions() {
     let plan = ForegroundReview {
         program: "/trusted/claude".into(),
         workspace: "/prepared".into(),
-        environment: vec![("AGIT_HOME".into(), "/prepared/agit-home".into())],
+        environment: vec![("SQLN_HOME".into(), "/prepared/sqln-home".into())],
         arguments: args.clone(),
         report: report.into(),
         session_id: "fixture-session".into(),
@@ -165,10 +165,10 @@ fn report_and_store_must_be_fresh_caller_owned_inputs() {
     let directory = tempfile::tempdir().unwrap();
     let workspace = directory.path().canonicalize().unwrap();
     assert!(prepared_agent_home(&workspace).is_err());
-    std::fs::create_dir(workspace.join("agit-home")).unwrap();
+    std::fs::create_dir(workspace.join("sqln-home")).unwrap();
     assert_eq!(
         prepared_agent_home(&workspace).unwrap(),
-        workspace.join("agit-home")
+        workspace.join("sqln-home")
     );
     let report = workspace.join("audit-report.json");
     require_absent_report(&report).unwrap();
@@ -248,9 +248,9 @@ fn git_configuration_environment_uses_git_compatible_captured_paths() {
         [
             ("Git_Config_Global".into(), "/injected-global".into()),
             ("Git_Config_Count".into(), "4".into()),
-            ("Agit_Session".into(), "unrelated@branch".into()),
+            ("Sqln_Session".into(), "unrelated@branch".into()),
         ],
-        Path::new(r"\\?\C:\prepared\agit-home"),
+        Path::new(r"\\?\C:\prepared\sqln-home"),
         Path::new(r"\\?\C:\prepared\empty-git-config"),
     );
     for key in ["GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"] {
@@ -259,7 +259,7 @@ fn git_configuration_environment_uses_git_compatible_captured_paths() {
             OsString::from(r"C:\prepared\empty-git-config")
         );
     }
-    assert!(prepared.iter().all(|(key, _)| key != "AGIT_SESSION"));
+    assert!(prepared.iter().all(|(key, _)| key != "SQLN_SESSION"));
     assert_eq!(
         prepared
             .iter()
@@ -283,7 +283,7 @@ fn symlinked_stores_and_dangling_reports_are_refused() {
     let directory = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
     let workspace = directory.path().canonicalize().unwrap();
-    std::os::unix::fs::symlink(outside.path(), workspace.join("agit-home")).unwrap();
+    std::os::unix::fs::symlink(outside.path(), workspace.join("sqln-home")).unwrap();
     assert!(prepared_agent_home(&workspace).is_err());
     std::os::unix::fs::symlink(
         workspace.join("missing"),

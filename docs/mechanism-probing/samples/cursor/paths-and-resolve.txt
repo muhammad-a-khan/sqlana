@@ -6,7 +6,7 @@ subagent:      ~/.cursor/projects/<project-slug>/agent-transcripts/<parent-uuid>
 
 ## project-slug rule (measured across 10+ samples)
 slug = every non-ASCII-alphanumeric character in cwd becomes '-', then the leading '-' is stripped
-  /Users/nana/Projects/AgentGit                     -> Users-nana-Projects-AgentGit
+  /Users/nana/Projects/Sqlana                     -> Users-nana-Projects-Sqlana
   /mnt/data/shared/homes/...                       -> mnt-data-shared-homes-...
   demo-app.orig                                    -> ...-demo-app-orig
 i.e. domain::store::slug_for(cwd).trim_start_matches('-')
@@ -24,10 +24,10 @@ var-folders-wc-p8c9k32n1b12slb70qkssgs40000gn-T-d77f7947-0eb9-4ad2-872b-08f4bbef
 var-folders-wc-p8c9k32n1b12slb70qkssgs40000gn-T-f7ee807d-5759-4e3d-8432-d50d1b625d50
 
 ## One session id appears under two slugs with diverged content (observed)
--rw-r--r--@ 1 nana  staff  137932 Aug  1 00:29 /Users/nana/.cursor/projects/Users-nana-Projects-AgentGit/agent-transcripts/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c.jsonl
+-rw-r--r--@ 1 nana  staff  137932 Aug  1 00:29 /Users/nana/.cursor/projects/Users-nana-Projects-Sqlana/agent-transcripts/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c.jsonl
 -rw-r--r--@ 1 nana  staff  141380 Aug  1 00:17 /Users/nana/.cursor/projects/empty-window/agent-transcripts/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c.jsonl
 line-count difference:
-        75 lines  /Users/nana/.cursor/projects/Users-nana-Projects-AgentGit/agent-transcripts/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c.jsonl
+        75 lines  /Users/nana/.cursor/projects/Users-nana-Projects-Sqlana/agent-transcripts/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c.jsonl
         56 lines  /Users/nana/.cursor/projects/empty-window/agent-transcripts/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c/7bf0e7c5-6a0d-4890-9a2e-a73dfea7473c.jsonl
 
 ## Reverse-lookup cost (Python, warm cache)

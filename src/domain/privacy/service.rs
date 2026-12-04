@@ -105,11 +105,11 @@ struct Process {
 }
 
 /// The executable that hosts the worker: this one. A debug build lets a test that runs privacy
-/// code inside its own test binary, which cannot host the worker, name the agit executable
+/// code inside its own test binary, which cannot host the worker, name the sqln executable
 /// instead; a release build ignores the variable.
 fn worker_executable() -> std::io::Result<std::path::PathBuf> {
     #[cfg(debug_assertions)]
-    if let Some(path) = std::env::var_os("AGIT_TEST_PRIVACY_WORKER") {
+    if let Some(path) = std::env::var_os("SQLN_TEST_PRIVACY_WORKER") {
         return Ok(path.into());
     }
     crate::infra::own_image::own_image()
@@ -495,7 +495,7 @@ impl Drop for PublicationHydrator {
 }
 
 /// Whether `outcome` passed protection in full, so that its content may be committed or
-/// published. A unit-test binary is not the agit executable and cannot host the worker, so there
+/// published. A unit-test binary is not the sqln executable and cannot host the worker, so there
 /// an unprocessed outcome also counts and unit tests keep exercising their own logic; the
 /// integration tests drive the real worker, where only a complete outcome counts.
 pub fn passed(outcome: &Outcome) -> bool {
@@ -1176,7 +1176,7 @@ fn protect_oversized_line(
         {
             return Ok(skipped(line, Reason::Oversize));
         }
-        let mut stub = format!("agit-oversized-part-{index}");
+        let mut stub = format!("sqln-oversized-part-{index}");
         while body.contains(&stub) {
             stub.push('-');
         }
@@ -1800,7 +1800,7 @@ pub fn unreadable_rule_hints() -> crate::Result<Vec<String>> {
         .map(|row| match (row["hub"].as_str(), row["account"].as_str()) {
             (Some(hub), Some(account)) => format!(
                 "rules this computer registered for account {account} on {hub} cannot be read; \
-                 sign in to that account once with `agit login --hub {hub}` so agit can read them, \
+                 sign in to that account once with `sqln login --hub {hub}` so sqln can read them, \
                  then sign back in"
             ),
             _ => format!(

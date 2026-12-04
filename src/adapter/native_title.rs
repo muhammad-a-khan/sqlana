@@ -4,7 +4,7 @@
 const TITLE_CHARS: usize = 200;
 
 /// The runtime's current name for a session, or `None` when it keeps none. A placeholder that
-/// agit's own SessionStart hook assigned is not the session's name.
+/// sqln's own SessionStart hook assigned is not the session's name.
 ///
 /// `home` is the runtime home the session is read from; `None` means this process's default.
 /// Two homes can hold the same Codex thread id, so a name read from any other home than the
@@ -43,13 +43,13 @@ pub(crate) fn native_title_after(
     }?;
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
     let title: String = title.chars().take(TITLE_CHARS).collect();
-    (!title.is_empty() && !agit_placeholder(&title)).then_some(title)
+    (!title.is_empty() && !sqln_placeholder(&title)).then_some(title)
 }
 
 /// Claude Code appends a `custom-title` record whenever the session is named or renamed, and an
 /// empty one when the name is cleared, so the last one is current. Without a name Claude Code
 /// shows the title it generated (`ai-title`, last one current); older transcripts carry only
-/// `summary` records. agit placeholders are skipped as if they had never been written.
+/// `summary` records. sqln placeholders are skipped as if they had never been written.
 fn claude_title(lines: impl DoubleEndedIterator<Item = impl AsRef<str>>) -> Option<String> {
     let mut named = true;
     let mut generated = None;
@@ -68,7 +68,7 @@ fn claude_title(lines: impl DoubleEndedIterator<Item = impl AsRef<str>>) -> Opti
         let text = |key: &str| record[key].as_str().map(str::trim);
         match record["type"].as_str() {
             Some("custom-title") if named => match text("customTitle") {
-                Some(title) if agit_placeholder(title) => {}
+                Some(title) if sqln_placeholder(title) => {}
                 Some(title) if !title.is_empty() => return Some(title.to_owned()),
                 _ => named = false,
             },
@@ -82,7 +82,7 @@ fn claude_title(lines: impl DoubleEndedIterator<Item = impl AsRef<str>>) -> Opti
     generated
         .into_iter()
         .chain(summary)
-        .find(|title| !title.is_empty() && !agit_placeholder(title))
+        .find(|title| !title.is_empty() && !sqln_placeholder(title))
 }
 
 /// The label Claude Code's own session list shows for a session without a title: its first
@@ -216,11 +216,11 @@ pub(crate) fn claude_user_config() -> Option<std::path::PathBuf> {
         .or_else(|| crate::infra::config::user_home().map(|home| home.join(".claude")))
 }
 
-/// `agit: unnamed`, or `agit <owner>/<repo>@<branch>`, as agit's SessionStart hook once named
+/// `sqln: unnamed`, or `sqln <owner>/<repo>@<branch>`, as sqln's SessionStart hook once named
 /// Claude Code sessions.
-pub(crate) fn agit_placeholder(title: &str) -> bool {
-    title == "agit: unnamed"
-        || title.strip_prefix("agit ").is_some_and(|binding| {
+pub(crate) fn sqln_placeholder(title: &str) -> bool {
+    title == "sqln: unnamed"
+        || title.strip_prefix("sqln ").is_some_and(|binding| {
             !binding.contains(char::is_whitespace)
                 && binding
                     .split_once('/')
@@ -232,9 +232,9 @@ pub(crate) fn agit_placeholder(title: &str) -> bool {
 mod tests {
     use super::*;
 
-    /// The last real name wins over earlier names, agit placeholders and summaries. Taking the
+    /// The last real name wins over earlier names, sqln placeholders and summaries. Taking the
     /// first record would freeze the title at its first name, and accepting placeholders would
-    /// publish `agit: unnamed` as the session's title.
+    /// publish `sqln: unnamed` as the session's title.
     #[test]
     fn claude_title_takes_the_latest_real_name() {
         let record = |value: serde_json::Value| value.to_string();
@@ -243,8 +243,8 @@ mod tests {
             record(serde_json::json!({"type":"custom-title","customTitle":"First name"})),
             record(serde_json::json!({"type":"user","message":{"content":"\"custom-title\""}})),
             record(serde_json::json!({"type":"custom-title","customTitle":"Renamed  session\n"})),
-            record(serde_json::json!({"type":"custom-title","customTitle":"agit: unnamed"})),
-            record(serde_json::json!({"type":"custom-title","customTitle":"agit alice/app@work"})),
+            record(serde_json::json!({"type":"custom-title","customTitle":"sqln: unnamed"})),
+            record(serde_json::json!({"type":"custom-title","customTitle":"sqln alice/app@work"})),
         ]
         .join("\n");
         assert_eq!(
@@ -257,7 +257,7 @@ mod tests {
             Some("Only summary")
         );
         let placeholder =
-            record(serde_json::json!({"type":"custom-title","customTitle":"agit: unnamed"}));
+            record(serde_json::json!({"type":"custom-title","customTitle":"sqln: unnamed"}));
         assert_eq!(
             native_title("claude-code", "unused", &placeholder, None),
             None
@@ -272,7 +272,7 @@ mod tests {
             native_title("claude-code", "unused", &cleared, None).as_deref(),
             Some("Generated title")
         );
-        assert!(!agit_placeholder("agit roadmap review"));
+        assert!(!sqln_placeholder("sqln roadmap review"));
     }
 
     /// The label is the one Claude Code's list shows for an untitled session: records and blocks

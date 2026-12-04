@@ -2,7 +2,7 @@
 //!
 //! # Why there is a suspend and not just enter/exit
 //!
-//! The agit TUI's main action is to **hand the user into claude / codex's own interface**
+//! The sqln TUI's main action is to **hand the user into claude / codex's own interface**
 //! (`docs/07_tui.md` §2). At that moment the whole terminal goes back — the agent's TUI wants the
 //! same alt screen and the same raw mode. It is taken over again afterwards. So there are four
 //! actions here, not two.
@@ -10,7 +10,7 @@
 //! # The only invariant: taking and giving must balance
 //!
 //! The terminal is state **outside the process**. One restore too few leaves the user with a
-//! shell that does not echo and shows no cursor, and they will not connect that to agit — they
+//! shell that does not echo and shows no cursor, and they will not connect that to sqln — they
 //! will think the terminal is broken. One restore too many is just as harmful: leaving the alt
 //! screen again when it has already been left wipes what was in the user's scrollback.
 //!
@@ -19,7 +19,7 @@
 //! on its own ([`State`]) where it can be tested exhaustively; [`Guard`] is only responsible for
 //! actually performing the actions the state machine computes, and for finishing up in `Drop`.
 //!
-//! # Two lessons carried over from `agit show --tui`
+//! # Two lessons carried over from `sqln show --tui`
 //!
 //! * restoring goes through `Drop`, not "remember to call it at the end of the function" — panics
 //!   and early returns both have to be covered;
@@ -164,7 +164,7 @@ fn apply_effect(effect: Effect) -> Result<()> {
 ///
 /// A failure here means `Guard::enter()` produced **no `Guard`**, so no `Drop` cleans up for us.
 /// Without the rollback, raw mode stays on the user's shell — no echo, no sight of what they
-/// typed, and they will not connect that to agit.
+/// typed, and they will not connect that to sqln.
 ///
 /// Failure is injectable into each of the three steps, so "whichever step blows up leaves no
 /// intermediate state" is asserted, not believed.
@@ -214,7 +214,7 @@ fn write_take(w: &mut impl std::io::Write) -> Result<()> {
 ///
 /// **It must include "show the cursor".** ratatui hides the cursor as soon as it draws its first
 /// frame, and after `suspend()` the terminal belongs to claude / codex — without this step the
-/// user is left with an input line whose cursor is invisible, and will not connect that to agit.
+/// user is left with an input line whose cursor is invisible, and will not connect that to sqln.
 fn write_give(w: &mut impl std::io::Write) -> Result<()> {
     crossterm::execute!(w, LeaveAlternateScreen, Show)?;
     Ok(())
@@ -224,7 +224,7 @@ fn write_give(w: &mut impl std::io::Write) -> Result<()> {
 ///
 /// Without the filter, Windows terminals report a single keystroke as both a press and a
 /// release, so the cursor moves two rows for one key. This is a real failure on
-/// `agit show --tui`, not a hypothetical.
+/// `sqln show --tui`, not a hypothetical.
 pub fn next_key() -> Result<Option<KeyEvent>> {
     match event::read()? {
         Event::Key(k) if k.kind == KeyEventKind::Press => Ok(Some(k)),
@@ -349,7 +349,7 @@ mod tests {
     ///
     /// ratatui hides the cursor as soon as it draws its first frame, and after `suspend()` the
     /// terminal belongs to claude / codex. Without this step the user is left with an input line
-    /// whose cursor is invisible, and will not think of agit as the cause.
+    /// whose cursor is invisible, and will not think of sqln as the cause.
     ///
     /// The assertion does not hard-code the escape sequence; it compares against the bytes
     /// crossterm itself emits — whichever crossterm version is in use, this pins "is the cursor
@@ -403,7 +403,7 @@ mod tests {
     ///
     /// Exhausts every sequence up to length 5. This is the reason the whole module exists — the
     /// consequence of not balancing is a shell with no echo and no cursor, which the user will
-    /// not connect to agit.
+    /// not connect to sqln.
     #[test]
     fn take_and_give_always_balance_out() {
         const OPS: [Op; 3] = [Op::Suspend, Op::Resume, Op::Drop];

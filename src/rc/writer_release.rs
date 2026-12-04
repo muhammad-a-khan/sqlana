@@ -77,7 +77,7 @@ mod tests {
     #[test]
     fn a_release_mark_matches_only_the_transcript_its_writer_left() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let transcript = root.path().join("native.jsonl");
             std::fs::write(&transcript, "{}\n").unwrap();
             let unchanged = || {

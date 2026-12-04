@@ -8,7 +8,7 @@ use lab_env::LabEnv;
 #[path = "support/startup_cache.rs"]
 mod startup_cache;
 
-use agit::domain::{meta, storage, transcript};
+use sqln::domain::{meta, storage, transcript};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -30,7 +30,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         let work = root.path().join("work");
         let repo = home.join("repos/local/qa");
         for path in [
@@ -89,9 +89,9 @@ impl Lab {
         command
             .env("HOME", self.root.path())
             .env("USERPROFILE", self.root.path())
-            .env("AGIT_HOME", &self.home)
+            .env("SQLN_HOME", &self.home)
             .env(
-                "AGIT_HUB_URL",
+                "SQLN_HUB_URL",
                 format!("http://{}", self.hub.local_addr().unwrap()),
             )
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -107,7 +107,7 @@ impl Lab {
             .env("TMPDIR", self.root.path().join("tmp"))
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(&self.work)
             .stdin(Stdio::null());
         command
@@ -130,7 +130,7 @@ impl Lab {
     }
 
     fn export_command(&self, mode: &str, format: &str, path: &Path) -> Command {
-        let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+        let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
         if mode == "quiet" {
             command.arg("--quiet");
         }

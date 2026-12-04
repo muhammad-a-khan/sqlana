@@ -458,7 +458,7 @@ mod tests {
     /// cloud client, owner included.
     #[tokio::test]
     async fn a_queued_list_change_reaches_the_cloud_writer_with_its_audience() {
-        use agit_peer::access::{Access, Policy, Principal, Resource, Rule};
+        use sqln_peer::access::{Access, Policy, Principal, Resource, Rule};
         let reader = Principal {
             issuer: "https://cloud.example".into(),
             account_id: "reader".into(),
@@ -551,7 +551,7 @@ mod tests {
             notice.params.unwrap()["data"]
                 .as_str()
                 .unwrap()
-                .contains("[agit]")
+                .contains("[sqln]")
         );
         assert_eq!(
             frames[CLIENT_QUEUE + 1].as_ref().unwrap().method(),

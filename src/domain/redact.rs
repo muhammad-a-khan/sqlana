@@ -378,7 +378,7 @@ impl Redactor {
     /// or by the colleagues in their workspace. It keeps this device's paths and names as they
     /// are, and it runs no privacy check, so nothing it passes is held back or replaced by a
     /// placeholder. What leaves this device to be kept where others can read it goes through
-    /// `agit save`, turn-end settlement or push, which check it in full with a redactor of their
+    /// `sqln save`, turn-end settlement or push, which check it in full with a redactor of their
     /// own.
     #[cfg(feature = "rc")]
     pub(crate) fn for_device_control(mut self) -> Self {
@@ -914,8 +914,8 @@ mod tests {
 
     #[test]
     fn home_prefix_collapses_to_tilde() {
-        let r = scrub(persona(), r#"cwd is /cluster/home/nana/projects/AgentGit"#);
-        assert!(r.text.contains("cwd is ~/projects/AgentGit"), "{}", r.text);
+        let r = scrub(persona(), r#"cwd is /cluster/home/nana/projects/Sqlana"#);
+        assert!(r.text.contains("cwd is ~/projects/Sqlana"), "{}", r.text);
         assert!(!r.text.contains("nana"));
         assert!(r.paths > 0);
     }

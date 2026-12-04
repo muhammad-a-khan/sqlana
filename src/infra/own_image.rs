@@ -3,7 +3,7 @@
 //! A daemon outlives the install that started it: an upgrade renames a new binary over its path,
 //! and npm replaces the package directory under it. A subprocess started from that path then runs
 //! another build, whose arguments and replies this one cannot speak safely, or finds nothing there
-//! at all. So every place agit starts itself goes through [`command`], which names the image this
+//! at all. So every place sqln starts itself goes through [`command`], which names the image this
 //! process runs: a copy kept per build on this machine's own disk, which the daemon pins when it
 //! starts ([`pin`]). A process that pinned nothing falls back, on Linux, to the kernel's link to
 //! its image, which still opens after a rename on a local disk but not where the install
@@ -18,13 +18,13 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 /// The variable that names the parent's build to a child.
-pub const PARENT_BUILD: &str = "AGIT_RC_PARENT_BUILD";
+pub const PARENT_BUILD: &str = "SQLN_RC_PARENT_BUILD";
 
 /// The exit status of a child that refused a parent of another build.
 pub const FOREIGN_PARENT_EXIT: i32 = 75;
 
 /// This build's identity, as the parent passes it.
-pub const BUILD: &str = env!("AGIT_BUILD_ID");
+pub const BUILD: &str = env!("SQLN_BUILD_ID");
 
 static PINNED: OnceLock<PathBuf> = OnceLock::new();
 
@@ -67,7 +67,7 @@ pub fn refuse_foreign_parent() {
         std::env::remove_var(PARENT_BUILD);
     }
     if parent != BUILD {
-        eprintln!("agit: started by another agit build; nothing was done");
+        eprintln!("sqln: started by another sqln build; nothing was done");
         std::process::exit(FOREIGN_PARENT_EXIT);
     }
 }
@@ -79,7 +79,7 @@ mod tests {
     /// from a host and an update renamed a new binary over it.
     #[test]
     fn a_pinned_copy_is_what_self_spawns_start_from() {
-        let copy = tempfile::tempdir().unwrap().keep().join("agit");
+        let copy = tempfile::tempdir().unwrap().keep().join("sqln");
         super::pin(copy.clone());
         assert_eq!(super::own_image().unwrap(), copy);
         assert_eq!(super::command().unwrap().get_program(), copy.as_os_str());

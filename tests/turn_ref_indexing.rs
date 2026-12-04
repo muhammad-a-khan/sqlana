@@ -1,4 +1,4 @@
-//! `<ref>#n` and `agit log`'s left column are one numbering: both count only the commits that
+//! `<ref>#n` and `sqln log`'s left column are one numbering: both count only the commits that
 //! settled a turn.
 //!
 //! A real branch's first-parent chain also carries birth, claim, fork-identity, file and merge
@@ -7,9 +7,9 @@
 //! counted by position, `fork` / `show` would silently land on a different commit. This pins both
 //! sides at once, from the CLI.
 
-use agit::domain::meta::{self, Meta};
-use agit::domain::repo::Repo;
-use agit::domain::{storage, transcript};
+use sqln::domain::meta::{self, Meta};
+use sqln::domain::repo::Repo;
+use sqln::domain::{storage, transcript};
 use std::{fs, process::Command};
 
 fn claim() -> String {
@@ -31,7 +31,7 @@ fn settle_turn(r: &Repo, turn: u32) {
     m.turn = Some(turn);
     meta::write(r.root(), &m).unwrap();
     r.add_all().unwrap();
-    assert!(r.commit(&format!("agit: turn {turn}")).unwrap());
+    assert!(r.commit(&format!("sqln: turn {turn}")).unwrap());
 }
 
 fn inherit_commit(r: &Repo, kind: meta::Kind, message: &str) {
@@ -52,7 +52,7 @@ fn forked_history(root: &std::path::Path) -> Repo {
     meta::write(r.root(), &Meta::new_file_line()).unwrap();
     fs::write(r.root().join("AGENTS.md"), "# shared\n").unwrap();
     r.add_all().unwrap();
-    assert!(r.commit("agit: init").unwrap());
+    assert!(r.commit("sqln: init").unwrap());
 
     r.git(&["checkout", "-q", "-b", "s1"]).unwrap();
     meta::write(
@@ -62,12 +62,12 @@ fn forked_history(root: &std::path::Path) -> Repo {
     .unwrap();
     storage::write_snapshot(r.root(), "", "").unwrap();
     r.add_all().unwrap();
-    assert!(r.commit("agit: claim session line s1").unwrap());
+    assert!(r.commit("sqln: claim session line s1").unwrap());
     for turn in 1..=3 {
         settle_turn(&r, turn);
     }
     r.git(&["checkout", "-q", "-b", "f1"]).unwrap();
-    inherit_commit(&r, meta::Kind::File, "agit: fork f1 from s1");
+    inherit_commit(&r, meta::Kind::File, "sqln: fork f1 from s1");
     settle_turn(&r, 4);
     inherit_commit(&r, meta::Kind::File, "add note");
     r.git(&["checkout", "-q", "s1"]).unwrap();
@@ -75,7 +75,7 @@ fn forked_history(root: &std::path::Path) -> Repo {
     r.git(&["checkout", "-q", "f1"]).unwrap();
     r.git(&["merge", "-s", "ours", "--no-commit", "s1"])
         .unwrap();
-    inherit_commit(&r, meta::Kind::Merge, "agit: merge s1 into f1");
+    inherit_commit(&r, meta::Kind::Merge, "sqln: merge s1 into f1");
     r
 }
 
@@ -85,7 +85,7 @@ fn turn_sha(r: &Repo, branch: &str, turn: u32) -> String {
         .lines()
         .find_map(|l| {
             let (sha, subject) = l.split_once('\0')?;
-            (subject == format!("agit: turn {turn}")).then(|| sha.to_string())
+            (subject == format!("sqln: turn {turn}")).then(|| sha.to_string())
         })
         .unwrap()
 }
@@ -99,11 +99,11 @@ fn log_show_and_fork_agree_on_turn_numbers() {
     let repo = forked_history(&home.join("repos/drh/qa"));
 
     let run = |args: &[&str]| {
-        let out = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let out = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_SESSION", "drh/qa@f1")
+            .env("SQLN_HOME", &home)
+            .env("SQLN_SESSION", "drh/qa@f1")
             .output()
             .unwrap();
         assert!(
@@ -123,14 +123,14 @@ fn log_show_and_fork_agree_on_turn_numbers() {
         let turn = i as u32 + 1;
         assert!(line.starts_with(&format!("#{turn:>3} ")), "{line}");
         assert!(line.contains("[turn ]"), "{line}");
-        assert!(line.ends_with(&format!("agit: turn {turn}")), "{line}");
+        assert!(line.ends_with(&format!("sqln: turn {turn}")), "{line}");
     }
     let unnumbered: Vec<&str> = log.lines().filter(|l| l.starts_with("    ")).collect();
     assert_eq!(unnumbered.len(), 5, "{log}");
     assert!(
         unnumbered
             .iter()
-            .any(|l| l.contains("agit: fork f1 from s1"))
+            .any(|l| l.contains("sqln: fork f1 from s1"))
     );
     assert!(unnumbered.iter().any(|l| l.contains("[merge]")));
 

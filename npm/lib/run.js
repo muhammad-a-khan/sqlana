@@ -25,15 +25,15 @@ function run() {
     // prebuilt artifact (freebsd, ...). This block is often everything
     // the user sees, so on its own it has to say why there is no binary and
     // which command fixes it.
-    log.error(`no prebuilt agit binary for ${process.platform}/${process.arch}.`);
+    log.error(`no prebuilt sqln binary for ${process.platform}/${process.arch}.`);
     log.error('');
     log.error(`prebuilt: ${platform.supportedList()}`);
     log.error('');
     log.error('build from source instead:');
-    log.error('  git clone https://github.com/Einsia/agent-git');
-    log.error('  cd agent-git && ./setup.sh');
+    log.error('  git clone https://github.com/muhammad-a-khan/sqlana');
+    log.error('  cd sqlana && ./setup.sh');
     log.error('');
-    log.error('already have a binary? AGIT_BINARY=/path/to/agit agit …');
+    log.error('already have a binary? SQLN_BINARY=/path/to/sqln sqln …');
     // 127 is the shell's conventional code for "command not found".
     process.exit(127);
   }
@@ -46,7 +46,7 @@ function run() {
   }
   const r = spawnSync(bin, args, {
     stdio: 'inherit',
-    env: { ...process.env, AGIT_INSTALL_CHANNEL: 'npm_global' },
+    env: { ...process.env, SQLN_INSTALL_CHANNEL: 'npm_global' },
   });
   if (r.error) {
     log.error(`failed to start ${bin}: ${r.error.message}`);
@@ -61,7 +61,7 @@ function run() {
     // system reclaiming memory (the OOM killer, jetsam); a person's own Ctrl-C needs no line.
     if (r.signal === 'SIGKILL') {
       log.error(
-        'agit was stopped by the system before it finished (SIGKILL), most often because it ran out of memory.',
+        'sqln was stopped by the system before it finished (SIGKILL), most often because it ran out of memory.',
       );
     }
     process.exit(128 + (os.constants.signals[r.signal] || 0));

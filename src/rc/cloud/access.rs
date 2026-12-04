@@ -2,7 +2,7 @@
 
 use super::resources::{Resources, Session};
 use crate::protocol::{CallerClaim, ErrorCode, Frame, RpcError};
-use agit_peer::access::{Access, Policy, Principal};
+use sqln_peer::access::{Access, Policy, Principal};
 
 #[derive(Clone, Copy)]
 enum Need {
@@ -257,7 +257,7 @@ pub fn authorize(
                 )
             })?;
             if let Some(source) = &session.source {
-                let managed_operation = session.id.starts_with("agit-")
+                let managed_operation = session.id.starts_with("sqln-")
                     && matches!(
                         method.as_str(),
                         "session.history"
@@ -457,7 +457,7 @@ pub fn event_allowed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agit_peer::access::{Resource, Rule};
+    use sqln_peer::access::{Resource, Rule};
     use serde_json::json;
 
     /// A cloud `session.close` checks owner access before it says whether the id runs on this
@@ -561,7 +561,7 @@ mod tests {
         resources.observe(
             "session.start",
             &json!({"session": {
-                "session_id":"agit-managed", "runtime_session_id":"native",
+                "session_id":"sqln-managed", "runtime_session_id":"native",
                 "workspace_id":"local-owner", "project_id":"project", "runtime":"codex",
                 "native_source":{"source_id":"source-a", "generation":3}
             }}),
@@ -592,7 +592,7 @@ mod tests {
         assert!(authorize(delivery, &principal, &policy(Access::Read), &mut resources).is_err());
         for method in ["session.permissions", "session.approvals"] {
             let (metadata, permit) = authorize(
-                Frame::request(method, json!({"session_id":"agit-managed"})),
+                Frame::request(method, json!({"session_id":"sqln-managed"})),
                 &principal,
                 &policy(Access::Read),
                 &mut resources,
@@ -600,7 +600,7 @@ mod tests {
             .unwrap();
             assert_eq!(
                 metadata.params.as_ref().unwrap()["session_id"],
-                "agit-managed"
+                "sqln-managed"
             );
             assert!(permit.authority_matches(
                 &resources,
@@ -619,7 +619,7 @@ mod tests {
             let request = Frame::request(
                 method,
                 json!({
-                    "session_id":"agit-managed", "message":"Continue the task",
+                    "session_id":"sqln-managed", "message":"Continue the task",
                     "source_id":"forged", "source_generation":1,
                     "native_session_id":"foreign", "expected_cwd":"/private"
                 }),
@@ -632,7 +632,7 @@ mod tests {
             )
             .unwrap();
             let params = admitted.params.unwrap();
-            assert_eq!(params["session_id"], "agit-managed");
+            assert_eq!(params["session_id"], "sqln-managed");
             assert_eq!(params["source_id"], "source-a");
             assert_eq!(params["source_generation"], 3);
             assert_eq!(params["native_session_id"], "native");
@@ -663,7 +663,7 @@ mod tests {
         let command = Frame::request(
             "session.command",
             json!({
-                "session_id":"agit-managed", "name":"compact", "arguments":{},
+                "session_id":"sqln-managed", "name":"compact", "arguments":{},
                 "source_id":"forged", "source_generation":1,
                 "native_session_id":"foreign", "expected_cwd":"/private"
             }),
@@ -676,7 +676,7 @@ mod tests {
         )
         .unwrap();
         let params = admitted.params.unwrap();
-        assert_eq!(params["session_id"], "agit-managed");
+        assert_eq!(params["session_id"], "sqln-managed");
         assert_eq!(params["source_id"], "source-a");
         assert_eq!(params["source_generation"], 3);
         assert_eq!(params["native_session_id"], "native");
@@ -913,7 +913,7 @@ mod tests {
                 .error
                 .is_some()
         );
-        for id in ["native", "logical", "agit-watch-local-owner-native"] {
+        for id in ["native", "logical", "sqln-watch-local-owner-native"] {
             assert_eq!(
                 resources.session(id).unwrap().access(&denied, &principal),
                 Access::Deny
@@ -1008,7 +1008,7 @@ mod tests {
         let admin = policy(Access::Admin);
         let (request, permit) =
             authorize(share("admin"), &principal, &admin, &mut resources).unwrap();
-        let result = json!({"session":{"session_id":"agit-shared", "runtime_session_id":"native",
+        let result = json!({"session":{"session_id":"sqln-shared", "runtime_session_id":"native",
             "runtime":"claude-code", "workspace_id":crate::rc::endpoint::WORKSPACE,
             "project_id":"project", "status":"ended"}});
         permit.observe(&mut resources, &result);
@@ -1021,7 +1021,7 @@ mod tests {
         assert!(reply.error.is_none(), "{reply:?}");
         assert_eq!(
             reply.result.unwrap()["session"]["session_id"],
-            "agit-shared"
+            "sqln-shared"
         );
     }
 }

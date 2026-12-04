@@ -135,7 +135,7 @@ pub(crate) fn json_string_end(bytes: &[u8], start: usize) -> Option<usize> {
 
 pub fn view_of(s: &str) -> String {
     let b = s.as_bytes();
-    if !b.contains(&b'\\') && !s.contains("{{AGIT_SECRET_V") && !s.contains(placeholder::TYPED_OPEN)
+    if !b.contains(&b'\\') && !s.contains("{{SQLN_SECRET_V") && !s.contains(placeholder::TYPED_OPEN)
     {
         return s.to_string();
     }
@@ -339,7 +339,7 @@ fn capped_hits(
                     }
                     // A bearer credential is weighed with a sentence's period counted, as its
                     // rule matches it, but the period itself stays outside the replacement.
-                    let e = if rule.id == "agit-bearer-token" {
+                    let e = if rule.id == "sqln-bearer-token" {
                         e - usize::from(secret.ends_with('.'))
                     } else {
                         e
@@ -363,7 +363,7 @@ fn capped_hits(
                     let line = lines
                         .get_or_insert_with(|| Lines::new(view))
                         .text_at(m.start());
-                    let end = if rule.id == "agit-private-key-header" {
+                    let end = if rule.id == "sqln-private-key-header" {
                         let strings = json_regions.get_or_init(|| json_string_regions(view));
                         let carrier_end = strings
                             .iter()
@@ -377,7 +377,7 @@ fn capped_hits(
                     if !rule.accepts(secret, secret, line) {
                         continue;
                     }
-                    let end = if rule.id == "agit-private-key-header" {
+                    let end = if rule.id == "sqln-private-key-header" {
                         end
                     } else {
                         token_run_end(view, end)
@@ -828,7 +828,7 @@ pub(crate) fn entropy_candidate_spans(
                 continue;
             }
             let candidate = &text[start..end];
-            let hex_candidate = ["agit-", "sha1-", "sha256-"]
+            let hex_candidate = ["sqln-", "sha1-", "sha256-"]
                 .iter()
                 .find_map(|prefix| candidate.strip_prefix(prefix))
                 .unwrap_or(candidate);

@@ -1,5 +1,5 @@
 ---
-name: agit-privacy
+name: sqln-privacy
 description: Choose initial session publication modes, configure privacy policy, and manage original access.
 ---
 
@@ -12,8 +12,8 @@ key delivery requires current repository membership and permission for the exact
 Before a session is registered, its creator can explicitly enable encryption:
 
 ```sh
-agit privacy mode alice/agent@work encrypted
-agit push alice/agent@work --private
+sqln privacy mode alice/agent@work encrypted
+sqln push alice/agent@work --private
 ```
 
 This local choice covers all unpublished snapshots and future commits of the logical session,
@@ -26,7 +26,7 @@ Plain content uses repository read access; local secret protection still applies
 Inspect exact publication storage and access without requesting a content key:
 
 ```sh
-agit privacy status alice/agent@work
+sqln privacy status alice/agent@work
 ```
 
 Status reports "Original saved encrypted; sanitized view pending" when ciphertext is stored but
@@ -42,13 +42,13 @@ or key-service failures stop the operation so they cannot silently select saniti
 Recover an encrypted snapshot on the machine that will run the session:
 
 ```sh
-agit privacy unlock alice/agent@work --workspace /work/project
-agit resume alice/agent@work --no-launch
+sqln privacy unlock alice/agent@work --workspace /work/project
+sqln resume alice/agent@work --no-launch
 ```
 
 Unlock uses the signed-in account to request the exact snapshot's content key, validates its
 repository/session/commit/envelope bindings, and decrypts locally. The content key is not retained.
-Recovery files live under the Git common directory's `agit/privacy-recovery/<commit>` with the
+Recovery files live under the Git common directory's `sqln/privacy-recovery/<commit>` with the
 selected workspace. Resume preserves native messages, models and tool records within the same
 runtime; cross-runtime conversion uses its ordinary loss warnings. Settlement retains recovered
 LOG evidence without adding LOG-only conversation to the resumed VIEW.
@@ -59,11 +59,11 @@ settled native continuation. Resume, continue the session, and commit the new tu
 The session owner can inspect and manage readers of an exact published snapshot:
 
 ```sh
-agit privacy access show alice/agent@work
-agit privacy access grant alice/agent@work
-agit privacy access revoke alice/agent@work --member bob
-agit privacy access stop alice/agent@work
-agit privacy access retry alice/agent REQUEST_ID
+sqln privacy access show alice/agent@work
+sqln privacy access grant alice/agent@work
+sqln privacy access revoke alice/agent@work --member bob
+sqln privacy access stop alice/agent@work
+sqln privacy access retry alice/agent REQUEST_ID
 ```
 
 Grant confirmation freezes the snapshot and current member list. It covers that snapshot's
@@ -73,9 +73,9 @@ default readers. Losing membership invalidates access; rejoining alone does not 
 Retry preserves the confirmed scope and revision. If another operation superseded it, inspect
 current access before confirming a new request. See `docs/commands/privacy.md` for details.
 
-`agit privacy` manages the policy used before a session, export, share, or push enters the
-publication pipeline. The policy is stored below the local AgentGit repository's Git common
-directory and is never committed to the AgentGit tree.
+`sqln privacy` manages the policy used before a session, export, share, or push enters the
+publication pipeline. The policy is stored below the local Sqlana repository's Git common
+directory and is never committed to the Sqlana tree.
 
 File collection requires an authorized workspace and an include match. Captured file-tool content
 is visible by default without either requirement; structured file paths still honor explicit,
@@ -84,9 +84,9 @@ mandatory and sensitive-file exclusions. Memory collection remains opt-in.
 Privacy projections default to `tools.omit: false` and `attachments: "original"`. To hide content:
 
 ```sh
-agit privacy policy tool codex:exec_command --omit true --repo alice/agent
-agit privacy policy tool mcp__company__query --omit true --repo alice/agent
-agit privacy policy attachment metadata --repo alice/agent
+sqln privacy policy tool codex:exec_command --omit true --repo alice/agent
+sqln privacy policy tool mcp__company__query --omit true --repo alice/agent
+sqln privacy policy attachment metadata --repo alice/agent
 ```
 
 Tool settings apply to both calls and results. A runtime-qualified exact name overrides a bare
@@ -99,18 +99,18 @@ existing path. Existing accepted history is immutable. See `docs/commands/privac
 
 System/device mandatory exclusions override repository includes and branch settings. The CLI
 loads the platform's system policy and the absolute source paths listed in
-`$AGIT_HOME/privacy-policy-sources.json`. `privacy policy show` reports the effective rules, while
+`$SQLN_HOME/privacy-policy-sources.json`. `privacy policy show` reports the effective rules, while
 repository edits save only local authorization. Source versions and contents affect the policy
 digest, which binds the prepared publication preview. Missing configured sources block
 processing. See `docs/privacy-envelope.md` for paths and schemas; cloned policy text does not
 install mandatory sources or authorize source-machine directories.
 
 ```bash
-agit privacy policy set-workspace /work/project --repo alice/agent
-agit privacy policy include 'src/**' --repo alice/agent
-agit privacy policy allow-memory 'team.md' --repo alice/agent
-agit privacy policy show --repo alice/agent
-agit privacy preview --repo alice/agent --branch work src/main.rs --memory team.md
+sqln privacy policy set-workspace /work/project --repo alice/agent
+sqln privacy policy include 'src/**' --repo alice/agent
+sqln privacy policy allow-memory 'team.md' --repo alice/agent
+sqln privacy policy show --repo alice/agent
+sqln privacy preview --repo alice/agent --branch work src/main.rs --memory team.md
 ```
 
 `privacy preview` evaluates only the paths supplied to the command. It does not recursively walk
@@ -125,13 +125,13 @@ never part of tracked repository content or a public preview.
 
 The shared projection path aliases paths, applies configured replacements, and scans the rewritten
 result before public bytes are produced. Like the tool and attachment settings, a replacement
-(`agit privacy policy replace`) applies only there: plain push publishes the conversation as it
+(`sqln privacy policy replace`) applies only there: plain push publishes the conversation as it
 was saved, with only secret protection applied (detected credentials, and values registered with
-`agit secrets add <label>`, which is where a value that must never be published belongs). An
+`sqln secrets add <label>`, which is where a value that must never be published belongs). An
 excluded candidate produces no bytes, and an allowed candidate can be sealed in the versioned
 private envelope used by later publication integrations.
 
-For direct editing, `agit privacy policy file --repo alice/agent` prints the JSON path. The file
+For direct editing, `sqln privacy policy file --repo alice/agent` prints the JSON path. The file
 must retain the current policy version and is validated before it is used.
 Its `metadata` setting defaults to `"minimal"`; `"project"` additionally publishes the sanitized
 project origin and worktree summary. Push retains these processed fields in `metadata.privacy`
@@ -141,7 +141,7 @@ or workspace bindings.
 ## Encryption for a new session
 
 New sessions default to plain publication. If the user requests encryption,
-run `agit privacy mode <owner/repo>@<branch> encrypted` before the session's first remote registration,
+run `sqln privacy mode <owner/repo>@<branch> encrypted` before the session's first remote registration,
 then publish normally. The choice follows the logical session across branches. Repository
 visibility (`push --public` / `--private`) is separate; registered modes cannot change.
 Read [privacy](privacy.md) for confirmation and registration boundaries.

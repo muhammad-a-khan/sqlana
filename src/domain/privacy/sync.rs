@@ -161,11 +161,11 @@ impl Health {
     pub fn describe(&self, now: i64) -> (String, String) {
         let wait = self.retry_at - now;
         let retry = if wait <= 0 {
-            "agit retries on the next push".to_owned()
+            "sqln retries on the next push".to_owned()
         } else if wait < 3600 {
-            format!("agit retries automatically in {} min", (wait + 59) / 60)
+            format!("sqln retries automatically in {} min", (wait + 59) / 60)
         } else {
-            format!("agit retries automatically in {} h", (wait + 3599) / 3600)
+            format!("sqln retries automatically in {} h", (wait + 3599) / 3600)
         };
         let said = if self.detail.is_empty() {
             format!("HTTP {}", self.status)
@@ -178,15 +178,15 @@ impl Health {
                     "privacy dictionary upload was blocked before it reached the Hub (HTTP {}); this is a network policy, not a sign-in problem",
                     self.status
                 ),
-                format!("{retry}; if it persists, report it with the output of `agit doctor`"),
+                format!("{retry}; if it persists, report it with the output of `sqln doctor`"),
             ),
             Refusal::Authorization => (
                 format!("the Hub refused privacy dictionary upload for this account ({said})"),
-                "run `agit login`, then push again".to_owned(),
+                "run `sqln login`, then push again".to_owned(),
             ),
             Refusal::Rejected => (
                 format!("the Hub rejected a privacy dictionary package ({said})"),
-                format!("{retry}; if it persists, report it with the output of `agit doctor`"),
+                format!("{retry}; if it persists, report it with the output of `sqln doctor`"),
             ),
         }
     }

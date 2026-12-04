@@ -10,7 +10,7 @@
 //! The bundle is read by the member's agent, often a hosted model, so every message in it passes
 //! the device's protection first, as text does before it is committed: registered values and
 //! detected credentials reach neither the bundle nor the model. It never lands in the working
-//! directory or anywhere it could be committed or uploaded: it lives under the AgentGit home in a
+//! directory or anywhere it could be committed or uploaded: it lives under the Sqlana home in a
 //! directory only the member can open, and a successful publish deletes it. A bundle written with
 //! `--out` stays where the member put it until they delete it.
 //!
@@ -60,8 +60,8 @@ pub enum Command {
         org: String,
         /// Month, as YYYY-MM
         month: String,
-        /// Write the bundle to this new directory instead of the private one under the AgentGit
-        /// home; it must not exist yet, nor lie in a Git work tree or an agit project folder.
+        /// Write the bundle to this new directory instead of the private one under the Sqlana
+        /// home; it must not exist yet, nor lie in a Git work tree or an sqln project folder.
         /// publish and clean leave it for you to delete
         #[arg(long)]
         out: Option<PathBuf>,
@@ -129,9 +129,9 @@ fn month_of(raw: &str) -> Result<NaiveDate> {
     Ok(first)
 }
 
-/// The private directory of one month's bundle under the AgentGit home.
+/// The private directory of one month's bundle under the Sqlana home.
 fn bundle_dir(org: &str, month: &str) -> Result<PathBuf> {
-    Ok(config::agit_home()?.join("month").join(org).join(month))
+    Ok(config::sqln_home()?.join("month").join(org).join(month))
 }
 
 /// Where a redraft writes beside `dir` before taking its place. Whatever deletes the bundle
@@ -141,7 +141,7 @@ fn staging_dir(dir: &Path, month: &str) -> PathBuf {
 }
 
 /// The directory `--out` names. It must not exist yet, so making it private changes no
-/// directory the member already has, and it must not lie in a Git work tree, an agit project
+/// directory the member already has, and it must not lie in a Git work tree, an sqln project
 /// folder or a bound workspace, where the bundle could be committed or uploaded.
 fn chosen_out(path: &Path) -> Result<PathBuf> {
     let path = std::path::absolute(path)?;
@@ -175,7 +175,7 @@ fn chosen_out(path: &Path) -> Result<PathBuf> {
     }
     if super::project::covers(&existing)? {
         bail!(
-            "{} is inside an agit project folder, where the bundle could be uploaded; choose a directory outside it",
+            "{} is inside an sqln project folder, where the bundle could be uploaded; choose a directory outside it",
             path.display()
         );
     }
@@ -392,7 +392,7 @@ fn placed(item: &serde_json::Value, windows: &[(DateTime<Utc>, DateTime<Utc>)]) 
 }
 
 fn parse_view(value: serde_json::Value) -> Result<MonthView> {
-    serde_json::from_value(value).context("the Hub answered a month this agit cannot read")
+    serde_json::from_value(value).context("the Hub answered a month this sqln cannot read")
 }
 
 /// The member's month, built first when it was never built, once it is ready.
@@ -417,10 +417,10 @@ fn ready_month(client: &Client, org: &str, month: &str) -> Result<MonthView> {
     Ok(view)
 }
 
-/// The files in an earlier draft's directory that agit did not write: the member's summary,
+/// The files in an earlier draft's directory that sqln did not write: the member's summary,
 /// notes or anything else they saved there, which a new draft must not delete without their
-/// word. agit's own are the README and the repository files that README lists; without a
-/// README nothing there is known to be agit's.
+/// word. sqln's own are the README and the repository files that README lists; without a
+/// README nothing there is known to be sqln's.
 fn members_files(dir: &Path) -> Result<Vec<String>> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Ok(Vec::new());
@@ -482,7 +482,7 @@ fn draft(org: &str, month: &str, out: Option<PathBuf>, replace: bool) -> CmdResu
     let author = client
         .credential_snapshot()
         .map(|credential| credential.account_id.unwrap_or(credential.username))
-        .context("sign in with agit login first")?;
+        .context("sign in with sqln login first")?;
     let view = ready_month(&client, org, month)?;
     // A Hub that names no session's days predates them. The draft never reads a session over
     // the whole month in their place, so it stops before anything is read or written.
@@ -637,7 +637,7 @@ fn draft(org: &str, month: &str, out: Option<PathBuf>, replace: bool) -> CmdResu
         ));
     }
     ui::hint(&format!(
-        "ask your agent to read {} and write {SUMMARY} there; then run `agit month publish {org} {month}` yourself",
+        "ask your agent to read {} and write {SUMMARY} there; then run `sqln month publish {org} {month}` yourself",
         ui::tilde(&dir.join("README.md"))
     ));
     Ok(ExitCode::Ok)
@@ -653,15 +653,15 @@ fn readme(org: &str, month: &str, written: &[(String, usize)]) -> String {
          Write `{SUMMARY}` in this directory with one section per repository you want to \
          publish, in your own voice: what was worked on and what came of it. Start each section \
          with a `## owner/repo` heading. Name the sessions a section draws on as links whose \
-         target is the session id, such as `[Lease pool rework](agit-…)`; a section names only \
+         target is the session id, such as `[Lease pool rework](sqln-…)`; a section names only \
          sessions listed in its file, and a section that names none is refused. Describe the \
          work, never evaluate people. Write each section only from its own repository's file: \
          readers of that repository see it, so nothing from another file, a private \
          repository's above all, goes into it.\n\n\
-         Nothing leaves this machine until you run `agit month publish {org} {month}` at a \
+         Nothing leaves this machine until you run `sqln month publish {org} {month}` at a \
          terminal and confirm. What you publish is yours alone until you share the month on the \
          website; then members who can read a repository see its section. A successful \
-         publish deletes this bundle when it is the private one under the AgentGit home; one \
+         publish deletes this bundle when it is the private one under the Sqlana home; one \
          written with `--out` stays until you delete it.\n\n\
          Repositories:\n\n"
     );
@@ -714,7 +714,7 @@ fn sections(summary: &str) -> Vec<Section> {
 }
 
 /// What the secret scan found in `text`, by rule: the strict rules, which no inline annotation
-/// turns off, and the values the member registered with `agit secrets`.
+/// turns off, and the values the member registered with `sqln secrets`.
 /// What a repository's draft recorded about its section: where to put the text, and the version
 /// of the section the draft read.
 struct Drafted {
@@ -810,11 +810,11 @@ fn publish(org: &str, month: &str, file: Option<PathBuf>) -> CmdResult {
     for section in &sections {
         match drafts.get(section.repository.as_str()) {
             None => problems.push(format!(
-                "{}: no draft of it next to the summary; run agit month draft {org} {month}",
+                "{}: no draft of it next to the summary; run sqln month draft {org} {month}",
                 section.repository
             )),
             Some(draft) if draft.version.is_none() => problems.push(format!(
-                "{}: drafted before the Hub versioned month sections; run agit month draft {org} {month} again",
+                "{}: drafted before the Hub versioned month sections; run sqln month draft {org} {month} again",
                 section.repository
             )),
             Some(_) => {}
@@ -823,7 +823,7 @@ fn publish(org: &str, month: &str, file: Option<PathBuf>) -> CmdResult {
             problems.push(format!("{}: the section is empty", section.repository));
         } else if section.sources.is_empty() {
             problems.push(format!(
-                "{}: name the sessions it was written from, as [title](agit-…) links",
+                "{}: name the sessions it was written from, as [title](sqln-…) links",
                 section.repository
             ));
         }
@@ -886,7 +886,7 @@ fn publish(org: &str, month: &str, file: Option<PathBuf>) -> CmdResult {
                 .is_some_and(|api| api.status == 409)
             {
                 ui::error(&format!(
-                    "{} changed on the Hub after you drafted it; draft the month again with agit month draft {org} {month}",
+                    "{} changed on the Hub after you drafted it; draft the month again with sqln month draft {org} {month}",
                     section.repository
                 ));
                 return Ok(ExitCode::Precondition);
@@ -941,14 +941,14 @@ mod tests {
     /// A summary publishes one section per `## owner/repo` heading, each naming the session ids
     /// its links point at, once each; text before the first heading and ids of the wrong shape
     /// are not part of any section. A parser that cut sections at any heading level, or took
-    /// every `agit-` prefix as an id, would publish text the member did not mark or cite
+    /// every `sqln-` prefix as an id, would publish text the member did not mark or cite
     /// sessions that do not exist.
     #[test]
     fn a_summary_splits_into_repository_sections_with_the_sessions_they_name() {
-        let one = format!("agit-{}", "a".repeat(40));
-        let two = format!("agit-{}", "b".repeat(40));
+        let one = format!("sqln-{}", "a".repeat(40));
+        let two = format!("sqln-{}", "b".repeat(40));
         let summary = format!(
-            "# October\n\nNot published.\n\n## acme/hub\n\nReworked the pool ([Lease pool]({one})).\n### Detail\nAgain [here]({one}) and agit-short.\n\n## `acme/cli`\n\n[Login]({two})\n"
+            "# October\n\nNot published.\n\n## acme/hub\n\nReworked the pool ([Lease pool]({one})).\n### Detail\nAgain [here]({one}) and sqln-short.\n\n## `acme/cli`\n\n[Login]({two})\n"
         );
         assert_eq!(
             sections(&summary),
@@ -956,7 +956,7 @@ mod tests {
                 Section {
                     repository: "acme/hub".into(),
                     text: format!(
-                        "Reworked the pool ([Lease pool]({one})).\n### Detail\nAgain [here]({one}) and agit-short."
+                        "Reworked the pool ([Lease pool]({one})).\n### Detail\nAgain [here]({one}) and sqln-short."
                     ),
                     sources: vec![one.clone()],
                 },

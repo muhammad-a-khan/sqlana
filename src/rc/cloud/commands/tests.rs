@@ -5,7 +5,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 #[tokio::test]
 async fn explicit_inbound_switches_accounts_and_recovers_revocation_without_rotating_healthy_credentials()
  {
-    if let Ok(hub) = std::env::var("AGIT_RECOVERY_TEST_HUB") {
+    if let Ok(hub) = std::env::var("SQLN_RECOVERY_TEST_HUB") {
         super::super::super::select_local_authority();
         crate::infra::credentials::save(
             &hub,
@@ -286,8 +286,8 @@ async fn explicit_inbound_switches_accounts_and_recovers_revocation_without_rota
     });
     let output = tokio::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "rc::cloud::commands::tests::explicit_inbound_switches_accounts_and_recovers_revocation_without_rotating_healthy_credentials", "--nocapture"])
-        .env("AGIT_RECOVERY_TEST_HUB", &hub).env("AGIT_HOME", home.path())
-        .env("AGIT_HUB_URL", &hub).env("NO_PROXY", "127.0.0.1").env("no_proxy", "127.0.0.1")
+        .env("SQLN_RECOVERY_TEST_HUB", &hub).env("SQLN_HOME", home.path())
+        .env("SQLN_HUB_URL", &hub).env("NO_PROXY", "127.0.0.1").env("no_proxy", "127.0.0.1")
         .output().await.unwrap();
     stop.send(()).unwrap();
     assert!(

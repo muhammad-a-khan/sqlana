@@ -17,7 +17,7 @@ good". The whole PreCompact rescue mechanism, the `<id>.rN.jsonl` revision copie
 user-facing warnings saying "Codex is not lossless" were all derived from that premise.
 
 That premise came from an old design document (`docs/plans/2026-07-17-agent-identity-and-handoff-design.md`
-says "agit should snapshot before compaction rather than let a session lose detail"), and
+says "sqln should snapshot before compaction rather than let a session lose detail"), and
 **I implemented it without verifying it**. Observation overturned it.
 
 ## Evidence
@@ -167,7 +167,7 @@ hits).
 The difference has a practical consequence: the user's full chain of intent can be rebuilt from
 Codex's `replacement_history`, and **cannot** be rebuilt from Claude Code's summary.
 
-## How agit models it
+## How sqln models it
 
 `EventKind` splits into two variants (`src/adapter/mod.rs`):
 
@@ -183,8 +183,8 @@ whether it can be fed to merge.
 Three rules:
 
 1. **`gist()` skips both.** Otherwise a resumed session shows "This session is being
-   continued..." in `agit log` instead of the first thing the user actually typed — which
-   destroys exactly what `agit log` is for (recognizing which stretch of work this is from its
+   continued..." in `sqln log` instead of the first thing the user actually typed — which
+   destroys exactly what `sqln log` is for (recognizing which stretch of work this is from its
    opening prompt).
 2. **The body of `replacement_history` does not enter the IR.** Those messages already appear
    verbatim in the transcript before this record; putting them into the IR again multiplies
@@ -216,7 +216,7 @@ The consequence of not telling them apart: `gist()` picks up
 The test matches on a **known prefix** (`is_synthetic_user_text`), not on "anything starting
 with `<`" — a user may perfectly well paste an HTML/XML fragment. Better to miss a new injection
 shape (the count runs a little high) than to misjudge real user input as synthetic (that would
-leave `agit log` unable to recognize this stretch of work).
+leave `sqln log` unable to recognize this stretch of work).
 
 Separately, `event_msg/user_message` is exactly those 17 human inputs and can serve as a
 cross-check source (Codex writes both sides: `event_msg` for the UI, `response_item` for the
@@ -226,7 +226,7 @@ non-interactive mode is unverified.
 ## Where the correction landed
 
 > This table records the change sites **at the time**. The store has since become link-only and
-> `agit init` and `hook/` were deleted outright, so `hook/codex.rs`, `commands/init.rs` and
+> `sqln init` and `hook/` were deleted outright, so `hook/codex.rs`, `commands/init.rs` and
 > `RewriteDetected` no longer exist. The observed conclusions above are unaffected.
 
 | site | what changed |
@@ -261,4 +261,4 @@ All under `/tmp` (they get cleaned out; copy them into `notes/` to keep them):
 * `probe-replacement.py` — what was kept, what was discarded
 * `verify-compact.py` — multi-file sampling plus a strict check of verbatim retention
 * `probe-synthetic.py` — composition breakdown of the synthetic user messages
-* `/tmp/real-check/` — runs agit's adapter over real files, checking gist / counts / no leakage
+* `/tmp/real-check/` — runs sqln's adapter over real files, checking gist / counts / no leakage

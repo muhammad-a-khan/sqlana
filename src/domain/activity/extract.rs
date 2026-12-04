@@ -412,7 +412,7 @@ impl<'s, S: Store> Extractor<'s, S> {
             let line = event.line.context("missing source coordinate")?;
             let envelope = envelopes.get(line).context("invalid source coordinate")?;
             let absolute = offset + line;
-            let synthetic = envelope.content["agit"] == "merge_summary"
+            let synthetic = envelope.content["sqln"] == "merge_summary"
                 || (envelope.source == "codex" && envelope.content["type"] == "compacted");
             if absolute < start
                 || absolute >= next_record

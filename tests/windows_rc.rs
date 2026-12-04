@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-use agit::rc::control::{self, Reply, Request};
+use sqln::rc::control::{self, Reply, Request};
 
 #[path = "../src/infra/windows_security.rs"]
 #[allow(dead_code)]
@@ -19,13 +19,13 @@ fn command_input(home: &Path, hub: &str, args: &[&str], input: Option<&str>) -> 
     eprintln!("native CLI starting: {args:?}");
     let mut stdout = tempfile::tempfile().unwrap();
     let mut stderr = tempfile::tempfile().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(args)
-        .env("AGIT_HOME", home)
-        .env("AGIT_HUB_URL", hub)
+        .env("SQLN_HOME", home)
+        .env("SQLN_HUB_URL", hub)
         .env("CI", "1")
-        .env("AGIT_SECRETS_KEYSTORE", "os")
-        .env_remove("AGIT_SESSION")
+        .env("SQLN_SECRETS_KEYSTORE", "os")
+        .env_remove("SQLN_SESSION")
         .stdin(if input.is_some() {
             Stdio::piped()
         } else {
@@ -81,13 +81,13 @@ struct VaultCleanup<'a>(&'a Path);
 
 impl Drop for VaultCleanup<'_> {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         let path = self.0.join("secret-filter/vault.json");
         if let Ok(body) = std::fs::read(path)
             && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&body)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -195,7 +195,7 @@ fn hub_credentials_are_private_under_inherited_public_read(home: &Path) {
         "the inherited-read fixture must expose an ordinary file write"
     );
     let path = directory.join("private.json");
-    let mut credential = agit::infra::credentials::HubCredential {
+    let mut credential = sqln::infra::credentials::HubCredential {
         account_id: None,
         username: "windows-fixture".into(),
         email: None,
@@ -207,8 +207,8 @@ fn hub_credentials_are_private_under_inherited_public_read(home: &Path) {
     };
     for username in ["before-refresh", "after-refresh"] {
         credential.username = username.into();
-        agit::infra::credentials::save_at(&path, &credential).unwrap();
-        assert!(agit::infra::credentials::load_at(&path).unwrap().username == username);
+        sqln::infra::credentials::save_at(&path, &credential).unwrap();
+        assert!(sqln::infra::credentials::load_at(&path).unwrap().username == username);
         for private in [&path, &path.with_extension("identity")] {
             security::validate_path(private, false, true).unwrap();
             assert_eq!(
@@ -220,7 +220,7 @@ fn hub_credentials_are_private_under_inherited_public_read(home: &Path) {
             );
         }
     }
-    assert!(agit::infra::credentials::save_at(&legacy, &credential).is_err());
+    assert!(sqln::infra::credentials::save_at(&legacy, &credential).is_err());
     assert!(std::fs::read(&legacy).unwrap() == b"synthetic legacy credential");
     assert!(restricted_open(&legacy, GENERIC_READ).is_ok());
     let mut entries: Vec<_> = std::fs::read_dir(&directory)
@@ -238,11 +238,11 @@ fn native_pipe_permissions_and_state_boundaries() {
     security::private_directory(&home).unwrap();
     let _vault_cleanup = VaultCleanup(&home);
     unsafe {
-        std::env::set_var("AGIT_HOME", &home);
-        std::env::set_var("AGIT_SECRETS_KEYSTORE", "os");
+        std::env::set_var("SQLN_HOME", &home);
+        std::env::set_var("SQLN_SECRETS_KEYSTORE", "os");
     }
     hub_credentials_are_private_under_inherited_public_read(&home);
-    let rc = agit::rc::rc_dir().unwrap();
+    let rc = sqln::rc::rc_dir().unwrap();
     let path = control::socket_path().unwrap();
     assert_eq!(path, control::socket_path_for(&rc.join(".")).unwrap());
     let other = home.join("other");
@@ -372,9 +372,9 @@ struct DaemonCleanup<'a>(Option<&'a Path>);
 impl Drop for DaemonCleanup<'_> {
     fn drop(&mut self) {
         if let Some(home) = self.0 {
-            let _ = Command::new(env!("CARGO_BIN_EXE_agit"))
+            let _ = Command::new(env!("CARGO_BIN_EXE_sqln"))
                 .args(["--quiet", "rc", "stop"])
-                .env("AGIT_HOME", home)
+                .env("SQLN_HOME", home)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())

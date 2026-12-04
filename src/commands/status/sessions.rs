@@ -342,7 +342,7 @@ fn upload_heads(
     Some(heads)
 }
 
-/// The upload column's text as JSON: the tokens `agit project list --json` uses, or null.
+/// The upload column's text as JSON: the tokens `sqln project list --json` uses, or null.
 pub(super) fn upload_json(cell: &str) -> Option<&'static str> {
     match cell {
         "uploaded" => Some("uploaded"),
@@ -614,7 +614,7 @@ mod tests {
 
     fn verified_row(claim: &link::Link) -> Vec<String> {
         let mut row = initial_row(claim);
-        row[4] = "agit-01234567".into();
+        row[4] = "sqln-01234567".into();
         row[5] = "0 unsettled user turns".into();
         row[6] = "current claim; process unverified".into();
         row[7] = "here".into();

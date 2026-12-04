@@ -1,4 +1,4 @@
-//! `agit show` — read a session, rendered in the terminal as a conversation.
+//! `sqln show` — read a session, rendered in the terminal as a conversation.
 //!
 //! Two views: line output by default (pipeable), `--tui` for full-screen interaction.
 //!
@@ -22,7 +22,7 @@ mod directory;
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// Session id, prefix, path or ref; omitted targets use the branch in AGIT_SESSION.
+    /// Session id, prefix, path or ref; omitted targets use the branch in SQLN_SESSION.
     #[arg(value_name = "owner/repo@ref | session")]
     pub target: Option<String>,
 
@@ -94,7 +94,7 @@ pub fn run(args: Args) -> CmdResult {
         }));
     }
     // A bare branch name / tag / sha prefix resolves against the context repo first —
-    // `agit show refund-fix` must show that branch head's VIEW, not a session link in the store
+    // `sqln show refund-fix` must show that branch head's VIEW, not a session link in the store
     // that happens to carry the same name. Only when it does not resolve does this fall back to
     // the store (whose target is a session id).
     if let Some(t) = &args.target
@@ -119,7 +119,7 @@ pub fn run(args: Args) -> CmdResult {
         };
         if args.agent.as_deref().is_some_and(|agent| agent != ctx.repo) {
             ui::error(
-                "--agent and AGIT_SESSION name different repositories; supply a session target explicitly.",
+                "--agent and SQLN_SESSION name different repositories; supply a session target explicitly.",
             );
             return Ok(ExitCode::Ref);
         }
@@ -136,7 +136,7 @@ pub fn run(args: Args) -> CmdResult {
                 Some(r) => Some(r),
                 None => {
                     ui::error(&format!("nothing local named {o}/{n}."));
-                    ui::hint(&format!("fetch it first: `agit clone {o}/{n}`"));
+                    ui::hint(&format!("fetch it first: `sqln clone {o}/{n}`"));
                     return Ok(ExitCode::Ref);
                 }
             }
@@ -154,7 +154,7 @@ pub fn run(args: Args) -> CmdResult {
 
     // `--tui` **holds on both sources**, so this check comes before the source split.
     //
-    // Scoped to the `--agent` arm instead, `agit show --tui` without `--agent` silently degrades
+    // Scoped to the `--agent` arm instead, `sqln show --tui` without `--agent` silently degrades
     // to line output: an explicitly given flag does nothing, and in a pipe it does not even
     // return `Interactive` — a script concludes the interface was opened.
     if use_tui {
@@ -213,12 +213,12 @@ pub fn run(args: Args) -> CmdResult {
             let Some(store) = Store::open()? else {
                 if args.raw {
                     ui::error("the requested native session has no adopted local link.");
-                    ui::hint("adopt it first with `agit import <session-id> --link-only`");
+                    ui::hint("adopt it first with `sqln import <session-id> --link-only`");
                     return Ok(ExitCode::Ref);
                 }
                 println!("no sessions adopted yet.");
                 ui::hint(
-                    "`agit import <session-id> --from <runtime> --into <owner/repo>@<branch>`",
+                    "`sqln import <session-id> --from <runtime> --into <owner/repo>@<branch>`",
                 );
                 return Ok(ExitCode::Ok);
             };
@@ -369,7 +369,7 @@ pub fn run(args: Args) -> CmdResult {
 
 /// Decide whether `show` enters its explicitly requested interface.
 ///
-/// `Signals::forced` covers the global flag before the subcommand and an exported `AGIT_TUI=1`;
+/// `Signals::forced` covers the global flag before the subcommand and an exported `SQLN_TUI=1`;
 /// `explicit` covers `show --tui`, whose subcommand-local flag does not write that environment
 /// variable. Both requests have the same precedence once combined.
 fn tui_verdict(explicit: bool, mut signals: crate::tui::Signals) -> Option<crate::tui::Verdict> {
@@ -398,7 +398,7 @@ fn session_index(sessions: &[session::Stored], selector: &str) -> crate::Result<
         .map(|session| session.id.as_str())
         .collect();
     let id = match matches.as_slice() {
-        [] => anyhow::bail!("no session matches `{selector}`.\n  `agit log` lists what you have."),
+        [] => anyhow::bail!("no session matches `{selector}`.\n  `sqln log` lists what you have."),
         [id] => *id,
         many => anyhow::bail!(
             "`{selector}` matches {} sessions; give a longer prefix",
@@ -616,7 +616,7 @@ fn render_session(
 /// Sessions adopted in the local store, ordered by most recent activity.
 ///
 /// Only for an explicit session selector together with `--tui`; a zero-argument `show` is already
-/// locked to the branch supplied through AGIT_SESSION and never guesses from the machine-wide store.
+/// locked to the branch supplied through SQLN_SESSION and never guesses from the machine-wide store.
 fn adopted_sessions() -> crate::Result<Vec<session::Stored>> {
     let Some(store) = Store::open()? else {
         return Ok(Vec::new());
@@ -645,7 +645,7 @@ fn current_context_repo(cwd: &std::path::Path) -> crate::Result<Option<Repo>> {
         Ok(repo) => super::context::qualify(&repo),
         Err(error) => {
             ui::error(&format!("{error:#}"));
-            ui::hint("name a session explicitly or set AGIT_SESSION=<owner>/<repo>@<branch>");
+            ui::hint("name a session explicitly or set SQLN_SESSION=<owner>/<repo>@<branch>");
             return Ok(None);
         }
     };
@@ -654,7 +654,7 @@ fn current_context_repo(cwd: &std::path::Path) -> crate::Result<Option<Repo>> {
         Some(repo) => Ok(Some(repo)),
         None => {
             ui::error(&format!("{slug} has no local repo."));
-            ui::hint(&format!("fetch it first: `agit clone {slug}`"));
+            ui::hint(&format!("fetch it first: `sqln clone {slug}`"));
             Ok(None)
         }
     }
@@ -662,7 +662,7 @@ fn current_context_repo(cwd: &std::path::Path) -> crate::Result<Option<Repo>> {
 
 /// The local repo a normalized reference lives in; only an unqualified ref uses context.
 ///
-/// An unqualified reference uses the repository supplied through AGIT_SESSION; directory state
+/// An unqualified reference uses the repository supplied through SQLN_SESSION; directory state
 /// cannot choose which repository owns a branch name.
 fn open_ref_repo(spec: &refs::RefSpec) -> crate::Result<(Repo, String)> {
     let (o, n) = match &spec.repo {
@@ -842,7 +842,7 @@ fn show_ref(t: &str, args: &Args, use_tui: bool) -> Option<ExitCode> {
     // This takes the raw reader rather than [`Repo::show_result`]: that one resolves the names
     // `LOG` / `VIEW` into this line's logical event sequence (v0 lands in `session/log.jsonl`),
     // and the tree of a v0 session line may perfectly well hold a separate root `LOG` file the
-    // author committed. Whoever wants that transcript types `agit show <ref>` / `agit export`;
+    // author committed. Whoever wants that transcript types `sqln show <ref>` / `sqln export`;
     // whoever types `:LOG` wants the blob in the tree.
     if let Some(p) = &resolved.path {
         match repo.show_raw_result(&resolved.sha, p) {
@@ -866,7 +866,7 @@ fn show_ref(t: &str, args: &Args, use_tui: bool) -> Option<ExitCode> {
             Ok(None) => {
                 ui::error(&format!("`{p}` is not in the tree at this point."));
                 ui::hint(
-                    "see `agit repo path` and browse inside for a `git ls-tree`-style listing",
+                    "see `sqln repo path` and browse inside for a `git ls-tree`-style listing",
                 );
                 return Some(ExitCode::Ref);
             }
@@ -1088,10 +1088,10 @@ fn turn_label(n: u32) -> String {
 /// Where `<ref>#n` / `<ref>#n.k` takes its material: returns (the real turn ordinal, that turn's
 /// envelope lines).
 ///
-/// `n` is the turn ordinal `agit log` prints — the `turn` field in `session/meta.json`, **not**
+/// `n` is the turn ordinal `sqln log` prints — the `turn` field in `session/meta.json`, **not**
 /// the nth commit on the first-parent chain. A branch also carries a birth commit, `-m` file
 /// commits and merge commits, none of which take a turn ordinal, so the two numberings must come
-/// apart on any history that is not pure turns: after `agit init` + `agit import -b s`, `s#1` by
+/// apart on any history that is not pure turns: after `sqln init` + `sqln import -b s`, `s#1` by
 /// position points at the init commit, which has no LOG at all, and **no n at all** points at
 /// turn 2.
 ///
@@ -1114,7 +1114,7 @@ fn turn_events(repo: &Repo, spec: &refs::RefSpec, n: u32) -> crate::Result<(u32,
 
 /// One turn's LOG events (enveloped JSONL lines).
 ///
-/// The transcript screen uses this too — "Enter to see this turn" and `agit show <ref>#n` must be
+/// The transcript screen uses this too — "Enter to see this turn" and `sqln show <ref>#n` must be
 /// the same content; two implementations of it drift apart sooner or later over "which events
 /// this turn actually contains". **The `turn` here is the real turn ordinal** (`meta.turn`), not
 /// the printed position; [`turn_events`] owns that mapping, and the TUI side already holds
@@ -1181,12 +1181,12 @@ mod tests {
                 "https://hub.example.test/mount",
                 "alice",
                 "repo",
-                "agit-session",
+                "sqln-session",
                 "abc123",
                 sharer,
             )
         };
-        let bare = "https://hub.example.test/mount/@alice/repo/s/agit-session?ref=abc123";
+        let bare = "https://hub.example.test/mount/@alice/repo/s/sqln-session?ref=abc123";
         assert_eq!(url(None), bare);
         assert_eq!(url(Some("bob_2-x")), format!("{bare}&sharer=bob_2-x"));
         assert_eq!(url(Some("bob&ref=main")), bare);
@@ -1263,7 +1263,7 @@ mod tests {
         );
 
         let mut inside_agent = tui_signals();
-        inside_agent.agent_session = Some(("AGIT_SESSION", "nana/payments@work".into()));
+        inside_agent.agent_session = Some(("SQLN_SESSION", "nana/payments@work".into()));
         assert_eq!(
             super::tui_verdict(true, inside_agent),
             Some(crate::tui::Verdict::Enter),
@@ -1442,7 +1442,7 @@ mod tests {
         )
     }
 
-    /// The minimal history of `agit init` + `agit import -b s` + two settled turns.
+    /// The minimal history of `sqln init` + `sqln import -b s` + two settled turns.
     ///
     /// The first-parent chain is [init, claim, turn 1, turn 2] — **four commits, two turn
     /// ordinals**. That is the shape of any real branch, and exactly where "counting by position"
@@ -1453,13 +1453,13 @@ mod tests {
         r.git(&["config", "commit.gpgsign", "false"]).unwrap();
         meta::ensure_session_dir(r.root()).unwrap();
 
-        // 1) main from `agit init`: the file line, with no LOG/VIEW in the tree.
+        // 1) main from `sqln init`: the file line, with no LOG/VIEW in the tree.
         meta::write(r.root(), &Meta::new_file_line()).unwrap();
         std::fs::write(r.root().join("AGENTS.md"), "hi\n").unwrap();
         r.add_all().unwrap();
-        assert!(r.commit("agit: init").unwrap());
+        assert!(r.commit("sqln: init").unwrap());
 
-        // 2) The claim commit of `agit import -b s`: a session line whose identity is not
+        // 2) The claim commit of `sqln import -b s`: a session line whose identity is not
         //    claimed yet, still with no LOG.
         r.git(&["checkout", "-q", "-b", "s"]).unwrap();
         meta::write(
@@ -1468,7 +1468,7 @@ mod tests {
         )
         .unwrap();
         r.add_all().unwrap();
-        assert!(r.commit("agit: claim session line").unwrap());
+        assert!(r.commit("sqln: claim session line").unwrap());
 
         // 3)/4) Two settled turns. The log is append-only, so the tree at the second turn
         //       holds all four lines.
@@ -1481,17 +1481,17 @@ mod tests {
             m.turn = Some(turn);
             meta::write(r.root(), &m).unwrap();
             r.add_all().unwrap();
-            assert!(r.commit(&format!("agit: turn {turn}")).unwrap());
+            assert!(r.commit(&format!("sqln: turn {turn}")).unwrap());
         }
         (d, r)
     }
 
-    /// The n in `<ref>#n` is the turn ordinal `agit log` prints, not the nth commit on the
+    /// The n in `<ref>#n` is the turn ordinal `sqln log` prints, not the nth commit on the
     /// first-parent chain.
     ///
     /// # What this pins
     ///
-    /// The branch also carries the birth commit of `agit init` and `agit: claim session line`,
+    /// The branch also carries the birth commit of `sqln init` and `sqln: claim session line`,
     /// and neither takes a turn ordinal. Resolved by position, `s#1` points at the init commit,
     /// which has no LOG at all (`cannot inspect <sha>:LOG` on the spot), `s#2` points at the
     /// claim commit (printing `turn 2` and a blank stretch), and `s#3` reports "no turn 3" —

@@ -1,4 +1,4 @@
-use agit::domain::{privacy::ReplacementRule, storage};
+use sqln::domain::{privacy::ReplacementRule, storage};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -117,7 +117,7 @@ pub fn assert_public(public: &Value, workspace: &Path) {
         .find(|block| block["name"] == "mcp__files__read_file")
         .unwrap();
     assert!(
-        agit::domain::privacy::detector::placeholder::contains_token(
+        sqln::domain::privacy::detector::placeholder::contains_token(
             mcp["input"]["api_key"].as_str().unwrap()
         )
     );
@@ -127,7 +127,7 @@ pub fn assert_public(public: &Value, workspace: &Path) {
         &mcp["input"]["api_keys"][1][0],
     ] {
         assert!(
-            agit::domain::privacy::detector::placeholder::contains_token(value.as_str().unwrap())
+            sqln::domain::privacy::detector::placeholder::contains_token(value.as_str().unwrap())
         );
     }
     assert_eq!(mcp["input"]["api_keys"][2]["label"], CREDENTIAL);
@@ -149,13 +149,13 @@ pub fn assert_public(public: &Value, workspace: &Path) {
     let structured = result("STRUCTURED_STDOUT");
     let mcp_result = result("PRIVATE_MCP_RESULT");
     assert!(
-        agit::domain::privacy::detector::placeholder::contains_token(
+        sqln::domain::privacy::detector::placeholder::contains_token(
             mcp_result["password"].as_str().unwrap()
         )
     );
     assert_eq!(mcp_result["reference"], CREDENTIAL);
     assert!(
-        agit::domain::privacy::detector::placeholder::contains_token(
+        sqln::domain::privacy::detector::placeholder::contains_token(
             mcp_result["passwords"][0].as_str().unwrap()
         )
     );

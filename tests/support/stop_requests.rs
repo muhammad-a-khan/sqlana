@@ -1,6 +1,6 @@
 //! Observe a direct Stop's durable result before inspecting its saved history.
 
-use agit::domain::{
+use sqln::domain::{
     stop_requests::{self, Phase},
     store::Store,
 };

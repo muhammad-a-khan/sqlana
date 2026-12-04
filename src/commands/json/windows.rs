@@ -247,7 +247,7 @@ impl Pipe {
         let writer = unsafe { OwnedHandle::from_raw_handle(write) };
         let descriptor = Descriptor::from_handle(writer.try_clone()?)?;
         let reader = thread::Builder::new()
-            .name("agit-json-output".into())
+            .name("sqln-json-output".into())
             .spawn(move || read_pipe(reader, done, limit))?;
         Ok(Self {
             writer,
@@ -531,7 +531,7 @@ mod tests {
         command
             .args(["--exact", HELPER, "--ignored", "--nocapture"])
             .stdin(Stdio::null())
-            .env("AGIT_WINDOWS_CAPTURE_CASE", case);
+            .env("SQLN_WINDOWS_CAPTURE_CASE", case);
         command
     }
 
@@ -666,7 +666,7 @@ mod tests {
         });
         let mut command = portable_pty::CommandBuilder::new(std::env::current_exe().unwrap());
         command.args(["--exact", HELPER, "--ignored", "--nocapture"]);
-        command.env("AGIT_WINDOWS_CAPTURE_CASE", "console");
+        command.env("SQLN_WINDOWS_CAPTURE_CASE", "console");
         let mut child = pair.slave.spawn_command(command).unwrap();
         drop(pair.slave);
         let deadline = Instant::now() + Duration::from_secs(30);
@@ -1028,7 +1028,7 @@ mod tests {
     #[test]
     #[ignore]
     fn native_helper() {
-        match std::env::var("AGIT_WINDOWS_CAPTURE_CASE").unwrap().as_str() {
+        match std::env::var("SQLN_WINDOWS_CAPTURE_CASE").unwrap().as_str() {
             "streams" => streams(),
             "rollback" => rollback(),
             "restore_failure" => restore_failure(),

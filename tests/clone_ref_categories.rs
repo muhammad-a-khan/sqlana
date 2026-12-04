@@ -3,8 +3,8 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo};
-use agit::hub::identity::{self, RemoteIdentity};
+use sqln::domain::{meta, repo::Repo};
+use sqln::hub::identity::{self, RemoteIdentity};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -141,7 +141,7 @@ impl Hub {
                         headers
                             .lines()
                             .any(|line| line.eq_ignore_ascii_case(&format!(
-                                "X-AgentGit-Expected-Agent-Id: {AGENT_ID}"
+                                "X-Sqlana-Expected-Agent-Id: {AGENT_ID}"
                             )))
                     );
                     let access_count = observed_access.fetch_add(1, Ordering::Relaxed) + 1;
@@ -162,7 +162,7 @@ impl Hub {
                         headers
                             .lines()
                             .any(|line| line.eq_ignore_ascii_case(&format!(
-                                "X-AgentGit-Expected-Agent-Id: {AGENT_ID}"
+                                "X-Sqlana-Expected-Agent-Id: {AGENT_ID}"
                             )))
                     );
                     git_count += 1;
@@ -224,7 +224,7 @@ impl Lab {
     fn with_git_status(status: u16, git_status: Option<u16>) -> Self {
         let root = tempfile::tempdir().unwrap();
         let source = root.path().join("source");
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         let work = root.path().join("work");
         for path in [
             &source,
@@ -275,8 +275,8 @@ impl Lab {
         }
         cmd.env("HOME", self.root.path())
             .env("USERPROFILE", self.root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.hub.base)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.hub.base)
             .env("TMP", self.root.path().join("tmp"))
             .env("TEMP", self.root.path().join("tmp"))
             .env("TMPDIR", self.root.path().join("tmp"))
@@ -290,7 +290,7 @@ impl Lab {
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(&self.work)
             .stdin(Stdio::null());
         cmd
@@ -317,7 +317,7 @@ impl Lab {
     }
 
     fn clone_target_command(&self, target: &str, mode: &str) -> Command {
-        let mut cmd = self.command(env!("CARGO_BIN_EXE_agit"));
+        let mut cmd = self.command(env!("CARGO_BIN_EXE_sqln"));
         if mode == "quiet" {
             cmd.arg("--quiet");
         }
@@ -329,7 +329,7 @@ impl Lab {
     }
 
     fn sign_in(&self, username: &str) {
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: username.into(),
             email: None,
@@ -339,8 +339,8 @@ impl Lab {
             refresh_token: "synthetic-expired-refresh".into(),
             refresh_expires_at: "2000-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(&self.hub.base).unwrap();
-        agit::infra::credentials::save_at(
+        let key = sqln::infra::config::hub_host_key(&self.hub.base).unwrap();
+        sqln::infra::credentials::save_at(
             &self.home.join("credentials").join(format!("{key}.json")),
             &credential,
         )
@@ -395,7 +395,7 @@ fn assert_output(output: &Output, mode: &str, code: i32, diagnostic: Option<&str
 #[test]
 fn missing_selected_clone_reference_keeps_the_acquired_repository_and_returns_ref() {
     for mode in ["human", "quiet", "json1", "json2"] {
-        for selected in ["absent".to_owned(), format!("agit-{}", "b".repeat(40))] {
+        for selected in ["absent".to_owned(), format!("sqln-{}", "b".repeat(40))] {
             let mut lab = Lab::new(200);
             let before = inventory(&lab.source);
             let output = lab.clone_ref(&selected, mode);
@@ -485,7 +485,7 @@ fn clone_client_failures_use_transport_types_and_do_not_replay_or_create_identit
         for (status, code) in [(401, 5), (403, 6), (404, 6), (500, 6), (0, 6)] {
             let mut lab = Lab::new(status);
             let primed = lab
-                .command(env!("CARGO_BIN_EXE_agit"))
+                .command(env!("CARGO_BIN_EXE_sqln"))
                 .args(["config", "hub.url"])
                 .output()
                 .unwrap();
@@ -504,7 +504,7 @@ fn clone_client_failures_use_transport_types_and_do_not_replay_or_create_identit
 
         let mut lab = Lab::new(200);
         let primed = lab
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(["config", "hub.url"])
             .output()
             .unwrap();
@@ -559,21 +559,21 @@ fn clone_configuration_refusals_preserve_usage_without_sending_requests() {
         for broken in ["credentials", "hub"] {
             let mut lab = Lab::new(200);
             let primed = lab
-                .command(env!("CARGO_BIN_EXE_agit"))
+                .command(env!("CARGO_BIN_EXE_sqln"))
                 .args(["config", "hub.url"])
                 .output()
                 .unwrap();
             assert!(primed.status.success(), "{primed:?}");
             let mut command = lab.clone_command("main", mode);
             if broken == "credentials" {
-                let key = agit::infra::hub_authority::HubAuthority::parse(&lab.hub.base)
+                let key = sqln::infra::hub_authority::HubAuthority::parse(&lab.hub.base)
                     .unwrap()
                     .storage_key();
                 let dir = lab.home.join("credentials");
                 fs::create_dir_all(&dir).unwrap();
                 fs::write(dir.join(format!("{key}.json")), b"{ invalid JSON").unwrap();
             } else {
-                command.env("AGIT_HUB_URL", format!("{}#invalid", lab.hub.base));
+                command.env("SQLN_HUB_URL", format!("{}#invalid", lab.hub.base));
             }
             let before = inventory(lab.root.path());
             let output = command.output().unwrap();
@@ -591,7 +591,7 @@ fn occupied_clone_destinations_are_preconditions_without_git_requests() {
         for occupied in ["directory", "file"] {
             let mut lab = Lab::with_git_status(200, Some(500));
             let primed = lab
-                .command(env!("CARGO_BIN_EXE_agit"))
+                .command(env!("CARGO_BIN_EXE_sqln"))
                 .args(["config", "hub.url"])
                 .output()
                 .unwrap();
@@ -653,9 +653,9 @@ fn me_alias_clones_the_logged_in_namespace_and_explicit_owners_stay_literal() {
             assert_output(&output, mode, 0, None);
             if mode == "human" {
                 let expected = if user == "alice" {
-                    "agit new alice/paper -b <name>"
+                    "sqln new alice/paper -b <name>"
                 } else {
-                    "agit branch --repo alice/paper"
+                    "sqln branch --repo alice/paper"
                 };
                 assert!(String::from_utf8_lossy(&output.stdout).contains(expected));
             }
@@ -713,7 +713,7 @@ fn own_clone_pickup_keeps_continuation_hints_and_allows_full_fetch() {
         meta::write(
             &lab.source,
             &meta::Meta::new(
-                "agit-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
+                "sqln-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
                 "codex".into(),
                 lab.work.to_string_lossy().into_owned(),
             ),
@@ -756,9 +756,9 @@ fn own_clone_pickup_keeps_continuation_hints_and_allows_full_fetch() {
             .unwrap();
         assert_output(&output, "human", 0, None);
         let expected = if frozen {
-            format!("agit run alice/paper@{session_sha} -b <name>")
+            format!("sqln run alice/paper@{session_sha} -b <name>")
         } else {
-            "agit resume alice/paper@topic".to_owned()
+            "sqln resume alice/paper@topic".to_owned()
         };
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(stdout.contains(&expected), "{stdout}");
@@ -800,7 +800,7 @@ fn own_clone_pickup_keeps_continuation_hints_and_allows_full_fetch() {
             assert!(repo.git_opt(&["cat-file", "-e", &other]).is_none());
             lab.hub.metadata_budget.store(3, Ordering::Release);
             let fetched = lab
-                .command(env!("CARGO_BIN_EXE_agit"))
+                .command(env!("CARGO_BIN_EXE_sqln"))
                 .args(["fetch", "alice/paper"])
                 .output()
                 .unwrap();

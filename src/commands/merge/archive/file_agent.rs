@@ -51,11 +51,11 @@ pub(super) fn install_fresh_claude(cwd: &Path) -> Result<crate::adapter::Install
 
 fn attempt_path(repo: &Repo, binding: &merge_archive::ExplorationBinding) -> PathBuf {
     crate::domain::repo::common_git_dir(repo.root())
-        .join(format!("AGIT_FILE_LAUNCH-{}.json", binding.role.generation))
+        .join(format!("SQLN_FILE_LAUNCH-{}.json", binding.role.generation))
 }
 
 fn retired_path(native: &Path, generation: &str) -> PathBuf {
-    native.with_extension(format!("agit-{generation}-empty"))
+    native.with_extension(format!("sqln-{generation}-empty"))
 }
 
 fn selected_fresh_path(
@@ -307,7 +307,7 @@ fn evidence_branch(generation: &str) -> String {
 
 fn seed_path(repo: &Repo, generation: &str) -> PathBuf {
     crate::domain::repo::common_git_dir(repo.root())
-        .join(format!("AGIT_FILE_EXPLORATION-{generation}.json"))
+        .join(format!("SQLN_FILE_EXPLORATION-{generation}.json"))
 }
 
 fn require_direct_ref(repo: &Repo, branch: &str) -> Result<()> {
@@ -483,7 +483,7 @@ fn prepare_seed_with(
             request.repo,
             &selection.tree,
             &[&tx.target_head],
-            &format!("agit: file merge exploration {branch}"),
+            &format!("sqln: file merge exploration {branch}"),
         )?;
         selection.verify(request.repo)?;
         let bytes = serde_json::to_vec(&selection)?;

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cli-output-v1.json",
-  "title": "agit CLI machine-readable output",
-  "description": "Stable envelope emitted by agit when --json is requested.",
+  "title": "sqln CLI machine-readable output",
+  "description": "Stable envelope emitted by sqln when --json is requested.",
   "type": "object",
   "additionalProperties": false,
   "required": [

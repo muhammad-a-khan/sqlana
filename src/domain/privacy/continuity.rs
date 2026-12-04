@@ -221,7 +221,7 @@ mod tests {
     /// beside it.
     #[test]
     fn a_part_left_out_continues_only_at_its_own_place() {
-        let session = "agit-0123456789abcdef0123456789abcdef01234567";
+        let session = "sqln-0123456789abcdef0123456789abcdef01234567";
         let record = |patch: Value, note: &str, path: &str| serde_json::json!({"type":"user","toolUseResult":{"filePath":path,"structuredPatch":patch,"note":note}});
         let settled = record(
             Value::from(OMITTED_TEXT),
@@ -273,7 +273,7 @@ mod tests {
         let committed = crate::domain::transcript::wrap_lines(
             &format!("{}\n{record}\n", header("thread", 9)),
             "codex",
-            "agit-0123456789abcdef0123456789abcdef01234567",
+            "sqln-0123456789abcdef0123456789abcdef01234567",
         );
         let live = format!("{}\n{record}\n{record}\n", header("thread", 0));
         let (end, projected) = retain_prefix(&committed, &committed, &live)
@@ -303,7 +303,7 @@ mod tests {
             crate::domain::privacy::detector::placeholder::typed_token("secret", "high-entropy")
                 .unwrap()
         };
-        let session = "agit-0123456789abcdef0123456789abcdef01234567";
+        let session = "sqln-0123456789abcdef0123456789abcdef01234567";
         let saved = |name: &str| {
             let record =
                 serde_json::json!({"type":"cost-state","modelUsage":{"claude-opus-5-5":{name:4}}});
@@ -344,7 +344,7 @@ mod tests {
             crate::domain::privacy::detector::placeholder::typed_token("secret", "high-entropy")
                 .unwrap()
         };
-        let session = "agit-0123456789abcdef0123456789abcdef01234567";
+        let session = "sqln-0123456789abcdef0123456789abcdef01234567";
         let saved = |record: &Value| {
             crate::domain::transcript::wrap_lines(&format!("{record}\n"), "claude-code", session)
         };

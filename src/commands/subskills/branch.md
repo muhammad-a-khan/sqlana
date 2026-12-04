@@ -1,13 +1,13 @@
 ---
-name: agit-branch
+name: sqln-branch
 description: List, rename, remove, or seal Agent repo session branches.
 ---
 
-# agit branch
+# sqln branch
 
 ## Purpose
 
-Operate on the branches of one Agent repo. Name the repo with `--repo <owner/repo>` or supply `AGIT_SESSION`. Only the listing falls back to the repo the current folder saves to, and says so; `rename`, `rm`, `seal`, `confirm` and `unhold` never take the target from the folder. With no repo named and none for the folder, the listing exits 4 and names the Agent repos on this computer.
+Operate on the branches of one Agent repo. Name the repo with `--repo <owner/repo>` or supply `SQLN_SESSION`. Only the listing falls back to the repo the current folder saves to, and says so; `rename`, `rm`, `seal`, `confirm` and `unhold` never take the target from the folder. With no repo named and none for the folder, the listing exits 4 and names the Agent repos on this computer.
 
 The ordinary text listing reads current ref metadata without walking history. `-v` adds
 sync comparisons; `--json` includes the session's opening subject and therefore reads history.
@@ -15,17 +15,17 @@ sync comparisons; `--json` includes the session's opening subject and therefore 
 ## Synopsis
 
 ```bash
-agit branch [--repo <owner/repo>] [--all] [-v]
-agit branch rename <OLD> <NEW>
-agit branch rm [--force] <NAME>
-agit branch seal <NAME>
+sqln branch [--repo <owner/repo>] [--all] [-v]
+sqln branch rename <OLD> <NEW>
+sqln branch rm [--force] <NAME>
+sqln branch seal <NAME>
 ```
 
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `--repo <owner/repo>` | Explicit Agent repo; overrides `AGIT_SESSION` and is accepted with every subcommand |
+| `--repo <owner/repo>` | Explicit Agent repo; overrides `SQLN_SESSION` and is accepted with every subcommand |
 | `-v, --verbose` | Show more branch details |
 | `--all` | Include remote-tracking branches |
 | `rename <OLD> <NEW>` | Rename a branch alias without changing history |
@@ -37,17 +37,17 @@ agit branch seal <NAME>
 ## Examples
 
 ```bash
-agit branch --repo alice/payments --all -v
-agit branch --repo alice/payments rename experiment experiment-v2
-agit branch --repo alice/payments seal handoff
-agit branch --repo alice/payments rm --force scratch
+sqln branch --repo alice/payments --all -v
+sqln branch --repo alice/payments rename experiment experiment-v2
+sqln branch --repo alice/payments seal handoff
+sqln branch --repo alice/payments rm --force scratch
 ```
 
-Before removing or sealing a branch, save any needed ref with `agit log`/`agit show`. After sealing, `agit run` takes the fork path instead of treating it as writable.
+Before removing or sealing a branch, save any needed ref with `sqln log`/`sqln show`. After sealing, `sqln run` takes the fork path instead of treating it as writable.
 
 ## Structured listing
 
-`agit branch --repo alice/payments --json --all` returns typed records in
+`sqln branch --repo alice/payments --json --all` returns typed records in
 `result.value.branches`. Each record includes its full `ref` and `oid`, `name`, `local`,
 `current` (the Agent repo checkout), declared `line`, complete `session_id` and `runtime`,
 `turns`, `committed_at` (Unix seconds), `opening_subject`, `sealed`, and `code_anchor`.

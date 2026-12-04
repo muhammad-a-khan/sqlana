@@ -100,7 +100,7 @@ fn read_prefix(source: impl Read) -> Header {
         // Imported model-only histories cannot promise native user-message records.
         ModeField::Absent
             if !fields.originator.is_empty()
-                && fields.originator != "agit"
+                && fields.originator != "sqln"
                 && !fields.cli_version.is_empty() =>
         {
             HistoryMode::Legacy

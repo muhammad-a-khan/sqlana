@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 /// One materialized session's content.
 #[derive(Debug, Clone)]
 pub struct Stored {
-    /// This branch's session identity: meta's `session` (`agit-` + 40 hex).
+    /// This branch's session identity: meta's `session` (`sqln-` + 40 hex).
     pub id: String,
     pub path: PathBuf,
     pub runtime: String,
@@ -225,7 +225,7 @@ pub fn find(repo: &crate::domain::repo::Repo, selector: &str) -> crate::Result<S
     }
 
     // An exact branch-name match beats an identity prefix: branch names are chosen by a person
-    // and get typed straight off `agit log`.
+    // and get typed straight off `sqln log`.
     let all = list(repo);
     if let Some(exact) = all.iter().find(|s| s.branch.as_deref() == Some(sel)) {
         return Ok(exact.clone());
@@ -233,7 +233,7 @@ pub fn find(repo: &crate::domain::repo::Repo, selector: &str) -> crate::Result<S
     let matches: Vec<Stored> = all.into_iter().filter(|s| s.id.starts_with(sel)).collect();
 
     match matches.as_slice() {
-        [] => anyhow::bail!("no session matches `{sel}`.\n  `agit log` lists what you have."),
+        [] => anyhow::bail!("no session matches `{sel}`.\n  `sqln log` lists what you have."),
         [only] => Ok(only.clone()),
         // With at most one transcript per repo this arm is unreachable; reaching it means the
         // data is corrupt — error out instead of picking for the user.
@@ -337,7 +337,7 @@ mod tests {
         );
     }
 
-    /// The selector matches a prefix of the branch's session identity (`agit-...`).
+    /// The selector matches a prefix of the branch's session identity (`sqln-...`).
     #[test]
     fn the_selector_prefix_matches_the_claim() {
         let claim = claim();
@@ -345,9 +345,9 @@ mod tests {
         let prefix: String = claim.chars().take(10).collect();
         assert_eq!(find(&r, &prefix).unwrap().id, claim);
 
-        let e = find(&r, "agit-0000").unwrap_err().to_string();
+        let e = find(&r, "sqln-0000").unwrap_err().to_string();
         assert!(
-            e.contains("agit log"),
+            e.contains("sqln log"),
             "the error message gives the next step: {e}"
         );
         assert!(find(&r, "").is_err(), "an empty selector must error");
@@ -402,7 +402,7 @@ mod tests {
             ["newer", "older"],
             "session lines only, newest first"
         );
-        assert!(listed[0].id.starts_with("agit-bbbb"));
+        assert!(listed[0].id.starts_with("sqln-bbbb"));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("broken"), "{errors:?}");
         assert_eq!(find(&r, "older").unwrap().branch.as_deref(), Some("older"));

@@ -46,7 +46,7 @@ fn a_new_fork_reuses_accepted_public_ancestors_without_their_projection_cache() 
     source.git(&["config", "commit.gpgsign", "false"]).unwrap();
     source.git(&["checkout", "-b", "teammate"]).unwrap();
     let original_meta = Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "codex".into(),
         String::new(),
     );
@@ -103,7 +103,7 @@ fn a_new_fork_reuses_accepted_public_ancestors_without_their_projection_cache() 
         .unwrap();
     source.git(&["checkout", "-b", "fork"]).unwrap();
     let mut metadata = Meta::new(
-        format!("agit-{}", "b".repeat(40)),
+        format!("sqln-{}", "b".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -234,7 +234,7 @@ fn remote_advances_name_pull_or_divergence_without_discarding_local_commits() {
         assert!(error.contains(diagnosis), "{error}");
         assert!(
             error.contains(
-                "→ bring the Hub's changes in: `agit pull team/wiki@wiki` (it merges the files and stops only where both sides changed the same lines), then `agit push team/wiki@wiki`"
+                "→ bring the Hub's changes in: `sqln pull team/wiki@wiki` (it merges the files and stops only where both sides changed the same lines), then `sqln push team/wiki@wiki`"
             ),
             "{error}"
         );
@@ -243,7 +243,7 @@ fn remote_advances_name_pull_or_divergence_without_discarding_local_commits() {
             "{error}"
         );
         assert!(!error.contains("same files"), "{error}");
-        assert!(!error.contains("agit fork"), "{error}");
+        assert!(!error.contains("sqln fork"), "{error}");
         assert!(
             !error.contains(&accepted::Inconsistent.to_string()),
             "{error}"
@@ -264,7 +264,7 @@ fn remote_advances_name_pull_or_divergence_without_discarding_local_commits() {
         error.contains("(local +1 / Hub +1; Hub tip ")
             && error.contains(", but both sides hold the same files; local unpublished commits are kept")
             && error.contains(
-                "→ bring the Hub's line in: `agit pull team/wiki@wiki`, then `agit push team/wiki@wiki`"
+                "→ bring the Hub's line in: `sqln pull team/wiki@wiki`, then `sqln push team/wiki@wiki`"
             ),
         "{error}"
     );
@@ -275,7 +275,7 @@ fn remote_advances_name_pull_or_divergence_without_discarding_local_commits() {
         .unwrap();
     let error = check(&"f".repeat(40)).unwrap_err().to_string();
     assert!(error.contains(sessions::NOTHING_NEW), "{error}");
-    assert!(error.contains("`agit pull team/wiki@wiki`"), "{error}");
+    assert!(error.contains("`sqln pull team/wiki@wiki`"), "{error}");
     source
         .git(&["update-ref", "-d", "refs/remotes/origin/wiki"])
         .unwrap();
@@ -288,7 +288,7 @@ fn remote_advances_name_pull_or_divergence_without_discarding_local_commits() {
     meta::write(
         source.root(),
         &Meta::new(
-            "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+            "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
             "codex".into(),
             String::new(),
         ),
@@ -298,7 +298,7 @@ fn remote_advances_name_pull_or_divergence_without_discarding_local_commits() {
     source.commit("Session").unwrap();
     let error = check(&peer).unwrap_err().to_string();
     assert!(
-        error.contains("`agit push team/wiki@wiki --keep-both`"),
+        error.contains("`sqln push team/wiki@wiki --keep-both`"),
         "{error}"
     );
     assert!(
@@ -331,7 +331,7 @@ fn session_owner_publication_retains_plain_ancestry_and_immutable_candidates() {
         "00000000-0000-0000-0000-000000000001",
     )
     .unwrap();
-    let logical = |letter: char| format!("agit-{}", letter.to_string().repeat(40));
+    let logical = |letter: char| format!("sqln-{}", letter.to_string().repeat(40));
     let account = |id: &str| AccountIdentity::new(&identity.hub, id).unwrap();
     let save = |metadata: &Meta, content: &str| {
         let mut text = transcript::wrap_lines(
@@ -353,7 +353,7 @@ fn session_owner_publication_retains_plain_ancestry_and_immutable_candidates() {
                 &metadata.session,
             );
         }
-        // A snapshot holds the events its LOG names, as one agit commits does.
+        // A snapshot holds the events its LOG names, as one sqln commits does.
         let _ = fs::remove_dir_all(source.root().join(meta::EVENTS_DIR));
         storage::write_snapshot(source.root(), &text, &text).unwrap();
         meta::write(source.root(), metadata).unwrap();
@@ -736,7 +736,7 @@ fn session_owner_publication_retains_plain_ancestry_and_immutable_candidates() {
         .unwrap_err()
         .to_string();
     assert!(error.contains(sessions::NOTHING_NEW), "{error}");
-    assert!(!error.contains("`agit pull team/app@work`"), "{error}");
+    assert!(!error.contains("`sqln pull team/app@work`"), "{error}");
     assert!(!error.contains("diverged"), "{error}");
     save(&owned, "Private continuation by Bob");
     let mut ledger = accepted::Ledger::open(&source, &identity).unwrap();
@@ -749,7 +749,7 @@ fn session_owner_publication_retains_plain_ancestry_and_immutable_candidates() {
     assert!(
         error
             .to_string()
-            .contains("`agit push team/app@work --keep-both` publishes this checkout's line as work-local, beside the Hub's"),
+            .contains("`sqln push team/app@work --keep-both` publishes this checkout's line as work-local, beside the Hub's"),
         "{error:#}"
     );
     // Keeping both never lands on a branch the Hub already has: the next free name is offered.
@@ -869,7 +869,7 @@ fn session_owner_publication_retains_plain_ancestry_and_immutable_candidates() {
     );
 }
 
-/// Preview caches can be regenerated, including a cache another agit version wrote, but accepted
+/// Preview caches can be regenerated, including a cache another sqln version wrote, but accepted
 /// anonymous ancestors, their receipts and the session identity they publish under are immutable.
 #[test]
 fn metadata_upgrade_refreshes_previews_and_preserves_accepted_anonymous_history() {
@@ -893,7 +893,7 @@ fn metadata_upgrade_refreshes_previews_and_preserves_accepted_anonymous_history(
     .unwrap();
     let account = AccountIdentity::new(&identity.hub, "owner").unwrap();
     let mut metadata = Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -1044,7 +1044,7 @@ fn metadata_upgrade_refreshes_previews_and_preserves_accepted_anonymous_history(
 
     source.git(&["config", "user.name", "Next Writer"]).unwrap();
     let continued = save("Continue accepted anonymous history");
-    // A cache another agit version wrote, with a version or a shape this build does not know, is
+    // A cache another sqln version wrote, with a version or a shape this build does not know, is
     // rebuilt rather than refused, and the accepted session keeps the identity it publishes
     // under. Refusing it fails the push; dropping its session aliases publishes the continuation
     // of history accepted before session envelopes as a new session.
@@ -1107,7 +1107,7 @@ fn legacy_accepted_mapping_preserves_public_objects_when_original_history_contin
     source.git(&["config", "commit.gpgsign", "false"]).unwrap();
     source.git(&["checkout", "-b", "work"]).unwrap();
     let metadata = Meta::new(
-        format!("agit-{}", "a".repeat(40)),
+        format!("sqln-{}", "a".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -1136,7 +1136,7 @@ fn legacy_accepted_mapping_preserves_public_objects_when_original_history_contin
     let parent = source
         .common_dir()
         .unwrap()
-        .join("agit/privacy-publication");
+        .join("sqln/privacy-publication");
     fs::create_dir_all(&parent).unwrap();
     let retained_root = parent.join(&store);
     initialize_with_format(&retained_root, 40).unwrap();
@@ -1144,7 +1144,7 @@ fn legacy_accepted_mapping_preserves_public_objects_when_original_history_contin
     let legacy = include_bytes!("../../../tests/fixtures/privacy-accepted-v1-envelope.json");
     assert!(PrivacyEnvelope::parse(legacy).is_err());
     let public_metadata = Meta::new(
-        format!("agit-{}", "b".repeat(40)),
+        format!("sqln-{}", "b".repeat(40)),
         "claude-code".into(),
         String::new(),
     );
@@ -1326,7 +1326,7 @@ fn ledger_admits_left_out_ancestry_only_below_accepted_or_identity_mappings() {
     )
     .unwrap();
     let oid = |letter: char| letter.to_string().repeat(40);
-    let session = format!("agit-{}", "a".repeat(40));
+    let session = format!("sqln-{}", "a".repeat(40));
     let policy = crate::domain::privacy_envelope::digest_bytes(b"policy");
     let mapping =
         |source: char, public: char, parent: Option<(char, char)>, plain: bool| accepted::Mapping {

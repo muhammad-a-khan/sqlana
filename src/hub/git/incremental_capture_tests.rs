@@ -78,7 +78,7 @@ fn commit(repo: &Repo, message: &str) -> String {
 /// An old payload may disappear locally, but new pointer objects still require its bytes.
 #[test]
 fn incremental_scope_preserves_history_tags_and_payload_boundaries() {
-    const CHILD: &str = "AGIT_INCREMENTAL_CAPTURE_TEST";
+    const CHILD: &str = "SQLN_INCREMENTAL_CAPTURE_TEST";
     if std::env::var_os(CHILD).is_none() {
         let home = tempfile::tempdir().unwrap();
         let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -86,7 +86,7 @@ fn incremental_scope_preserves_history_tags_and_payload_boundaries() {
             .env(CHILD, "1")
             .env("HOME", home.path())
             .env("USERPROFILE", home.path())
-            .env("AGIT_HOME", home.path().join("agit"))
+            .env("SQLN_HOME", home.path().join("sqln"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", home.path().join("empty-config"))
             .output().unwrap();

@@ -1,4 +1,4 @@
-//! `agit doctor` — diagnostics.
+//! `sqln doctor` — diagnostics.
 //!
 //! # It must answer one concrete question
 //!
@@ -43,15 +43,15 @@ use std::path::{Path, PathBuf};
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// Report storage under this explicit Agit home using filesystem metadata only
+    /// Report storage under this explicit Sqln home using filesystem metadata only
     #[arg(
         long,
-        value_name = "AGIT_HOME",
+        value_name = "SQLN_HOME",
         conflicts_with_all = ["repo", "deep", "check_backend", "repair_permissions", "repair_objects", "repair_worktrees"]
     )]
     pub storage: Option<PathBuf>,
 
-    /// Repair permissions of one named Agit state carrier and its managed ancestors (Unix only)
+    /// Repair permissions of one named Sqln state carrier and its managed ancestors (Unix only)
     #[arg(long, value_name = "PATH", conflicts_with_all = ["repo", "check_backend", "deep"])]
     pub repair_permissions: Option<PathBuf>,
 
@@ -229,7 +229,7 @@ pub fn run(args: Args) -> CmdResult {
             fatal = true;
             checks.push((
                 "git".into(),
-                Check::Err("unavailable — agit depends on git".into()),
+                Check::Err("unavailable — sqln depends on git".into()),
             ));
         }
     }
@@ -304,7 +304,7 @@ pub fn run(args: Args) -> CmdResult {
         None => checks.push((
             "local store".into(),
             Check::Warn(
-                "no sessions adopted yet (adopt one with `agit import <session-id> --from <runtime> --into <owner/repo>@<branch>`)"
+                "no sessions adopted yet (adopt one with `sqln import <session-id> --from <runtime> --into <owner/repo>@<branch>`)"
                     .into(),
             ),
         )),
@@ -343,7 +343,7 @@ pub fn run(args: Args) -> CmdResult {
         }) {
             Some((worktree, place)) => format!(
                 "its worktree {} sits in {place}'s place, and Git can't reach its storage there; \
-                 `agit doctor --repair-worktrees {repository}` moves it to {repository}'s place",
+                 `sqln doctor --repair-worktrees {repository}` moves it to {repository}'s place",
                 ui::tilde(worktree),
                 repository = found.repository
             ),
@@ -399,8 +399,8 @@ pub fn run(args: Args) -> CmdResult {
                 checks.push((
                     slug.clone(),
                     Check::Warn(format!(
-                        "its privacy publication store takes {:.1} GiB; the next `agit push` \
-                         rolls up its small packs when there is room on its disk, or with no agit \
+                        "its privacy publication store takes {:.1} GiB; the next `sqln push` \
+                         rolls up its small packs when there is room on its disk, or with no sqln \
                          process running: git -C {} repack --geometric=2 -d -l -q",
                         *bytes as f64 / (1u64 << 30) as f64,
                         quote_arg(&store.to_string_lossy())
@@ -418,8 +418,8 @@ pub fn run(args: Args) -> CmdResult {
             .flat_map(|(store, _)| crate::domain::privacy_git::stale_temporary_packs(&store))
             .collect();
         for (leftovers, place, command) in [
-            (in_checkout, "this checkout", "`agit fetch`"),
-            (in_stores, "its privacy publication stores", "`agit push`"),
+            (in_checkout, "this checkout", "`sqln fetch`"),
+            (in_stores, "its privacy publication stores", "`sqln push`"),
         ] {
             if leftovers.is_empty() {
                 continue;
@@ -454,7 +454,7 @@ pub fn run(args: Args) -> CmdResult {
                     slug.clone(),
                     Check::Err(format!(
                         "{} (a hard stop or crash can leave loose objects empty); branches that \
-                         reach them: {branches}; run `agit doctor --repair-objects {slug}`",
+                         reach them: {branches}; run `sqln doctor --repair-objects {slug}`",
                         crate::domain::repo::integrity::damaged_objects_phrase(
                             damage.objects.len()
                         )
@@ -511,13 +511,13 @@ pub fn run(args: Args) -> CmdResult {
     ));
 
     // ── Local state ──
-    // The probe `agit login` runs before it asks the Hub for anything, minus creating the
+    // The probe `sqln login` runs before it asks the Hub for anything, minus creating the
     // credential directory. A home that refuses writes (commonly an agent sandbox) fails every
     // sign-in, settlement and import.
     checks.push((
-        "agit home".into(),
+        "sqln home".into(),
         match credentials::probe_writable() {
-            Ok(true) => Check::Ok(format!("{} is writable", ui::tilde(&config::agit_home()?))),
+            Ok(true) => Check::Ok(format!("{} is writable", ui::tilde(&config::sqln_home()?))),
             Ok(false) => Check::Ok(format!(
                 "writable; {} is created at the first sign-in",
                 ui::tilde(&config::credentials_dir()?)
@@ -540,13 +540,13 @@ pub fn run(args: Args) -> CmdResult {
     checks.push(("local daemon".into(), local_daemon_row()));
 
     // ── Background service log ──
-    // What the agit background service did, by ids, classes and timings, never content. The
+    // What the sqln background service did, by ids, classes and timings, never content. The
     // first place to look when a session stopped answering.
     checks.push((
         "service log".into(),
         match crate::rc::daemon_logs().first() {
             Some(path) => Check::Ok(ui::tilde(path)),
-            None => Check::Ok("none yet; written once the agit background service starts".into()),
+            None => Check::Ok("none yet; written once the sqln background service starts".into()),
         },
     ));
 
@@ -597,7 +597,7 @@ pub fn run(args: Args) -> CmdResult {
     }
 
     // ── Print ──
-    println!("{}", ui::bold("agit doctor"));
+    println!("{}", ui::bold("sqln doctor"));
     if let Some((owner, name, _)) = &selected {
         println!("Repository scope: {owner}/{name}");
     }
@@ -716,7 +716,7 @@ pub fn run(args: Args) -> CmdResult {
             _ if unread > 0 => println!(
                 "  {}",
                 ui::dim(
-                    "session VIEWs and committed history were not read; `agit doctor --deep` checks them"
+                    "session VIEWs and committed history were not read; `sqln doctor --deep` checks them"
                 )
             ),
             0 if view_ok == 0 && view_skipped.is_empty() => println!(
@@ -760,7 +760,7 @@ pub fn run(args: Args) -> CmdResult {
                 println!("    {}", ui::dim(&format!("{slug}  {}", ui::tilde(p))));
             }
             ui::hint(
-                "the layout is not migrated in place: remove these directories, re-`agit import` and record a first version",
+                "the layout is not migrated in place: remove these directories, re-`sqln import` and record a first version",
             );
         }
     }
@@ -776,12 +776,12 @@ pub fn run(args: Args) -> CmdResult {
     print!(
         "{}",
         ui::table::key_values(&[
-            ("agit version", env!("CARGO_PKG_VERSION").to_string()),
+            ("sqln version", env!("CARGO_PKG_VERSION").to_string()),
             (
                 "system",
                 format!("{} / {}", std::env::consts::OS, std::env::consts::ARCH)
             ),
-            ("AGIT_HOME", ui::tilde(&config::agit_home()?)),
+            ("SQLN_HOME", ui::tilde(&config::sqln_home()?)),
             ("hub", config::hub_url()),
         ])
     );
@@ -864,7 +864,7 @@ impl CredentialExpiry {
 const DAEMON_ANSWER_BOUND: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[cfg(unix)]
-const DAEMON_RESTART: &str = "agit rc local restart --if-idle";
+const DAEMON_RESTART: &str = "sqln rc local restart --if-idle";
 
 #[cfg(unix)]
 fn local_daemon_row() -> Check {
@@ -891,7 +891,7 @@ fn daemon_row_in(directory: &std::path::Path, bound: std::time::Duration) -> Che
         control::Presence::Absent => return Check::Ok("not running".into()),
         control::Presence::Unclear(_) => {
             return Check::Warn(
-                "could not tell whether it runs; agit rc local status shows more".into(),
+                "could not tell whether it runs; sqln rc local status shows more".into(),
             );
         }
     };
@@ -918,7 +918,7 @@ fn daemon_row(
     use crate::rc::control::{CloudPresence, Reply};
     let Some(Reply::Status(status)) = answer else {
         return Check::Warn(format!(
-            "running (pid {pid}) but did not answer within {} s; agit rc local status shows more",
+            "running (pid {pid}) but did not answer within {} s; sqln rc local status shows more",
             DAEMON_ANSWER_BOUND.as_secs()
         ));
     };
@@ -967,7 +967,7 @@ fn daemon_row(
     let next = if restart {
         format!("if it keeps failing, restart it once no turn is running: {DAEMON_RESTART}")
     } else {
-        "agit rc local status shows more".to_owned()
+        "sqln rc local status shows more".to_owned()
     };
     Check::Warn(format!(
         "running (pid {pid}); {}; turns sent from the Hub may not reach this computer — {next}",
@@ -982,7 +982,7 @@ fn credential_row(
 ) -> Check {
     let Some(credential) = credential else {
         return Check::Warn(
-            "not signed in — import / commit / push all need agit login first (except agit import --link-only)"
+            "not signed in — import / commit / push all need sqln login first (except sqln import --link-only)"
                 .into(),
         );
     };
@@ -998,15 +998,15 @@ fn credential_row(
     match (access, refresh) {
         (Valid, Valid) => Check::Ok(format!("{status} — local expiry only")),
         (Unknown, _) | (_, Unknown) => Check::Warn(format!(
-            "{status} — expiry cannot be established locally; `agit login` obtains fresh credentials"
+            "{status} — expiry cannot be established locally; `sqln login` obtains fresh credentials"
         )),
         (Expired, Valid) => Check::Warn(format!(
             "{status} — the next authenticated request can renew access"
         )),
         (Valid, Expired) => Check::Warn(format!(
-            "{status} — access has not expired, but renewal needs `agit login`"
+            "{status} — access has not expired, but renewal needs `sqln login`"
         )),
-        (Expired, Expired) => Check::Warn(format!("{status} — sign in again with `agit login`")),
+        (Expired, Expired) => Check::Warn(format!("{status} — sign in again with `sqln login`")),
     }
 }
 
@@ -1061,18 +1061,18 @@ fn runtime_row(ad: &dyn adapter::Adapter) -> (String, Check) {
     }
 }
 
-/// Whether agit is set up on this computer at all, the state a skipped install script leaves.
+/// Whether sqln is set up on this computer at all, the state a skipped install script leaves.
 /// It names a decline with its date, since a person who declined sees no further notice.
 fn setup_row() -> (String, Check) {
     use super::setup::presence::{self, Presence};
     let row = match presence::presence() {
-        Presence::SetUp => Check::Ok("agit's Skill or capture hooks are installed".into()),
-        Presence::NoRuntime => Check::Ok("no runtime agit sets up is on this computer".into()),
+        Presence::SetUp => Check::Ok("sqln's Skill or capture hooks are installed".into()),
+        Presence::NoRuntime => Check::Ok("no runtime sqln sets up is on this computer".into()),
         Presence::NotSetUp(runtimes) => {
             Check::Warn(setup_warning(&runtimes, presence::record().declined_at))
         }
         Presence::Partly(runtimes) => Check::Warn(format!(
-            "not set up for {}, so their conversations are not captured. `agit setup` sets it up; an agent asks the person before running it",
+            "not set up for {}, so their conversations are not captured. `sqln setup` sets it up; an agent asks the person before running it",
             presence::labels(&runtimes)
         )),
     };
@@ -1094,7 +1094,7 @@ fn setup_warning(runtimes: &[&str], declined_at: Option<chrono::DateTime<chrono:
         })
         .unwrap_or_default();
     format!(
-        "not set up: no agit Skill or capture hooks for {names}, so nothing is captured{declined}. `agit setup` sets it up; an agent asks the person before running it"
+        "not set up: no sqln Skill or capture hooks for {names}, so nothing is captured{declined}. `sqln setup` sets it up; an agent asks the person before running it"
     )
 }
 
@@ -1110,14 +1110,14 @@ fn claude_hooks_check() -> Option<(String, Check)> {
         )
     } else {
         Check::Warn(format!(
-            "not configured: {}; runtime execution and save results not checked. `agit setup --runtime claude-code --hooks` installs them; an agent asks the person before running it",
+            "not configured: {}; runtime execution and save results not checked. `sqln setup --runtime claude-code --hooks` installs them; an agent asks the person before running it",
             missing.join(" and ")
         ))
     };
     Some(("hooks claude-code".into(), row))
 }
 
-/// OpenCode tells agit a turn ended only through agit's plugin, so without it OpenCode's turns
+/// OpenCode tells sqln a turn ended only through sqln's plugin, so without it OpenCode's turns
 /// upload when someone saves them, not as they end. No row where OpenCode is not installed.
 /// Installing the plugin is the person's decision, so the row says to ask first.
 fn opencode_plugin_check() -> Option<(String, Check)> {
@@ -1126,25 +1126,25 @@ fn opencode_plugin_check() -> Option<(String, Check)> {
         return None;
     }
     let path = opencode_plugin_path()?;
-    let install = "`agit setup --runtime opencode --hooks` installs it; an agent asks the person before running it";
+    let install = "`sqln setup --runtime opencode --hooks` installs it; an agent asks the person before running it";
     let row = match opencode_plugin_state(&path, &super::setup::exe_str()) {
         OpencodePlugin::Current => Check::Ok(path.display().to_string()),
         OpencodePlugin::Older => Check::Warn(format!(
-            "{} differs from the plugin this agit installs. {install}",
+            "{} differs from the plugin this sqln installs. {install}",
             path.display()
         )),
         OpencodePlugin::Absent => Check::Warn(format!(
             "not installed, so OpenCode's turns upload only when someone saves them. {install}"
         )),
         OpencodePlugin::Foreign => Check::Warn(format!(
-            "{} is a file agit did not write, so agit's plugin is not installed and that file was left as it is",
+            "{} is a file sqln did not write, so sqln's plugin is not installed and that file was left as it is",
             path.display()
         )),
     };
     Some(("hooks opencode".into(), row))
 }
 
-/// Whether Codex runs AgentGit's hooks, as Codex itself reports them for this directory. No row
+/// Whether Codex runs Sqlana's hooks, as Codex itself reports them for this directory. No row
 /// when there is no Codex, or it lists none of them or can't say: an unknown state is not
 /// reported as a problem. A Codex that is still busy when the time runs out gets a row that says
 /// so; without it, doctor would sit silent for the whole wait and then report nothing.
@@ -1170,7 +1170,7 @@ fn codex_hooks_row() -> Option<Check> {
         CodexHooksAnswer::Listed(hooks) => hooks,
         CodexHooksAnswer::Late => {
             return Some(Check::Warn(
-                "Codex didn't answer in time, so agit couldn't check whether it runs AgentGit's hooks here; open Codex and run /hooks".into(),
+                "Codex didn't answer in time, so sqln couldn't check whether it runs Sqlana's hooks here; open Codex and run /hooks".into(),
             ));
         }
     };
@@ -1189,7 +1189,7 @@ fn skill_installation_checks() -> Vec<(String, Check)> {
             checks.push((
                 format!("skill {runtime}"),
                 Check::Ok(format!(
-                    "off, as the person chose; `agit setup --skill --runtime {runtime}` turns it back on"
+                    "off, as the person chose; `sqln setup --skill --runtime {runtime}` turns it back on"
                 )),
             ));
         } else if let Some(path) = super::setup::skill_path(runtime) {
@@ -1202,7 +1202,7 @@ fn skill_installation_checks() -> Vec<(String, Check)> {
                 checks.push((
                     format!("skill {runtime}"),
                     Check::Warn(format!(
-                        "not installed; run `agit setup --runtime {runtime} --skill`"
+                        "not installed; run `sqln setup --runtime {runtime} --skill`"
                     )),
                 ));
             }
@@ -1213,7 +1213,7 @@ fn skill_installation_checks() -> Vec<(String, Check)> {
             checks.push((
                 format!("skill {runtime} legacy"),
                 Check::Warn(format!(
-                    "the legacy inline manual is still at {}; run `agit setup --runtime {runtime} --skill`",
+                    "the legacy inline manual is still at {}; run `sqln setup --runtime {runtime} --skill`",
                     path.display()
                 )),
             ));
@@ -1223,7 +1223,7 @@ fn skill_installation_checks() -> Vec<(String, Check)> {
         checks.push((
             "skill home section".to_owned(),
             Check::Warn(format!(
-                "an agit section in {} reaches every conversation, also ones unrelated to AgentGit; run `agit setup --skill --installed-only` to remove it",
+                "an sqln section in {} reaches every conversation, also ones unrelated to Sqlana; run `sqln setup --skill --installed-only` to remove it",
                 path.display()
             )),
         ));
@@ -1240,7 +1240,7 @@ fn skill_installation_checks() -> Vec<(String, Check)> {
         checks.push((
             "skill home legacy".to_owned(),
             Check::Warn(format!(
-                "the legacy inline manual is still at {}; run `agit setup --skill --installed-only`",
+                "the legacy inline manual is still at {}; run `sqln setup --skill --installed-only`",
                 path.display()
             )),
         ));
@@ -1249,10 +1249,10 @@ fn skill_installation_checks() -> Vec<(String, Check)> {
 }
 
 /// Claude Code is the runtime whose MCP registration has a scope: a local entry serves its own
-/// folder only, so every other folder lacks the agit tools although setup reported success.
+/// folder only, so every other folder lacks the sqln tools although setup reported success.
 fn claude_mcp_check() -> Option<(String, Check)> {
     use super::setup::claude_mcp::{Health, REMOVE_LOCAL};
-    let fix = "run `agit setup --runtime claude-code --mcp`";
+    let fix = "run `sqln setup --runtime claude-code --mcp`";
     let row = match super::setup::claude_mcp::health()? {
         Health::User { overridden } if overridden.is_empty() => {
             Check::Ok("user scope, available in every folder".into())
@@ -1262,7 +1262,7 @@ fn claude_mcp_check() -> Option<(String, Check)> {
             folder_list(&overridden)
         )),
         Health::LocalOnly(folders) => Check::Warn(format!(
-            "registered only for {} (local scope), so other folders have no agit tools; {fix}",
+            "registered only for {} (local scope), so other folders have no sqln tools; {fix}",
             folder_list(&folders)
         )),
         Health::Missing => Check::Warn(format!("not registered; {fix}")),
@@ -1379,7 +1379,7 @@ fn check_skill_dir(dir: &Path, runtime: &str) -> Check {
         ))
     } else {
         Check::Warn(format!(
-            "{}; run `agit setup --runtime {runtime} --skill`",
+            "{}; run `sqln setup --runtime {runtime} --skill`",
             issues.join(", ")
         ))
     }
@@ -1571,7 +1571,7 @@ fn compare_claim(lk: &link::Link) -> crate::Result<(ContinuityNote, Option<Strin
         == Some(1)
     {
         anyhow::bail!(
-            "the claimed branch {slug}@{branch} no longer exists; move the claim with `agit import {} --from {} --into {slug}@<branch> --independent -y`",
+            "the claimed branch {slug}@{branch} no longer exists; move the claim with `sqln import {} --from {} --into {slug}@<branch> --independent -y`",
             crate::ui::session::shell_arg(&lk.session_id),
             lk.source
         );
@@ -1752,7 +1752,7 @@ fn print_live_comparisons(links: &[link::Link]) {
                 unavailable += 1;
                 match error.downcast_ref::<crate::domain::storage::ReadLimitExceeded>() {
                     Some(limit) => {
-                        println!("  {identity}: not inspected — larger than agit reads ({limit})")
+                        println!("  {identity}: not inspected — larger than sqln reads ({limit})")
                     }
                     None => println!(
                         "  {identity}: unavailable — {}",
@@ -1837,7 +1837,7 @@ fn check_continuity(stored: &str, live: &str) -> crate::Result<ContinuityNote> {
 enum ViewVerdict {
     Ok,
     Problem(String),
-    /// Past agit's own read limits neither agit nor doctor reads the session, so nothing about its
+    /// Past sqln's own read limits neither sqln nor doctor reads the session, so nothing about its
     /// consistency is known.
     NotInspected(String),
 }
@@ -1860,7 +1860,7 @@ fn view_verdict(slug: &str, root: &SessionRoot) -> Option<ViewVerdict> {
         Err(error) => match error.downcast_ref::<crate::domain::storage::ReadLimitExceeded>() {
             Some(limit) => {
                 return Some(ViewVerdict::NotInspected(format!(
-                    "{slug}: not inspected, larger than agit reads ({limit})"
+                    "{slug}: not inspected, larger than sqln reads ({limit})"
                 )));
             }
             None => format!(
@@ -1899,7 +1899,7 @@ enum ViewNote {
 /// other non-file, where storage belongs, while Git resolves a link's own blob by path; without
 /// this the same commit would pass by reference and fail through its checkout.
 ///
-/// Sequences are read under agit's own sequence limit and the tree is listed as a stream, so this
+/// Sequences are read under sqln's own sequence limit and the tree is listed as a stream, so this
 /// check sets no bound of its own below the ones the session was already read under.
 fn irregular_committed_storage(
     git: &Repo,
@@ -1983,8 +1983,8 @@ fn irregular_committed_storage(
     Ok(found)
 }
 
-/// A committed LOG and VIEW, read by the materializer and limits agit itself reads them with. A
-/// smaller doctor budget would report as unreadable a session that agit commits and pushes, and a
+/// A committed LOG and VIEW, read by the materializer and limits sqln itself reads them with. A
+/// smaller doctor budget would report as unreadable a session that sqln commits and pushes, and a
 /// checked-out branch, read from its files under these limits, would pass where the same commit
 /// read by reference fails.
 fn committed_pair(repo: &Path, commit: &str) -> crate::Result<(String, String)> {
@@ -2013,7 +2013,7 @@ fn check_view_root(root: &SessionRoot) -> crate::Result<Option<ViewNote>> {
             return Ok(None);
         }
         // A declared session's committed pair is read before its session is bound, so storage
-        // agit cannot read is reported even where there is no consistency to check yet.
+        // sqln cannot read is reported even where there is no consistency to check yet.
         let (log, view) = committed_pair(repo, &head)?;
         if let Some(path) = irregular_committed_storage(&git, &head, snapshot.layout)? {
             anyhow::bail!("{path} is not a regular file");
@@ -2166,7 +2166,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     const SRC: &str = "codex";
-    const SID: &str = "agit-0123456789abcdef0123456789abcdef01234567";
+    const SID: &str = "sqln-0123456789abcdef0123456789abcdef01234567";
 
     fn repo_with(files: &[(&str, &str)]) -> tempfile::TempDir {
         let d = tempfile::tempdir().unwrap();
@@ -2251,7 +2251,7 @@ mod tests {
         };
         assert_eq!(
             line,
-            "1 file missing, 1 file out of date; run `agit setup --runtime codex --skill`"
+            "1 file missing, 1 file out of date; run `sqln setup --runtime codex --skill`"
         );
     }
 
@@ -2269,7 +2269,7 @@ mod tests {
             "stub"
         }
         fn cli(&self) -> &'static str {
-            "agit-test-stub-definitely-not-on-path"
+            "sqln-test-stub-definitely-not-on-path"
         }
         fn capability(&self) -> Capability {
             self.cap
@@ -2429,7 +2429,7 @@ mod tests {
         };
         let busy = row("ingress_full");
         assert!(busy.contains("it is busy"), "{busy}");
-        assert!(busy.contains("agit rc local status"), "{busy}");
+        assert!(busy.contains("sqln rc local status"), "{busy}");
         assert!(!busy.contains(super::DAEMON_RESTART), "{busy}");
         assert!(!busy.contains("restart"), "{busy}");
         let io = row("local_io");
@@ -2474,7 +2474,7 @@ mod tests {
 
     /// Resumable while the CLI is not on PATH: a Warn whose row still states capability and
     /// format.
-    /// A computer where setup never ran says so, names the runtimes left without agit, and names
+    /// A computer where setup never ran says so, names the runtimes left without sqln, and names
     /// a decline with its date, since a person who declined gets no further notice anywhere else.
     /// It names the command for whoever reads it, and that an agent asks the person first: the
     /// reader is as often the person as an agent.
@@ -2496,7 +2496,7 @@ mod tests {
         );
         assert!(
             declined
-                .contains("`agit setup` sets it up; an agent asks the person before running it"),
+                .contains("`sqln setup` sets it up; an agent asks the person before running it"),
             "{declined}"
         );
         assert!(!setup_warning(&["codex"], None).contains("declined"));

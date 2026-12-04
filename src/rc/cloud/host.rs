@@ -1,8 +1,8 @@
 //! The host supervises independent presence and data workers for each cloud origin.
 
 use super::store;
-use agit_controller::{Authority, Connector, Opening, Worker};
-use agit_peer::{
+use sqln_controller::{Authority, Connector, Opening, Worker};
+use sqln_peer::{
     client::{Client, Presence, join_data, verified_transport},
     cloud::{ConnectionGrant, Device, DeviceCredential, PresenceEvent, Secret},
     transport::{Role, authenticate},
@@ -16,7 +16,7 @@ use std::{
 use tokio::sync::{mpsc, watch};
 
 pub struct Authenticated {
-    pub connection: agit_tunnel::Connection,
+    pub connection: sqln_tunnel::Connection,
     pub grant: ConnectionGrant,
     pub stopped: watch::Receiver<()>,
     pub renewal: Option<Renewal>,
@@ -168,7 +168,7 @@ impl Service {
                                     record(
                                         &log,
                                         "cloud.enrollment_failed",
-                                        serde_json::json!({"hub":hub,"http_status":error.downcast_ref::<agit_peer::client::HttpFailure>().map(|error| error.status)}),
+                                        serde_json::json!({"hub":hub,"http_status":error.downcast_ref::<sqln_peer::client::HttpFailure>().map(|error| error.status)}),
                                     );
                                 }
                             }
@@ -326,7 +326,7 @@ fn enqueue<T>(hub: &str, incoming: &mpsc::Sender<T>, connection: T) -> Result<()
 /// The fixed class an offer's rejection is logged under. It names the check that failed, never
 /// an id, a token or a message from the Hub or the operating system.
 fn rejection_reason(error: &anyhow::Error) -> &'static str {
-    if let Some(refusal) = error.downcast_ref::<agit_peer::client::Refusal>() {
+    if let Some(refusal) = error.downcast_ref::<sqln_peer::client::Refusal>() {
         return refusal.class();
     }
     if let Some(refusal) = error.downcast_ref::<HostRefusal>() {
@@ -338,7 +338,7 @@ fn rejection_reason(error: &anyhow::Error) -> &'static str {
         };
     }
     if error
-        .downcast_ref::<agit_peer::client::HttpFailure>()
+        .downcast_ref::<sqln_peer::client::HttpFailure>()
         .is_some()
     {
         return "hub_refused";
@@ -393,7 +393,7 @@ impl Reconnect {
     /// The wait before the next try after `error`, given a uniformly random `random`.
     fn after(&mut self, error: &anyhow::Error, now: Instant, random: u64) -> Duration {
         let within = |span: Duration| Duration::from_millis(random % span.as_millis() as u64);
-        if error.is::<agit_peer::client::RelayRestarting>() && self.restarted.is_none() {
+        if error.is::<sqln_peer::client::RelayRestarting>() && self.restarted.is_none() {
             self.restarted = Some(now);
             return within(Self::RESTART_SPREAD);
         }
@@ -516,8 +516,8 @@ async fn run_executor(
             "cloud.presence_disconnected",
             serde_json::json!({
                 "hub":hub, "failed":attempt.is_err(), "retry_ms":retry.unwrap_or_default().as_millis(),
-                "slept":error.is_some_and(|error| error.is::<agit_peer::client::PresenceSlept>()),
-                "relay_restarting":error.is_some_and(|error| error.is::<agit_peer::client::RelayRestarting>()),
+                "slept":error.is_some_and(|error| error.is::<sqln_peer::client::PresenceSlept>()),
+                "relay_restarting":error.is_some_and(|error| error.is::<sqln_peer::client::RelayRestarting>()),
                 "error":error.map(|error| format!("{error:#}").chars().take(512).collect::<String>()),
             }),
         );
@@ -569,12 +569,12 @@ impl Connector for Route {
             let identity = Arc::new(source.identity);
             let mut refresh = false;
             loop {
-                let credentials = Arc::new(agit_controller::cloud::Credentials {
+                let credentials = Arc::new(sqln_controller::cloud::Credentials {
                     identity: identity.clone(),
                     device: source.credential.clone(),
                     account: super::account_token(self.api.origin(), refresh).await?,
                 });
-                let route = agit_controller::cloud::Route::new(
+                let route = sqln_controller::cloud::Route::new(
                     self.api.clone(),
                     credentials,
                     self.target.clone(),
@@ -583,7 +583,7 @@ impl Connector for Route {
                     Err(error)
                         if !refresh
                             && error
-                                .downcast_ref::<agit_peer::client::HttpFailure>()
+                                .downcast_ref::<sqln_peer::client::HttpFailure>()
                                 .is_some_and(|error| error.status == 401) =>
                     {
                         refresh = true;
@@ -598,7 +598,7 @@ impl Connector for Route {
 #[cfg(test)]
 mod presence_tests {
     use super::*;
-    use agit_tunnel::Packet;
+    use sqln_tunnel::Packet;
     use futures_util::poll;
     use tokio::sync::oneshot;
 
@@ -648,7 +648,7 @@ mod presence_tests {
     /// the same instant.
     #[test]
     fn a_relay_restart_reconnects_within_the_spread_then_on_a_steady_cadence() {
-        let restart = anyhow::Error::new(agit_peer::client::RelayRestarting);
+        let restart = anyhow::Error::new(sqln_peer::client::RelayRestarting);
         let failed = anyhow::anyhow!("connection refused");
         let start = Instant::now();
         for random in [0, 4_999, u64::MAX] {
@@ -681,7 +681,7 @@ mod presence_tests {
     /// restart code would retry a crash-looping relay every few seconds for as long as it loops.
     #[test]
     fn a_restart_window_is_renewed_only_by_a_presence_that_opened() {
-        let restart = anyhow::Error::new(agit_peer::client::RelayRestarting);
+        let restart = anyhow::Error::new(sqln_peer::client::RelayRestarting);
         let start = Instant::now();
         let mut reconnect = Reconnect::new();
         assert!(reconnect.after(&restart, start, 0) < Reconnect::RESTART_SPREAD);
@@ -697,7 +697,7 @@ mod presence_tests {
 
     #[test]
     fn a_rejected_offer_names_the_check_that_refused_it() {
-        use agit_peer::client::{HttpFailure, Refusal};
+        use sqln_peer::client::{HttpFailure, Refusal};
         let cases: Vec<(anyhow::Error, &str)> = vec![
             (Refusal::StaleCredential.into(), "stale_credential"),
             (Refusal::OtherExecutor.into(), "other_executor"),
@@ -735,13 +735,13 @@ mod presence_tests {
     async fn only_a_replaced_enrollment_retires_cloud_authority() {
         let device = Device {
             id: "device".into(),
-            owner: agit_peer::access::Principal {
+            owner: sqln_peer::access::Principal {
                 issuer: "https://cloud.example".into(),
                 account_id: "owner".into(),
             },
             machine_id: "machine".into(),
             display_name: "original".into(),
-            certificate: agit_peer::Identity::generate()
+            certificate: sqln_peer::Identity::generate()
                 .unwrap()
                 .certificate()
                 .clone(),
@@ -824,7 +824,7 @@ mod presence_tests {
                 .unwrap(),
             ))
             .unwrap();
-        let mut presence = Presence::open(agit_tunnel::Connection::from_parts(
+        let mut presence = Presence::open(sqln_tunnel::Connection::from_parts(
             0,
             Box::pin(sink),
             Box::pin(source),

@@ -48,7 +48,7 @@ pub(super) fn profile() -> crate::Result<tempfile::TempDir> {
         }
     }
     let dir = tempfile::Builder::new()
-        .prefix("agit-rc-")
+        .prefix("sqln-rc-")
         .tempdir_in(home)?;
     std::fs::write(
         dir.path().join("settings.json"),

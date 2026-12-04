@@ -154,7 +154,7 @@ pub(super) fn private_git_directory(format: &str) -> Result<tempfile::TempDir> {
     std::fs::write(directory.path().join("empty-config"), b"")?;
     std::fs::write(
         directory.path().join("HEAD"),
-        b"ref: refs/heads/agit-frozen\n",
+        b"ref: refs/heads/sqln-frozen\n",
     )?;
     let config = if format == "sha256" {
         "[core]\nrepositoryformatversion = 1\nbare = true\n[extensions]\nobjectformat = sha256\n"

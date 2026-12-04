@@ -1,8 +1,8 @@
 # OpenCode remote control
 
-A current AgentGit daemon can drive OpenCode through its native ACP stdio
+A current Sqlana daemon can drive OpenCode through its native ACP stdio
 interface. The machine must have OpenCode on PATH and a working provider
-configuration. Run `opencode --version` in the terminal that starts `agit rc
+configuration. Run `opencode --version` in the terminal that starts `sqln rc
 start`, then restart the daemon and reload the web workspace after installing
 or upgrading the runtime. Executable detection does not verify authentication.
 
@@ -43,7 +43,7 @@ Read-only watches reread the database, retain context outside the visible
 history window, and wait for terminal assistant records. The projection uses
 the adapter's native event mapping and raw object hashes, with the same secret
 redaction rules as other RC runtimes. The database remains the source used by
-normal AgentGit settlement.
+normal Sqlana settlement.
 
 ## Validation evidence
 

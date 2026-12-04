@@ -1,4 +1,4 @@
-//! Metadata-only accounting for an explicitly selected Agit home.
+//! Metadata-only accounting for an explicitly selected Sqln home.
 
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsString;
@@ -157,7 +157,7 @@ impl Scan {
                     "Observed bytes are not a snapshot or an estimate of reclaimable space.",
                     "Logical bytes count unique regular files; allocated bytes also include directories. Null allocation means unavailable.",
                     "Hardlinks count once in shared_hardlinks. Shared filesystem extents may still overlap; these are not exclusive physical bytes.",
-                    "Categories use the Agit home layout only. Symlink targets, other volumes, external LFS and native runtime stores are not inspected.",
+                    "Categories use the Sqln home layout only. Symlink targets, other volumes, external LFS and native runtime stores are not inspected.",
                 ],
             },
             seen: HashSet::new(),
@@ -281,7 +281,7 @@ fn classify(path: &[OsString]) -> Category {
                 return Unclassified;
             };
             match tail.as_slice() {
-                ["agit", "privacy-publication", ..] => {
+                ["sqln", "privacy-publication", ..] => {
                     if tail.len() == 7
                         && tail[3..6] == [".git", "objects", "pack"]
                         && tail[6].starts_with("tmp_pack_")
@@ -291,8 +291,8 @@ fn classify(path: &[OsString]) -> Category {
                         PublicationStores
                     }
                 }
-                ["agit", "privacy-recovery", ..] => RecoveredOriginals,
-                ["agit", "privacy-accepted", ..] => PublicationReceipts,
+                ["sqln", "privacy-recovery", ..] => RecoveredOriginals,
+                ["sqln", "privacy-accepted", ..] => PublicationReceipts,
                 ["objects", "pack", name] if name.starts_with("tmp_pack_") => TemporaryPacks,
                 ["objects", ..] => OriginalGitObjects,
                 ["lfs", ..] => LfsCache,
@@ -327,12 +327,12 @@ fn classify(path: &[OsString]) -> Category {
 fn inspect(root: &Path, maximum: u64) -> crate::Result<Report> {
     anyhow::ensure!(
         !root.components().any(|c| c == Component::ParentDir),
-        "select an Agit home directory without parent components"
+        "select an Sqln home directory without parent components"
     );
     let root = std::path::absolute(root)?;
     anyhow::ensure!(
         root.file_name().is_some() && !root.components().any(|c| c == Component::ParentDir),
-        "select an Agit home directory without parent components, not a filesystem root"
+        "select an Sqln home directory without parent components, not a filesystem root"
     );
     let mut scan = Scan::new(&root, maximum);
     match platform::Directory::root(&root) {

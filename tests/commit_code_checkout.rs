@@ -1,10 +1,10 @@
-//! `agit commit --code` commits in the checkout it runs in, never in the claim's launch directory,
+//! `sqln commit --code` commits in the checkout it runs in, never in the claim's launch directory,
 //! and never stages untracked files.
 
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, storage, store::Store, transcript};
+use sqln::domain::{link, meta, storage, store::Store, transcript};
 use lab_env::LabEnv;
 use serde_json::json;
 use std::fs;
@@ -41,11 +41,11 @@ fn isolated(program: impl AsRef<std::ffi::OsStr>, root: &Path) -> Command {
     command
         .env("HOME", root)
         .env("USERPROFILE", root)
-        .env("AGIT_HOME", root.join("agit"))
+        .env("SQLN_HOME", root.join("sqln"))
         .env("CODEX_HOME", root.join("codex"))
         .env("XDG_DATA_HOME", root.join("data"))
         .env("XDG_CACHE_HOME", root.join("cache"))
-        .env("AGIT_HUB_URL", "https://hub.test")
+        .env("SQLN_HUB_URL", "https://hub.test")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", root.join("empty-config"))
         .env("GIT_AUTHOR_NAME", "Fixture")
@@ -53,7 +53,7 @@ fn isolated(program: impl AsRef<std::ffi::OsStr>, root: &Path) -> Command {
         .env("GIT_COMMITTER_NAME", "Fixture")
         .env("GIT_COMMITTER_EMAIL", "fixture@example.invalid")
         .env("NO_COLOR", "1")
-        .env("AGIT_TUI", "0")
+        .env("SQLN_TUI", "0")
         .current_dir(root);
     command
 }
@@ -91,7 +91,7 @@ impl Lab {
             temp,
         };
 
-        let repo = root.join("agit/repos/alice/notes");
+        let repo = root.join("sqln/repos/alice/notes");
         fs::create_dir_all(&repo).unwrap();
         lab.git(&repo, &["init", "-q", "-b", "main"]);
         lab.git(&repo, &["config", "commit.gpgsign", "false"]);
@@ -105,7 +105,7 @@ impl Lab {
             message("user", "settled question"),
             message("assistant", "settled answer")
         );
-        let session = format!("agit-{}", "c".repeat(40));
+        let session = format!("sqln-{}", "c".repeat(40));
         let log = transcript::wrap_lines(&prefix, "codex", &session);
         storage::write_snapshot(&repo, &log, &log).unwrap();
         // The line records the folder the agent was launched in, as the session's own start does.
@@ -144,7 +144,7 @@ impl Lab {
 
         // Settlement names its author, so the home holds a signed-in account; nothing here
         // reaches the Hub.
-        let credentials = root.join("agit/credentials/hub.test.json");
+        let credentials = root.join("sqln/credentials/hub.test.json");
         fs::create_dir_all(credentials.parent().unwrap()).unwrap();
         let account = json!({
             "username": "alice",
@@ -162,7 +162,7 @@ impl Lab {
         claim.agent = Some("notes".into());
         claim.branch = Some("topic".into());
         claim.cwd = Some(lab.launch.to_string_lossy().into_owned());
-        link::write(&Store::at(root.join("agit/store")), &claim).unwrap();
+        link::write(&Store::at(root.join("sqln/store")), &claim).unwrap();
         lab
     }
 
@@ -187,8 +187,8 @@ impl Lab {
     }
 
     fn commit_code_in(&self, dir: &Path) -> Output {
-        isolated(env!("CARGO_BIN_EXE_agit"), self.temp.path())
-            .env("AGIT_SESSION", "alice/notes@topic")
+        isolated(env!("CARGO_BIN_EXE_sqln"), self.temp.path())
+            .env("SQLN_SESSION", "alice/notes@topic")
             .args(["commit", "alice/notes@topic", "--code"])
             .current_dir(dir)
             .output()
@@ -196,7 +196,7 @@ impl Lab {
     }
 
     fn session_tip(&self) -> String {
-        let repo = self.temp.path().join("agit/repos/alice/notes");
+        let repo = self.temp.path().join("sqln/repos/alice/notes");
         self.git(&repo, &["rev-parse", "refs/heads/topic"])
     }
 }
@@ -222,11 +222,11 @@ fn code_commit_lands_in_the_checkout_the_agent_worked_in() {
     );
     assert_eq!(
         lab.git(&lab.agent, &["log", "-1", "--format=%s"]),
-        "work: alice/notes@topic (agit commit --code)"
+        "work: alice/notes@topic (sqln commit --code)"
     );
     assert_eq!(lab.git(&lab.agent, &["status", "--porcelain"]), "");
     let agent_head = lab.git(&lab.agent, &["rev-parse", "--short", "HEAD"]);
-    let repo = lab.temp.path().join("agit/repos/alice/notes");
+    let repo = lab.temp.path().join("sqln/repos/alice/notes");
     let body = lab.git(&repo, &["log", "-1", "--format=%B", "refs/heads/topic"]);
     assert!(
         body.contains(&format!(

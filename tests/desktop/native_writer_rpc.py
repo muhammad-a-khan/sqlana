@@ -20,7 +20,7 @@ class Native:
         )
         self.serial = 0
         response = await self.rpc("initialize", dict(
-            clientInfo=dict(name="agit-writer-contract", version="0.0.0"),
+            clientInfo=dict(name="sqln-writer-contract", version="0.0.0"),
             capabilities=dict(experimentalApi=True),
         ))
         assert "result" in response, response
@@ -66,7 +66,7 @@ wire_api = "responses"
     transcript.parent.mkdir(parents=True)
     records = [
         dict(type="session_meta", payload=dict(id=native, session_id=native, timestamp=stamp,
-            cwd=str(root / "project"), originator="agit-native-contract-test", cli_version="0.153.2",
+            cwd=str(root / "project"), originator="sqln-native-contract-test", cli_version="0.153.2",
             source="cli", model_provider="fixture", history_mode="legacy")),
         dict(type="response_item", payload=dict(type="message", role="user",
             content=[dict(type="input_text", text="Synthetic history fixture.")])),
@@ -87,7 +87,7 @@ async def run(binary):
         home, transcript = fixture(root, native_id)
         executor_home = root / "executor"
         controller_home = root / "controller"
-        logical_id = "agit-" + str(uuid.uuid4())
+        logical_id = "sqln-" + str(uuid.uuid4())
         roster = executor_home / "desktop-rc" / "sessions.json"
         roster.parent.mkdir(parents=True)
         roster.write_text(json.dumps(dict(sessions={logical_id: dict(
@@ -95,11 +95,11 @@ async def run(binary):
             workspace_id="local-owner", project_id="test",
         )})))
         shim = root / "bin" / "ssh"
-        shim.write_text("#!/usr/bin/env python3\nimport os, sys\nos.environ['AGIT_HOME'] = " + repr(str(executor_home)) + "\nos.execv('/bin/sh', ['sh', '-c', sys.argv[-1]])\n")
+        shim.write_text("#!/usr/bin/env python3\nimport os, sys\nos.environ['SQLN_HOME'] = " + repr(str(executor_home)) + "\nos.execv('/bin/sh', ['sh', '-c', sys.argv[-1]])\n")
         shim.chmod(0o700)
         common = dict(PATH=str(root / "bin") + os.pathsep + os.environ["PATH"],
                       HOME=str(root / "home"), CODEX_HOME=str(home), SHELL="/bin/sh")
-        environments = [dict(common, AGIT_HOME=str(directory)) for directory in (executor_home, controller_home)]
+        environments = [dict(common, SQLN_HOME=str(directory)) for directory in (executor_home, controller_home)]
         processes, natives, clients = [], [], []
         with (root / "fixture.log").open("w") as log:
             try:
@@ -110,7 +110,7 @@ async def run(binary):
                 assert "result" in await owner.rpc("thread/resume", params)
                 for env in environments:
                     processes.append(subprocess.Popen([binary, "rc", "local", "start"], env=env, stdout=log, stderr=log))
-                    endpoint = Path(env["AGIT_HOME"]) / "desktop-rc" / "control.rpc"
+                    endpoint = Path(env["SQLN_HOME"]) / "desktop-rc" / "control.rpc"
 
                     async def ready():
                         assert processes[-1].poll() is None, "fixture daemon exited"
@@ -138,7 +138,7 @@ async def run(binary):
                     assert response["error"]["code"] == 303, response
                     assert (await direct.rpc("session.list", include_local=False))["result"]["sessions"] == []
                 assert transcript.read_bytes() == before, "rejected control changed the external transcript"
-                assert owner.process.returncode is None, "Agit stopped the external owner"
+                assert owner.process.returncode is None, "Sqln stopped the external owner"
                 assert (await direct.rpc("machine.describe"))["result"]["instance_id"] == identity
 
                 await owner.close()

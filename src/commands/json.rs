@@ -1,6 +1,6 @@
 //! Machine-readable CLI output.
 //!
-//! Every `agit --json <command>` invocation is represented by one JSON document
+//! Every `sqln --json <command>` invocation is represented by one JSON document
 //! with this stable top-level shape.  Command implementations can keep their
 //! human-oriented rendering for now; the entry point captures it and places it
 //! under `result`, while commands that already produce JSON retain that value
@@ -236,11 +236,11 @@ pub fn incompatible(command: &super::Commands) -> Option<&'static str> {
             Some("--json cannot wrap push --audit; omit --json and use an interactive terminal")
         }
         Commands::Login(args) if args.device => Some(
-            "--json cannot wrap the waiting device-code flow; use `agit login --json` for a human authorization link or omit --json",
+            "--json cannot wrap the waiting device-code flow; use `sqln login --json` for a human authorization link or omit --json",
         ),
         Commands::Rc(args) => match &args.action {
             super::rc::Action::Start(start) if !start.detach => Some(
-                "--json cannot wrap the foreground RC daemon; use `agit rc start --detach` or omit --json",
+                "--json cannot wrap the foreground RC daemon; use `sqln rc start --detach` or omit --json",
             ),
             _ => None,
         },
@@ -248,16 +248,16 @@ pub fn incompatible(command: &super::Commands) -> Option<&'static str> {
             Some("--json cannot wrap `show --tui`; omit --tui for line output or omit --json")
         }
         Commands::Run(args) if !args.no_launch => {
-            Some("--json cannot wrap a launched runtime; use `agit run --no-launch` or omit --json")
+            Some("--json cannot wrap a launched runtime; use `sqln run --no-launch` or omit --json")
         }
         Commands::Resume(args) if !args.no_launch => Some(
-            "--json cannot wrap a launched runtime; use `agit resume --no-launch` or omit --json",
+            "--json cannot wrap a launched runtime; use `sqln resume --no-launch` or omit --json",
         ),
         Commands::New(args) if !args.no_launch => {
-            Some("--json cannot wrap a launched runtime; use `agit new --no-launch` or omit --json")
+            Some("--json cannot wrap a launched runtime; use `sqln new --no-launch` or omit --json")
         }
         Commands::Fork(args) if args.resume && !args.no_launch => Some(
-            "--json cannot wrap a launched runtime; use `agit fork --resume --no-launch` or omit --json",
+            "--json cannot wrap a launched runtime; use `sqln fork --resume --no-launch` or omit --json",
         ),
         Commands::Merge(args)
             if args.source.is_some()
@@ -269,7 +269,7 @@ pub fn incompatible(command: &super::Commands) -> Option<&'static str> {
                 && args.cmd.is_none() =>
         {
             Some(
-                "--json cannot wrap a launched merge agent; use `agit merge --manual` or `--dry-run`, or omit --json",
+                "--json cannot wrap a launched merge agent; use `sqln merge --manual` or `--dry-run`, or omit --json",
             )
         }
         _ => None,
@@ -323,7 +323,7 @@ pub fn incompatible_fixes(
     let confirmed = global_flags
         .iter()
         .any(|(flag, enabled)| *flag == "--yes" && *enabled)
-        || std::env::var("AGIT_YES").is_ok();
+        || std::env::var("SQLN_YES").is_ok();
     super::fix::FixCommand::in_directory(argv, directory, !confirmed)
         .into_iter()
         .collect()
@@ -629,7 +629,7 @@ mod tests {
             "x",
             2,
             Vec::new(),
-            "error failed\nnote check again\n  → agit login\nraw detail\n"
+            "error failed\nnote check again\n  → sqln login\nraw detail\n"
                 .as_bytes()
                 .to_vec(),
         );
@@ -637,21 +637,21 @@ mod tests {
         assert_eq!(d.diagnostics.stderr[0].level, "error");
         assert_eq!(d.diagnostics.stderr[1].level, "warning");
         assert_eq!(d.diagnostics.stderr[2].level, "hint");
-        assert_eq!(d.diagnostics.stderr[2].message, "agit login");
+        assert_eq!(d.diagnostics.stderr[2].message, "sqln login");
         assert_eq!(d.diagnostics.stderr[3].level, "info");
     }
 
     #[test]
     fn ordinary_hints_do_not_register_executable_actions() {
         let scope = super::super::fix::Scope::enter();
-        crate::ui::hint("agit login --hub https://example.invalid");
-        let _ = diagnostics("  → agit push --force\nerror synthetic failure\n");
+        crate::ui::hint("sqln login --hub https://example.invalid");
+        let _ = diagnostics("  → sqln push --force\nerror synthetic failure\n");
         assert!(scope.finish(4).fix.is_empty());
     }
 
     #[test]
     fn version_selection_does_not_read_arguments_after_the_terminator() {
-        let args = ["agit", "--json-version=1", "--", "--json-version=2"].map(Into::into);
+        let args = ["sqln", "--json-version=1", "--", "--json-version=2"].map(Into::into);
         assert_eq!(Version::from_argv(&args), Version::V1);
     }
 
@@ -679,7 +679,7 @@ mod tests {
 
     #[test]
     fn parse_errors_have_a_single_machine_readable_document() {
-        let d = diagnostics("error: unexpected argument '--wat'\n\nUsage: agit status");
+        let d = diagnostics("error: unexpected argument '--wat'\n\nUsage: sqln status");
         assert_eq!(d[0].level, "error");
         assert_eq!(d[0].message, "unexpected argument '--wat'");
         assert_eq!(d[1].level, "info");
@@ -688,7 +688,7 @@ mod tests {
     #[test]
     fn command_name_skips_global_option_values() {
         let args = vec![
-            "agit".into(),
+            "sqln".into(),
             "-C".into(),
             "/tmp/project".into(),
             "--json".into(),
@@ -701,7 +701,7 @@ mod tests {
     fn implementation_points_at_the_checked_in_schema() {
         let schema: Value = serde_json::from_str(include_str!("../../docs/cli-json-schema.json"))
             .expect("the checked-in CLI schema must remain valid JSON");
-        assert_eq!(schema["title"], "agit CLI machine-readable output");
+        assert_eq!(schema["title"], "sqln CLI machine-readable output");
         assert_eq!(
             schema["$defs"]["json_result"]["properties"]["format"]["const"],
             "json"

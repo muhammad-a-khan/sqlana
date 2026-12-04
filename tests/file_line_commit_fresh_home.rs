@@ -8,19 +8,19 @@ const HUB: &str = "http://127.0.0.1:9";
 
 struct Lab {
     _tmp: tempfile::TempDir,
-    agit_home: PathBuf,
+    sqln_home: PathBuf,
     work: PathBuf,
 }
 
 impl Lab {
     fn new() -> Lab {
         let tmp = tempfile::tempdir().unwrap();
-        let agit_home = tmp.path().join("agit-home");
+        let sqln_home = tmp.path().join("sqln-home");
         let work = tmp.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
         // Signed in: the commit's author fields come from the credentials. The rest of the home
         // directory is empty — no store.
-        let cred = agit::infra::credentials::HubCredential {
+        let cred = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -30,26 +30,26 @@ impl Lab {
             refresh_token: "fake".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(HUB).unwrap();
-        agit::infra::credentials::save_at(
-            &agit_home.join("credentials").join(format!("{key}.json")),
+        let key = sqln::infra::config::hub_host_key(HUB).unwrap();
+        sqln::infra::credentials::save_at(
+            &sqln_home.join("credentials").join(format!("{key}.json")),
             &cred,
         )
         .unwrap();
         Lab {
             _tmp: tmp,
-            agit_home,
+            sqln_home,
             work,
         }
     }
 
-    fn agit(&self, args: &[&str]) -> std::process::Output {
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+    fn sqln(&self, args: &[&str]) -> std::process::Output {
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&self.work)
-            .env("AGIT_HOME", &self.agit_home)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_YES", "1")
+            .env("SQLN_HOME", &self.sqln_home)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_YES", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_TERMINAL_PROMPT", "0")
@@ -58,10 +58,10 @@ impl Lab {
     }
 
     fn ok(&self, args: &[&str]) -> String {
-        let out = self.agit(args);
+        let out = self.sqln(args);
         assert!(
             out.status.success(),
-            "`agit {}` failed:\n{}{}",
+            "`sqln {}` failed:\n{}{}",
             args.join(" "),
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
@@ -70,7 +70,7 @@ impl Lab {
     }
 
     fn repo_dir(&self, name: &str) -> PathBuf {
-        self.agit_home.join("repos").join("me").join(name)
+        self.sqln_home.join("repos").join("me").join(name)
     }
 }
 
@@ -95,13 +95,13 @@ fn a_file_line_commit_needs_no_session_store() {
     let lab = Lab::new();
     lab.ok(&["init", "notes", "--no-bind"]);
     assert!(
-        !lab.agit_home.join("store").exists(),
+        !lab.sqln_home.join("store").exists(),
         "the fixture must start without a store, or the test proves nothing"
     );
 
     let repo = lab.repo_dir("notes");
     std::fs::write(repo.join("README.md"), "# notes\n").unwrap();
-    let out = lab.agit(&[
+    let out = lab.sqln(&[
         "commit",
         "me/notes@main",
         "-m",
@@ -131,17 +131,17 @@ fn a_file_line_commit_needs_no_session_store() {
 #[test]
 fn init_refuses_to_scaffold_over_untracked_user_content() {
     let lab = Lab::new();
-    // The shell `agit repo create` + `agit clone` leave behind: a checkout with no commit at all.
+    // The shell `sqln repo create` + `sqln clone` leave behind: a checkout with no commit at all.
     let repo = lab.repo_dir("shell");
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "--initial-branch=main"]);
     let mine = "# my notes, not yet committed\n";
     std::fs::write(repo.join("AGENTS.md"), mine).unwrap();
 
-    let out = lab.agit(&["init", "shell", "--no-bind"]);
+    let out = lab.sqln(&["init", "shell", "--no-bind"]);
     assert_eq!(
         out.status.code(),
-        Some(agit::ExitCode::Precondition.as_i32()),
+        Some(sqln::ExitCode::Precondition.as_i32()),
         "init must refuse a checkout that already holds user content:\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -160,18 +160,18 @@ fn init_refuses_to_scaffold_over_untracked_user_content() {
     lab.ok(&["init", "shell", "--no-bind"]);
     assert_eq!(
         git(&repo, &["log", "-1", "--format=%s", "refs/heads/main"]),
-        "agit: init (main file line)"
+        "sqln: init (main file line)"
     );
 }
 
-/// A repository created on the Hub clones into a checkout with no commit at all, and `agit new`
+/// A repository created on the Hub clones into a checkout with no commit at all, and `sqln new`
 /// on it starts from a main file line it lays down itself. An implementation that resolves
 /// `main` first fails with "no ref `main`"; one that branches the session off nothing leaves the
-/// repo without the file line every later `agit new` inherits from.
+/// repo without the file line every later `sqln new` inherits from.
 #[test]
 fn new_on_an_empty_checkout_lays_down_the_main_file_line() {
     let lab = Lab::new();
-    let repo = lab.agit_home.join("repos").join("simco").join("lumen");
+    let repo = lab.sqln_home.join("repos").join("simco").join("lumen");
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "--initial-branch=main"]);
 
@@ -187,7 +187,7 @@ fn new_on_an_empty_checkout_lays_down_the_main_file_line() {
     ]);
     assert_eq!(
         git(&repo, &["log", "-1", "--format=%s", "refs/heads/main"]),
-        "agit: init (main file line)"
+        "sqln: init (main file line)"
     );
     assert!(
         git(&repo, &["show", "refs/heads/main:session/meta.json"]).contains(r#""line": "file""#),
@@ -200,7 +200,7 @@ fn new_on_an_empty_checkout_lays_down_the_main_file_line() {
     );
 }
 
-/// `agit new` on a session line suggests a fork that runs as printed: it names the repository and
+/// `sqln new` on a session line suggests a fork that runs as printed: it names the repository and
 /// a free branch name. A suggestion without the repository fails with "no explicit session
 /// target". PowerShell quotes the target, so the exact text is Unix's.
 #[cfg(unix)]
@@ -208,7 +208,7 @@ fn new_on_an_empty_checkout_lays_down_the_main_file_line() {
 fn new_on_a_session_line_suggests_a_fork_that_runs_as_printed() {
     use clap::Parser as _;
     let lab = Lab::new();
-    let repo = lab.agit_home.join("repos").join("simco").join("lumen");
+    let repo = lab.sqln_home.join("repos").join("simco").join("lumen");
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "--initial-branch=main"]);
     lab.ok(&[
@@ -221,7 +221,7 @@ fn new_on_a_session_line_suggests_a_fork_that_runs_as_printed() {
         "--no-launch",
         "--fresh",
     ]);
-    let refused = lab.agit(&[
+    let refused = lab.sqln(&[
         "new",
         "simco/lumen@first",
         "-b",
@@ -236,14 +236,14 @@ fn new_on_a_session_line_suggests_a_fork_that_runs_as_printed() {
         + &String::from_utf8_lossy(&refused.stdout);
     let suggested = said
         .split('`')
-        .find(|part| part.starts_with("agit fork "))
+        .find(|part| part.starts_with("sqln fork "))
         .unwrap_or_else(|| panic!("no fork suggested: {said}"));
     assert_eq!(
         suggested,
-        "agit fork simco/lumen@first -b first-fork-1 --resume"
+        "sqln fork simco/lumen@first -b first-fork-1 --resume"
     );
     let words: Vec<&str> = suggested.split_whitespace().collect();
-    agit::commands::Cli::try_parse_from(&words).unwrap();
+    sqln::commands::Cli::try_parse_from(&words).unwrap();
     // Without `--resume`, which would launch Codex, the same source and name fork.
     lab.ok(&words[1..words.len() - 1]);
     assert_eq!(
@@ -317,7 +317,7 @@ fn file_commit_preserves_code_and_artifact_references() {
     }
 }
 
-/// A repository whose `main` the Hub or plain Git wrote, with no AgentGit metadata in its tree
+/// A repository whose `main` the Hub or plain Git wrote, with no Sqlana metadata in its tree
 /// (an organization wiki started on the Hub), still takes file commits on `main`: the pages named
 /// are committed, not left out by a session settlement that has nothing to settle.
 #[test]

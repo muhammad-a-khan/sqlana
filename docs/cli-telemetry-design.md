@@ -12,7 +12,7 @@ not verified production ingestion.
 
 ## Product decisions
 
-AgentGit should measure feature adoption, active accounts, command outcomes, and
+Sqlana should measure feature adoption, active accounts, command outcomes, and
 performance across the CLI, its integrations, and the Hub. Usage statistics are
 required for the official production Hub. Other Hubs retain optional setup
 preferences and need an explicit analytics destination. The Hub policy below
@@ -36,8 +36,8 @@ This proposal does not amend the published Privacy Policy.
 ## Hub policy and onboarding
 
 The current behavior is specified in [CLI usage statistics](telemetry.md).
-Statistics are required for the official production HTTPS Hub (`agent-git.com`
-and `www.agent-git.com` on the default port). A valid ordinary command, integration
+Statistics are required for the official production HTTPS Hub (`sqlana.com`
+and `www.sqlana.com` on the default port). A valid ordinary command, integration
 or verified installer initializes this policy without an opt-in prompt. Saved
 refusals and environment opt-outs do not apply there. Hidden official npm installs
 record verified receipts without waiting for a visible terminal.
@@ -87,12 +87,12 @@ Top-level properties shared with Hub retain their meanings where appropriate:
 | `user_id` | Authoritative signed-in Hub `account_id`, or absent |
 | `identity_state` | `identified`, `signed_out`, `signed_in_id_missing`, `unavailable` |
 | `device_id` | Random local telemetry installation identifier; no hardware fingerprint |
-| `session_id` | Random telemetry activity-session ID; never a native or AgentGit session ID |
+| `session_id` | Random telemetry activity-session ID; never a native or Sqlana session ID |
 | `invocation_id` | Random ID for one external CLI or MCP action |
 | `parent_invocation_id` | Optional validated telemetry-only parent ID for internal children |
 | `operation_id` | Random ID for a semantic operation when needed |
 | `is_first_visit` | First telemetry activity session for this local analytics identity, not proof of first-ever use |
-| `channel` | Fixed installation channel: `create_agit`, `npm_global`, `source`, `archive`, `unknown` |
+| `channel` | Fixed installation channel: `create_sqln`, `npm_global`, `source`, `archive`, `unknown` |
 | `language` | Normalized supported language code, else `unknown`; not a raw locale string |
 | `os`, `arch` | Closed enum: supported OS and CPU architecture categories |
 | `os_version_major` | Optional validated major release number; not a full OS build string |
@@ -110,7 +110,7 @@ and current analytics principal. Start a new session after 30 minutes of inactiv
 at a UTC date boundary, after account switching, or after telemetry is disabled and
 enabled again. Update it under the telemetry-state lock; parallel commands must not
 each count as a new visit. Background keepalives do not extend an activity session.
-Session and installation identifiers are never reused as AgentGit session targets.
+Session and installation identifiers are never reused as Sqlana session targets.
 
 The inspected Hub maps staging to `app_env=development`. Keep this compatibility
 field and add `deployment_env` so staging does not disappear into local development.
@@ -126,11 +126,11 @@ A separate change can align the Hub with the additional property.
 | Caller | `direct`, `agent`, `hook`, `mcp`, `rc`, `installer`, `unknown`, with `source_confidence` |
 | CI | Boolean and allowlisted provider such as GitHub Actions or GitLab CI, else `other`/`unknown` |
 | Agent environment | Presence of known runtime markers; runtime enum or `multiple`/`unknown` |
-| AgentGit environment | `agit_session_env_present`, `agit_session_state`, `agit_merge_env_present`, `rc_mode`, `protocol_child` |
+| Sqlana environment | `sqln_session_env_present`, `sqln_session_state`, `sqln_merge_env_present`, `rc_mode`, `protocol_child` |
 | Managed context | `managed`, `unmanaged`, `unknown`, based on already-performed product resolution; separate from an environment hint |
 | Hub | `official` or `self_hosted`, environment class, auth state; never URL, host, account email, or token |
 | Runtime selection | Requested/effective runtime enum and `argument`, `config`, `picker`, `unknown` selection source |
-| Target selection | `explicit`, `agit_environment`, `picker`, `none`, `unknown`; target shape only |
+| Target selection | `explicit`, `sqln_environment`, `picker`, `none`, `unknown`; target shape only |
 | Workspace | Already-known code-Git presence, bound/unbound, regular checkout/worktree/unknown; no path, origin, branch, or Git status dump |
 | Hardware | Optional CPU-count and RAM-size buckets, only if cheap platform APIs supply them |
 | Execution result | Stable exit category/code, semantic outcome, fixed failure stage, duration bucket, cancellation kind |
@@ -138,12 +138,12 @@ A separate change can align the Hub with the additional property.
 TTY, CI, and agent execution are independent dimensions. A PTY is not proof of a
 human operator, and `--yes` is not proof of CI. Do not inspect process command lines
 or scan the environment to guess the parent application. Use explicit integration
-markers when AgentGit launches a child; classify other evidence as a hint.
+markers when Sqlana launches a child; classify other evidence as a hint.
 
-Current managed-session routing uses `AGIT_SESSION`, not `AGIT_SESSION_ID`.
-`AGIT_SESSION_ID`, if present, can be represented by a presence-only diagnostic
+Current managed-session routing uses `SQLN_SESSION`, not `SQLN_SESSION_ID`.
+`SQLN_SESSION_ID`, if present, can be represented by a presence-only diagnostic
 flag, but must not establish session ownership. The values of both variables are
-excluded. A syntactically valid `AGIT_SESSION` is only an environment hint; it can
+excluded. A syntactically valid `SQLN_SESSION` is only an environment hint; it can
 be stale, and absent does not establish that a native conversation is unmanaged.
 
 Known runtime marker names should reuse `infra::runtime_session::ENV_SESSIONS`.
@@ -283,7 +283,7 @@ The root canonical `command` remains the actual top-level command.
 | `hooks` default/`ingest`/`settle` | Known runtime and hook action, accepted/ignored/unmanaged/deferred/failed; aggregate normal high-frequency activity |
 | `mcp` | Server lifecycle; per-tool execution as described below; no request/response bodies |
 | `rc start`, `status`, `stop`, `list`, `revoke`, `cloud`, hidden `land`, `grant`, `ungrant`, `grants` | Detach, known runtime, ownership/actor category, lifecycle/enrollment/authorization outcomes; connection and workspace count buckets; never machine name, enrollment credentials, connection/workspace IDs, or the external command named in a grant |
-| Bare `agit`, help, version, invalid arguments | Actual TUI/help behavior; display-help/version or fixed parser error kind; only known command path components |
+| Bare `sqln`, help, version, invalid arguments | Actual TUI/help behavior; display-help/version or fixed parser error kind; only known command path components |
 
 Search sort and event-kind vocabularies must come from the product parser rather
 than a second permissive parser. Free-form tool/model names are not enums simply
@@ -395,7 +395,7 @@ coverage limit, not a reason to silently override offline behavior.
 
 Nonproduction unconfigured, disabled, or no-destination states allocate no analytics identity,
 enqueue no data, and make no telemetry request. Preference inspection does not
-migrate the AgentGit store, scan Git state, launch a runtime, or acquire credentials.
+migrate the Sqlana store, scan Git state, launch a runtime, or acquire credentials.
 
 ### Queue and transport
 
@@ -413,7 +413,7 @@ Initial proposed limits, to be validated before implementation ships:
 
 Use private file permissions and atomic writes, with the platform equivalent of
 0700 directories and 0600 files. Telemetry state is excluded from session archival,
-AgentGit artifacts, ordinary file commits, and automatic synchronization.
+Sqlana artifacts, ordinary file commits, and automatic synchronization.
 Payloads contain only the typed allowlist, even on disk.
 
 Retry with the same event UUID and occurrence timestamp. Verify PostHog duplicate
@@ -468,7 +468,7 @@ fields in addition to compatible product properties.
     "app_env": "production",
     "deployment_env": "production",
     "release_channel": "stable",
-    "channel": "create_agit",
+    "channel": "create_sqln",
     "language": "en",
     "os": "macos",
     "arch": "aarch64",
@@ -487,7 +487,7 @@ fields in addition to compatible product properties.
     "stderr_tty": false,
     "output_mode": "json",
     "is_ci": false,
-    "agit_session_env_present": false,
+    "sqln_session_env_present": false,
     "managed_context": "unknown",
     "target_provided": true,
     "repo_provided": true,
@@ -552,7 +552,7 @@ The implementation is complete only when these properties have evidence:
    event, sender log, or upload. Numeric identifiers and token-like values are
    included in adversarial cases. Privacy validation happens before persistence.
 3. Official Hub mandatory setup, nonproduction `[Y/n]`, cancellation, non-TTY, `--yes`, actual
-   `npx -y create-agit`, global npm postinstall, reinstall, upgrade, and prior refusal
+   `npx -y create-sqln`, global npm postinstall, reinstall, upgrade, and prior refusal
    obey the selected Hub policy. Both npm lifecycle ordering and terminal output are checked.
 4. Official Hub legacy refusals and environment overrides cannot disable capture.
    Nonproduction refusal, queued data, concurrent CLI processes,
@@ -582,7 +582,7 @@ public release, and any production policy changes are separate delivery stages.
 
 - CLI: `src/commands/mod.rs`, `src/main.rs`, command modules, `src/ui/prompt.rs`,
   `src/infra/runtime_session.rs`, `src/infra/credentials.rs`, `src/hub/mod.rs`,
-  `npm/create-agit/bin.mjs`, `npm/postinstall.js`.
+  `npm/create-sqln/bin.mjs`, `npm/postinstall.js`.
 - Backend/Hub: `src/features/auth/routes.rs`,
   `website/src/lib/analytics/track.ts`, `posthogIdentity.ts`, `bootstrap.ts`,
   and `website/content/legal/privacy.md` in the backend repository.

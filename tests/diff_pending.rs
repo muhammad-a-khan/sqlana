@@ -1,7 +1,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
+use sqln::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
 use lab_env::LabEnv;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -48,11 +48,11 @@ fn isolated(program: impl AsRef<std::ffi::OsStr>, root: &Path) -> Command {
     command
         .env("HOME", root)
         .env("USERPROFILE", root)
-        .env("AGIT_HOME", root.join("agit"))
+        .env("SQLN_HOME", root.join("sqln"))
         .env("CODEX_HOME", root.join("codex"))
         .env("XDG_DATA_HOME", root.join("data"))
         .env("XDG_CACHE_HOME", root.join("cache"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", root.join("empty-config"))
         .env("GIT_AUTHOR_NAME", "Fixture")
@@ -60,7 +60,7 @@ fn isolated(program: impl AsRef<std::ffi::OsStr>, root: &Path) -> Command {
         .env("GIT_COMMITTER_NAME", "Fixture")
         .env("GIT_COMMITTER_EMAIL", "fixture@example.invalid")
         .env("NO_COLOR", "1")
-        .env("AGIT_TUI", "0")
+        .env("SQLN_TUI", "0")
         .current_dir(root);
     command
 }
@@ -81,7 +81,7 @@ impl Lab {
         let root = temp.path();
         fs::write(root.join("empty-config"), "").unwrap();
         fs::create_dir(root.join("empty-hooks")).unwrap();
-        let repo = Repo::at(root.join("agit/repos/alice/notes"));
+        let repo = Repo::at(root.join("sqln/repos/alice/notes"));
         fs::create_dir_all(repo.root()).unwrap();
         let mut init = isolated("git", root);
         success(
@@ -112,7 +112,7 @@ impl Lab {
         claim.owner = Some("alice".into());
         claim.agent = Some("notes".into());
         claim.branch = Some("topic".into());
-        link::write(&Store::at(root.join("agit/store")), &claim).unwrap();
+        link::write(&Store::at(root.join("sqln/store")), &claim).unwrap();
         let lab = Self {
             temp,
             repo,
@@ -130,7 +130,7 @@ impl Lab {
         fs::write(lab.repo.root().join("AGENTS.md"), "shared baseline\n").unwrap();
         lab.commit("initial shared state");
         lab.git(&["checkout", "-b", "topic"]);
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(&lab.prefix, "codex", &session);
         storage::write_snapshot(lab.repo.root(), &log, &log).unwrap();
         let mut snapshot = meta::Meta::new(session, "codex".into(), "/fixture".into());
@@ -160,13 +160,13 @@ impl Lab {
     }
 
     fn command(&self) -> Command {
-        let mut command = isolated(env!("CARGO_BIN_EXE_agit"), self.temp.path());
-        command.env("AGIT_SESSION", "alice/notes@topic");
+        let mut command = isolated(env!("CARGO_BIN_EXE_sqln"), self.temp.path());
+        command.env("SQLN_SESSION", "alice/notes@topic");
         command
     }
 
     fn save_claim(&self, claim: &link::Link) {
-        link::write(&Store::at(self.temp.path().join("agit/store")), claim).unwrap();
+        link::write(&Store::at(self.temp.path().join("sqln/store")), claim).unwrap();
     }
 }
 
@@ -193,7 +193,7 @@ fn omitted_range_uses_the_selected_branch_native_evidence_and_preserves_the_work
     let before = inventory(lab.temp.path());
     let output = lab
         .command()
-        .env("AGIT_HUB_URL", hub)
+        .env("SQLN_HUB_URL", hub)
         .arg("diff")
         .output()
         .unwrap();
@@ -356,7 +356,7 @@ fn pending_inspection_requires_explicit_context_and_an_available_native_source()
     let before = inventory(lab.temp.path());
     let output = lab
         .command()
-        .env_remove("AGIT_SESSION")
+        .env_remove("SQLN_SESSION")
         .current_dir(lab.repo.root())
         .arg("diff")
         .output()
@@ -366,7 +366,7 @@ fn pending_inspection_requires_explicit_context_and_an_available_native_source()
     fs::remove_file(
         lab.temp
             .path()
-            .join("agit/store/codex")
+            .join("sqln/store/codex")
             .join(format!("{SID}.json")),
     )
     .unwrap();
@@ -478,7 +478,7 @@ fn native_file_discovery_refuses_duplicate_claude_and_cursor_identities() {
         fs::remove_file(
             lab.temp
                 .path()
-                .join("agit/store/codex")
+                .join("sqln/store/codex")
                 .join(format!("{SID}.json")),
         )
         .unwrap();
@@ -575,7 +575,7 @@ fn linked_checkout_configuration_is_checked_before_legacy_recovery_reads() {
     meta::write(&linked, &snapshot).unwrap();
     git(&["add", "-A"]);
     git(&["commit", "-m", meta::STORAGE_MIGRATION_MESSAGE]);
-    git(&["update-ref", "refs/agit/layout-v0/linked", &old]);
+    git(&["update-ref", "refs/sqln/layout-v0/linked", &old]);
     fs::write(
         linked.join("callback.sh"),
         "#!/bin/sh\nprintf called > \"$CALLBACK_MARKER\"\ncat\n",

@@ -63,7 +63,7 @@ pub(crate) fn resolve_local_repo(mut spec: RefSpec) -> Result<RefSpec> {
 /// existing parser validate all selectors while preserving the slash in the
 /// branch name; the sentinel is removed before the caller resolves the ref.
 pub fn parse_local(input: &str) -> Result<RefSpec> {
-    let qualified = format!("__agit_target__/__agit_ref@{input}");
+    let qualified = format!("__sqln_target__/__sqln_ref@{input}");
     let parsed = crate::input_argument(refs::parse(&qualified))?;
     Ok(RefSpec {
         repo: RepoSel::Context,
@@ -91,7 +91,7 @@ pub fn parse_spec_for_repo(repo: &crate::domain::repo::Repo, input: &str) -> Res
     parse_spec_with_local(Some(repo), input)
 }
 
-/// An explicit qualified target needs no environment; missing AGIT_SESSION stays silent here.
+/// An explicit qualified target needs no environment; missing SQLN_SESSION stays silent here.
 /// A supplied environment repo disambiguates its own slash-containing branch names.
 fn context_repo_quiet(cwd: &std::path::Path) -> Option<crate::domain::repo::Repo> {
     let slug = crate::commands::context::repo_for(cwd).ok()?;

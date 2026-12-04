@@ -1,4 +1,4 @@
-//! `agit repo` — the low-frequency repo governance actions, gathered under one noun command.
+//! `sqln repo` — the low-frequency repo governance actions, gathered under one noun command.
 //!
 //! Two permission levels: read can clone/pull, write can push; no permission is uniformly a 404,
 //! so "does not exist" and "no permission" are deliberately indistinguishable. Changing
@@ -52,7 +52,7 @@ pub enum Cmd {
     /// does not expire and can be used more than once; revoke it in the repository's settings
     /// (Invite by link). With `@branch` or `-b`, the branch's session must already be pushed.
     Invite {
-        /// `owner/repo`, `owner/repo@branch` for that session, or `@` for AGIT_SESSION's session.
+        /// `owner/repo`, `owner/repo@branch` for that session, or `@` for SQLN_SESSION's session.
         #[arg(value_name = "owner/repo[@branch]")]
         repo: String,
         /// Land the invitee on this branch's session; the same as writing `owner/repo@branch`.
@@ -192,7 +192,7 @@ fn create(target: &str, private: bool, public: bool) -> CmdResult {
             let slug = format!("{}/{}", remote.owner, remote.name);
             ui::info(format_args!("{slug} already exists"));
             ui::hint(&format!(
-                "use `agit clone {slug}` to retain its identity and history locally"
+                "use `sqln clone {slug}` to retain its identity and history locally"
             ));
             return Ok(ExitCode::Precondition);
         }
@@ -212,7 +212,7 @@ fn create(target: &str, private: bool, public: bool) -> CmdResult {
     }) {
         Ok(resp) => {
             // A hub row without a pinned local repo is a trap: the natural
-            // `agit init <name>` next builds an unpinned repo of the same
+            // `sqln init <name>` next builds an unpinned repo of the same
             // name, and push must then refuse to adopt the remote silently.
             // What "create" promises is the pair — the remote and its pinned
             // local counterpart.
@@ -237,7 +237,7 @@ fn create(target: &str, private: bool, public: bool) -> CmdResult {
             ) {
                 ui::error(&format!("{e:#}"));
                 ui::hint(&format!(
-                    "the hub repo exists; finish locally with `agit clone {}/{}`",
+                    "the hub repo exists; finish locally with `sqln clone {}/{}`",
                     resp.owner, resp.name
                 ));
                 return Ok(ExitCode::Precondition);
@@ -253,13 +253,13 @@ fn create(target: &str, private: bool, public: bool) -> CmdResult {
             println!("  next:");
             if in_org {
                 println!(
-                    "    cd <your-project> && agit init {}/{}",
+                    "    cd <your-project> && sqln init {}/{}",
                     resp.owner, resp.name
                 );
             } else {
-                println!("    cd <your-project> && agit init {}", resp.name);
+                println!("    cd <your-project> && sqln init {}", resp.name);
             }
-            println!("    agit push {}/{} -b main", resp.owner, resp.name);
+            println!("    sqln push {}/{} -b main", resp.owner, resp.name);
             Ok(ExitCode::Ok)
         }
         Err(e) => {
@@ -282,7 +282,7 @@ fn materialize_at(
     use anyhow::Context;
     if Repo::open(dir.to_path_buf()).is_some() {
         anyhow::bail!(
-            "a local repo already sits at {} — keep it if it is yours, or move it aside and `agit clone` the new remote",
+            "a local repo already sits at {} — keep it if it is yours, or move it aside and `sqln clone` the new remote",
             dir.display()
         );
     }
@@ -399,7 +399,7 @@ fn list(remote: bool) -> CmdResult {
         }
     }
     if n == 0 {
-        println!("no local repos. `agit init <name>` or `agit clone <owner/repo>`.");
+        println!("no local repos. `sqln init <name>` or `sqln clone <owner/repo>`.");
     }
     Ok(ExitCode::Ok)
 }
@@ -407,7 +407,7 @@ fn list(remote: bool) -> CmdResult {
 fn info(repo: Option<String>) -> CmdResult {
     let Some(slug) = repo else {
         ui::error("can’t resolve which repo to show.");
-        ui::hint("`agit repo info <owner/repo>`");
+        ui::hint("`sqln repo info <owner/repo>`");
         return Ok(ExitCode::Ref);
     };
     let Some((owner, name)) = super::parse_slug(&slug).ok() else {
@@ -464,7 +464,7 @@ fn mutation_identity(
     let dir = crate::infra::config::repo_dir(owner, name)?;
     let repo = Repo::open(&dir).ok_or_else(|| {
         anyhow::anyhow!(
-            "no identity-pinned local checkout for {owner}/{name}; run `agit clone {owner}/{name}` first"
+            "no identity-pinned local checkout for {owner}/{name}; run `sqln clone {owner}/{name}` first"
         )
     })?;
     crate::hub::identity::require_current(&repo, client.base())
@@ -765,7 +765,7 @@ struct InviteTarget {
     branch: Option<String>,
 }
 
-/// `owner/repo` or `owner/repo@branch`. A bare `@` is AGIT_SESSION's and is expanded by the
+/// `owner/repo` or `owner/repo@branch`. A bare `@` is SQLN_SESSION's and is expanded by the
 /// caller; an empty branch is refused rather than read as the repository, because the two print
 /// links to different pages.
 fn parse_invite_target(raw: &str) -> crate::Result<InviteTarget> {
@@ -926,7 +926,7 @@ fn landing_session(
             ui::tilde(&dir)
         ));
         ui::hint(&format!(
-            "invite to the repository with `agit repo invite {slug}`, or re-clone it with `agit clone {slug}`"
+            "invite to the repository with `sqln repo invite {slug}`, or re-clone it with `sqln clone {slug}`"
         ));
         return Ok(Err(ExitCode::Precondition));
     }
@@ -941,7 +941,7 @@ fn landing_session(
         }
         Unlinkable::Missing => {
             ui::error(&format!("{slug} has no branch `{branch}`."));
-            ui::hint(&format!("`agit branch --repo {slug}` lists its branches"));
+            ui::hint(&format!("`sqln branch --repo {slug}` lists its branches"));
             ExitCode::Ref
         }
         Unlinkable::Unpublished => {
@@ -949,7 +949,7 @@ fn landing_session(
                 "{slug}@{branch} is not on the hub as far as this checkout knows, so there is no session page to land on."
             ));
             ui::hint(&format!(
-                "publish it with `agit push {slug}@{branch}` (or `agit fetch {slug}` if it was pushed from elsewhere), then retry"
+                "publish it with `sqln push {slug}@{branch}` (or `sqln fetch {slug}` if it was pushed from elsewhere), then retry"
             ));
             ExitCode::Precondition
         }
@@ -958,7 +958,7 @@ fn landing_session(
                 "`{branch}` is the file line of {slug}; it carries no session."
             ));
             ui::hint(&format!(
-                "invite to the repository instead: `agit repo invite {slug}`"
+                "invite to the repository instead: `sqln repo invite {slug}`"
             ));
             ExitCode::Precondition
         }
@@ -967,7 +967,7 @@ fn landing_session(
                 "the published head of {slug}@{branch} has no settled session yet."
             ));
             ui::hint(&format!(
-                "settle and publish a turn first: `agit commit {slug}@{branch}`, then `agit push {slug}@{branch}`"
+                "settle and publish a turn first: `sqln commit {slug}@{branch}`, then `sqln push {slug}@{branch}`"
             ));
             ExitCode::Precondition
         }
@@ -1104,7 +1104,7 @@ fn invite(raw: &str, branch: Option<&str>, role: InviteRole) -> CmdResult {
                         "only repository owners can create invite links: {slug} does not exist on {hub}, or you are not one of its owners."
                     ));
                     ui::hint(
-                        "ask an owner to run `agit repo invite`, or check the signed-in account with `agit whoami`",
+                        "ask an owner to run `sqln repo invite`, or check the signed-in account with `sqln whoami`",
                     );
                 }
                 Some(400) => {
@@ -1386,7 +1386,7 @@ fn delete(repo: &str, local_only: bool) -> CmdResult {
 fn path(repo: Option<String>) -> CmdResult {
     let Some(raw) = repo else {
         ui::error("can’t resolve the repo.");
-        ui::hint("use `agit repo path <owner/repo>`, or set AGIT_SESSION");
+        ui::hint("use `sqln repo path <owner/repo>`, or set SQLN_SESSION");
         return Ok(ExitCode::Ref);
     };
     // `<owner/repo>@<branch>` names that session branch's worktree; a bare `@` is the current
@@ -1395,7 +1395,7 @@ fn path(repo: Option<String>) -> CmdResult {
         match super::context::from_env() {
             Some(ctx) => (ctx.repo, Some(ctx.branch)),
             None => {
-                ui::error("`@` requires the session environment (AGIT_SESSION).");
+                ui::error("`@` requires the session environment (SQLN_SESSION).");
                 return Ok(ExitCode::Ref);
             }
         }
@@ -1414,7 +1414,7 @@ fn path(repo: Option<String>) -> CmdResult {
     let dir = crate::infra::config::repo_dir(&owner, &name)?;
     if !dir.join(".git").exists() {
         ui::error(&format!("{slug} doesn’t exist locally."));
-        ui::hint(&format!("`agit clone {slug}`"));
+        ui::hint(&format!("`sqln clone {slug}`"));
         return Ok(ExitCode::Precondition);
     }
     let dir = match branch {
@@ -1430,7 +1430,7 @@ fn path(repo: Option<String>) -> CmdResult {
                 .to_path_buf()
         }
     };
-    // Print the path and nothing else (this feeds `cd $(agit repo path ...)`).
+    // Print the path and nothing else (this feeds `cd $(sqln repo path ...)`).
     println!("{}", dir.display());
     Ok(ExitCode::Ok)
 }
@@ -1527,12 +1527,12 @@ mod tests {
             Err(error) => Err(error.kind()),
         };
         assert_eq!(
-            parse(&["agit", "repo", "invite", "alice/notes"]),
+            parse(&["sqln", "repo", "invite", "alice/notes"]),
             Ok(("alice/notes".into(), InviteRole::Read))
         );
         assert_eq!(
             parse(&[
-                "agit",
+                "sqln",
                 "repo",
                 "invite",
                 "alice/notes@a",
@@ -1543,15 +1543,15 @@ mod tests {
             Ok(("alice/notes@a".into(), InviteRole::Owner))
         );
         assert_eq!(
-            parse(&["agit", "repo", "invite", "alice/notes", "-b", "feat/cache"]),
+            parse(&["sqln", "repo", "invite", "alice/notes", "-b", "feat/cache"]),
             Ok(("alice/notes -b feat/cache".into(), InviteRole::Read))
         );
         assert_eq!(
-            parse(&["agit", "repo", "invite", "alice/notes", "--role", "admin"]),
+            parse(&["sqln", "repo", "invite", "alice/notes", "--role", "admin"]),
             Err(ErrorKind::InvalidValue)
         );
         assert_eq!(
-            parse(&["agit", "repo", "invite"]),
+            parse(&["sqln", "repo", "invite"]),
             Err(ErrorKind::MissingRequiredArgument)
         );
 
@@ -1581,7 +1581,7 @@ mod tests {
     #[test]
     fn a_session_invite_carries_its_page_as_one_encoded_fragment_value() {
         let token = "0f".repeat(32);
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let hub = "https://hub.example.test";
         assert_eq!(
             invite_link(&format!("{hub}/"), &token, None, None),
@@ -1676,7 +1676,7 @@ mod tests {
 
         let repo = Repo::open(root.clone()).expect("the repo must exist");
         let pin = repo
-            .git_opt(&["config", "agit.remoteidentity"])
+            .git_opt(&["config", "sqln.remoteidentity"])
             .expect("the pin must exist");
         assert!(pin.contains(agent_id), "{pin}");
         assert_eq!(repo.remote_url().as_deref(), Some(url));

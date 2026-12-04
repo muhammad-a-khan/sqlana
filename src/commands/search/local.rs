@@ -378,15 +378,15 @@ fn explain(reason: &str) -> String {
         ),
         "unavailable_repository" | "unavailable_refs" | "unavailable_directory" => (
             "a local repository or its branches could not be read",
-            "check that `agit status` lists the repository and that its directory is readable",
+            "check that `sqln status` lists the repository and that its directory is readable",
         ),
         "symlinked_directory" | "invalid_repository_name" => (
             "an entry in the local repository directory is a symlink or has an invalid name and was skipped",
-            "keep only agit-created repositories under the AgentGit home",
+            "keep only sqln-created repositories under the Sqlana home",
         ),
         "noncommit_ref" => (
             "a local branch does not point to a commit and was skipped",
-            "check the repository's branches with `agit branch`",
+            "check the repository's branches with `sqln branch`",
         ),
         "unavailable_commit"
         | "invalid_commit"
@@ -395,11 +395,11 @@ fn explain(reason: &str) -> String {
         | "unavailable_saved_log"
         | "unavailable_projection" => (
             "some saved versions could not be read and were skipped",
-            "inspect them with `agit log` and `agit show`; a fresh clone restores corrupt local history",
+            "inspect them with `sqln log` and `sqln show`; a fresh clone restores corrupt local history",
         ),
         "unrepresented_event_content" => (
             "some saved events have content that offline search cannot represent; it was not searched",
-            "read the session with `agit show` to see that content",
+            "read the session with `sqln show` to see that content",
         ),
         "unverified_snapshot" => (
             "a repository changed during the search, so its matches were dropped",
@@ -498,14 +498,14 @@ fn directories(path: &Path, budget: &mut Budget, missing_ok: bool) -> Result<Vec
 }
 
 fn repositories(queries: &[Query], budget: &mut Budget) -> Result<Vec<(String, PathBuf)>> {
-    let home = config::agit_home()?;
+    let home = config::sqln_home()?;
     match std::fs::symlink_metadata(&home) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
         Ok(m) => ensure!(
             m.is_dir() && !m.file_type().is_symlink(),
-            "local AgentGit home is not an ordinary directory"
+            "local Sqlana home is not an ordinary directory"
         ),
-        Err(_) => anyhow::bail!("local AgentGit home is unavailable"),
+        Err(_) => anyhow::bail!("local Sqlana home is unavailable"),
     }
     let mut repos = Vec::new();
     for owner in directories(&config::repos_dir()?, budget, true)? {
@@ -900,7 +900,7 @@ struct Projected {
 
 fn is_merge_summary(content: &Value) -> bool {
     content["type"] == "user"
-        && content["agit"] == "merge_summary"
+        && content["sqln"] == "merge_summary"
         && content["message"]["role"] == "user"
         && content["message"]["content"].is_string()
 }
@@ -1134,9 +1134,9 @@ mod tests {
 
     #[test]
     fn projection_preserves_occurrences_sources_and_tool_argument_scope() {
-        let sid = format!("agit-{}", "a".repeat(40));
+        let sid = format!("sqln-{}", "a".repeat(40));
         let user = json!({"type":"user", "message":{"role":"user", "content":"needle"}});
-        let call = json!({"type":"assistant", "agit":"merge_summary", "message":{"role":"assistant", "content":[{"type":"tool_use", "id":"call", "name":"Bash", "input":{"command":"argument-only-needle"}}]}});
+        let call = json!({"type":"assistant", "sqln":"merge_summary", "message":{"role":"assistant", "content":[{"type":"tool_use", "id":"call", "name":"Bash", "input":{"command":"argument-only-needle"}}]}});
         let log = transcript::wrap_lines(&format!("{user}\n{call}\n{user}\n"), "claude-code", &sid);
         let (events, turns) = project(&log, &mut storage::LocalReadBudget::new(MAX_WORK)).unwrap();
         assert_eq!(turns, 2);
@@ -1151,8 +1151,8 @@ mod tests {
 
     #[test]
     fn agentgit_merge_summary_uses_its_own_schema_with_a_native_source_label() {
-        let sid = format!("agit-{}", "a".repeat(40));
-        let summary = json!({"type":"user", "agit":"merge_summary", "message":{"role":"user", "content":"saved reconciliation"}});
+        let sid = format!("sqln-{}", "a".repeat(40));
+        let summary = json!({"type":"user", "sqln":"merge_summary", "message":{"role":"user", "content":"saved reconciliation"}});
         let log = transcript::wrap_lines(&format!("{summary}\n"), "opencode", &sid);
         let (events, turns) = project(&log, &mut storage::LocalReadBudget::new(MAX_WORK)).unwrap();
         assert_eq!(events.len(), 1);
@@ -1164,7 +1164,7 @@ mod tests {
 
     #[test]
     fn unrepresented_saved_records_cannot_establish_complete_absence() {
-        let sid = format!("agit-{}", "a".repeat(40));
+        let sid = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(
             "{\"type\":\"future-record\",\"text\":\"needle\"}\n",
             "claude-code",
@@ -1247,7 +1247,7 @@ mod tests {
     }
     #[test]
     fn dense_native_blocks_are_refused_before_projection_and_keep_the_shared_limit() {
-        let sid = format!("agit-{}", "a".repeat(40));
+        let sid = format!("sqln-{}", "a".repeat(40));
         let content = json!({"type":"assistant", "message":{"role":"assistant", "content":vec![json!({"type":"text", "text":"x"}); 60_000]}});
         let log = transcript::wrap_lines(&format!("{content}\n"), "claude-code", &sid);
         assert!(log.len() < MAX_OBJECT_BYTES);
@@ -1264,7 +1264,7 @@ mod tests {
     }
     #[test]
     fn encoded_codex_arguments_spend_structure_before_enrichment() {
-        let sid = format!("agit-{}", "a".repeat(40));
+        let sid = format!("sqln-{}", "a".repeat(40));
         let arguments = format!("[{}0]", "0,".repeat(30_000));
         let call = json!({"type":"response_item", "payload":{"type":"function_call", "call_id":"call", "name":"exec_command", "arguments":arguments}});
         let log = transcript::wrap_lines(&format!("{call}\n"), "codex", &sid);

@@ -59,15 +59,15 @@ fn fixture(requests: usize) -> (tempfile::TempDir, String, std::thread::JoinHand
 }
 
 fn command(temp: &tempfile::TempDir, base: &str) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .current_dir(temp.path())
-        .env("AGIT_HOME", temp.path())
-        .env("AGIT_HUB_URL", base)
-        .env_remove("AGIT_SESSION")
-        .env_remove("AGIT_SESSION_ID")
-        .env_remove("AGIT_MERGE_TX")
-        .env_remove("AGIT_RC")
+        .env("SQLN_HOME", temp.path())
+        .env("SQLN_HUB_URL", base)
+        .env_remove("SQLN_SESSION")
+        .env_remove("SQLN_SESSION_ID")
+        .env_remove("SQLN_MERGE_TX")
+        .env_remove("SQLN_RC")
         .env("NO_COLOR", "1");
     command
 }
@@ -187,7 +187,7 @@ fn invalid_search_limits_are_json_usage_errors_before_authentication() {
         .unwrap();
     let doc = document(&output);
     assert!(!output.status.success());
-    assert_eq!(doc["exit_code"], agit::ExitCode::Usage.as_i32());
+    assert_eq!(doc["exit_code"], sqln::ExitCode::Usage.as_i32());
     assert!(
         doc["diagnostics"]["stderr"][0]["message"]
             .as_str()
@@ -214,7 +214,7 @@ fn unclosed_query_quotes_refuse_explicit_filters_before_any_request() {
         .output()
         .unwrap();
     let doc = document(&output);
-    assert_eq!(doc["exit_code"], agit::ExitCode::Usage.as_i32());
+    assert_eq!(doc["exit_code"], sqln::ExitCode::Usage.as_i32());
     assert!(
         doc["diagnostics"]["stderr"]
             .to_string()

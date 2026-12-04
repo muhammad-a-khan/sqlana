@@ -1,4 +1,4 @@
-//! Values an earlier agit replaced with placeholders although they were no credentials (digests,
+//! Values an earlier sqln replaced with placeholders although they were no credentials (digests,
 //! data URIs, links, ordinary lines) are put back into a branch's files from this device's
 //! dictionary, and protected again under the current policy, so a real credential stays a
 //! placeholder, in the current spelling. The repair is one forward file commit: history keeps its
@@ -19,7 +19,7 @@ pub struct Args {
 
 #[derive(clap::Subcommand)]
 pub enum Cmd {
-    /// Put back values an earlier agit replaced in a branch's files; real credentials stay replaced
+    /// Put back values an earlier sqln replaced in a branch's files; real credentials stay replaced
     Placeholders {
         /// `owner/repo` for every file line, or `owner/repo@branch`
         target: String,
@@ -43,9 +43,9 @@ pub enum Cmd {
 pub(crate) mod merges;
 
 /// The message of the commit a repair lands as.
-pub(crate) const MESSAGE: &str = "agit: restore values an earlier agit replaced";
+pub(crate) const MESSAGE: &str = "sqln: restore values an earlier sqln replaced";
 
-const PLACEHOLDER: &str = "{{AGIT_SECRET_V";
+const PLACEHOLDER: &str = "{{SQLN_SECRET_V";
 
 /// One file the repair changes.
 struct Repaired {
@@ -132,7 +132,7 @@ pub fn run(args: Args) -> CmdResult {
         // What the current check doesn't treat as a credential is back in the files, and the older
         // check may have replaced a key of a form the current one doesn't know.
         ui::hint(&format!(
-            "look through the files listed above, then `agit push {slug}` publishes them; everything the current check doesn't treat as a credential is back in them"
+            "look through the files listed above, then `sqln push {slug}` publishes them; everything the current check doesn't treat as a credential is back in them"
         ));
     } else if !unresolved_any && !dry_run {
         ui::info("nothing to repair: no file holds a placeholder");
@@ -161,12 +161,12 @@ pub(crate) fn affected(repo: &Repo, rev: &str) -> Vec<String> {
         .collect()
 }
 
-/// The one line `agit push` shows for a branch whose files still hold placeholders.
+/// The one line `sqln push` shows for a branch whose files still hold placeholders.
 pub(crate) fn hint(repo: &Repo, slug: &str, branch: &str) -> Option<String> {
     let files = affected(repo, branch).len();
     (files > 0).then(|| {
         format!(
-            "{files} file(s) on {branch} still hold placeholders from an older agit; `agit repair placeholders {slug}@{branch}` puts back the values that are not credentials"
+            "{files} file(s) on {branch} still hold placeholders from an older sqln; `sqln repair placeholders {slug}@{branch}` puts back the values that are not credentials"
         )
     })
 }

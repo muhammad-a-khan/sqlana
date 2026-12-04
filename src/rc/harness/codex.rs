@@ -391,7 +391,7 @@ impl CodexDriver {
         spec: LaunchSpec,
         source: Option<&crate::rc::native_codex::Source>,
     ) -> Result<CodexDriver, LaunchError> {
-        let mut env: Vec<(String, String)> = vec![("AGIT_RC".into(), "1".into())];
+        let mut env: Vec<(String, String)> = vec![("SQLN_RC".into(), "1".into())];
         // codex tags every upstream request with an `originator` header, and it
         // uses a *different* value for `app-server` (`codex_app_server`) than for
         // the interactive CLI (`codex_cli_rs`). Relays and gateways commonly
@@ -404,7 +404,7 @@ impl CodexDriver {
                 "codex_cli_rs".into(),
             ));
         }
-        env.extend(super::lineage_env(spec.agit_session.as_ref()));
+        env.extend(super::lineage_env(spec.sqln_session.as_ref()));
         if let Some(source) = source {
             env.push((
                 "CODEX_HOME".into(),
@@ -498,7 +498,7 @@ impl CodexDriver {
             "id": id,
             "method": "initialize",
             "params": {
-                "clientInfo": {"name":"agit","title":"AgentGit RC","version": env!("CARGO_PKG_VERSION")},
+                "clientInfo": {"name":"sqln","title":"Sqlana RC","version": env!("CARGO_PKG_VERSION")},
                 "capabilities": {"experimentalApi": true, "requestAttestation": false}
             }
         }))
@@ -2083,7 +2083,7 @@ impl CodexDriver {
             .join("\n");
         let script = concat!(
             "IFS= read -r _request\n",
-            "printf '%s\\n' \"$AGIT_CODEX_TEST_RESPONSES\"\n",
+            "printf '%s\\n' \"$SQLN_CODEX_TEST_RESPONSES\"\n",
             "while IFS= read -r _rest; do :; done"
         );
         CodexDriver {
@@ -2091,7 +2091,7 @@ impl CodexDriver {
                 "sh",
                 &["-c".to_string(), script.to_string()],
                 &cwd,
-                &[("AGIT_CODEX_TEST_RESPONSES".into(), responses)],
+                &[("SQLN_CODEX_TEST_RESPONSES".into(), responses)],
             )
             .expect("test responder")
             .into(),
@@ -2769,8 +2769,8 @@ mod tests {
                 "-c".into(),
                 concat!(
                     "IFS= read -r request\n",
-                    "printf '%s\\n' \"$request\" > \"$AGIT_CODEX_PROMPT_CAPTURE\"\n",
-                    "printf '%s\\n' \"$AGIT_CODEX_PROMPT_RESPONSE\"\n",
+                    "printf '%s\\n' \"$request\" > \"$SQLN_CODEX_PROMPT_CAPTURE\"\n",
+                    "printf '%s\\n' \"$SQLN_CODEX_PROMPT_RESPONSE\"\n",
                     "while IFS= read -r rest; do :; done"
                 )
                 .into(),
@@ -2778,10 +2778,10 @@ mod tests {
             &driver.cwd,
             &[
                 (
-                    "AGIT_CODEX_PROMPT_CAPTURE".into(),
+                    "SQLN_CODEX_PROMPT_CAPTURE".into(),
                     capture.to_string_lossy().into_owned(),
                 ),
-                ("AGIT_CODEX_PROMPT_RESPONSE".into(), response.to_string()),
+                ("SQLN_CODEX_PROMPT_RESPONSE".into(), response.to_string()),
             ],
         )
         .unwrap()

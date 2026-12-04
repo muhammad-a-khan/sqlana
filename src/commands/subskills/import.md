@@ -1,13 +1,13 @@
 ---
-name: agit-import
+name: sqln-import
 description: Adopt an existing runtime transcript into an Agent repo session branch.
 ---
 
-# agit import
+# sqln import
 
 ## Purpose
 
-Import an existing Codex, Claude Code, Antigravity CLI (`agy`), or other runtime session into AgentGit. Import creates or binds a real `refs/heads/<branch>` and stores the transcript as context; a workspace binding does not select the correct repo automatically.
+Import an existing Codex, Claude Code, Antigravity CLI (`agy`), or other runtime session into Sqlana. Import creates or binds a real `refs/heads/<branch>` and stores the transcript as context; a workspace binding does not select the correct repo automatically.
 
 On a TTY, the zero-argument form opens the naming inbox for unmanaged sessions.
 Select a session, choose its destination repo, and enter a branch name; the
@@ -19,8 +19,8 @@ even when there is only one candidate. Explicit `--onto`, `--independent`, and
 ## Synopsis
 
 ```bash
-agit import [session] --into <owner/name@branch> [options]
-agit import [session] --repo <owner/name> -b <branch> [options]
+sqln import [session] --into <owner/name@branch> [options]
+sqln import [session] --repo <owner/name> -b <branch> [options]
 ```
 
 ## Options
@@ -43,48 +43,48 @@ agit import [session] --repo <owner/name> -b <branch> [options]
 
 ## Scenarios and examples
 
-Use `--into <owner/repo>@<branch>`, or `--repo <owner/repo> -b <branch>`, to select the destination. Do not combine a branch in `--into` with `-b`. If the session ID is unknown, start with `agit status --check-missing` or filter with `--from`. Use `--link-only` when adoption should be recorded but content should wait.
+Use `--into <owner/repo>@<branch>`, or `--repo <owner/repo> -b <branch>`, to select the destination. Do not combine a branch in `--into` with `-b`. If the session ID is unknown, start with `sqln status --check-missing` or filter with `--from`. Use `--link-only` when adoption should be recorded but content should wait.
 
-After `--link-only`, sign in and run `agit import <session-id> --from <runtime> --into <owner/repo>@<branch>`
+After `--link-only`, sign in and run `sqln import <session-id> --from <runtime> --into <owner/repo>@<branch>`
 to record the opening version. The offline link has no repository owner or branch claim;
-`agit commit` cannot choose them. Session turns cannot be settled onto `main`.
+`sqln commit` cannot choose them. Session turns cannot be settled onto `main`.
 
 ```bash
-agit import 132bf69f-22ab-4000-8000-000000000001 --from claude-code --repo szh/p1 -b fix-auth
-agit import 132bf69f-22a --into szh/p1@imported --onto main
-agit import 132bf69f-22a --link-only
-agit import 132bf69f-22a --into szh/p1@pending --independent
+sqln import 132bf69f-22ab-4000-8000-000000000001 --from claude-code --repo szh/p1 -b fix-auth
+sqln import 132bf69f-22a --into szh/p1@imported --onto main
+sqln import 132bf69f-22a --link-only
+sqln import 132bf69f-22a --into szh/p1@pending --independent
 ```
 
 After import, verify the real repository rather than trusting the summary:
 
 ```bash
-git -C "$(agit repo path szh/p1)" show-ref --verify refs/heads/fix-auth
-agit status
+git -C "$(sqln repo path szh/p1)" show-ref --verify refs/heads/fix-auth
+sqln status
 ```
 
 When a runtime session variable names the current conversation (for example
 `CODEBUDDY_SESSION_ID` in WorkBuddy), the candidate list and the empty-list message
-say which conversation that is and, when it is already saved, the `agit commit` and
-`agit push` commands for its target. Importing a session of the same runtime other
+say which conversation that is and, when it is already saved, the `sqln commit` and
+`sqln push` commands for its target. Importing a session of the same runtime other
 than that conversation prints a warning naming both native IDs (a `warning` row in
 JSON `diagnostics.stderr`) and continues: nested runtimes and deliberate imports of an
 earlier conversation are legitimate. Such an import is saved locally but not pushed
 automatically, even with `push.auto` on; recheck the ID, then publish it with
-`agit push <owner>/<repo>@<branch>`.
+`sqln push <owner>/<repo>@<branch>`.
 
-`--name` names a repo; it does not create a branch by itself. Prefer the qualified `--into` form when reusing a repository, especially in an organization namespace. Import does not change the parent shell's environment: subsequent commands need a full target or an explicitly set `AGIT_SESSION`.
+`--name` names a repo; it does not create a branch by itself. Prefer the qualified `--into` form when reusing a repository, especially in an organization namespace. Import does not change the parent shell's environment: subsequent commands need a full target or an explicitly set `SQLN_SESSION`.
 
 ## Inspect possible local lineage
 
 Before adopting a session, inspect verified local prefixes:
 
 ```bash
-agit import 132bf69f-22ab-4000-8000-000000000001 --from claude-code --into szh/p1@imported --propose-lineage --json
+sqln import 132bf69f-22ab-4000-8000-000000000001 --from claude-code --into szh/p1@imported --propose-lineage --json
 ```
 
 Preview requires the full native ID and an explicit destination branch. It does
-not infer either identity from the cwd or `AGIT_SESSION`. It reads bounded native
+not infer either identity from the cwd or `SQLN_SESSION`. It reads bounded native
 bytes and existing local history without creating a repository, adoption link,
 export cache, dictionary, or credential file, and without fetching objects.
 OpenCode inspection uses a coherent read-only database transaction; SQLite can
@@ -103,7 +103,7 @@ a prior session base. Neither a singleton candidate nor an empty report selects
 an action. Semantic comparison is unavailable, so no exact candidate does not
 prove an unknown starting point.
 
-Text actions preserve the selected directory, AgentGit home, and Hub. Unix output
+Text actions preserve the selected directory, Sqlana home, and Hub. Unix output
 uses POSIX shell syntax; Windows output starts a child PowerShell process and
 requires PowerShell 7.3 or newer. The child preserves literal arguments and leaves
 the parent shell's routing unchanged. Use `--json` when an argument contains a
@@ -131,7 +131,7 @@ repo path and base commit are retained rather than resolved again from moving na
 
 `--onto` selects a whole commit in that destination repository. A qualified ref must
 name the same repo; a bare repo qualifier must be locally unique. `@` requires an
-`AGIT_SESSION` in the same repo. Commit ancestry (`~n`) and a single turn (`#n`) are
+`SQLN_SESSION` in the same repo. Commit ancestry (`~n`) and a single turn (`#n`) are
 supported; event, range, and file selectors are rejected rather than widened to a
 whole commit.
 
@@ -157,17 +157,17 @@ used to choose a destination.
 
 ## Adopt the current session when it is not managed yet
 
-For a Claude Code or Codex conversation use `agit save` (SKILL.md). For other runtimes, or when
+For a Claude Code or Codex conversation use `sqln save` (SKILL.md). For other runtimes, or when
 the user names an explicit repository and branch, uploading the current conversation takes two
-commands. Do not run `agit status --json`, `whoami`, `login`, `doctor`, `log`,
+commands. Do not run `sqln status --json`, `whoami`, `login`, `doctor`, `log`,
 `push --dry-run` or `--help` before either: save and push check the sign-in and show the
 destination, count and visibility themselves.
 
-- Already saved (`agit status` names its `<owner/repo>@<branch>`): `agit commit
-  <owner/repo>@<branch>`, then `agit push <owner/repo>@<branch> --yes`.
-- Not saved yet: `agit import <session-id> --from <runtime> --repo <owner/repo> -b <branch>
-  --independent`, then `agit push <owner/repo>@<branch> --private --yes`. The repo is the
-  one the user named, otherwise the `bound repo` from one plain `agit status`. Use
+- Already saved (`sqln status` names its `<owner/repo>@<branch>`): `sqln commit
+  <owner/repo>@<branch>`, then `sqln push <owner/repo>@<branch> --yes`.
+- Not saved yet: `sqln import <session-id> --from <runtime> --repo <owner/repo> -b <branch>
+  --independent`, then `sqln push <owner/repo>@<branch> --private --yes`. The repo is the
+  one the user named, otherwise the `bound repo` from one plain `sqln status`. Use
   `--independent` only when this conversation does not continue a saved session; when
   it does, pass `--onto <ref>` instead.
 
@@ -175,38 +175,38 @@ Push only when the user asked to upload. Always pass `--private` for a new repos
 and `--public` only when the user says public. The details below cover other runtimes,
 an unknown native ID and the lineage choice.
 
-When the user asks to upload, save, or adopt the current conversation and its native session ID is needed, find the session below. An absent `AGIT_SESSION` alone is not a reason to scan or adopt transcripts. Do not use `agit new` to upload the running conversation:
+When the user asks to upload, save, or adopt the current conversation and its native session ID is needed, find the session below. An absent `SQLN_SESSION` alone is not a reason to scan or adopt transcripts. Do not use `sqln new` to upload the running conversation:
 
 ```bash
-agit status --check-missing
+sqln status --check-missing
 ```
 
-This reports the resolved identity, if any, and scans the runtime directories for sessions that no Agent repo has adopted yet. The current transcript may already be adopted even when `AGIT_SESSION` is absent. Match its native session ID from the runtime or hook against the reported metadata; never choose by recency alone.
+This reports the resolved identity, if any, and scans the runtime directories for sessions that no Agent repo has adopted yet. The current transcript may already be adopted even when `SQLN_SESSION` is absent. Match its native session ID from the runtime or hook against the reported metadata; never choose by recency alone.
 
-Status also reports the conversation the runtime names (`runtime_session` in JSON): its runtime, native ID, the variable it came from, and the target it is already saved to. It is display only and never selects a command target. In WorkBuddy the current native ID is `$CODEBUDDY_SESSION_ID`; in Claude Code it is `$CLAUDE_CODE_SESSION_ID`. When the current conversation is already saved, do not import anything: when the user asks to save it, settle its new turns with `agit commit <owner/repo>@<branch>` using the reported target, and publish with `agit push <owner/repo>@<branch>` only when the user asks to. Candidate lists leave out every saved session, the current one included, so never import a different session because it is the only unsaved candidate. An import that names another session of the same runtime prints a warning with both IDs and is not pushed automatically; recheck the ID before publishing it with `agit push`. When the variables name several conversations (a nested runtime), ask the user which one to save.
+Status also reports the conversation the runtime names (`runtime_session` in JSON): its runtime, native ID, the variable it came from, and the target it is already saved to. It is display only and never selects a command target. In WorkBuddy the current native ID is `$CODEBUDDY_SESSION_ID`; in Claude Code it is `$CLAUDE_CODE_SESSION_ID`. When the current conversation is already saved, do not import anything: when the user asks to save it, settle its new turns with `sqln commit <owner/repo>@<branch>` using the reported target, and publish with `sqln push <owner/repo>@<branch>` only when the user asks to. Candidate lists leave out every saved session, the current one included, so never import a different session because it is the only unsaved candidate. An import that names another session of the same runtime prints a warning with both IDs and is not pushed automatically; recheck the ID before publishing it with `sqln push`. When the variables name several conversations (a nested runtime), ask the user which one to save.
 
 When the user asks to upload, save, or adopt the current session and it is not saved yet, explicitly pass its native session ID (or choose it in the interactive import picker) and adopt it into the repo chosen by the rules in [new](new.md):
 
 ```bash
-agit import <session-id> --from <runtime> --repo <owner/repo> -b <branch>
+sqln import <session-id> --from <runtime> --repo <owner/repo> -b <branch>
 ```
 
-`agit import` links that existing transcript to a real session branch and records its first version after an explicit lineage choice. Use the full native ID and `--from` runtime. A terminal offers verified bases, independent import, or cancellation; pipes, JSON, CI and agent calls return choices without adopting. Pass `--onto <ref>` or `--independent` to make the decision explicitly in automation. `--propose-lineage` only inspects local evidence. `agit new` cannot take over the session that is already running: it launches a different session with an empty VIEW. Use `new` only when the user explicitly asks to start a fresh session. `-n <agent-name>` is only for naming a new Agent repo when none can be reused; it does not pick the branch.
+`sqln import` links that existing transcript to a real session branch and records its first version after an explicit lineage choice. Use the full native ID and `--from` runtime. A terminal offers verified bases, independent import, or cancellation; pipes, JSON, CI and agent calls return choices without adopting. Pass `--onto <ref>` or `--independent` to make the decision explicitly in automation. `--propose-lineage` only inspects local evidence. `sqln new` cannot take over the session that is already running: it launches a different session with an empty VIEW. Use `new` only when the user explicitly asks to start a fresh session. `-n <agent-name>` is only for naming a new Agent repo when none can be reused; it does not pick the branch.
 
 Import cannot change the calling process's environment. Keep using the selected
 `<owner/repo>@<branch>` explicitly for later commands, or supply that exact
-`AGIT_SESSION` to each invocation. To inspect saved context without preparing a
+`SQLN_SESSION` to each invocation. To inspect saved context without preparing a
 runtime, use `show` or `view`. `resume --no-launch --json` prepares a runtime
 session and records its claim; it is not a read-only preview.
 
 ### Antigravity CLI (`agy`)
 
-Run `agit setup --runtime agy` to install the global CLI hooks. Start `agy` in a
+Run `sqln setup --runtime agy` to install the global CLI hooks. Start `agy` in a
 folder where uploads are enabled to save its turns and tool calls. For local
-or cross-device continuation, use `agit resume owner/repo@branch --as agy`.
+or cross-device continuation, use `sqln resume owner/repo@branch --as agy`.
 
 To adopt a native conversation as an independent branch instead, use
-`agit import <full-id> --from agy --independent --into owner/repo@branch`.
+`sqln import <full-id> --from agy --independent --into owner/repo@branch`.
 No capture script is needed. The same import command accepts existing text-only
-captures in `$AGIT_HOME/captures/antigravity-cli/`. See [resume](resume.md) for
+captures in `$SQLN_HOME/captures/antigravity-cli/`. See [resume](resume.md) for
 continuing on a second device or after a folder rename.

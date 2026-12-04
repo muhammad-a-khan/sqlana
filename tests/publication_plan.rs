@@ -5,15 +5,15 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::repo::Repo;
-use agit::domain::repo::publication::PublicationPlan;
-use agit::domain::secrets::{self, ScanPlan, Source};
+use sqln::domain::repo::Repo;
+use sqln::domain::repo::publication::PublicationPlan;
+use sqln::domain::secrets::{self, ScanPlan, Source};
 use lab_env::LabEnv;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const CHILD_HOME: &str = "AGIT_PUBLICATION_PLAN_TEST_HOME";
+const CHILD_HOME: &str = "SQLN_PUBLICATION_PLAN_TEST_HOME";
 const AWS: &str = "AKIA4X7QZ2M5RT6VW3JH";
 
 fn git(root: &Path, args: &[&str]) -> String {
@@ -50,7 +50,7 @@ fn inventory(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 fn frozen_plan_drives_scanner_after_live_refs_move() {
     let Some(home) = std::env::var_os(CHILD_HOME) else {
         let home = tempfile::tempdir().unwrap();
-        for path in ["agit", "tmp", "templates"] {
+        for path in ["sqln", "tmp", "templates"] {
             std::fs::create_dir(home.path().join(path)).unwrap();
         }
         let mut child = Command::new(std::env::current_exe().unwrap());
@@ -69,7 +69,7 @@ fn frozen_plan_drives_scanner_after_live_refs_move() {
             .env(CHILD_HOME, home.path())
             .env("HOME", home.path())
             .env("USERPROFILE", home.path())
-            .env("AGIT_HOME", home.path().join("agit"))
+            .env("SQLN_HOME", home.path().join("sqln"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", home.path().join("empty-config"))
             .env("GIT_TEMPLATE_DIR", home.path().join("templates"))

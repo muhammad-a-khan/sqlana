@@ -36,7 +36,7 @@ fn watch_danger_uses_the_logical_roster_identity_and_workspace() {
     let mut roster = crate::rc::roster::Roster::default();
     roster
         .record(
-            "agit-logical",
+            "sqln-logical",
             crate::rc::roster::Entry {
                 native_source: None,
                 runtime: "claude-code".into(),
@@ -44,7 +44,7 @@ fn watch_danger_uses_the_logical_roster_identity_and_workspace() {
                 cwd: "/tmp/project".into(),
                 workspace_id: "ws-a".into(),
                 project_id: None,
-                agit_session: None,
+                sqln_session: None,
                 expected_agent_id: None,
                 permission_mode: None,
                 guard_attempts: Default::default(),
@@ -97,7 +97,7 @@ fn an_unaccounted_dangerous_start_locks_unknown_threads_to_the_owner() {
             cwd: "/tmp/project".into(),
             workspace_id: "ws-a".into(),
             project_id: None,
-            agit_session: None,
+            sqln_session: None,
             expected_agent_id: None,
             permission_mode: Some(crate::protocol::PermissionMode::Bypass),
             guard_attempts: Default::default(),
@@ -107,7 +107,7 @@ fn an_unaccounted_dangerous_start_locks_unknown_threads_to_the_owner() {
         }
     }
     let mut roster = crate::rc::roster::Roster::default();
-    roster.record("agit-crashed", unbound()).unwrap();
+    roster.record("sqln-crashed", unbound()).unwrap();
 
     assert!(
         roster.transcript_ever_dangerous("codex", "unknown-native", "ws-a", "/elsewhere"),
@@ -131,7 +131,7 @@ fn an_unaccounted_dangerous_start_locks_unknown_threads_to_the_owner() {
     // dangerous.
     roster
         .record(
-            "agit-crashed",
+            "sqln-crashed",
             crate::rc::roster::Entry {
                 thread_id: "native-9".into(),
                 ..unbound()
@@ -151,7 +151,7 @@ fn an_unaccounted_dangerous_start_locks_unknown_threads_to_the_owner() {
 #[test]
 fn attach_only_never_launches_a_conversation_nothing_runs() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -234,7 +234,7 @@ fn attach_only_never_launches_a_conversation_nothing_runs() {
 #[test]
 fn attach_only_never_resumes_a_registered_session_nothing_runs() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -242,7 +242,7 @@ fn attach_only_never_resumes_a_registered_session_nothing_runs() {
             .block_on(async {
                 let cwd = home.path().canonicalize().unwrap();
                 let roster: Roster = serde_json::from_value(serde_json::json!({
-                    "sessions": {"agit-registered": {
+                    "sessions": {"sqln-registered": {
                         "runtime": "codex",
                         "thread_id": "codex-thread-registered",
                         "cwd": cwd,
@@ -258,7 +258,7 @@ fn attach_only_never_resumes_a_registered_session_nothing_runs() {
                 let resume = |attach_only: bool| SessionResume {
                     project_id: None,
                     workspace_id: "ws".into(),
-                    session_id: "agit-registered".into(),
+                    session_id: "sqln-registered".into(),
                     prompt: None,
                     by: None,
                     agent: None,
@@ -311,7 +311,7 @@ fn attach_only_never_resumes_a_registered_session_nothing_runs() {
 #[test]
 fn attach_only_joins_a_supervised_codex_session() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -319,20 +319,20 @@ fn attach_only_joins_a_supervised_codex_session() {
             .block_on(async {
                 let (tx, _rx) = mpsc::channel(1);
                 let mut live = rpc_test_live(
-                    "agit-running",
+                    "sqln-running",
                     1,
                     tx,
                     crate::protocol::PermissionMode::Default,
                 );
                 live.runtime_thread_id = Some("codex-thread-running".into());
                 let daemon = rpc_test_daemon(
-                    HashMap::from([("agit-running".to_owned(), live)]),
+                    HashMap::from([("sqln-running".to_owned(), live)]),
                     Roster::default(),
                 );
                 let mut state = daemon.lock().await;
                 state.mirror.bind("ws-a", "project-a", home.path()).unwrap();
                 let (frames, _frames_rx) = mpsc::channel(1);
-                for id in ["agit-running", "codex-thread-running"] {
+                for id in ["sqln-running", "codex-thread-running"] {
                     let opening = state
                         .prepare_resume_session(
                             SessionResume {
@@ -356,7 +356,7 @@ fn attach_only_joins_a_supervised_codex_session() {
                         panic!("{id}: a running session is joined, not launched");
                     };
                     let joined = serde_json::from_value::<SessionResumeResult>(value).unwrap();
-                    assert_eq!(joined.session.session_id, "agit-running");
+                    assert_eq!(joined.session.session_id, "sqln-running");
                     assert_eq!(joined.launched, None);
                 }
                 assert!(state.opening_sessions.is_empty());
@@ -370,12 +370,12 @@ fn attach_only_joins_a_supervised_codex_session() {
 ///
 /// Writing the durable record only in `SessionNote::Bound` (asynchronous after launch for claude,
 /// waiting on the native Ready for codex, and a failed save is only an eprintln) leaves a window:
-/// agitd crashing inside it leaves nothing on disk, and one takeover by harness thread id hands
+/// sqlnd crashing inside it leaves nothing on disk, and one takeover by harness thread id hands
 /// out a clean `ever_dangerous == false` identity.
 #[test]
 fn a_dangerous_start_is_durable_before_the_harness_launches() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -391,7 +391,7 @@ fn a_dangerous_start_is_durable_before_the_harness_launches() {
                     paused: None,
                     lease: None,
                     publication: None,
-                    session_id: "agit-danger-start".into(),
+                    session_id: "sqln-danger-start".into(),
                     native_source: None,
                     runtime_session_id: None,
                     workspace_id: "ws-a".into(),
@@ -412,7 +412,7 @@ fn a_dangerous_start_is_durable_before_the_harness_launches() {
                 let spec = LaunchSpec {
                     cwd: home.path().to_path_buf(),
                     resume_from: None,
-                    agit_session: None,
+                    sqln_session: None,
                     effort: None,
                     model: None,
                     dangerous: true,
@@ -442,7 +442,7 @@ fn a_dangerous_start_is_durable_before_the_harness_launches() {
                 // The launch failed and the dangerous record is still on disk: **persist first,
                 // launch second**, so a crash before `Bound` still leaves evidence.
                 let disk = Roster::load();
-                let entry = &disk.sessions["agit-danger-start"];
+                let entry = &disk.sessions["sqln-danger-start"];
                 assert!(entry.ever_dangerous);
                 assert!(entry.thread_id.is_empty());
                 // The consequence lands here: every thread in this territory the **ledger
@@ -469,7 +469,7 @@ fn a_dangerous_start_is_durable_before_the_harness_launches() {
 #[test]
 fn a_launch_that_resumes_a_transcript_it_never_cleared_is_refused() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -484,7 +484,7 @@ fn a_launch_that_resumes_a_transcript_it_never_cleared_is_refused() {
                     paused: None,
                     lease: None,
                     publication: None,
-                    session_id: "agit-unjudged".into(),
+                    session_id: "sqln-unjudged".into(),
                     native_source: None,
                     runtime_session_id: None,
                     workspace_id: "ws-a".into(),
@@ -506,7 +506,7 @@ fn a_launch_that_resumes_a_transcript_it_never_cleared_is_refused() {
                     cwd: home.path().to_path_buf(),
                     // A real harness transcript is loaded in...
                     resume_from: Some("native-1".into()),
-                    agit_session: None,
+                    sqln_session: None,
                     effort: None,
                     model: None,
                     dangerous: false,
@@ -559,7 +559,7 @@ fn a_launch_that_resumes_a_transcript_it_never_cleared_is_refused() {
                     paused: None,
                     lease: None,
                     publication: None,
-                    session_id: "agit-unauthorized".into(),
+                    session_id: "sqln-unauthorized".into(),
                     native_source: None,
                     runtime_session_id: None,
                     workspace_id: "ws-a".into(),
@@ -580,7 +580,7 @@ fn a_launch_that_resumes_a_transcript_it_never_cleared_is_refused() {
                 let spec = LaunchSpec {
                     cwd: home.path().to_path_buf(),
                     resume_from: Some("native-1".into()),
-                    agit_session: None,
+                    sqln_session: None,
                     effort: None,
                     model: None,
                     dangerous: false,
@@ -618,7 +618,7 @@ fn a_launch_that_resumes_a_transcript_it_never_cleared_is_refused() {
 #[test]
 fn a_session_that_crashed_before_binding_cannot_be_resumed_by_logical_id() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -626,12 +626,12 @@ fn a_session_that_crashed_before_binding_cannot_be_resumed_by_logical_id() {
             .block_on(async {
                 let mut roster = Roster::default();
                 let mut entry =
-                    rpc_test_roster_entry("agit-crashed", crate::protocol::PermissionMode::Bypass);
+                    rpc_test_roster_entry("sqln-crashed", crate::protocol::PermissionMode::Bypass);
                 entry.thread_id = String::new();
                 entry.ever_dangerous = true;
                 entry.runtime = "unsupported-test-runtime".into();
                 entry.cwd = home.path().to_string_lossy().into_owned();
-                roster.sessions.insert("agit-crashed".into(), entry);
+                roster.sessions.insert("sqln-crashed".into(), entry);
                 let daemon = rpc_test_daemon(HashMap::new(), roster);
                 let mut state = daemon.lock().await;
                 state.mirror.bind("ws-a", "project-a", home.path()).unwrap();
@@ -641,7 +641,7 @@ fn a_session_that_crashed_before_binding_cannot_be_resumed_by_logical_id() {
                         SessionResume {
                             project_id: None,
                             workspace_id: "ws-a".into(),
-                            session_id: "agit-crashed".into(),
+                            session_id: "sqln-crashed".into(),
                             prompt: None,
                             by: None,
                             agent: None,
@@ -679,7 +679,7 @@ fn session_start_idempotency_is_an_explicit_per_socket_feature() {
             .as_deref(),
         Some("018f47cb-60ff-7e31-aec9-02d2e39d3114")
     );
-    let pending = pending_start_error("018f47cb-60ff-7e31-aec9-02d2e39d3114", "agit-one", false);
+    let pending = pending_start_error("018f47cb-60ff-7e31-aec9-02d2e39d3114", "sqln-one", false);
     assert_eq!(pending.code, ErrorCode::SessionBusy.code());
     assert!(pending.message.contains("launch outcome"));
     let data = pending.data.unwrap();
@@ -701,7 +701,7 @@ async fn start_session_replays_display_changes_but_requires_authority_for_a_save
         paused: None,
         lease: None,
         publication: None,
-        session_id: "agit-existing".into(),
+        session_id: "sqln-existing".into(),
         native_source: None,
         runtime_session_id: None,
         workspace_id: "ws-a".into(),
@@ -734,7 +734,7 @@ async fn start_session_replays_display_changes_but_requires_authority_for_a_save
                 project_id: "project-a".into(),
                 runtime: "codex".into(),
                 cwd: "/already-resolved".into(),
-                agit_session: None,
+                sqln_session: None,
                 expected_agent_id: None,
                 prompt: Some("inspect".into()),
                 by: Some("old display name".into()),
@@ -835,7 +835,7 @@ async fn start_session_replays_display_changes_but_requires_authority_for_a_save
 #[test]
 fn a_prewrite_failure_before_launch_releases_the_start_reservation() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -950,7 +950,7 @@ fn a_missing_harness_binary_releases_the_start_reservation_for_a_retry() {
     use std::os::unix::fs::PermissionsExt;
 
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1075,7 +1075,7 @@ fn a_harness_binary_without_an_execute_bit_releases_the_start_reservation_for_a_
     use std::os::unix::fs::PermissionsExt;
 
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1194,7 +1194,7 @@ fn revoked_authority_before_native_launch_releases_the_unexecuted_reservation() 
         }
     }
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1256,7 +1256,7 @@ fn a_launch_that_crossed_os_spawn_keeps_the_start_pending_for_inspection() {
     use std::os::unix::fs::PermissionsExt;
 
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1388,14 +1388,14 @@ fn ending_a_socket_epoch_revokes_the_ack_even_after_a_quick_reconnect() {
     );
 }
 
-/// Through the whole `agit rc stop` shutdown the settlement authorization must **stay alive**
+/// Through the whole `sqln rc stop` shutdown the settlement authorization must **stay alive**
 /// until the fleet's exit settlements have actually finished.
 ///
 /// Revoking on disconnect is right: the socket is gone, and a settlement still running must not
 /// keep using the old connection's identity to land/push. When we stop on our own the connection
 /// is still there and the identity is the same, so that threat is not present — and the first
 /// line of `Session::settle_on_exit` → `settle_and_push` takes the lease. Revoke it before the
-/// sessions receive `Shutdown` and every `agit rc stop` exit settlement spins with no effect: the
+/// sessions receive `Shutdown` and every `sqln rc stop` exit settlement spins with no effect: the
 /// last turn's commit stays in the local git while the hub looks as if this session never
 /// persisted anything.
 ///
@@ -1411,7 +1411,7 @@ fn the_stop_drain_keeps_the_settlement_lease_until_the_fleet_has_settled() {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -1857,7 +1857,7 @@ async fn next_turn_mode_stays_pending_until_the_immediate_fact_arrives() {
 #[test]
 fn shutdown_guard_suppresses_mode_frames_and_clamps_every_save_path() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -2060,7 +2060,7 @@ fn a_viewer_joining_at_the_last_moment_keeps_the_tail_alive() {
 ///
 /// `watch::Sender::send` returns Err with no receiver, and does not write the new value then.
 /// Once every session in a workspace has ended the receivers are gone while the sender stays:
-/// every refresh after that (`agit rc grant`, unbinding a directory) spins with no effect, the
+/// every refresh after that (`sqln rc grant`, unbinding a directory) spins with no effect, the
 /// value stays at the old one, and the next session's `subscribe()` gets exactly that. This value
 /// is the whole basis for confinement holding.
 #[test]
@@ -2598,7 +2598,7 @@ async fn failed_launch_does_not_advance_the_materialized_generation_tombstone() 
     let spec = LaunchSpec {
         cwd: std::path::PathBuf::from("/"),
         resume_from: None,
-        agit_session: None,
+        sqln_session: None,
         effort: None,
         model: None,
         dangerous: false,
@@ -2858,7 +2858,7 @@ async fn finished_supervisor_is_reconciled_without_releasing_an_accepted_rpc() {
 #[cfg(unix)]
 #[tokio::test]
 async fn native_titles_reach_session_list_without_replacing_gist_or_reading_rollouts() {
-    const CHILD: &str = "AGIT_NATIVE_TITLE_TEST_CHILD";
+    const CHILD: &str = "SQLN_NATIVE_TITLE_TEST_CHILD";
     let Some(root) = std::env::var_os(CHILD).map(PathBuf::from) else {
         let directory = tempfile::tempdir().unwrap();
         let bin = directory.path().join("bin");
@@ -2867,7 +2867,7 @@ async fn native_titles_reach_session_list_without_replacing_gist_or_reading_roll
             .args(["--exact", "rc::daemon::tests::sessions::native_titles_reach_session_list_without_replacing_gist_or_reading_rollouts", "--nocapture"])
             .env(CHILD, directory.path())
             .env("CODEX_HOME", directory.path().join("codex"))
-            .env("AGIT_HOME", directory.path().join("agit"))
+            .env("SQLN_HOME", directory.path().join("sqln"))
             .env("HOME", directory.path().join("home"))
             .env("PATH", bin)
             .output().unwrap();
@@ -2984,7 +2984,7 @@ async fn native_titles_reach_session_list_without_replacing_gist_or_reading_roll
 #[test]
 fn resumed_launch_does_not_replay_the_initial_model() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
             let cwd = home.path().canonicalize().unwrap();
             let session = serde_json::json!({"session_id":"logical", "workspace_id":"ws", "runtime":"codex", "status":"idle", "last_seq":0, "created_at":"now", "updated_at":"now"});
@@ -3014,7 +3014,7 @@ fn resumed_launch_does_not_replay_the_initial_model() {
 #[test]
 fn dormant_capture_is_discoverable_with_its_native_identity() {
     let root = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(root.path(), || {
+    crate::rc::with_sqln_home(root.path(), || {
         let cwd = root.path().canonicalize().unwrap();
         let mut roster = Roster::default();
         roster
@@ -3022,7 +3022,7 @@ fn dormant_capture_is_discoverable_with_its_native_identity() {
             "logical",
             serde_json::from_value(serde_json::json!({
                 "runtime":"claude-code", "thread_id":"native", "cwd":cwd,
-                "workspace_id":"ws-a", "project_id":"project", "agit_session":"alice/imported@work",
+                "workspace_id":"ws-a", "project_id":"project", "sqln_session":"alice/imported@work",
                 "expected_agent_id":"00000000-0000-0000-0000-000000000001",
             }))
             .unwrap(),
@@ -3159,7 +3159,7 @@ fn dormant_capture_is_discoverable_with_its_native_identity() {
 #[test]
 fn owner_resume_reconciles_project_aliases_without_retargeting_the_session() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -3234,7 +3234,7 @@ fn owner_resume_reconciles_project_aliases_without_retargeting_the_session() {
                 let current = &persisted.sessions["logical"];
                 assert_eq!(current.project_id.as_deref(), Some("web-alias"));
                 assert_eq!(current.thread_id, entry.thread_id);
-                assert_eq!(current.agit_session, entry.agit_session);
+                assert_eq!(current.sqln_session, entry.sqln_session);
                 assert_eq!(current.expected_agent_id, entry.expected_agent_id);
             });
     });
@@ -3246,7 +3246,7 @@ fn owner_resume_reconciles_project_aliases_without_retargeting_the_session() {
 #[tokio::test]
 async fn subscribing_to_a_dormant_conversation_asks_for_resume_without_leaking_others() {
     let mut roster = crate::rc::roster::Roster::default();
-    for (logical, workspace) in [("agit-dormant", "ws-a"), ("agit-foreign", "ws-b")] {
+    for (logical, workspace) in [("sqln-dormant", "ws-a"), ("sqln-foreign", "ws-b")] {
         roster
             .record(
                 logical,
@@ -3257,7 +3257,7 @@ async fn subscribing_to_a_dormant_conversation_asks_for_resume_without_leaking_o
                     cwd: "/tmp/project".into(),
                     workspace_id: workspace.into(),
                     project_id: None,
-                    agit_session: None,
+                    sqln_session: None,
                     expected_agent_id: None,
                     permission_mode: None,
                     guard_attempts: Default::default(),
@@ -3280,7 +3280,7 @@ async fn subscribing_to_a_dormant_conversation_asks_for_resume_without_leaking_o
         frame
     };
     let dormant = state
-        .dispatch(&subscribe("agit-dormant"), &frames)
+        .dispatch(&subscribe("sqln-dormant"), &frames)
         .await
         .unwrap_err();
     assert_eq!(dormant.code, ErrorCode::SessionBusy as i32);
@@ -3288,7 +3288,7 @@ async fn subscribing_to_a_dormant_conversation_asks_for_resume_without_leaking_o
         dormant.data,
         Some(serde_json::json!({"retryable": true, "reason": "dormant"}))
     );
-    for unknown in ["agit-foreign", "agit-never"] {
+    for unknown in ["sqln-foreign", "sqln-never"] {
         let error = state
             .dispatch(&subscribe(unknown), &frames)
             .await
@@ -3307,7 +3307,7 @@ async fn subscribing_to_a_dormant_conversation_asks_for_resume_without_leaking_o
 #[tokio::test]
 async fn owner_shares_a_local_conversation_that_members_then_list_without_running_it() {
     use std::os::unix::fs::PermissionsExt;
-    const CHILD: &str = "AGIT_SESSION_SHARE_TEST_CHILD";
+    const CHILD: &str = "SQLN_SESSION_SHARE_TEST_CHILD";
     let Some(root) = std::env::var_os(CHILD).map(PathBuf::from) else {
         let directory = tempfile::tempdir().unwrap();
         let bin = directory.path().join("bin");
@@ -3319,7 +3319,7 @@ async fn owner_shares_a_local_conversation_that_members_then_list_without_runnin
             .args(["--exact", "rc::daemon::tests::sessions::owner_shares_a_local_conversation_that_members_then_list_without_running_it", "--nocapture"])
             .env(CHILD, directory.path())
             .env("CLAUDE_CONFIG_DIR", directory.path().join("claude"))
-            .env("AGIT_HOME", directory.path().join("agit"))
+            .env("SQLN_HOME", directory.path().join("sqln"))
             .env("HOME", directory.path().join("home"))
             .env("PATH", bin)
             .output()
@@ -3368,7 +3368,7 @@ async fn owner_shares_a_local_conversation_that_members_then_list_without_runnin
     assert!(state.share_session(&share("owner", "elsewhere")).is_err());
     let shared: crate::protocol::SessionShareResult =
         serde_json::from_value(state.share_session(&share("owner", "project")).unwrap()).unwrap();
-    assert!(shared.session.session_id.starts_with("agit-"));
+    assert!(shared.session.session_id.starts_with("sqln-"));
     assert_eq!(shared.session.runtime_session_id.as_deref(), Some(native));
     assert_eq!(shared.session.status, SessionStatus::Ended);
     let again: crate::protocol::SessionShareResult =
@@ -3423,7 +3423,7 @@ fn a_colleague_starts_in_the_default_and_resumes_in_the_owners_mode() {
     use crate::protocol::PermissionMode as M;
     let home = tempfile::tempdir().unwrap();
     let cwd = home.path().canonicalize().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -3540,12 +3540,12 @@ fn a_resume_names_its_mode_as_a_switch_would() {
     const BYPASSED: &str = "bbbbbbbb-0000-4000-8000-000000000295";
     const GUARDED: &str = "cccccccc-0000-4000-8000-000000000295";
     let home = tempfile::tempdir().unwrap();
-    let agit_home = home.path().join("agit");
-    std::fs::create_dir(&agit_home).unwrap();
+    let sqln_home = home.path().join("sqln");
+    std::fs::create_dir(&sqln_home).unwrap();
     // SAFETY: this test runs alone in its own process.
     unsafe {
         std::env::set_var("CLAUDE_CONFIG_DIR", home.path().join("claude"));
-        std::env::set_var("AGIT_HOME", &agit_home);
+        std::env::set_var("SQLN_HOME", &sqln_home);
     }
     let cwd = home.path().canonicalize().unwrap();
     // Transcripts that record the mode each ran in, so only what the resume names makes one
@@ -3678,7 +3678,7 @@ fn a_resume_names_its_mode_as_a_switch_would() {
 fn a_shared_project_starts_only_a_group_members_claude_code_session() {
     let home = tempfile::tempdir().unwrap();
     let cwd = home.path().canonicalize().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -3762,7 +3762,7 @@ fn a_shared_project_starts_only_a_group_members_claude_code_session() {
 fn a_shared_project_stays_shared_when_resumed_or_taken_over() {
     let home = tempfile::tempdir().unwrap();
     let cwd = home.path().canonicalize().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -3843,7 +3843,7 @@ async fn a_start_key_retried_with_another_origin_conflicts() {
                     project_id: "project-a".into(),
                     runtime: "claude-code".into(),
                     cwd: "/already-resolved".into(),
-                    agit_session: None,
+                    sqln_session: None,
                     expected_agent_id: None,
                     prompt: Some("inspect".into()),
                     by: None,
@@ -3854,7 +3854,7 @@ async fn a_start_key_retried_with_another_origin_conflicts() {
                     result: SessionStartResult {
                         start_id: Some(start_id.into()),
                         session: serde_json::from_value(serde_json::json!({
-                            "session_id":"agit-earlier","workspace_id":"ws-a",
+                            "session_id":"sqln-earlier","workspace_id":"ws-a",
                             "runtime":"claude-code","status":"idle","last_seq":0,
                             "dangerous":false,"created_at":"now","updated_at":"now"
                         }))

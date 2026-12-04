@@ -1,14 +1,14 @@
-//! `agit memory` — how memory flows between the runtime directory, the session branch and main.
+//! `sqln memory` — how memory flows between the runtime directory, the session branch and main.
 //!
 //! # The mirror model
 //!
 //! The runtime's own memory directory (Claude Code's `~/.claude/projects/<project>/memory/`) is
-//! the **live copy** and agit does not take it over; `memory/` in the session branch tree is its
+//! the **live copy** and sqln does not take it over; `memory/` in the session branch tree is its
 //! **versioned snapshot**. The two sync at two fixed moments:
 //!
 //! ```text
-//! start (new / resume / run / fork) branch memory/ ──union──▶ <mem dir>/agit/<owner>/<name>/<branch>/
-//! settle (agit commit)              <mem dir> ──changed since baseline──▶ branch memory/ (a file commit)
+//! start (new / resume / run / fork) branch memory/ ──union──▶ <mem dir>/sqln/<owner>/<name>/<branch>/
+//! settle (sqln commit)              <mem dir> ──changed since baseline──▶ branch memory/ (a file commit)
 //! ```
 //!
 //! The union never overwrites this machine's own files: branch files go into a per-branch mirror
@@ -17,7 +17,7 @@
 //!
 //! The runtime directory belongs to a folder, and conversations of several repositories can start
 //! in one folder. A session sees only its own repository's team memory: each start takes every
-//! other repository's section out of the index and parks its mirror files in agit's home until
+//! other repository's section out of the index and parks its mirror files in sqln's home until
 //! that repository starts there again ([`keep_to_repository`]).
 //!
 //! # Only what this session changed
@@ -25,14 +25,14 @@
 //! What enters the branch at settlement is the change **against the baseline**: at start, the
 //! hash of every top-level file and of every mirrored file is recorded (the baseline lives in the
 //! git directory of this branch's worktree, independent of the link — a session started by
-//! `agit new` has no link until its first settlement). A conversation a project uploads by itself
+//! `sqln new` has no link until its first settlement). A conversation a project uploads by itself
 //! has no branch when it starts: the SessionStart hook records its baseline in the repository's
 //! git directory under the conversation, the capture that opens its branch files it under that
 //! branch, and the first collection or materialization on the branch takes it over. Personal
 //! memory that was already there before the start and was not touched this session does not
 //! enter the branch, even when it differs from the branch: this is where the privacy boundary is
-//! drawn. With no baseline (the session was started neither through agit nor in a project that
-//! uploads it) settlement only records one and collects nothing; an explicit `agit memory sync`
+//! drawn. With no baseline (the session was started neither through sqln nor in a project that
+//! uploads it) settlement only records one and collects nothing; an explicit `sqln memory sync`
 //! takes in everything currently at the top level.
 //!
 //! Collection computes a "plan" ([`plan_collect`]) first and then executes it; `status` speaks
@@ -52,8 +52,8 @@
 //! # main advances only by explicit promotion
 //!
 //! A session branch snapshots itself; the `main` file line advances only through
-//! `agit memory distill` (or a merge): main gets pushed and inherited by a colleague's
-//! `agit new`, while a runtime memory directory naturally holds personal feedback and privacy, so
+//! `sqln memory distill` (or a merge): main gets pushed and inherited by a colleague's
+//! `sqln new`, while a runtime memory directory naturally holds personal feedback and privacy, so
 //! every file receives best-effort local protection and per-item confirmation before it enters main.
 //! Each file is merged three ways from the version the branch last agreed with main on, so a file
 //! the branch left alone is never carried, and lines both sides changed stop the distill until the
@@ -83,21 +83,21 @@ use plain_dir::{Dir, Kind as Entry};
 /// The memory directory in the branch tree.
 pub const TREE_DIR: &str = "memory";
 /// The subdirectory of the runtime directory that holds branch memory.
-pub const MIRROR_DIR: &str = "agit";
+pub const MIRROR_DIR: &str = "sqln";
 /// The runtime's own index file: Claude Code reads it at the start of every session and edits it
 /// when it writes memory. It describes **this machine's** directory (relative links to local
-/// files), so it is neither collected into the branch nor placed into the mirror. agit writes
+/// files), so it is neither collected into the branch nor placed into the mirror. sqln writes
 /// nothing into it: every conversation started in the folder reads it, whatever its repository,
 /// so a conversation is given its own repository's index instead ([`Report::context`]).
 pub const INDEX_FILE: &str = "MEMORY.md";
-/// Markers of the index sections earlier versions of agit wrote into the runtime `MEMORY.md`.
-/// agit writes none and takes out any it finds ([`take_out_sections`]).
-const INDEX_BEGIN: &str = "<!-- agit:memory:begin";
-const INDEX_END: &str = "<!-- agit:memory:end -->";
-const BASELINE_FILE: &str = "agit-memory-baseline.json";
+/// Markers of the index sections earlier versions of sqln wrote into the runtime `MEMORY.md`.
+/// sqln writes none and takes out any it finds ([`take_out_sections`]).
+const INDEX_BEGIN: &str = "<!-- sqln:memory:begin";
+const INDEX_END: &str = "<!-- sqln:memory:end -->";
+const BASELINE_FILE: &str = "sqln-memory-baseline.json";
 /// The directory, in the repository's common git directory, of baselines recorded before their
 /// branch exists.
-const START_BASELINE_DIR: &str = "agit-memory-start";
+const START_BASELINE_DIR: &str = "sqln-memory-start";
 /// The `memory.track` setting: `session` (the default) or `off`.
 const TRACK_KEY: &str = "memory.track";
 
@@ -132,7 +132,7 @@ pub enum Cmd {
     Sync,
 }
 
-/// `agit distill` — the top-level alias for `agit memory distill`.
+/// `sqln distill` — the top-level alias for `sqln memory distill`.
 #[derive(ClapArgs)]
 pub struct DistillArgs {
     /// Only these files (names under memory/). Default: every change against main.
@@ -231,9 +231,9 @@ fn context_of(scope: &str, index: &[String]) -> Option<String> {
         lines.push(&more);
     }
     Some(format!(
-        "Team memory of {scope}, placed by agit for this conversation. Each line below names a \
+        "Team memory of {scope}, placed by sqln for this conversation. Each line below names a \
          copy of one shared memory file; read the ones that bear on the task before answering \
-         from them. Edits to these copies are collected back into {scope} when agit saves the \
+         from them. Edits to these copies are collected back into {scope} when sqln saves the \
          conversation.\n{}",
         lines.join("\n")
     ))
@@ -243,10 +243,10 @@ fn context_of(scope: &str, index: &[String]) -> Option<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
     /// Collect only changes against the baseline; with no baseline, record one and collect
-    /// nothing (`agit commit`).
+    /// nothing (`sqln commit`).
     SinceBaseline,
     /// With no baseline, take in everything currently at the top level (an explicit
-    /// `agit memory sync`).
+    /// `sqln memory sync`).
     EverythingIfNoBaseline,
 }
 
@@ -283,7 +283,7 @@ fn memory_exclusion(
         .unwrap_or("privacy policy excluded the candidate");
     let authorization = if decision.rule == "repository.memory_allow" {
         format!(
-            "; `{}` would let agit collect it, and it would then be saved to {slug} and uploaded with the branch",
+            "; `{}` would let sqln collect it, and it would then be saved to {slug} and uploaded with the branch",
             allow_memory_command(slug, name)
         )
     } else {
@@ -296,7 +296,7 @@ fn memory_exclusion(
 /// for this platform's shell: a name with a space pastes as two arguments otherwise.
 fn allow_memory_command(slug: &str, file: &str) -> String {
     format!(
-        "agit privacy policy allow-memory --repo {} -- {}",
+        "sqln privacy policy allow-memory --repo {} -- {}",
         shell_word(slug),
         shell_word(file)
     )
@@ -662,7 +662,7 @@ fn write_baseline(path: &Path, baseline: &Baseline) -> crate::Result<()> {
     Ok(())
 }
 
-/// The `name` / `description` from frontmatter (agit and Claude Code both write these two); the
+/// The `name` / `description` from frontmatter (sqln and Claude Code both write these two); the
 /// file name when neither is there.
 fn index_line(file: &str, bytes: &[u8], relative: &str) -> String {
     let text = String::from_utf8_lossy(bytes);
@@ -690,7 +690,7 @@ fn index_line(file: &str, bytes: &[u8], relative: &str) -> String {
     }
 }
 
-/// `MEMORY.md` with every section agit fenced with its own markers taken out; nothing else moves,
+/// `MEMORY.md` with every section sqln fenced with its own markers taken out; nothing else moves,
 /// down to the word. A begin marker without its end marker is left as it is, with what follows:
 /// those lines may be the person's.
 fn strip_sections(existing: &str) -> String {
@@ -730,19 +730,19 @@ fn strip_sections(existing: &str) -> String {
     kept
 }
 
-/// Takes every section earlier versions of agit wrote out of `mem_dir`'s `MEMORY.md`
-/// ([`strip_sections`]); true when it took one out. Every agit launch, every Claude Code hook,
-/// `agit setup` and each version's sweep ([`sweep_once_per_version`]) call it. A conversation
+/// Takes every section earlier versions of sqln wrote out of `mem_dir`'s `MEMORY.md`
+/// ([`strip_sections`]); true when it took one out. Every sqln launch, every Claude Code hook,
+/// `sqln setup` and each version's sweep ([`sweep_once_per_version`]) call it. A conversation
 /// whose index still held a section when it started can send it even when its own SessionStart
 /// hook cleans the file, so a hook's cleaning serves later starts in the folder.
 pub fn take_out_sections(mem_dir: &Path) -> crate::Result<bool> {
     take_out_sections_with(mem_dir, &mut |_| {})
 }
 
-/// The folder of a memory folder holding each index agit took sections out of. agit doesn't
+/// The folder of a memory folder holding each index sqln took sections out of. sqln doesn't
 /// collect or index what is in it; whether the runtime reads it on its own is not established,
 /// and any program running as the person can read it.
-const KEPT_DIR: &str = ".agit-kept";
+const KEPT_DIR: &str = ".sqln-kept";
 
 /// The moments of [`take_out_sections_in`] a test can act at, as a runtime writing its index
 /// would.
@@ -798,7 +798,7 @@ fn open_memory_dir(mem_dir: &Path) -> std::io::Result<Dir> {
 /// it, and the index moved into [`KEPT_DIR`] (made or checked to be this user's alone first, or
 /// nothing moves) under a name of its own and read again there; the cleaned copy then takes the
 /// name only through a hard link, which fails when the name is taken. The moved file keeps its
-/// name in [`KEPT_DIR`] whatever follows, and agit never removes it: a program that opened the
+/// name in [`KEPT_DIR`] whatever follows, and sqln never removes it: a program that opened the
 /// index before it moved may still write to it, also after the name has been replaced again, and
 /// what it writes stays there to recover. It may hold the old sections and the person's own lines;
 /// it is a local copy, not a claim that anything was removed for good. A write that lands after
@@ -831,7 +831,7 @@ fn take_out_sections_in(
         chrono::Utc::now().format("%Y%m%dT%H%M%S%.fZ"),
         uuid::Uuid::new_v4().simple()
     );
-    let fresh = std::ffi::OsString::from(format!(".{INDEX_FILE}.agit-{stamp}.new"));
+    let fresh = std::ffi::OsString::from(format!(".{INDEX_FILE}.sqln-{stamp}.new"));
     let mode = dir.mode(index).with_context(cannot)?;
     let placed = (|| -> crate::Result<bool> {
         let mut file = dir.create(&fresh, mode).with_context(cannot)?;
@@ -977,7 +977,7 @@ pub struct Plan {
     pub deleted: BTreeSet<String>,
     /// At the top level, in the baseline, untouched: stays local.
     pub untouched: BTreeSet<String>,
-    /// No baseline: this session was not started through agit.
+    /// No baseline: this session was not started through sqln.
     pub no_baseline: bool,
 }
 
@@ -1029,10 +1029,10 @@ fn plan_collect(
 
 // ──────────────────── Codex ────────────────────
 
-/// The folder agit keeps Codex's copies of a branch's memory in, under the account's agit home:
+/// The folder sqln keeps Codex's copies of a branch's memory in, under the account's sqln home:
 /// one per repository and branch, the branch's `/` written as `%2F` so each branch is one folder.
 fn codex_mirror_root() -> crate::Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?
+    Ok(crate::infra::config::sqln_home()?
         .join("runtime-memory")
         .join("codex"))
 }
@@ -1048,7 +1048,7 @@ const CODEX_INDEX_FILES: usize = 64;
 /// How much of a memory file's frontmatter description its index line shows.
 const DESCRIPTION_CHARS: usize = 200;
 
-/// Codex keeps no memory per project, so before agit starts Codex it puts the branch's memory
+/// Codex keeps no memory per project, so before sqln starts Codex it puts the branch's memory
 /// files, read-only, in a folder of its own and returns what Codex is told: the folder and, for
 /// each file, its name and first heading. Codex reads a file when it is relevant, as Claude Code
 /// reads the files its index names. `None` when the branch has no memory.
@@ -1181,9 +1181,9 @@ pub fn forget_codex_mirrors() {
 
 // ──────────────────── The two directions ────────────────────
 
-/// Before a runtime starts on `slug@branch` from `cwd` (`agit new`, `agit resume`, a merge agent,
+/// Before a runtime starts on `slug@branch` from `cwd` (`sqln new`, `sqln resume`, a merge agent,
 /// the daemon): branch `memory/` → the runtime directory, with every section earlier versions of
-/// agit wrote taken out of its index. The launch gives the conversation [`Report::context`]. None
+/// sqln wrote taken out of its index. The launch gives the conversation [`Report::context`]. None
 /// means this runtime has no memory directory.
 pub fn materialize(
     primary: &Repo,
@@ -1352,7 +1352,7 @@ fn place(
         index.push(index_line(name, bytes, &shown(&mirror, name)));
         placed_hashes.insert(name.clone(), sha(bytes));
     }
-    // A mirrored file no longer on the branch is taken away — this subdirectory belongs to agit.
+    // A mirrored file no longer on the branch is taken away — this subdirectory belongs to sqln.
     // One edited without reaching the branch is kept all the same.
     for (name, current) in &mirrored {
         if keep.contains(name) {
@@ -1391,14 +1391,14 @@ fn place(
     Ok(next_baseline)
 }
 
-/// The most of a `MEMORY.md` agit reads to take its sections out; a larger one is left as it is,
+/// The most of a `MEMORY.md` sqln reads to take its sections out; a larger one is left as it is,
 /// and a sweep that met it is not complete.
 const INDEX_READ_LIMIT: u64 = 1 << 20;
 
 /// The most project folders one sweep walks; past it the sweep is not complete.
 const SWEEP_PROJECT_LIMIT: usize = 10_000;
 
-/// The file in `AGIT_HOME` holding the agit version whose sweep completed on this computer.
+/// The file in `SQLN_HOME` holding the sqln version whose sweep completed on this computer.
 const SWEPT_FILE: &str = "memory-swept";
 
 /// What one [`take_out_every_section`] did: how many indexes it cleaned, and whether it handled
@@ -1409,9 +1409,9 @@ pub struct Sweep {
     pub complete: bool,
 }
 
-/// Takes the sections earlier versions of agit wrote out of each Claude Code memory index on this
-/// computer: `projects/*/memory/MEMORY.md` under the Claude configuration folder agit knows
-/// (`CLAUDE_CONFIG_DIR`, else `~/.claude`, followed as configured), with only agit's own sections
+/// Takes the sections earlier versions of sqln wrote out of each Claude Code memory index on this
+/// computer: `projects/*/memory/MEMORY.md` under the Claude configuration folder sqln knows
+/// (`CLAUDE_CONFIG_DIR`, else `~/.claude`, followed as configured), with only sqln's own sections
 /// changed ([`take_out_sections`]). Below the configuration folder no link is followed. One sweep
 /// runs at a time.
 ///
@@ -1431,7 +1431,7 @@ fn take_out_every_section_within(limit: usize) -> Sweep {
     let Some(projects) = crate::infra::runtime_memory::claude_projects_dir() else {
         return incomplete;
     };
-    let Ok(home) = crate::infra::config::agit_home() else {
+    let Ok(home) = crate::infra::config::sqln_home() else {
         return incomplete;
     };
     if crate::infra::config::create_state_dir(&home).is_err() {
@@ -1537,7 +1537,7 @@ fn open_folder(parent: &Dir, name: &std::ffi::OsStr) -> Option<Result<Dir, ()>> 
     }
 }
 
-/// Record this agit's version as swept, for a complete sweep; a record that can't be written
+/// Record this sqln's version as swept, for a complete sweep; a record that can't be written
 /// leaves the sweep incomplete, so the next process sweeps again.
 fn record_sweep(home: &Path, cleaned: usize) -> Sweep {
     let complete =
@@ -1545,14 +1545,14 @@ fn record_sweep(home: &Path, cleaned: usize) -> Sweep {
     Sweep { cleaned, complete }
 }
 
-/// Once for each agit version on this computer, before the command it runs in: the first agit
+/// Once for each sqln version on this computer, before the command it runs in: the first sqln
 /// process of a version that prepares local state, a hook's included, sweeps every Claude Code
 /// memory index ([`take_out_every_section`]); later ones only read the record. A read-only
 /// command never calls it. An incomplete sweep records nothing, so the next such process sweeps
-/// again. It says nothing, whatever the command's output is for; `agit setup` reports what it
+/// again. It says nothing, whatever the command's output is for; `sqln setup` reports what it
 /// cleaned.
 pub fn sweep_once_per_version() {
-    let Ok(home) = crate::infra::config::agit_home() else {
+    let Ok(home) = crate::infra::config::sqln_home() else {
         return;
     };
     if std::fs::read_to_string(home.join(SWEPT_FILE))
@@ -1583,8 +1583,8 @@ pub fn reindex(mem_dir: &Path, slug: &str, branch: &str) -> crate::Result<Option
 }
 
 /// Before a conversation of `slug` starts in `mem_dir`: a session sees only its own repository's
-/// team memory. The sections earlier versions of agit wrote into the index are taken out, and
-/// every other repository's mirror files move to a folder of agit's own ([`parked_dir`]) unless
+/// team memory. The sections earlier versions of sqln wrote into the index are taken out, and
+/// every other repository's mirror files move to a folder of sqln's own ([`parked_dir`]) unless
 /// `surely_running` says that conversation still runs; `slug`'s own files parked by an earlier
 /// start come back. Nothing is deleted: a file moved either way keeps any edit not collected yet,
 /// and collection reads a parked file where the runtime directory has none ([`mirror_files`]).
@@ -1651,10 +1651,10 @@ pub fn surely_running(slug: &str, branch: &str) -> bool {
         })
 }
 
-/// Where the mirror files [`keep_to_repository`] moved out of `mem_dir` wait, under agit's home:
+/// Where the mirror files [`keep_to_repository`] moved out of `mem_dir` wait, under sqln's home:
 /// one folder per runtime directory, owner-only, and in no runtime's memory directory.
 fn parked_dir(mem_dir: &Path) -> crate::Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?
+    Ok(crate::infra::config::sqln_home()?
         .join("runtime-memory")
         .join("parked")
         .join(sha(mem_dir.to_string_lossy().as_bytes())))
@@ -1676,7 +1676,7 @@ fn mirror_files(
     branch: &str,
 ) -> crate::Result<BTreeMap<String, Vec<u8>>> {
     let mut files = md_files(&mirror_dir(mem_dir, slug, branch))?;
-    // With no agit home to find, nothing was parked either.
+    // With no sqln home to find, nothing was parked either.
     if let Ok(parked) = parked_dir(mem_dir) {
         for (name, bytes) in md_files(&scope_dir(&parked, slug, branch))? {
             files.entry(name).or_insert(bytes);
@@ -1889,7 +1889,7 @@ pub fn collect_with(
 
     report.collected = edits.len();
     if !edits.is_empty() {
-        let message = format!("agit: memory sync ({} changes)", edits.len());
+        let message = format!("sqln: memory sync ({} changes)", edits.len());
         report.commit = Some(commit_memory(primary, branch, edits, &message)?);
     }
     if let Err(error) = drop_shadowed_parked(mem_dir, slug, branch) {
@@ -2003,7 +2003,7 @@ pub(in crate::commands) fn is_object_id(value: &str) -> bool {
 }
 
 /// What the person sees when main moved between the plan and the landing.
-const STALE_MAIN: &str = "main's memory changed while you were choosing (someone else distilled); run `agit distill` again";
+const STALE_MAIN: &str = "main's memory changed while you were choosing (someone else distilled); run `sqln distill` again";
 
 /// The memory files of one distill: at the session tip, at the main tip, and at the point where
 /// each file last agreed between the two.
@@ -2363,7 +2363,7 @@ pub fn distill(
         .any(|b| !b.is_empty() && b != "main");
     if session_moved {
         anyhow::bail!(
-            "the session branch moved after this distill was planned; run `agit memory status` and choose again"
+            "the session branch moved after this distill was planned; run `sqln memory status` and choose again"
         );
     }
     anyhow::ensure!(
@@ -2395,12 +2395,12 @@ pub fn distill(
             Pending::Merge(_) => match sides.merge(primary, name, false)? {
                 Some((merged, false)) => merged,
                 _ => anyhow::bail!(
-                    "memory/{name} no longer merges cleanly; run `agit distill` again"
+                    "memory/{name} no longer merges cleanly; run `sqln distill` again"
                 ),
             },
             Pending::Clash(_) => match sides.merge(primary, name, true)? {
                 Some((merged, _)) => merged,
-                None => anyhow::bail!("memory/{name} no longer merges; run `agit distill` again"),
+                None => anyhow::bail!("memory/{name} no longer merges; run `sqln distill` again"),
             },
         };
         let decision = privacy.evaluate_memory(name, source_branch);
@@ -2417,7 +2417,7 @@ pub fn distill(
         edits.insert(name.to_string(), Some(bytes));
     }
     let mut message = format!(
-        "agit: distill memory from {} ({} changes)\n\n{DISTILLED_FROM}{}\n",
+        "sqln: distill memory from {} ({} changes)\n\n{DISTILLED_FROM}{}\n",
         &plan.branch_tip[..9.min(plan.branch_tip.len())],
         edits.len(),
         plan.branch_tip
@@ -2438,11 +2438,11 @@ fn empty_allowlist(slug: &str, file: &str) -> String {
     )
 }
 
-/// The command that allows `file` with what it does: agit then collects `it`, and the file goes
+/// The command that allows `file` with what it does: sqln then collects `it`, and the file goes
 /// into `slug` and up with the branch. A hint toward a looser policy says what loosening it means.
 fn allowing(slug: &str, file: &str, it: &str) -> String {
     format!(
-        "`{}` would let agit collect {it}; it is then saved to {slug} and uploaded with the branch.",
+        "`{}` would let sqln collect {it}; it is then saved to {slug} and uploaded with the branch.",
         allow_memory_command(slug, file)
     )
 }
@@ -2502,7 +2502,7 @@ fn explain_not_pending(target: &Target, branch_tip: &str, name: &str) {
     match kept {
         Some(reason) => ui::hint(&reason),
         None => ui::hint(&format!(
-            "`agit memory status --into {}` shows where it is",
+            "`sqln memory status --into {}` shows where it is",
             shell_word(&format!("{}@{branch}", target.slug))
         )),
     }
@@ -2521,7 +2521,7 @@ pub fn remind_pending(primary: &Repo, branch: &str) {
         return;
     }
     ui::hint(&format!(
-        "{} memory change{} on `{branch}` not yet in main: `agit memory status` / `agit distill`",
+        "{} memory change{} on `{branch}` not yet in main: `sqln memory status` / `sqln distill`",
         pending.len(),
         if pending.len() == 1 { "" } else { "s" }
     ));
@@ -2564,10 +2564,10 @@ fn target_of(
                 ctx.branch,
                 Source::Environment,
             ),
-            // Only where no session was named at all: an AGIT_SESSION refused as malformed (an
+            // Only where no session was named at all: an SQLN_SESSION refused as malformed (an
             // empty one included) or stale is a target the person gave, and reading the folder's
             // conversation instead would show another session's memory under it.
-            None if !folder || std::env::var_os("AGIT_SESSION").is_some() => {
+            None if !folder || std::env::var_os("SQLN_SESSION").is_some() => {
                 return Err(no_target());
             }
             None => match folder_choice()? {
@@ -2588,7 +2588,7 @@ fn target_of(
         return Ok(None);
     };
     // Every memory command reads the session's own branch here. One that only the Hub holds, or
-    // only an earlier `agit fetch` brought down as the Hub's copy, has no memory of this
+    // only an earlier `sqln fetch` brought down as the Hub's copy, has no memory of this
     // computer's to read; git's own refusal of the missing ref names neither fact.
     if !primary.has_ref(&tree_ref(&branch)) {
         let fetched = primary.has_ref(&format!("refs/remotes/origin/{branch}"));
@@ -2617,7 +2617,7 @@ fn target_of(
 /// to as targets to copy: a session's branch name is long, and nothing else in the terminal
 /// shows it.
 fn no_target() -> anyhow::Error {
-    let message = "no explicit session target; name it with `--into <owner>/<repo>@<branch>` or set AGIT_SESSION=<owner>/<repo>@<branch>".to_owned();
+    let message = "no explicit session target; name it with `--into <owner>/<repo>@<branch>` or set SQLN_SESSION=<owner>/<repo>@<branch>".to_owned();
     // Enough to copy from; the rest are named by count.
     const SHOWN: usize = 5;
     let here = folder_targets();
@@ -2910,12 +2910,12 @@ fn status(target: &Target) -> CmdResult {
     }
     if plan.no_baseline && runtime.is_some() && !top.is_empty() {
         println!(
-            "  this session has no memory baseline (it was started neither through agit nor in a folder that uploads it): `agit commit` only records one; `agit memory sync` adopts the local files"
+            "  this session has no memory baseline (it was started neither through sqln nor in a folder that uploads it): `sqln commit` only records one; `sqln memory sync` adopts the local files"
         );
     }
     if pending_sync > 0 {
         println!(
-            "  {pending_sync} local change{} not yet on `{branch}` — eligible for collection at the next `agit commit` (or `agit memory sync`), subject to content privacy checks",
+            "  {pending_sync} local change{} not yet on `{branch}` — eligible for collection at the next `sqln commit` (or `sqln memory sync`), subject to content privacy checks",
             if pending_sync == 1 { "" } else { "s" }
         );
     }
@@ -2938,19 +2938,19 @@ fn status(target: &Target) -> CmdResult {
     let carry = pending.len() - conflicts - clashes;
     if carry > 0 {
         println!(
-            "  {carry} change{} on `{branch}` not yet in main — `agit distill` carries them (locally protected, confirmed one by one)",
+            "  {carry} change{} on `{branch}` not yet in main — `sqln distill` carries them (locally protected, confirmed one by one)",
             if carry == 1 { "" } else { "s" }
         );
     }
     if clashes > 0 {
         println!(
-            "  {clashes} file{} changed on `{branch}` and on main in the same lines — `agit distill` shows them",
+            "  {clashes} file{} changed on `{branch}` and on main in the same lines — `sqln distill` shows them",
             if clashes == 1 { "" } else { "s" }
         );
     }
     if conflicts > 0 {
         println!(
-            "  {conflicts} conflict{} with main to resolve by hand — edit `$(agit repo path {}@main)`",
+            "  {conflicts} conflict{} with main to resolve by hand — edit `$(sqln repo path {}@main)`",
             if conflicts == 1 { "" } else { "s" },
             target.slug
         );
@@ -3020,7 +3020,7 @@ fn distill_cmd(
                 target.slug
             ));
             ui::hint(&format!(
-                "bring them in: `agit pull {}@main`, then distill again",
+                "bring them in: `sqln pull {}@main`, then distill again",
                 target.slug
             ));
             return Ok(ExitCode::Precondition);
@@ -3187,14 +3187,14 @@ fn distill_cmd(
         if !yes
             && ui::prompt::can_ask()
             && ui::prompt::confirm(
-                &format!("publish {main} on the Hub now (`agit push {slug}@main`)?"),
+                &format!("publish {main} on the Hub now (`sqln push {slug}@main`)?"),
                 false,
             )? == Some(true)
         {
             let pushed = push_main(slug)?;
             if !crate::domain::privacy_git::hub_holds_head(primary, branch) {
                 ui::hint(&format!(
-                    "`{branch}`, which holds this memory too, isn't on the Hub yet: `agit push {slug}@{branch}`"
+                    "`{branch}`, which holds this memory too, isn't on the Hub yet: `sqln push {slug}@{branch}`"
                 ));
             }
             return Ok(pushed);
@@ -3210,25 +3210,25 @@ fn distill_cmd(
             "when the user asks to publish it"
         };
         if crate::domain::privacy_git::hub_holds_head(primary, branch) {
-            ui::hint(&format!("{lead}: `agit push {slug}@main`"));
+            ui::hint(&format!("{lead}: `sqln push {slug}@main`"));
         } else {
             ui::hint(&format!(
-                "{lead}: `agit push {slug}@main`; `{branch}`, which holds this memory too, isn't on the Hub yet: `agit push {slug}@{branch}`"
+                "{lead}: `sqln push {slug}@main`; `{branch}`, which holds this memory too, isn't on the Hub yet: `sqln push {slug}@{branch}`"
             ));
         }
     }
     Ok(ExitCode::Ok)
 }
 
-/// Runs `agit push <slug>@main` in this terminal as the person would type it, so it shows and
+/// Runs `sqln push <slug>@main` in this terminal as the person would type it, so it shows and
 /// asks everything it does there.
 fn push_main(slug: &str) -> CmdResult {
     let program =
-        std::env::current_exe().context("cannot find agit's own program; main was not pushed")?;
+        std::env::current_exe().context("cannot find sqln's own program; main was not pushed")?;
     let status = std::process::Command::new(program)
         .args(["push", &format!("{slug}@main")])
         .status()
-        .context("cannot start `agit push`; main was not pushed")?;
+        .context("cannot start `sqln push`; main was not pushed")?;
     Ok(if status.success() {
         ExitCode::Ok
     } else {
@@ -3248,8 +3248,8 @@ enum HubMain {
 
 /// A distill plans against this clone's main, so one planned while the Hub's main holds a change
 /// to the same file sees none of it: the person is told the change landed, and only the push
-/// says main diverged. The Hub's tip is read into `origin/main`, as `agit fetch` would; main
-/// itself moves only by the distill's own commit, and `agit pull` stays the one way the Hub's
+/// says main diverged. The Hub's tip is read into `origin/main`, as `sqln fetch` would; main
+/// itself moves only by the distill's own commit, and `sqln pull` stays the one way the Hub's
 /// changes come in. The Hub's tip counts as held when main holds it or the commit it publishes.
 fn hub_main(target: &Target) -> HubMain {
     use super::resume::Looked;
@@ -3330,7 +3330,7 @@ fn report_clash(
     branch: &str,
     name: &str,
 ) -> crate::Result<()> {
-    // Enough to recognise the lines; `agit memory diff` shows the whole file.
+    // Enough to recognise the lines; `sqln memory diff` shows the whole file.
     const SHOWN: usize = 40;
     let merged = sides
         .merge(primary, name, false)?
@@ -3347,16 +3347,16 @@ fn report_clash(
     }
     if lines.len() > SHOWN {
         eprintln!(
-            "    … (`agit memory diff -- {}` shows the whole file)",
+            "    … (`sqln memory diff -- {}` shows the whole file)",
             shell_word(name)
         );
     }
     ui::hint(&format!(
-        "to keep your lines there: `agit distill --take-mine={}` (it replaces that change; every other change stays)",
+        "to keep your lines there: `sqln distill --take-mine={}` (it replaces that change; every other change stays)",
         shell_word(name)
     ));
     ui::hint(
-        "to keep main's: make yours match them, `agit memory sync`, then `agit distill` again",
+        "to keep main's: make yours match them, `sqln memory sync`, then `sqln distill` again",
     );
     Ok(())
 }
@@ -3439,7 +3439,7 @@ pub fn report_collect(report: &Report, branch: &str) {
 }
 
 /// Says that a conversation of `runtime` starts without being told of the team memory placed for
-/// it: the runtime takes no extra instructions on its command line, and agit writes nothing into
+/// it: the runtime takes no extra instructions on its command line, and sqln writes nothing into
 /// the folder's shared index. The copies are in its memory folder all the same.
 pub fn say_untold(runtime: &str) {
     ui::warning(&format!(
@@ -3448,16 +3448,16 @@ pub fn say_untold(runtime: &str) {
     ));
 }
 
-/// A Codex conversation agit starts is told of its team memory by agit's session-start hook: as
+/// A Codex conversation sqln starts is told of its team memory by sqln's session-start hook: as
 /// instructions on its command line, the index would replace the person's own. Says so when those
 /// hooks aren't installed or Codex has them turned off, and how to add them.
 pub fn say_if_codex_untold() {
     if !(super::setup::runtime_hooks_installed("codex") && super::setup::codex_hooks_enabled()) {
         ui::warning(
-            "Codex is told of its team memory by agit's hooks, which aren't set up here, so this conversation starts without it",
+            "Codex is told of its team memory by sqln's hooks, which aren't set up here, so this conversation starts without it",
         );
         ui::hint(
-            "`agit setup --hooks` sets them up; a Codex conversation agit starts after that is told of its team memory",
+            "`sqln setup --hooks` sets them up; a Codex conversation sqln starts after that is told of its team memory",
         );
     }
 }
@@ -3475,7 +3475,7 @@ pub fn report_materialize(report: &Report) {
     }
     for name in &report.conflicts {
         ui::warning(&format!(
-            "memory/{name}: the mirror copy has edits that are not on the branch yet; kept as is (`agit memory status`)"
+            "memory/{name}: the mirror copy has edits that are not on the branch yet; kept as is (`sqln memory status`)"
         ));
     }
     for refused in &report.refused {
@@ -3531,7 +3531,7 @@ mod tests {
         )
         .unwrap();
         repo.add_all().unwrap();
-        repo.commit("agit: init").unwrap();
+        repo.commit("sqln: init").unwrap();
         // Session line s1: grown from main's tree, with the meta marked as a session.
         repo.git(&["branch", "s1", "main"]).unwrap();
         let mut snap = Meta::new_session_line("claude-code".into(), "/w".into());
@@ -3657,28 +3657,28 @@ mod tests {
     /// A repository other than [`SLUG`] whose conversations start in the same folder.
     const OTHER: &str = "you/lab";
 
-    /// Points agit's home at a folder of the test's own while it lives: parked mirror files go
+    /// Points sqln's home at a folder of the test's own while it lives: parked mirror files go
     /// there.
-    struct AgitHome {
+    struct SqlnHome {
         old: Option<std::ffi::OsString>,
         _lock: std::sync::MutexGuard<'static, ()>,
     }
 
-    impl AgitHome {
+    impl SqlnHome {
         fn at(dir: &Path) -> Self {
             let lock = crate::infra::config::env_lock();
-            let old = std::env::var_os("AGIT_HOME");
-            unsafe { std::env::set_var("AGIT_HOME", dir) };
+            let old = std::env::var_os("SQLN_HOME");
+            unsafe { std::env::set_var("SQLN_HOME", dir) };
             Self { old, _lock: lock }
         }
     }
 
-    impl Drop for AgitHome {
+    impl Drop for SqlnHome {
         fn drop(&mut self) {
             unsafe {
                 match self.old.take() {
-                    Some(value) => std::env::set_var("AGIT_HOME", value),
-                    None => std::env::remove_var("AGIT_HOME"),
+                    Some(value) => std::env::set_var("SQLN_HOME", value),
+                    None => std::env::remove_var("SQLN_HOME"),
                 }
             }
         }
@@ -3721,14 +3721,14 @@ mod tests {
 
     /// A session sees only its own repository's team memory: a start of another repository in the
     /// same folder leaves neither this repository's index section nor its files in the runtime
-    /// directory, and keeps the files, owner-only, in agit's home. This repository's next start
+    /// directory, and keeps the files, owner-only, in sqln's home. This repository's next start
     /// puts them back as they were, with the edit its conversation never collected, and collects
     /// that edit. Dropping only the section leaves the files for the other conversation to list;
     /// deleting them, or placing the branch's bytes over them, loses the edit.
     #[test]
     fn a_start_of_another_repository_parks_this_ones_mirror_until_it_starts_again() {
         let (d, primary, mem) = fixture();
-        let _home = AgitHome::at(&d.path().join("agit"));
+        let _home = SqlnHome::at(&d.path().join("sqln"));
         materialize_with(&primary, "s1", SLUG, &mem, ON).unwrap();
         let edited = "uid, not user_id; ids are ULIDs\n";
         std::fs::write(mirror(&mem).join("team.md"), edited).unwrap();
@@ -3777,7 +3777,7 @@ mod tests {
     #[test]
     fn a_parked_mirror_is_read_file_by_file_and_a_running_one_keeps_its_files() {
         let (d, primary, mem) = fixture();
-        let _home = AgitHome::at(&d.path().join("agit"));
+        let _home = SqlnHome::at(&d.path().join("sqln"));
         materialize_with(&primary, "s1", SLUG, &mem, ON).unwrap();
         let edited = "uid, not user_id; ids are ULIDs\n";
         std::fs::write(mirror(&mem).join("team.md"), edited).unwrap();
@@ -3822,7 +3822,7 @@ mod tests {
         assert_eq!(file(&primary, "refs/heads/s1", "team.md"), None);
     }
 
-    /// Every start takes out each section an earlier agit wrote into the runtime's index, this
+    /// Every start takes out each section an earlier sqln wrote into the runtime's index, this
     /// repository's and another's alike, and leaves every other line as it was, the person's lines
     /// between and after the sections included. It writes no section of its own: the conversation
     /// is told of its memory through [`Report::context`], which names only its own repository.
@@ -3830,15 +3830,15 @@ mod tests {
     /// start that wrote or kept one would hand that memory to the next conversation of another
     /// repository.
     #[test]
-    fn a_start_takes_every_agit_section_out_and_tells_only_its_own_conversation() {
+    fn a_start_takes_every_sqln_section_out_and_tells_only_its_own_conversation() {
         let (d, primary, mem) = fixture();
-        let _home = AgitHome::at(&d.path().join("agit"));
+        let _home = SqlnHome::at(&d.path().join("sqln"));
         let mine = "# Memory Index\n\n- [mine](mine.md) — my own notes\n";
         let after = "- [after](after.md) — written after the sections\n";
         std::fs::write(
             mem.join(INDEX_FILE),
             format!(
-                "{mine}\n{INDEX_BEGIN} you/lab@old -->\n- [codename](agit/you/lab/old/codename.md) — OLDOTTER\n{INDEX_END}\n\n{INDEX_BEGIN} me/qa@s0 -->\n- [team](agit/me/qa/s0/team.md)\n{INDEX_END}\n{after}"
+                "{mine}\n{INDEX_BEGIN} you/lab@old -->\n- [codename](sqln/you/lab/old/codename.md) — OLDOTTER\n{INDEX_END}\n\n{INDEX_BEGIN} me/qa@s0 -->\n- [team](sqln/me/qa/s0/team.md)\n{INDEX_END}\n{after}"
             ),
         )
         .unwrap();
@@ -3849,7 +3849,7 @@ mod tests {
         );
         let told = report.context().unwrap();
         assert!(
-            told.starts_with("Team memory of me/qa@s1, placed by agit for this conversation.")
+            told.starts_with("Team memory of me/qa@s1, placed by sqln for this conversation.")
                 && told.contains(&format!(
                     "- [team]({}) — how the team works",
                     shown(&mirror(&mem), "team.md")
@@ -3935,7 +3935,7 @@ mod tests {
         let checkout = super::super::worktree::checkout(&primary, "s1").unwrap();
         if let Err(error) = crate::domain::lfs::local::require_client(&checkout) {
             assert!(
-                std::env::var_os("AGIT_TEST_REQUIRE_LFS").is_none(),
+                std::env::var_os("SQLN_TEST_REQUIRE_LFS").is_none(),
                 "{error:#}"
             );
             return;
@@ -4067,8 +4067,8 @@ mod tests {
         let r = materialize_with(&repo, "s1", SLUG, &mem, ON).unwrap();
         assert_eq!(r.placed, 0);
         assert_eq!(r.already_local, 1);
-        assert!(!mem.join("agit").exists());
-        assert!(!mem.join("MEMORY.md").exists(), "agit writes no index");
+        assert!(!mem.join("sqln").exists());
+        assert!(!mem.join("MEMORY.md").exists(), "sqln writes no index");
     }
 
     /// Personal memory that was there before the start and untouched this session does not enter
@@ -4180,7 +4180,7 @@ mod tests {
         let widening = std::fs::read(
             repo.common_dir()
                 .unwrap()
-                .join("agit")
+                .join("sqln")
                 .join("privacy-policy.json"),
         )
         .unwrap();
@@ -4191,7 +4191,7 @@ mod tests {
         let tree = super::super::plumbing::tree_apply_owned(
             &repo,
             "refs/heads/s2",
-            vec![("agit/privacy-policy.json".into(), Some(widening))],
+            vec![("sqln/privacy-policy.json".into(), Some(widening))],
         )
         .unwrap();
         let head = repo.git(&["rev-parse", "refs/heads/s2"]).unwrap();
@@ -4596,7 +4596,7 @@ mod tests {
         let refusal = not_distillable(&privacy, SLUG, "team notes.md", "s1").unwrap();
         assert!(
             refusal.ends_with(
-                "`agit privacy policy allow-memory --repo me/qa -- 'team notes.md'` would let agit collect team notes.md; it is then saved to me/qa and uploaded with the branch."
+                "`sqln privacy policy allow-memory --repo me/qa -- 'team notes.md'` would let sqln collect team notes.md; it is then saved to me/qa and uploaded with the branch."
             ),
             "{refusal}"
         );
@@ -4669,7 +4669,7 @@ mod tests {
         assert!(!plan.no_baseline);
     }
 
-    /// A sweep takes agit's sections out of every Claude Code memory index under the configuration
+    /// A sweep takes sqln's sections out of every Claude Code memory index under the configuration
     /// folder, every other line kept, and records its version only when it handled every index; a
     /// project with no memory folder and a plain file count as handled. A linked project,
     /// `projects` folder or index is never followed, and an index larger than the read limit is
@@ -4680,15 +4680,15 @@ mod tests {
     #[test]
     fn a_sweep_cleans_every_index_and_records_only_a_complete_one() {
         let d = tempfile::tempdir().unwrap();
-        let home = d.path().join("agit");
-        let _home = AgitHome::at(&home);
+        let home = d.path().join("sqln");
+        let _home = SqlnHome::at(&home);
         let config = d.path().join("claude");
         let old = std::env::var_os("CLAUDE_CONFIG_DIR");
         let set_config = |dir: &Path| unsafe { std::env::set_var("CLAUDE_CONFIG_DIR", dir) };
         set_config(&config);
         let mine = "# Memory Index\n\n- [mine](mine.md)\n";
         let held = format!(
-            "{mine}\n{INDEX_BEGIN} other/repo@old -->\n- [x](agit/other/repo/old/x.md)\n{INDEX_END}\n"
+            "{mine}\n{INDEX_BEGIN} other/repo@old -->\n- [x](sqln/other/repo/old/x.md)\n{INDEX_END}\n"
         );
         let oversized = format!("{}\n{held}", "x".repeat(INDEX_READ_LIMIT as usize));
         let index = |project: &str| config.join("projects").join(project).join("memory");
@@ -4787,8 +4787,8 @@ mod tests {
     #[test]
     fn a_sweep_neither_waits_on_a_fifo_nor_lists_past_its_limit() {
         let d = tempfile::tempdir().unwrap();
-        let home = d.path().join("agit");
-        let _home = AgitHome::at(&home);
+        let home = d.path().join("sqln");
+        let _home = SqlnHome::at(&home);
         let config = d.path().join("claude");
         let old = std::env::var_os("CLAUDE_CONFIG_DIR");
         unsafe { std::env::set_var("CLAUDE_CONFIG_DIR", &config) };
@@ -4851,12 +4851,12 @@ mod tests {
     }
 
     /// Taking the sections out loses nothing a runtime writes to the index meanwhile. A writer that
-    /// opened the index before agit moved it aside, and writes after agit checked it, writes into
-    /// the file agit keeps in `.agit-kept/`, which stays while the index is cleaned. A save that
-    /// lands after agit read the index is linked back to the name and nothing is taken out; the
+    /// opened the index before sqln moved it aside, and writes after sqln checked it, writes into
+    /// the file sqln keeps in `.sqln-kept/`, which stays while the index is cleaned. A save that
+    /// lands after sqln read the index is linked back to the name and nothing is taken out; the
     /// kept name stays too, so when the name is then replaced and the earlier writer writes again,
     /// that write is still kept. An index written while the name was free stays, with the moved
-    /// one kept. A `.agit-kept` others could open is closed to them first. A take-out that removed
+    /// one kept. A `.sqln-kept` others could open is closed to them first. A take-out that removed
     /// a kept name, put its cleaned copy over the name, or moved the index into a folder others can
     /// open, fails here.
     #[test]
@@ -4866,7 +4866,7 @@ mod tests {
         let index = dir.join(INDEX_FILE);
         let mine = "# Memory Index\n\n- [mine](mine.md)\n";
         let held = format!(
-            "{mine}\n{INDEX_BEGIN} other/repo@old -->\n- [x](agit/other/repo/old/x.md)\n{INDEX_END}\n"
+            "{mine}\n{INDEX_BEGIN} other/repo@old -->\n- [x](sqln/other/repo/old/x.md)\n{INDEX_END}\n"
         );
         let late = "- [late](late.md)\n";
         let saved = format!("{held}- [new](new.md)\n");
@@ -4890,7 +4890,7 @@ mod tests {
             std::io::Write::write_all(writer, late.as_bytes()).unwrap();
         };
 
-        // A `.agit-kept` that others could open is closed to them before anything moves into it.
+        // A `.sqln-kept` that others could open is closed to them before anything moves into it.
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -4964,16 +4964,16 @@ mod tests {
         assert_eq!(top, [KEPT_DIR, INDEX_FILE]);
     }
 
-    /// Taking agit's sections out of an index touches nothing else. A begin marker whose end marker
+    /// Taking sqln's sections out of an index touches nothing else. A begin marker whose end marker
     /// never comes stays, with what follows it: those lines may be the person's.
     #[test]
     fn taking_the_sections_out_leaves_every_other_line() {
-        let before = "# Memory Index\n\n- [mine](mine.md)\n\n<!-- agit:memory:begin me/qa@s1 -->\nold\n<!-- agit:memory:end -->\n\n- [after](after.md)\n";
+        let before = "# Memory Index\n\n- [mine](mine.md)\n\n<!-- sqln:memory:begin me/qa@s1 -->\nold\n<!-- sqln:memory:end -->\n\n- [after](after.md)\n";
         assert_eq!(
             strip_sections(before),
             "# Memory Index\n\n- [mine](mine.md)\n\n- [after](after.md)\n"
         );
-        let open = "- [mine](mine.md)\n\n<!-- agit:memory:begin me/qa@s1 -->\n- [kept](kept.md)\n";
+        let open = "- [mine](mine.md)\n\n<!-- sqln:memory:begin me/qa@s1 -->\n- [kept](kept.md)\n";
         assert_eq!(strip_sections(open), open);
         assert_eq!(strip_sections("- [mine](mine.md)\n"), "- [mine](mine.md)\n");
     }

@@ -1,9 +1,9 @@
 ---
-name: agit-fork
+name: sqln-fork
 description: Create a new session branch from a branch, tag, commit, or turn ref.
 ---
 
-# agit fork
+# sqln fork
 
 ## Purpose
 
@@ -12,14 +12,14 @@ Copy context from an existing point and create a new branch. This is how to open
 ## Synopsis
 
 ```bash
-agit fork <source> -b <branch> [--resume] [options]
+sqln fork <source> -b <branch> [--resume] [options]
 ```
 
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `<source>` | Branch, tag, commit, `<repo>@<ref>`, or turn ref; `@` requires the exact branch supplied through `AGIT_SESSION` |
+| `<source>` | Branch, tag, commit, `<repo>@<ref>`, or turn ref; `@` requires the exact branch supplied through `SQLN_SESSION` |
 | `-b, --branch <branch>` | New branch name (required) |
 | `--resume` | Start a runtime after forking; does not start by default |
 | `--as <runtime>` | Runtime used with `--resume` |
@@ -30,9 +30,9 @@ agit fork <source> -b <branch> [--resume] [options]
 ## Examples
 
 ```bash
-agit fork @#12 -b experiment
-agit fork szh/p1@main -b review --resume --as codex
-agit fork szh/p1@v1.2 -b hotfix --resume --no-launch
+sqln fork @#12 -b experiment
+sqln fork szh/p1@main -b review --resume --as codex
+sqln fork szh/p1@v1.2 -b hotfix --resume --no-launch
 ```
 
 Verify `refs/heads/<branch>` after completion. Fork history remains in the same Agent repo and does not create a second repo.

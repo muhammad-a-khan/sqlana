@@ -132,10 +132,10 @@ fn prepared_owner_binds_captured_history_and_keeps_only_owned_missing_bytes() {
         Some("Bearer fake-alice-access")
     );
     assert_eq!(
-        request.header("X-AgentGit-Expected-Agent-Id"),
+        request.header("X-Sqlana-Expected-Agent-Id"),
         Some(AGENT_ID)
     );
-    assert_eq!(request.header("X-AgentGit-Accept-Secret-Findings"), None);
+    assert_eq!(request.header("X-Sqlana-Accept-Secret-Findings"), None);
     assert_eq!(
         request.header("User-Agent"),
         Some("frozen-publication-fixture")
@@ -197,10 +197,10 @@ fn prepared_availability_retries_with_captured_http_and_retained_account() {
             Some("frozen-publication-fixture")
         );
         assert_eq!(
-            request.header("X-AgentGit-Expected-Agent-Id"),
+            request.header("X-Sqlana-Expected-Agent-Id"),
             Some(AGENT_ID)
         );
-        assert_eq!(request.header("X-AgentGit-Accept-Secret-Findings"), None);
+        assert_eq!(request.header("X-Sqlana-Accept-Secret-Findings"), None);
     }
     println!("{COMPLETE}");
 }
@@ -383,7 +383,7 @@ fn inspection_retains_frozen_carriers_and_owned_payloads_without_live_fallback()
     std::fs::remove_file(binary_cache).unwrap();
     std::fs::write(repo.root().join("live-only"), format!("key = {secret}\n")).unwrap();
     std::fs::write(
-        config::agit_home()
+        config::sqln_home()
             .unwrap()
             .join(crate::domain::secrets::ALLOWLIST_FILE),
         secret,

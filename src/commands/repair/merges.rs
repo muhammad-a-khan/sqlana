@@ -153,7 +153,7 @@ pub(crate) fn plan(repo: &Repo, branch: &str, tip: &str) -> crate::Result<Plan> 
         let copied = start + proven.lines();
         if !own.starts_with(&target_log)
             || own.len() < copied
-            || !own[target_log.len()].contains("agit:__merge_start__")
+            || !own[target_log.len()].contains("sqln:__merge_start__")
             || own[start..copied] != source_log[..proven.lines()]
         {
             continue;
@@ -235,7 +235,7 @@ pub(crate) fn replay(repo: &Repo, plan: &Plan) -> crate::Result<String> {
             .with_context(|| format!("{commit} carries no session metadata"))?;
         ensure!(
             snapshot.layout == meta::LayoutVersion::V1,
-            "{commit} is stored in an older layout; open the branch once with this agit and repair again"
+            "{commit} is stored in an older layout; open the branch once with this sqln and repair again"
         );
         let lines = log_lines(repo, commit)?;
         let log = lines
@@ -373,7 +373,7 @@ pub(super) fn run(target: &str, into: Option<&str>, dry_run: bool) -> super::sup
     if dry_run || plan.merges.is_empty() {
         if !json && dry_run && !plan.merges.is_empty() {
             ui::hint(&format!(
-                "`agit repair merges {slug}@{branch}` writes these {count} record(s)' repaired copy to `{into}`"
+                "`sqln repair merges {slug}@{branch}` writes these {count} record(s)' repaired copy to `{into}`"
             ));
         }
         return Ok(ExitCode::Ok);
@@ -476,11 +476,11 @@ mod tests {
 
     #[test]
     fn a_replayed_commit_keeps_its_message_authors_and_dates() {
-        let raw = "tree aaaa\nparent bbbb\nparent cccc\nauthor A <a@x> 1700000000 +0100\ncommitter C <c@x> 1700000100 +0200\ngpgsig -----BEGIN-----\n line\n -----END-----\n\nagit: merge b → main\n\nsummary\n";
+        let raw = "tree aaaa\nparent bbbb\nparent cccc\nauthor A <a@x> 1700000000 +0100\ncommitter C <c@x> 1700000100 +0200\ngpgsig -----BEGIN-----\n line\n -----END-----\n\nsqln: merge b → main\n\nsummary\n";
         let out = rewritten(raw, "dddd", "eeee").unwrap();
         assert_eq!(
             out,
-            "tree dddd\nparent eeee\nparent cccc\nauthor A <a@x> 1700000000 +0100\ncommitter C <c@x> 1700000100 +0200\n\nagit: merge b → main\n\nsummary\n"
+            "tree dddd\nparent eeee\nparent cccc\nauthor A <a@x> 1700000000 +0100\ncommitter C <c@x> 1700000100 +0200\n\nsqln: merge b → main\n\nsummary\n"
         );
     }
 }

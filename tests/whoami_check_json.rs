@@ -61,11 +61,11 @@ fn whoami_check_in_json_mode_emits_exactly_one_document() {
     )
     .unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let output = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["--json", "whoami", "--check"])
-        .env("AGIT_HOME", &home)
-        .env("AGIT_HUB_URL", &base)
-        .env_remove("AGIT_SESSION")
+        .env("SQLN_HOME", &home)
+        .env("SQLN_HUB_URL", &base)
+        .env_remove("SQLN_SESSION")
         .output()
         .unwrap();
     let req = hub.join().unwrap();

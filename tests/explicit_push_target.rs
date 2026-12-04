@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, repo::Repo, store::Store};
+use sqln::domain::{link, meta, repo::Repo, store::Store};
 use lab_env::LabEnv;
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -19,7 +19,7 @@ use std::sync::{
 #[test]
 fn singleton_publish_state_cannot_replace_missing_or_rejected_identity() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path().join("agit");
+    let home = temporary.path().join("sqln");
     let repo = Repo::init(&home.join("repos/me/qa")).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
@@ -29,7 +29,7 @@ fn singleton_publish_state_cannot_replace_missing_or_rejected_identity() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let hub = format!("http://{}", listener.local_addr().unwrap());
-    let credential = agit::infra::credentials::HubCredential {
+    let credential = sqln::infra::credentials::HubCredential {
         account_id: None,
         username: "me".into(),
         email: None,
@@ -39,10 +39,10 @@ fn singleton_publish_state_cannot_replace_missing_or_rejected_identity() {
         refresh_token: "synthetic-refresh".into(),
         refresh_expires_at: "2099-01-01T00:00:00Z".into(),
     };
-    agit::infra::credentials::save_at(
+    sqln::infra::credentials::save_at(
         &home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&hub).unwrap()
+            sqln::infra::config::hub_host_key(&hub).unwrap()
         )),
         &credential,
     )
@@ -90,20 +90,20 @@ fn singleton_publish_state_cannot_replace_missing_or_rejected_identity() {
         }
     });
     let invoke = |args: &[&str], identity: Option<&str>, native: bool| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .current_dir(temporary.path())
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", temporary.path())
-            .env("AGIT_HOME", &home)
-            .env("AGIT_HUB_URL", &hub)
+            .env("SQLN_HOME", &home)
+            .env("SQLN_HUB_URL", &hub)
             .env("CI", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1");
         if let Some(value) = identity {
-            command.env("AGIT_SESSION", value);
+            command.env("SQLN_SESSION", value);
         }
         if native {
             command.env("CLAUDE_CODE_SESSION_ID", "stale-runtime");

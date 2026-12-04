@@ -325,7 +325,7 @@ mod tests {
         fn new() -> Self {
             let directory = tempfile::tempdir().unwrap();
             let repo = Repo::init(&directory.path().join("repo")).unwrap();
-            let session = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            let session = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
             let mut metadata = meta::Meta::new(session.into(), "codex".into(), "/work".into());
             metadata.turn = Some(1);
             meta::write(repo.root(), &metadata).unwrap();

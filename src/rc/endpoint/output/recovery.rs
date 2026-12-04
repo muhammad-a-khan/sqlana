@@ -14,7 +14,7 @@ const MAX_LAGGED_STREAMS: usize = 1024;
 const MAX_RECOVERY_REQUESTS: usize = 8;
 const MAX_TERMINAL_GAPS: usize = 256;
 const TERMINAL_GAP_NOTICE: &str =
-    "\r\n[agit] this viewer fell behind; a stretch of terminal output could not be delivered.\r\n";
+    "\r\n[sqln] this viewer fell behind; a stretch of terminal output could not be delivered.\r\n";
 
 #[derive(Default)]
 pub(super) struct Recovery {

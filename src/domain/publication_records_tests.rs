@@ -101,7 +101,7 @@ fn claude_transcript() -> Vec<(Value, RecordClass)> {
         (
             with(
                 base("attachment"),
-                json!({"attachment":{"type":"skill_listing","skills":["agit"]}}),
+                json!({"attachment":{"type":"skill_listing","skills":["sqln"]}}),
             ),
             RuntimeContext,
         ),
@@ -686,24 +686,24 @@ fn every_runtime_keeps_its_replies_and_tools_and_withholds_unmarked_user_message
     }
 }
 
-/// agit's own merge markers and merge summary are conversation under every runtime; a source
+/// sqln's own merge markers and merge summary are conversation under every runtime; a source
 /// nobody registered publishes nothing.
 #[test]
-fn agit_markers_are_conversation_and_an_unknown_source_publishes_nothing() {
+fn sqln_markers_are_conversation_and_an_unknown_source_publishes_nothing() {
     let markers = [
-        json!({"type":"system","subtype":"agit:__merge_start__","source":"b#1"}),
-        json!({"type":"system","subtype":"agit:__merge_end__","source":"b#1"}),
-        json!({"type":"system","subtype":"agit:__cherry_pick_start__","source":"b#1"}),
-        json!({"type":"system","subtype":"agit:__cherry_pick_end__","source":"b#1"}),
-        json!({"type":"system","subtype":"agit:__revert__","source":"b#1"}),
-        json!({"type":"user","agit":"merge_summary","message":{"role":"user","content":"merged"}}),
+        json!({"type":"system","subtype":"sqln:__merge_start__","source":"b#1"}),
+        json!({"type":"system","subtype":"sqln:__merge_end__","source":"b#1"}),
+        json!({"type":"system","subtype":"sqln:__cherry_pick_start__","source":"b#1"}),
+        json!({"type":"system","subtype":"sqln:__cherry_pick_end__","source":"b#1"}),
+        json!({"type":"system","subtype":"sqln:__revert__","source":"b#1"}),
+        json!({"type":"user","sqln":"merge_summary","message":{"role":"user","content":"merged"}}),
     ];
     for source in RUNTIMES {
         for marker in &markers {
             assert_eq!(class(source, marker), RecordClass::Conversation, "{source}");
         }
     }
-    let forged = json!({"type":"system","subtype":"agit:__merge_start__","source":"b#1","content":CLAUDE_MD});
+    let forged = json!({"type":"system","subtype":"sqln:__merge_start__","source":"b#1","content":CLAUDE_MD});
     assert_eq!(class("claude-code", &forged), RecordClass::RuntimeContext);
     let reply = json!({"type":"assistant","message":{"role":"assistant","content":"hi"}});
     assert_eq!(class("claude-code", &reply), RecordClass::Conversation);
@@ -896,7 +896,7 @@ fn injected_elements_leave_tool_results_too() {
 fn a_recovered_quote_inherits_the_decision_on_the_record_it_quotes() {
     use crate::domain::transcript::recovery::{EVIDENCE_FIELD, EVIDENCE_PREFIX};
     let quote = |runtime: &str, original: Value| {
-        let mut quote = json!({"type":"user","agit":"recovered_evidence","message":{"role":"user",
+        let mut quote = json!({"type":"user","sqln":"recovered_evidence","message":{"role":"user",
             "content":format!("{EVIDENCE_PREFIX}{}", json!({"runtime":runtime,"session":"source","record":original}))}});
         quote[EVIDENCE_FIELD] =
             json!({"version":1,"source":runtime,"session":"source","object_hash":"h"});
@@ -922,7 +922,7 @@ fn a_recovered_quote_inherits_the_decision_on_the_record_it_quotes() {
     let mut marked = json!({"type":"user","message":{"role":"user","content":CLAUDE_MD}});
     marked[EVIDENCE_FIELD] = json!({"version":1});
     assert_eq!(published("claude-code", &marked), None);
-    let nameless = json!({"type":"user","agit":"recovered_evidence","message":{"role":"user",
+    let nameless = json!({"type":"user","sqln":"recovered_evidence","message":{"role":"user",
         "content":format!("{EVIDENCE_PREFIX}{}", json!({"record":attachment}))}});
     assert_eq!(published("claude-code", &nameless), None);
 }
@@ -1100,7 +1100,7 @@ fn opencode_visual_tool_file_holding_text_is_checked_as_text() {
     crate::domain::privacy::worker::check_in_process();
     // SAFETY: this case runs alone in its own process.
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path().join("agit"));
+        std::env::set_var("SQLN_HOME", home.path().join("sqln"));
     }
     let credential = "AKIA4X7QZ2M5RT6VW3JH";
     let payload = STANDARD.encode(format!("aws_access_key_id = {credential}\n"));
@@ -1232,16 +1232,16 @@ fn a_nested_tool_result_part_publishes_nothing() {
     assert_stable("claude-code", &record);
 }
 
-/// A merge marker that names no source is kept when it is exactly an agit marker, and withheld
+/// A merge marker that names no source is kept when it is exactly an sqln marker, and withheld
 /// with any other field.
 #[test]
-fn a_sourceless_agit_marker_is_kept_only_as_it_is() {
+fn a_sourceless_sqln_marker_is_kept_only_as_it_is() {
     for subtype in [
-        "agit:__merge_start__",
-        "agit:__merge_end__",
-        "agit:__cherry_pick_start__",
-        "agit:__cherry_pick_end__",
-        "agit:__revert__",
+        "sqln:__merge_start__",
+        "sqln:__merge_end__",
+        "sqln:__cherry_pick_start__",
+        "sqln:__cherry_pick_end__",
+        "sqln:__revert__",
     ] {
         let marker = json!({"type":"system","subtype":subtype});
         for source in RUNTIMES {
@@ -1256,9 +1256,9 @@ fn a_sourceless_agit_marker_is_kept_only_as_it_is() {
         assert_eq!(class("claude-code", &extra), RecordClass::RuntimeContext);
     }
     for marker in [
-        json!({"type":"system","subtype":"agit:__other__"}),
-        json!({"type":"user","subtype":"agit:__merge_start__"}),
-        json!({"type":"system","subtype":"agit:__merge_start__","source":7}),
+        json!({"type":"system","subtype":"sqln:__other__"}),
+        json!({"type":"user","subtype":"sqln:__merge_start__"}),
+        json!({"type":"system","subtype":"sqln:__merge_start__","source":7}),
     ] {
         assert_eq!(
             class("claude-code", &marker),

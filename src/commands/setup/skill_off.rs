@@ -1,5 +1,5 @@
-//! The runtimes whose agit Skill the person turned off with `agit setup --remove-skill`. The record
-//! is local configuration in `AGIT_HOME`: setup, the refresh `agit upgrade` runs, `agit doctor` and
+//! The runtimes whose sqln Skill the person turned off with `sqln setup --remove-skill`. The record
+//! is local configuration in `SQLN_HOME`: setup, the refresh `sqln upgrade` runs, `sqln doctor` and
 //! the setup notice read it, and it never leaves this computer.
 
 use std::collections::BTreeSet;
@@ -10,7 +10,7 @@ use anyhow::Context;
 const FILE: &str = "skill-off.json";
 
 fn path() -> Option<PathBuf> {
-    crate::infra::config::agit_home()
+    crate::infra::config::sqln_home()
         .ok()
         .map(|home| home.join(FILE))
 }
@@ -26,7 +26,7 @@ pub(crate) fn read() -> BTreeSet<String> {
 
 /// Record `off` in place of what was there, removing the record once nothing is off.
 pub(crate) fn write(off: &BTreeSet<String>) -> crate::Result<()> {
-    let path = path().context("AGIT_HOME is not set")?;
+    let path = path().context("SQLN_HOME is not set")?;
     if off.is_empty() {
         return match std::fs::remove_file(&path) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),

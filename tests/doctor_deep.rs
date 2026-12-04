@@ -1,7 +1,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use std::collections::BTreeMap;
 use std::fs;
@@ -18,7 +18,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let directory = tempfile::tempdir().unwrap();
-        let home = directory.path().join("agit");
+        let home = directory.path().join("sqln");
         let work = directory.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
@@ -46,7 +46,7 @@ impl Lab {
 
     fn session(&self, raw: &str) -> String {
         let metadata = meta::Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             "claude-code".into(),
             "/synthetic".into(),
         );
@@ -63,7 +63,7 @@ impl Lab {
     }
 
     fn doctor(&self, deep: bool) -> Output {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command.args(["doctor", "--repo", "alice/history"]);
         if deep {
             command.arg("--deep");
@@ -73,9 +73,9 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.directory.path())
             .env("USERPROFILE", self.directory.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_TUI", "0")
             .env("NO_COLOR", "1")
             .env("CI", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")

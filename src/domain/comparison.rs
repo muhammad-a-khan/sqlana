@@ -21,7 +21,7 @@ impl SemanticPrefix {
         let right = Self::chain_at(repo, right)?;
         let (Some(left), Some(right)) = (left, right) else {
             return Ok(Self::Unavailable(
-                "an endpoint has no AgentGit session declaration",
+                "an endpoint has no Sqlana session declaration",
             ));
         };
         if left.is_empty() || right.is_empty() {

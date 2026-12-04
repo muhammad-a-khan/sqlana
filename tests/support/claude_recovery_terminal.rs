@@ -45,7 +45,7 @@ pub fn assert_loads(config: &Path, workspace: &Path, id: &str) {
         })
         .unwrap();
     let mut command = portable_pty::CommandBuilder::new(
-        std::env::var_os("AGIT_TEST_CLAUDE").unwrap_or_else(|| "claude".into()),
+        std::env::var_os("SQLN_TEST_CLAUDE").unwrap_or_else(|| "claude".into()),
     );
     command.env_clear();
     command.env("PATH", std::env::var_os("PATH").unwrap_or_default());

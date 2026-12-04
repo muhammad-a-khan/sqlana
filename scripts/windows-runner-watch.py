@@ -11,7 +11,7 @@ from pathlib import Path
 
 QUEUE = "agentgit-cli-windows"
 IDLE = 600
-PROJECT = "projects/dev%2Fagentgit%2Fagent-git"
+PROJECT = "projects/dev%2Fagentgit%2Fsqlana"
 
 
 def command(args, payload=None):

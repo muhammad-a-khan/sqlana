@@ -10,21 +10,21 @@ pub(super) fn without_versioned_blocks(text: &str, begin: &str, end: &str) -> Op
 }
 
 /// The short sections `setup --agents-md` writes: standalone blocks outside Markdown fences that
-/// carry no skill version, under the same boundary rules as [`without_versioned_blocks`]. Agit's
+/// carry no skill version, under the same boundary rules as [`without_versioned_blocks`]. Sqln's
 /// own [`LEGACY_SECTION`] goes as well, also when the setup that wrote it nested its markers.
 pub(super) fn without_sections(text: &str, begin: &str, end: &str) -> Option<String> {
     without_blocks(text, begin, end, false)
 }
 
-/// The section `agit setup` wrote into the folder it ran in from 0.8.0 (08-08) until 09-10,
-/// without its markers. It told agents to run `agit status` at the start of every session, so an
-/// agent answering a plain greeting ran agit first (ledger 150). The 0.8.0 setup wrapped it in two
+/// The section `sqln setup` wrote into the folder it ran in from 0.8.0 (08-08) until 09-10,
+/// without its markers. It told agents to run `sqln status` at the start of every session, so an
+/// agent answering a plain greeting ran sqln first (ledger 150). The 0.8.0 setup wrapped it in two
 /// pairs of markers, which [`without_sections`] otherwise refuses as having no safe boundary, and
 /// each later run of that setup left one more end marker after it; text that matches this exactly
-/// is agit's own, so its boundary is known.
-pub(super) const LEGACY_SECTION: &str = "## Session version control (agit)\n\nThis project's agent sessions are managed by agit. Rules:\n\n- Settle when a phase completes: `agit commit --milestone \"<summary>\"` (add `--code` when relevant).\n- `agit status` at session start; if you were resumed as a merge agent, follow the `AGIT_MERGE_TX` protocol (see the agit skill).\n- Never rebase / force-push; remove context with `agit revert @#n.k`.";
+/// is sqln's own, so its boundary is known.
+pub(super) const LEGACY_SECTION: &str = "## Session version control (sqln)\n\nThis project's agent sessions are managed by sqln. Rules:\n\n- Settle when a phase completes: `sqln commit --milestone \"<summary>\"` (add `--code` when relevant).\n- `sqln status` at session start; if you were resumed as a merge agent, follow the `SQLN_MERGE_TX` protocol (see the sqln skill).\n- Never rebase / force-push; remove context with `sqln revert @#n.k`.";
 
-/// Whether `text` holds agit's [`LEGACY_SECTION`] outside a Markdown fence.
+/// Whether `text` holds sqln's [`LEGACY_SECTION`] outside a Markdown fence.
 pub(super) fn has_legacy_section(text: &str, begin: &str, end: &str) -> bool {
     blocks(text, begin, end, false)
         .iter()
@@ -88,7 +88,7 @@ fn blocks(
                     _ => {}
                 }
                 // Fenced lines inside a block are part of its text, so a code block someone added
-                // inside an old section keeps the block from reading as agit's own.
+                // inside an old section keeps the block from reading as sqln's own.
                 if depth > 0 {
                     body.push_str(content);
                     body.push('\n');
@@ -107,7 +107,7 @@ fn blocks(
         }
         absorbing = false;
         if fence.is_none() {
-            if matches!(content, "<!-- agit:begin -->" | "<!-- agit:skill-begin -->") {
+            if matches!(content, "<!-- sqln:begin -->" | "<!-- sqln:skill-begin -->") {
                 if depth == 0 {
                     start = Some(offset);
                     nested = false;
@@ -118,7 +118,7 @@ fn blocks(
                     nested = true;
                 }
                 depth += 1;
-            } else if matches!(content, "<!-- agit:end -->" | "<!-- agit:skill-end -->")
+            } else if matches!(content, "<!-- sqln:end -->" | "<!-- sqln:skill-end -->")
                 && depth > 0
             {
                 depth -= 1;
@@ -134,7 +134,7 @@ fn blocks(
                 }
             } else if depth > 0
                 && content
-                    .strip_prefix("<!-- agit:skill-version:")
+                    .strip_prefix("<!-- sqln:skill-version:")
                     .and_then(|value| value.strip_suffix(" -->"))
                     .is_some_and(|value| !value.trim().is_empty())
             {
@@ -186,7 +186,7 @@ fn remove_with(
         .ok_or_else(|| io::Error::other("missing filename"))?;
     let mut backup_name = filename.to_os_string();
     backup_name.push(format!(
-        ".agit-backup-{}",
+        ".sqln-backup-{}",
         hex::encode(Sha256::digest(existing.as_bytes()))
     ));
     let backup = parent.join(backup_name);
@@ -218,11 +218,11 @@ fn remove_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    const BEGIN: &str = "<!-- agit:skill-begin -->";
-    const END: &str = "<!-- agit:skill-end -->";
+    const BEGIN: &str = "<!-- sqln:skill-begin -->";
+    const END: &str = "<!-- sqln:skill-end -->";
 
     fn block(newline: &str) -> String {
-        [BEGIN, "<!-- agit:skill-version:old -->", "old", END, ""].join(newline)
+        [BEGIN, "<!-- sqln:skill-version:old -->", "old", END, ""].join(newline)
     }
 
     #[test]
@@ -247,9 +247,9 @@ mod tests {
             format!("```md\n{}```\n", block("\n")),
             format!("~~~md\n{}~~~\n", block("\n")),
             format!("{BEGIN}\nProject rules\n{END}\n"),
-            format!("{BEGIN}\n<!-- agit:skill-version:old -->\nunterminated\n"),
+            format!("{BEGIN}\n<!-- sqln:skill-version:old -->\nunterminated\n"),
             format!("{BEGIN}\n{}{END}\n", block("\n")),
-            format!("<!-- agit:begin -->\n{}<!-- agit:end -->\n", block("\n")),
+            format!("<!-- sqln:begin -->\n{}<!-- sqln:end -->\n", block("\n")),
             format!("Example: {}", block("\n")),
         ] {
             assert_eq!(
@@ -265,9 +265,9 @@ mod tests {
     /// example inside a fence.
     #[test]
     fn removing_a_section_keeps_everything_else() {
-        let (begin, end) = ("<!-- agit:begin -->", "<!-- agit:end -->");
-        let section = format!("{begin}\n## Session version control (agit)\nrules\n{end}\n");
-        let versioned = format!("{begin}\n<!-- agit:skill-version:old -->\nold\n{end}\n");
+        let (begin, end) = ("<!-- sqln:begin -->", "<!-- sqln:end -->");
+        let section = format!("{begin}\n## Session version control (sqln)\nrules\n{end}\n");
+        let versioned = format!("{begin}\n<!-- sqln:skill-version:old -->\nold\n{end}\n");
         let fenced = format!("```md\n{section}```\n");
         let text = format!("mine\n{section}{versioned}{fenced}");
         assert_eq!(
@@ -280,16 +280,16 @@ mod tests {
         );
     }
 
-    /// The section agit's setup wrote from 0.8.0 until 09-10 told agents to run `agit status` at
+    /// The section sqln's setup wrote from 0.8.0 until 09-10 told agents to run `sqln status` at
     /// the start of every session. It goes in each shape a setup of that time left: the 0.8.0
     /// double markers, the stray end marker each later 0.8.0 run added, and the single pair from
     /// 08-28, also with CRLF line ends. The user's text stays. A nested block whose text is not
-    /// agit's own, the same text inside a fence, and today's section are not legacy; only today's
+    /// sqln's own, the same text inside a fence, and today's section are not legacy; only today's
     /// section is removed as a section. A removal that kept the nested rule would leave the old
     /// instruction in the home folder after every upgrade.
     #[test]
-    fn the_old_session_start_section_goes_in_every_shape_agit_wrote() {
-        let (begin, end) = ("<!-- agit:begin -->", "<!-- agit:end -->");
+    fn the_old_session_start_section_goes_in_every_shape_sqln_wrote() {
+        let (begin, end) = ("<!-- sqln:begin -->", "<!-- sqln:end -->");
         let body = LEGACY_SECTION;
         let shapes = [
             format!("{begin}\n{begin}\n{body}\n{end}\n{end}\n"),
@@ -319,7 +319,7 @@ mod tests {
             assert!(!has_legacy_section(kept, begin, end), "{kept}");
             assert_eq!(without_sections(kept, begin, end), None, "{kept}");
         }
-        let today = format!("{begin}\n## Session version control (agit)\nrules\n{end}\n");
+        let today = format!("{begin}\n## Session version control (sqln)\nrules\n{end}\n");
         assert!(!has_legacy_section(&today, begin, end));
         assert_eq!(without_sections(&today, begin, end), Some(String::new()));
         // A stray end marker is taken only right after a legacy section.

@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing an `agit-v*` tag cross-compiles agit for every platform and attaches the
+# Pushing an `sqln-v*` tag cross-compiles sqln for every platform and attaches the
 # results to a GitHub Release.
 #
 # ────────────────────────────────────────────────────────────────────────────
@@ -8,21 +8,21 @@ name: Release
 #  means changing .github/RELEASE_ARTIFACTS.md, npm/publish.mjs and
 #  npm/lib/platform.js, all of them together)
 #
-#  tag `agit-vX.Y.Z` → VERSION = `X.Y.Z`. One archive per target:
+#  tag `sqln-vX.Y.Z` → VERSION = `X.Y.Z`. One archive per target:
 #
-#     agit-<VERSION>-x86_64-unknown-linux-musl.tar.gz
-#     agit-<VERSION>-aarch64-unknown-linux-musl.tar.gz
-#     agit-<VERSION>-x86_64-apple-darwin.tar.gz
-#     agit-<VERSION>-aarch64-apple-darwin.tar.gz
-#     agit-<VERSION>-x86_64-pc-windows-msvc.tar.gz
+#     sqln-<VERSION>-x86_64-unknown-linux-musl.tar.gz
+#     sqln-<VERSION>-aarch64-unknown-linux-musl.tar.gz
+#     sqln-<VERSION>-x86_64-apple-darwin.tar.gz
+#     sqln-<VERSION>-aarch64-apple-darwin.tar.gz
+#     sqln-<VERSION>-x86_64-pc-windows-msvc.tar.gz
 #     SHA256SUMS
 #
-#  The archive root holds `agit.exe` on Windows and `agit` elsewhere.
+#  The archive root holds `sqln.exe` on Windows and `sqln` elsewhere.
 #  SHA256SUMS lists every archive by bare filename, in `sha256sum` format.
 #
 #  The source of the bundled Git runtime's copyleft components rides along as
 #  source-* archives listed in SOURCES-SHA256SUMS; no source asset name starts
-#  with `agit-`, and SHA256SUMS does not list them.
+#  with `sqln-`, and SHA256SUMS does not list them.
 # ────────────────────────────────────────────────────────────────────────────
 #
 # Publishing to npm is a separate workflow (.github/workflows/npm-publish.yml):
@@ -36,7 +36,7 @@ on:
     # exist on the remote. Reusing `v` makes `git push origin v0.1.0` fail outright,
     # and makes the source fallback `cargo install --git --tag v0.1.0` silently
     # install that project's code instead.
-    tags: ['agit-v*']
+    tags: ['sqln-v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -85,8 +85,8 @@ jobs:
             exit 0
           fi
           case "$RELEASE_TAG" in
-            agit-v*) ;;
-            *) echo "::error::production release requires an agit-v* tag"; exit 1 ;;
+            sqln-v*) ;;
+            *) echo "::error::production release requires an sqln-v* tag"; exit 1 ;;
           esac
           test "$(git tag --points-at HEAD | grep -Fx "$RELEASE_TAG")" = "$RELEASE_TAG"
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then test "$commit" = "$GITHUB_SHA"; fi
@@ -170,14 +170,14 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
-          AGIT_RUNTIME_INPUTS_BASE: ${{ github.server_url }}/${{ github.repository }}/releases/download
+          SQLN_RUNTIME_INPUTS_BASE: ${{ github.server_url }}/${{ github.repository }}/releases/download
         run: |
           python scripts/prepare-git-runtime.py "$TARGET" .cache/git-runtime/payload.tar.gz
-          python -c 'import os,pathlib; p=pathlib.Path(".cache/git-runtime/payload.tar.gz").resolve(); open(os.environ["GITHUB_ENV"], "a").write("AGIT_GIT_RUNTIME_ARCHIVE=" + str(p) + "\n")'
+          python -c 'import os,pathlib; p=pathlib.Path(".cache/git-runtime/payload.tar.gz").resolve(); open(os.environ["GITHUB_ENV"], "a").write("SQLN_GIT_RUNTIME_ARCHIVE=" + str(p) + "\n")'
 
-      # Building a test target writes an agit binary compiled with the dev-dependency features to
+      # Building a test target writes an sqln binary compiled with the dev-dependency features to
       # the same target/<triple>/release path as the release build. Every release-mode test
-      # therefore runs before "Build agit (release)": if one ran after it, the checks below would
+      # therefore runs before "Build sqln (release)": if one ran after it, the checks below would
       # verify one file and Package would archive another.
       - name: Verify native bundled CLI
         if: matrix.target == 'aarch64-apple-darwin' || matrix.task == 'test' || matrix.target == 'x86_64-unknown-linux-musl'
@@ -190,7 +190,7 @@ jobs:
             *) cargo test --locked --release --features bundled-git --target "$TARGET" --test bundled_git ;;
           esac
 
-      - name: Build agit (release)
+      - name: Build sqln (release)
         if: matrix.task != 'test'
         shell: bash
         env:
@@ -198,8 +198,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGET" in
-            *linux-musl) cargo zigbuild --locked --release --features bundled-git --target "$TARGET" --bin agit ;;
-            *)           cargo build    --locked --release --features bundled-git --target "$TARGET" --bin agit ;;
+            *linux-musl) cargo zigbuild --locked --release --features bundled-git --target "$TARGET" --bin sqln ;;
+            *)           cargo build    --locked --release --features bundled-git --target "$TARGET" --bin sqln ;;
           esac
 
       # The binary must be the architecture it claims, and the two linux ones must
@@ -213,7 +213,7 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          BIN="target/$TARGET/release/agit"
+          BIN="target/$TARGET/release/sqln"
           # `file` **exits 0 on a path that does not exist** as well, and echoes the
           # path verbatim — and the path carries the target triple. So "the artifact
           # was never built at all" still passes `file "$BIN" | grep -q 'x86_64'`:
@@ -244,7 +244,7 @@ jobs:
         if: runner.os == 'Windows' && matrix.task != 'test'
         shell: pwsh
         run: |
-          node scripts/verify-windows-cli.mjs "target/${{ matrix.target }}/release/agit.exe"
+          node scripts/verify-windows-cli.mjs "target/${{ matrix.target }}/release/sqln.exe"
           if ($LASTEXITCODE -ne 0) { throw "Windows executable verification failed" }
 
       # Run the freshly built artifact inside genuinely old distros. A gnu artifact
@@ -263,16 +263,16 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          BIN="$PWD/target/$TARGET/release/agit"
+          BIN="$PWD/target/$TARGET/release/sqln"
           case "$TARGET" in
             aarch64-*) PLAT=linux/arm64 ;;
             *)         PLAT=linux/amd64 ;;
           esac
           for img in alpine:3 amazonlinux:2 debian:11 ubuntu:24.04; do
             echo "── $img ($PLAT)"
-            docker run --rm --platform "$PLAT" -v "$BIN:/agit:ro" "$img" /bin/sh -c '
-              /agit --version &&
-              { /agit --json doctor > /tmp/doctor.json || true; } &&
+            docker run --rm --platform "$PLAT" -v "$BIN:/sqln:ro" "$img" /bin/sh -c '
+              /sqln --version &&
+              { /sqln --json doctor > /tmp/doctor.json || true; } &&
               cat /tmp/doctor.json &&
               grep -q "git version" /tmp/doctor.json &&
               grep -q "git-lfs/" /tmp/doctor.json
@@ -285,12 +285,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="${RELEASE_TAG#agit-v}"
+          VERSION="${RELEASE_TAG#sqln-v}"
           TARGET="${{ matrix.target }}"
-          ARCHIVE="agit-$VERSION-$TARGET.tar.gz"
+          ARCHIVE="sqln-$VERSION-$TARGET.tar.gz"
           # The archive root holds only the executable, with no path prefix.
-          BINARY=agit
-          if [[ "$TARGET" == *windows* ]]; then BINARY=agit.exe; fi
+          BINARY=sqln
+          if [[ "$TARGET" == *windows* ]]; then BINARY=sqln.exe; fi
           tar -C "target/$TARGET/release" -czf "$ARCHIVE" "$BINARY"
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
           ls -l "$ARCHIVE"
@@ -325,7 +325,7 @@ jobs:
           set -euo pipefail
           node scripts/check-version.js
           PKG_VER="$(node -p "require('./package.json').version")"
-          TAG_VER="${RELEASE_TAG#agit-v}"
+          TAG_VER="${RELEASE_TAG#sqln-v}"
           if [ "$PKG_VER" != "$TAG_VER" ]; then
             echo "::error::tag $RELEASE_TAG does not match repository version $PKG_VER" && exit 1
           fi
@@ -342,7 +342,7 @@ jobs:
       #
       # Matching the whole tag name with `contains(github.ref_name, '-')` picks out a
       # suffix like `v0.2.0-rc.1` only while tags are named `v0.1.0`. Under the
-      # `agit-v` prefix every tag name carries a hyphen, so that test would mark
+      # `sqln-v` prefix every tag name carries a hyphen, so that test would mark
       # **every stable release** as a pre-release — and a Release with
       # prerelease=true leaves the repository home page's "Latest release" on the
       # pre-rewrite project's v0.5.0, so what a new user sees first is the old
@@ -351,7 +351,7 @@ jobs:
         id: meta
         run: |
           set -euo pipefail
-          VERSION="${RELEASE_TAG#agit-v}"
+          VERSION="${RELEASE_TAG#sqln-v}"
           case "$VERSION" in
             *-*) VALUE=true ;; # 0.2.0-rc.1
             *)   VALUE=false ;;
@@ -364,7 +364,7 @@ jobs:
           cd dist
           # Checksum the archives only, by bare filename — npm/install.js looks them
           # up by bare filename.
-          sha256sum agit-*.tar.gz > SHA256SUMS
+          sha256sum sqln-*.tar.gz > SHA256SUMS
           echo "── SHA256SUMS ──"
           cat SHA256SUMS
           # Every target must be there; a missing one makes npm users on that
@@ -377,7 +377,7 @@ jobs:
       - name: Release notes from CHANGELOG.md
         run: |
           set -euo pipefail
-          node scripts/release-notes.mjs "${RELEASE_TAG#agit-v}" > "$RUNNER_TEMP/RELEASE_NOTES.md"
+          node scripts/release-notes.mjs "${RELEASE_TAG#sqln-v}" > "$RUNNER_TEMP/RELEASE_NOTES.md"
           cat "$RUNNER_TEMP/RELEASE_NOTES.md"
 
       # The bundled Git runtime includes GPL- and LGPL-licensed components, so the Release
@@ -388,7 +388,7 @@ jobs:
       # The archives are uploaded nowhere but to this Release.
       - name: Source of the bundled Git runtime
         env:
-          AGIT_RUNTIME_INPUTS_BASE: ${{ github.server_url }}/${{ github.repository }}/releases/download
+          SQLN_RUNTIME_INPUTS_BASE: ${{ github.server_url }}/${{ github.repository }}/releases/download
         run: |
           set -euo pipefail
           python3 scripts/git-runtime-sources.py dist-sources --notes "$RUNNER_TEMP/SOURCES.md"
@@ -401,12 +401,12 @@ jobs:
           tag_name: ${{ env.RELEASE_TAG }}
           body_path: ${{ runner.temp }}/RELEASE_NOTES.md
           files: |
-            dist/agit-*.tar.gz
+            dist/sqln-*.tar.gz
             dist/SHA256SUMS
             dist-sources/*
           fail_on_unmatched_files: true
           generate_release_notes: true
-          # A pre-release version (agit-v0.2.0-rc.1 and the like) is marked
+          # A pre-release version (sqln-v0.2.0-rc.1 and the like) is marked
           # pre-release on GitHub, and "Latest release" keeps pointing at the last
           # stable release. The decision is made in the step above.
           prerelease: ${{ steps.meta.outputs.prerelease }}

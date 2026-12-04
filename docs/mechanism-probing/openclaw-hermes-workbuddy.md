@@ -1,6 +1,6 @@
 # OpenClaw, Hermes, and WorkBuddy integration research
 
-Research date: 2026-09-14. AgentGit revision: `5607774424ad019e87574de33fe37618f6a42069`.
+Research date: 2026-09-14. Sqlana revision: `5607774424ad019e87574de33fe37618f6a42069`.
 Backend inspection revision: `90b6c7afa10cf1ac22d168d12e8b5f8a8f4b631d`.
 
 Evidence labels: **Observed** means a local runtime experiment or installed artifact;
@@ -22,9 +22,9 @@ application features consume the common interfaces.
 | Same-runtime native history restoration | Native transaction writer | Native SessionDB writer | New native JSONL identity |
 | Cross-runtime restoration and native continuation | Verified | Verified | Verified |
 | Completed-turn automatic capture | Native lifecycle plugin | Native session hooks | SessionStart and Stop hooks |
-| AgentGit tools | Skill and lifecycle context | Skill and stdio MCP | Skill and deferred stdio MCP tools |
+| Sqlana tools | Skill and lifecycle context | Skill and stdio MCP | Skill and deferred stdio MCP tools |
 | Hub transcript and runtime filters | Supported | Supported | Supported |
-| AgentGit remote-control driver | Not implemented | Not implemented | Not implemented |
+| Sqlana remote-control driver | Not implemented | Not implemented | Not implemented |
 
 The registry is [adapter/registry.rs](../../src/adapter/registry.rs). The runtime adapters are
 [openclaw.rs](../../src/adapter/openclaw.rs), [hermes.rs](../../src/adapter/hermes.rs), and
@@ -56,25 +56,25 @@ the shared Rust registry does not generate those frontend assets.
 
 ### Local use
 
-The runtime executables are installed locally. The AgentGit implementation is built in this
-worktree; it does not replace an existing system AgentGit binary. Select the integrations to
+The runtime executables are installed locally. The Sqlana implementation is built in this
+worktree; it does not replace an existing system Sqlana binary. Select the integrations to
 install into the desired native profile:
 
 ```sh
-cargo build --bin agit
-./target/debug/agit setup --runtime openclaw --hooks --skill
-./target/debug/agit setup --runtime hermes --hooks --skill --mcp
-./target/debug/agit setup --runtime workbuddy --hooks --skill --mcp
+cargo build --bin sqln
+./target/debug/sqln setup --runtime openclaw --hooks --skill
+./target/debug/sqln setup --runtime hermes --hooks --skill --mcp
+./target/debug/sqln setup --runtime workbuddy --hooks --skill --mcp
 
-./target/debug/agit new owner/repo --as hermes -b investigation
-./target/debug/agit resume owner/repo@investigation --as openclaw
-./target/debug/agit export owner/repo@investigation --format workbuddy -o session.jsonl
+./target/debug/sqln new owner/repo --as hermes -b investigation
+./target/debug/sqln resume owner/repo@investigation --as openclaw
+./target/debug/sqln export owner/repo@investigation --format workbuddy -o session.jsonl
 ```
 
-Setup merges AgentGit entries into native configuration. Hermes asks for trust when it first
+Setup merges Sqlana entries into native configuration. Hermes asks for trust when it first
 loads hook commands; the setup command does not pre-approve the user's hooks. Hermes requires
 its optional MCP dependencies for MCP setup. OpenClaw uses a native plugin, with permission for
-that plugin to inspect lifecycle context and prepend the AgentGit session annotation.
+that plugin to inspect lifecycle context and prepend the Sqlana session annotation.
 
 OpenClaw launches use the verified `2026.9.4` embedded CLI API through a bundled helper.
 The helper initializes the native configuration and plugins, retains the native local state
@@ -93,14 +93,14 @@ uses a synthetic model on loopback and needs no API key.
 ### Reproducible verification
 
 ```sh
-cargo build --bin agit --example native-runtime-probe
+cargo build --bin sqln --example native-runtime-probe
 python3 scripts/native-runtime-smoke.py all
 ```
 
 The [smoke suite](../../scripts/native-runtime-smoke.py) creates a temporary profile for each
 installed runtime, installs synthetic archived history, resumes through its real CLI, checks
 that native model input contains the original user prompt and paired tool result, and verifies
-that the native completion hook saves the new reply to the selected AgentGit branch. It exercises
+that the native completion hook saves the new reply to the selected Sqlana branch. It exercises
 public `new --no-launch`, native `export`, and `resume --no-launch`, then continues the prepared
 session using the installed CLI. Further exports and repeated restorations must retain both
 inherited history and newly saved replies. It checks MCP discovery for Hermes and WorkBuddy.
@@ -128,7 +128,7 @@ secret placeholders.
   the snapshot prefix and is subject to continuity checks; concurrent rewind/compaction under
   load has not been verified. Interrupted streams remain pending without a durable completion.
 - WorkBuddy CLI sessions persist in native JSONL. Registration in the GUI task list is not
-  implemented. Standalone WorkBuddy subagent sessions and AgentGit live remote-control drivers
+  implemented. Standalone WorkBuddy subagent sessions and Sqlana live remote-control drivers
   are outside this implementation.
 - Model usage/cost normalization for these providers is not added. Transcript support does not
   imply provider billing support.
@@ -247,7 +247,7 @@ native fields; display and model-context projections need their own explicit sel
 
 `hermes sessions export` supports JSONL, but the ordinary JSONL renderer in
 `hermes_cli/session_export.py` emits one complete session object per line. Feeding that directly
-into AgentGit's line-addressed store would collapse message-level coordinates. The inspected
+into Sqlana's line-addressed store would collapse message-level coordinates. The inspected
 `hermes sessions import` command is specifically a Claude Code / Codex importer, not proof that
 arbitrary native Hermes exports can be round-tripped. See the
 [official sessions guide](https://hermes-agent.nousresearch.com/docs/user-guide/sessions).
@@ -255,7 +255,7 @@ arbitrary native Hermes exports can be round-tripped. See the
 **Proposed:** normalize a consistent SQLite snapshot into deterministic native records, retaining
 the original row identities and fields. Reuse the existing database-adapter approach, but model
 rewind/compaction updates explicitly. Verify a supported native writer or import bridge before
-advertising AgentGit history installation. Hook integration should distinguish a successful
+advertising Sqlana history installation. Hook integration should distinguish a successful
 completed turn from shutdown, failure, or interruption; the
 [Hermes hook guide](https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks)
 describes lifecycle callbacks, but callback names alone are insufficient settlement evidence.
@@ -324,8 +324,8 @@ instead of assuming a transcript file is sufficient.
 
 ## Initial code change inventory
 
-The links below refer to the inspected AgentGit checkout. Backend paths are listed separately
-because that repository consumes AgentGit as a pinned library dependency.
+The links below refer to the inspected Sqlana checkout. Backend paths are listed separately
+because that repository consumes Sqlana as a pinned library dependency.
 
 | Boundary | Current code | Required change |
 | --- | --- | --- |
@@ -341,7 +341,7 @@ because that repository consumes AgentGit as a pinned library dependency.
 
 Backend changes required for complete Hub behavior:
 
-- `Cargo.toml` and `Cargo.lock`: advance the `agit` library pin (currently
+- `Cargo.toml` and `Cargo.lock`: advance the `sqln` library pin (currently
   `91fb92c2f5700ed110b96d90b807fc649a1499e4`) to a revision containing the adapters.
 - `src/features/sessions/detail.rs`: `of_line` independently handles Claude/Cursor, Codex, and
   OpenCode. New IR parsing alone would leave tool arguments, reasoning, and compaction details
@@ -363,7 +363,7 @@ Backend changes required for complete Hub behavior:
    file-format pilot; OpenClaw and Hermes exercise the shared database-source boundary. Do not
    advertise any runtime as an install target while only reading has been implemented.
 3. Verify native-history installation into a fresh ID, then same-runtime and cross-runtime resume.
-   Test an exported AgentGit VIEW, including a cut at a compact boundary and unmatched tool calls.
+   Test an exported Sqlana VIEW, including a cut at a compact boundary and unmatched tool calls.
    Native `--resume` of an existing session, proven here, does not establish this capability.
 4. Add verified setup/hooks and optional live drivers. Test stream reconstruction, interruption,
    approvals, permission changes, and restart/resume before reporting their RC capabilities.

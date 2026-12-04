@@ -1,4 +1,4 @@
-//! What Codex says about AgentGit's hooks. Codex runs a user hook only after the person has
+//! What Codex says about Sqlana's hooks. Codex runs a user hook only after the person has
 //! approved that exact hook, so one that is installed but not yet approved, changed since its
 //! approval, or disabled captures nothing and nothing else shows it. Codex keeps the approval as a
 //! hash of the hook in its own normalized form; recomputing that hash here would break silently
@@ -11,10 +11,10 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-/// How long Codex may take to answer one of agit's questions before agit stops asking.
+/// How long Codex may take to answer one of sqln's questions before sqln stops asking.
 pub(super) const ANSWER_LIMIT: Duration = Duration::from_secs(10);
 
-/// What Codex said when asked about AgentGit's hooks.
+/// What Codex said when asked about Sqlana's hooks.
 #[derive(Debug)]
 pub(crate) enum CodexHooksAnswer {
     Listed(CodexHooks),
@@ -32,20 +32,20 @@ impl CodexHooksAnswer {
     }
 }
 
-/// AgentGit's hooks as Codex lists them for one working directory.
+/// Sqlana's hooks as Codex lists them for one working directory.
 #[derive(Debug, Default)]
 pub(crate) struct CodexHooks {
-    /// How many AgentGit hooks Codex lists.
+    /// How many Sqlana hooks Codex lists.
     pub(crate) listed: usize,
-    /// The AgentGit hooks Codex will not run, with the reason.
+    /// The Sqlana hooks Codex will not run, with the reason.
     pub(crate) inactive: Vec<(String, &'static str)>,
-    /// The events AgentGit hooks for that Codex lists none of AgentGit's hooks for.
+    /// The events Sqlana hooks for that Codex lists none of Sqlana's hooks for.
     pub(crate) missing: Vec<&'static str>,
 }
 
 impl CodexHooks {
     /// One line naming the hooks Codex will not run or does not have, and how to fix that;
-    /// `None` when Codex runs an AgentGit hook for every event. A Codex that lists none of them
+    /// `None` when Codex runs an Sqlana hook for every event. A Codex that lists none of them
     /// is the caller's to report: the hooks may never have been set up there.
     pub(crate) fn problem(&self) -> Option<String> {
         let mut said = Vec::new();
@@ -57,19 +57,19 @@ impl CodexHooks {
                 .collect::<Vec<_>>()
                 .join(", ");
             said.push(format!(
-                "Codex will not run these AgentGit hooks: {hooks}. Nothing from Codex is saved until they run: start Codex and approve them in its hooks review, or enable and trust them in Codex's /hooks"
+                "Codex will not run these Sqlana hooks: {hooks}. Nothing from Codex is saved until they run: start Codex and approve them in its hooks review, or enable and trust them in Codex's /hooks"
             ));
         }
-        // A hook the person deleted leaves the rest approved, and `agit on` in a folder already on
+        // A hook the person deleted leaves the rest approved, and `sqln on` in a folder already on
         // does not add it back, so every hook Codex lists can run while one is missing.
         if self.listed > 0 && !self.missing.is_empty() {
             let lost = if self.missing.contains(&"Stop") {
                 "no Codex turn here is saved when it finishes"
             } else {
-                "a Codex conversation here starts without AgentGit recording it"
+                "a Codex conversation here starts without Sqlana recording it"
             };
             said.push(format!(
-                "Codex lists no AgentGit {} hook, so {lost}: add it with `agit setup --runtime codex --hooks`, then approve it in Codex's hooks review",
+                "Codex lists no Sqlana {} hook, so {lost}: add it with `sqln setup --runtime codex --hooks`, then approve it in Codex's hooks review",
                 self.missing.join(" or ")
             ));
         }
@@ -77,8 +77,8 @@ impl CodexHooks {
     }
 }
 
-/// Ask the installed Codex about AgentGit's hooks in `cwd`. `None` when there is no Codex, or it
-/// ends without answering, or answers in a form agit doesn't read; nothing is claimed then.
+/// Ask the installed Codex about Sqlana's hooks in `cwd`. `None` when there is no Codex, or it
+/// ends without answering, or answers in a form sqln doesn't read; nothing is claimed then.
 pub(crate) fn codex_hooks(cwd: &Path) -> Option<CodexHooksAnswer> {
     let codex = crate::adapter::which("codex")?;
     let mut command = Command::new(codex);
@@ -108,7 +108,7 @@ pub(crate) fn codex_hooks(cwd: &Path) -> Option<CodexHooksAnswer> {
     send(serde_json::json!({
         "id": 1,
         "method": "initialize",
-        "params": {"clientInfo": {"name": "agit", "version": env!("CARGO_PKG_VERSION")}},
+        "params": {"clientInfo": {"name": "sqln", "version": env!("CARGO_PKG_VERSION")}},
     }))?;
     if let Waited::Ended = answer(&answers, 1, deadline).ok()? {
         return Some(CodexHooksAnswer::Late);
@@ -157,7 +157,7 @@ fn answer(answers: &mpsc::Receiver<String>, id: u64, deadline: Instant) -> Resul
     }
 }
 
-/// AgentGit's hooks in a `hooks/list` result: a command hook whose command is one AgentGit writes
+/// Sqlana's hooks in a `hooks/list` result: a command hook whose command is one Sqlana writes
 /// for Codex. Every other hook is the person's or another tool's and is not reported here.
 fn read_hooks(result: &serde_json::Value) -> Option<CodexHooks> {
     let mut hooks = CodexHooks::default();
@@ -204,7 +204,7 @@ fn read_hooks(result: &serde_json::Value) -> Option<CodexHooks> {
 mod tests {
     use super::read_hooks;
 
-    /// A Codex that runs AgentGit's SessionStart hook but lists no Stop hook saves no turn, though
+    /// A Codex that runs Sqlana's SessionStart hook but lists no Stop hook saves no turn, though
     /// every hook it lists is approved: the person deleted one, and the folder stays on. The
     /// problem names the missing hook and the setup command that adds it back. One that judged
     /// only the hooks Codex lists would call this Codex saving.
@@ -215,7 +215,7 @@ mod tests {
         };
         let hook = |event: &str, argv: &str| {
             serde_json::json!({"key": format!("/h/.codex/hooks.json:{event}:0:0"),
-                "eventName": event, "command": format!("/usr/local/bin/agit hooks {argv} --runtime codex"),
+                "eventName": event, "command": format!("/usr/local/bin/sqln hooks {argv} --runtime codex"),
                 "enabled": true, "trustStatus": "trusted"})
         };
         let only_start = listing(serde_json::json!([hook("sessionStart", "ingest")]));
@@ -224,10 +224,10 @@ mod tests {
         let problem = only_start
             .problem()
             .expect("a missing Stop hook is a problem");
-        assert!(problem.contains("no AgentGit Stop hook"), "{problem}");
+        assert!(problem.contains("no Sqlana Stop hook"), "{problem}");
         assert!(problem.contains("no Codex turn here is saved"), "{problem}");
         assert!(
-            problem.contains("`agit setup --runtime codex --hooks`"),
+            problem.contains("`sqln setup --runtime codex --hooks`"),
             "{problem}"
         );
 

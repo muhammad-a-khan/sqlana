@@ -1,6 +1,6 @@
 //! Local prefix evidence is observable before an import has authority to change state.
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +13,7 @@ const HUB: &str = "http://127.0.0.1:1";
 struct Lab {
     temporary: tempfile::TempDir,
     home: PathBuf,
-    agit: PathBuf,
+    sqln: PathBuf,
     work: PathBuf,
     native: PathBuf,
 }
@@ -30,7 +30,7 @@ impl Lab {
     fn new() -> Self {
         let temporary = tempfile::tempdir().unwrap();
         let home = temporary.path().join("home");
-        let agit = temporary.path().join("agit");
+        let sqln = temporary.path().join("sqln");
         let work = temporary.path().join("work");
         fs::create_dir_all(&work).unwrap();
         let native = home
@@ -49,28 +49,28 @@ impl Lab {
         Self {
             temporary,
             home,
-            agit,
+            sqln,
             work,
             native,
         }
     }
 
     fn command(&self) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.agit)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_TELEMETRY_DISABLED", "1")
-            .env("AGIT_SESSION", "ignored/unselected@branch")
+            .env("SQLN_HOME", &self.sqln)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_TELEMETRY_DISABLED", "1")
+            .env("SQLN_SESSION", "ignored/unselected@branch")
             .env("GIT_CONFIG_GLOBAL", self.home.join("absent-gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("NO_COLOR", "1")
@@ -88,12 +88,12 @@ impl Lab {
     }
 
     fn save_credential(&self) {
-        agit::infra::credentials::save_at(
-            &self.agit.join("credentials").join(format!(
+        sqln::infra::credentials::save_at(
+            &self.sqln.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(HUB).unwrap()
+                sqln::infra::config::hub_host_key(HUB).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -139,7 +139,7 @@ impl Lab {
     }
 
     fn repository(&self, legacy: bool) -> (Repo, String) {
-        let repo = Repo::init(&self.agit.join("repos/me/repo")).unwrap();
+        let repo = Repo::init(&self.sqln.join("repos/me/repo")).unwrap();
         meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
         repo.add_all().unwrap();
         repo.commit("synthetic shared file line").unwrap();
@@ -149,7 +149,7 @@ impl Lab {
         repo.git(&["update-ref", "refs/heads/source", &base])
             .unwrap();
         let mut metadata = meta::Meta::new(
-            format!("agit-{}", "b".repeat(40)),
+            format!("sqln-{}", "b".repeat(40)),
             "claude-code".into(),
             self.work.to_str().unwrap().into(),
         );
@@ -249,7 +249,7 @@ fn codex_preview_bounds_parent_reads_and_reports_stream_limits() {
     );
     let (repo, _) = lab.repository(false);
     let metadata = meta::Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "codex".into(),
         lab.work.to_str().unwrap().into(),
     );
@@ -319,7 +319,7 @@ fn a_missing_local_repository_is_explicit_and_preview_does_not_initialize_state(
         assert_eq!(
             report["independent"]["argv"],
             serde_json::json!([
-                "agit",
+                "sqln",
                 "import",
                 "--from=claude-code",
                 "--into=me/repo@imported",
@@ -329,7 +329,7 @@ fn a_missing_local_repository_is_explicit_and_preview_does_not_initialize_state(
             ])
         );
         assert_eq!(lab.state(), before);
-        assert!(!lab.agit.exists());
+        assert!(!lab.sqln.exists());
     }
 }
 
@@ -355,13 +355,13 @@ fn preview_reads_legacy_and_current_prefixes_without_claims_migration_or_credent
                 format!("--onto={source}")
             );
             assert_eq!(
-                candidates[0]["apply"]["env"]["AGIT_HOME"],
-                lab.agit.to_str().unwrap()
+                candidates[0]["apply"]["env"]["SQLN_HOME"],
+                lab.sqln.to_str().unwrap()
             );
-            assert_eq!(candidates[0]["apply"]["env"]["AGIT_HUB_URL"], HUB);
+            assert_eq!(candidates[0]["apply"]["env"]["SQLN_HUB_URL"], HUB);
             assert_eq!(lab.state(), before);
-            assert!(!lab.agit.join("store").exists());
-            assert!(!lab.agit.join("credentials").exists());
+            assert!(!lab.sqln.join("store").exists());
+            assert!(!lab.sqln.join("credentials").exists());
         }
     }
 }
@@ -371,7 +371,7 @@ fn unreadable_claim_and_partial_native_evidence_never_become_empty_history() {
     let lab = Lab::new();
     lab.repository(false);
     let link = lab
-        .agit
+        .sqln
         .join("store/claude-code")
         .join(format!("{NATIVE_ID}.json"));
     fs::create_dir_all(link.parent().unwrap()).unwrap();
@@ -514,8 +514,8 @@ fn a_returned_base_command_uses_the_frozen_commit_and_settles_the_continuation()
     assert_eq!(log, view);
     assert_eq!(log.matches("SYNTHETIC-PREFIX").count(), 1);
     assert_eq!(log.matches("SYNTHETIC-CONTINUATION").count(), 1);
-    let link = agit::domain::link::get(
-        &agit::domain::store::Store::at(lab.agit.join("store")),
+    let link = sqln::domain::link::get(
+        &sqln::domain::store::Store::at(lab.sqln.join("store")),
         "claude-code",
         NATIVE_ID,
     )
@@ -531,7 +531,7 @@ fn printed_commands_keep_the_selected_directory_routing_and_literal_branch() {
     let selected = lab.work.join("selected's workspace");
     fs::create_dir_all(&selected).unwrap();
     let relative = "relative's-store";
-    lab.agit = selected.join(relative);
+    lab.sqln = selected.join(relative);
     let (repo, source) = lab.repository(false);
     lab.save_credential();
     let branch = "literal'branch";
@@ -539,7 +539,7 @@ fn printed_commands_keep_the_selected_directory_routing_and_literal_branch() {
     let before = lab.state();
     let preview = lab
         .command()
-        .env("AGIT_HOME", relative)
+        .env("SQLN_HOME", relative)
         .args([
             "-C",
             selected.to_str().unwrap(),
@@ -566,7 +566,7 @@ fn printed_commands_keep_the_selected_directory_routing_and_literal_branch() {
         }
     }
     let mut path = vec![
-        PathBuf::from(env!("CARGO_BIN_EXE_agit"))
+        PathBuf::from(env!("CARGO_BIN_EXE_sqln"))
             .parent()
             .unwrap()
             .to_owned(),
@@ -576,8 +576,8 @@ fn printed_commands_keep_the_selected_directory_routing_and_literal_branch() {
     ));
     shell
         .env("PATH", std::env::join_paths(path).unwrap())
-        .env("AGIT_HOME", relative)
-        .env("AGIT_HUB_URL", "https://wrong-routing.invalid")
+        .env("SQLN_HOME", relative)
+        .env("SQLN_HUB_URL", "https://wrong-routing.invalid")
         .current_dir(&lab.work);
     if cfg!(windows) {
         shell.args(["-NoProfile", "-NonInteractive", "-Command", printed]);
@@ -596,8 +596,8 @@ fn printed_commands_keep_the_selected_directory_routing_and_literal_branch() {
     let log = storage::materialize_at(repo.root(), &head, meta::LOG_FILE).unwrap();
     assert_eq!(log.matches("SYNTHETIC-PREFIX").count(), 1);
     assert_eq!(log.matches("SYNTHETIC-CONTINUATION").count(), 1);
-    let link = agit::domain::link::get(
-        &agit::domain::store::Store::at(lab.agit.join("store")),
+    let link = sqln::domain::link::get(
+        &sqln::domain::store::Store::at(lab.sqln.join("store")),
         "claude-code",
         NATIVE_ID,
     )
@@ -642,7 +642,7 @@ fn preview_inspects_the_exact_linked_checkout_with_embedded_line_separators() {
     );
     let participant = Repo::at(&linked);
     let journal = participant
-        .git_path("agit-checkout-transaction.json")
+        .git_path("sqln-checkout-transaction.json")
         .unwrap();
     fs::write(&journal, b"{}\n").unwrap();
     let before = lab.state();
@@ -686,7 +686,7 @@ fn preview_reports_only_rejected_worktree_framing_as_a_missing_git_capability() 
             &shim,
             format!(
                 "#!/bin/sh\ncase \" $* \" in *\" worktree list --porcelain -z \"*) exit {status} ;; esac\nexec {} \"$@\"\n",
-                agit::ui::session::shell_arg(real_git.to_str().unwrap())
+                sqln::ui::session::shell_arg(real_git.to_str().unwrap())
             ),
         )
         .unwrap();
@@ -772,7 +772,7 @@ fn preview_never_fetches_missing_candidate_or_recovery_objects() {
         let (repo, head) = lab.repository(false);
         let path = if recovery {
             let old = repo.git(&["rev-parse", &format!("{head}^1")]).unwrap();
-            repo.git(&["update-ref", "refs/agit/layout-v0/source", &old])
+            repo.git(&["update-ref", "refs/sqln/layout-v0/source", &old])
                 .unwrap();
             meta::FILE.to_owned()
         } else {
@@ -926,12 +926,12 @@ fn opencode_preview_reads_database_rows_without_publishing_an_export_cache() {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
-        if let Ok(bytes) = fs::read(self.agit.join("secret-filter/vault.json"))
+        use sqln::domain::secret_filter::KeyStore;
+        if let Ok(bytes) = fs::read(self.sqln.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -1096,11 +1096,11 @@ impl Dialogue {
     ) -> Self {
         use std::io::Read;
         let template = lab.command();
-        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear();
         for (name, value) in template.get_envs() {
             if name != "CI"
-                && name != "AGIT_SESSION"
+                && name != "SQLN_SESSION"
                 && let Some(value) = value
             {
                 command.env(name, value);
@@ -1110,9 +1110,9 @@ impl Dialogue {
             command.env(key, value);
         }
         command.env("TERM", "xterm-256color");
-        // A dialogue's terminal is a computer where agit is set up: an import that succeeds would
+        // A dialogue's terminal is a computer where sqln is set up: an import that succeeds would
         // otherwise ask about setup here, and the not-set-up notice has tests of its own.
-        command.env("AGIT_SKIP_SETUP", "1");
+        command.env("SQLN_SKIP_SETUP", "1");
         command.args(args);
         command.cwd(&lab.work);
         let pty = portable_pty::native_pty_system()
@@ -1291,17 +1291,17 @@ fn accepted_lineage_rechecks_native_claim_and_destination_before_adoption() {
                 fs::write(&lab.native, bytes).unwrap();
             }
             "claim" => {
-                let store = agit::domain::store::Store::at(lab.agit.join("store"));
-                let mut link = agit::domain::link::Link::new("claude-code", NATIVE_ID, None);
+                let store = sqln::domain::store::Store::at(lab.sqln.join("store"));
+                let mut link = sqln::domain::link::Link::new("claude-code", NATIVE_ID, None);
                 link.naming_ignored = true;
-                agit::domain::link::write(&store, &link).unwrap();
+                sqln::domain::link::write(&store, &link).unwrap();
             }
             "target" => {
                 repo.git(&["update-ref", "refs/heads/imported", &source])
                     .unwrap();
             }
             "repository" => {
-                let prior = lab.agit.join("repos/me/prior");
+                let prior = lab.sqln.join("repos/me/prior");
                 let before = lab.state();
                 match fs::rename(repo.root(), &prior) {
                     Ok(()) => {}
@@ -1318,7 +1318,7 @@ fn accepted_lineage_rechecks_native_claim_and_destination_before_adoption() {
                 lab.repository(false);
             }
             "common" => {
-                fs::rename(repo.root().join(".git"), lab.agit.join("prior.git")).unwrap();
+                fs::rename(repo.root().join(".git"), lab.sqln.join("prior.git")).unwrap();
                 lab.repository(false);
             }
             "cwd" => {
@@ -1358,8 +1358,8 @@ fn selected_candidate_survives_alias_movement_and_repeat_import_stays_idempotent
             .unwrap(),
         source
     );
-    let store = agit::domain::store::Store::at(lab.agit.join("store"));
-    let link = agit::domain::link::get(&store, "claude-code", NATIVE_ID).unwrap();
+    let store = sqln::domain::store::Store::at(lab.sqln.join("store"));
+    let link = sqln::domain::link::get(&store, "claude-code", NATIVE_ID).unwrap();
     assert_eq!(link.branch.as_deref(), Some("imported"));
     let tip = repo.git(&["rev-parse", "refs/heads/imported"]).unwrap();
     let output = lab
@@ -1390,12 +1390,12 @@ fn explicit_independent_selection_creates_a_real_line_after_the_choice() {
     dialogue.wait_text("Automatically push settled turns from this repository?");
     dialogue.send(b"\x1b[B\x1b[B\r");
     assert_eq!(dialogue.finish(), 0, "{}", dialogue.text());
-    let repo = Repo::open(lab.agit.join("repos/me/repo")).unwrap();
+    let repo = Repo::open(lab.sqln.join("repos/me/repo")).unwrap();
     assert_eq!(repo.auto_push_override().unwrap(), Some(false));
     assert!(repo.has_ref("refs/heads/main"));
     assert!(repo.has_ref("refs/heads/imported"));
-    let store = agit::domain::store::Store::at(lab.agit.join("store"));
-    let link = agit::domain::link::get(&store, "claude-code", NATIVE_ID).unwrap();
+    let store = sqln::domain::store::Store::at(lab.sqln.join("store"));
+    let link = sqln::domain::link::get(&store, "claude-code", NATIVE_ID).unwrap();
     assert_eq!(link.owner.as_deref(), Some("me"));
     assert_eq!(link.branch.as_deref(), Some("imported"));
 }
@@ -1491,7 +1491,7 @@ fn first_independent_import_confirms_assets_from_the_frozen_native_directory() {
         dialogue.wait_text("adopt skills/native/SKILL.md");
         dialogue.send(b"\r");
         assert_eq!(dialogue.finish(), 0, "{}", dialogue.text());
-        let repo = Repo::open(lab.agit.join("repos/me/repo")).unwrap();
+        let repo = Repo::open(lab.sqln.join("repos/me/repo")).unwrap();
         assert_eq!(
             repo.git(&["show", "main:AGENTS.md"]).unwrap(),
             "SYNTHETIC-native-AGENTS"
@@ -1501,8 +1501,8 @@ fn first_independent_import_confirms_assets_from_the_frozen_native_directory() {
             "SYNTHETIC-native-SKILL"
         );
         assert!(repo.git(&["show", "main:skills/caller/SKILL.md"]).is_err());
-        let store = agit::domain::store::Store::at(lab.agit.join("store"));
-        let link = agit::domain::link::get(&store, runtime, NATIVE_ID).unwrap();
+        let store = sqln::domain::store::Store::at(lab.sqln.join("store"));
+        let link = sqln::domain::link::get(&store, runtime, NATIVE_ID).unwrap();
         assert_eq!(link.cwd.as_deref(), project.to_str());
         assert_eq!(
             fs::read(&native).unwrap(),
@@ -1580,8 +1580,8 @@ fn accepted_choice_is_revalidated_inside_the_branch_and_claim_locks() {
     let (repo, _) = lab.repository(false);
     let before_refs = repo.git(&["show-ref"]).unwrap();
     let mut dialogue = choice(&lab);
-    let store = agit::domain::store::Store::at(lab.agit.join("store"));
-    let guard = agit::domain::link::lock(&store, "claude-code", NATIVE_ID).unwrap();
+    let store = sqln::domain::store::Store::at(lab.sqln.join("store"));
+    let guard = sqln::domain::link::lock(&store, "claude-code", NATIVE_ID).unwrap();
     let mut digest = sha2::Sha256::new();
     digest.update(b"me/repo\0imported");
     let branch_lock = store
@@ -1624,7 +1624,7 @@ fn accepted_choice_is_revalidated_inside_the_branch_and_claim_locks() {
     drop(guard);
     assert_eq!(dialogue.finish(), 7, "{}", dialogue.text());
     assert_eq!(repo.git(&["show-ref"]).unwrap(), before_refs);
-    assert!(agit::domain::link::get(&store, "claude-code", NATIVE_ID).is_none());
+    assert!(sqln::domain::link::get(&store, "claude-code", NATIVE_ID).is_none());
 }
 
 #[test]
@@ -1672,14 +1672,14 @@ fn cancelling_the_bare_picker_creates_no_store_or_rc_directory() {
     let selected = lab
         .home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&lab.work))
+        .join(sqln::adapter::claude_code::slug_for(&lab.work))
         .join(format!("{NATIVE_ID}.jsonl"));
     fs::create_dir_all(selected.parent().unwrap()).unwrap();
     fs::rename(&lab.native, &selected).unwrap();
     lab.native = selected;
     let before = lab.state();
     let mut dialogue = Dialogue::start(&lab, &["import"]);
-    dialogue.wait_text("agit import");
+    dialogue.wait_text("sqln import");
     dialogue.send(b"q");
     assert_eq!(dialogue.finish(), 0, "{}", dialogue.text());
     assert_eq!(lab.state(), before);
@@ -1690,7 +1690,7 @@ fn selected_antigravity_text_capture_records_the_prompts_as_separate_turns() {
     let lab = Lab::new();
     lab.save_credential();
     let (repo, _) = lab.repository(false);
-    let captures = lab.agit.join("captures/antigravity-cli");
+    let captures = lab.sqln.join("captures/antigravity-cli");
     fs::create_dir_all(&captures).unwrap();
     let path = captures.join(format!("{NATIVE_ID}.jsonl"));
     let capture = ["first", "second"].into_iter().enumerate().map(|(index, label)| {
@@ -1729,16 +1729,16 @@ fn link_only_import_records_unresolved_ownership_without_a_repository() {
         .unwrap();
     assert!(output.status.success(), "{output:?}");
     assert_eq!(fs::read(&lab.native).unwrap(), original);
-    let store = agit::domain::store::Store::at(lab.agit.join("store"));
-    let links = agit::domain::link::list(&store);
+    let store = sqln::domain::store::Store::at(lab.sqln.join("store"));
+    let links = sqln::domain::link::list(&store);
     assert_eq!(links.len(), 1);
     assert_eq!(links[0].session_id, NATIVE_ID);
     assert_eq!(links[0].source, "claude-code");
     assert_eq!(
         links[0].session_privacy,
-        Some(agit::domain::session_privacy::SessionPrivacy::new(None).unwrap())
+        Some(sqln::domain::session_privacy::SessionPrivacy::new(None).unwrap())
     );
     assert!(links[0].owner.is_none() && links[0].agent.is_none() && links[0].branch.is_none());
-    assert!(!lab.agit.join("repos").exists());
-    assert!(!lab.agit.join("credentials").exists());
+    assert!(!lab.sqln.join("repos").exists());
+    assert!(!lab.sqln.join("credentials").exists());
 }

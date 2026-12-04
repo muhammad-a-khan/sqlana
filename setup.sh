@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# One-shot build and install for agit.
+# One-shot build and install for sqln.
 #
 # Why this exists: building this crate has three "you only find out afterwards" traps — it
 # needs rustc >= 1.88, rusqlite's bundled feature compiles C, and the cargo that rustup
@@ -73,17 +73,17 @@ usage() {
 	cat <<'EOF'
 Usage: setup.sh [options]
 
-Build agit and install it to ~/.local/bin/agit.
+Build sqln and install it to ~/.local/bin/sqln.
 
 Options:
   --debug        Build debug instead of release. release turns on lto + opt-level=z,
                  so a full build takes a few minutes; use this while changing code.
   --test         Run cargo test --lib before installing.
-  --no-verify    Skip the post-install `agit --version` self-check.
+  --no-verify    Skip the post-install `sqln --version` self-check.
   -h, --help     Show this help.
 
 Environment variables:
-  AGIT_INSTALL_DIR   Install directory, default ~/.local/bin
+  SQLN_INSTALL_DIR   Install directory, default ~/.local/bin
   CARGO_TARGET_DIR   cargo output directory; the script follows it to the binary
 EOF
 }
@@ -130,7 +130,7 @@ RUSTC_MINOR="${RUSTC_MINOR%%-*}"
 if [ "$RUSTC_MAJOR" -lt "$MIN_RUSTC_MAJOR" ] ||
    { [ "$RUSTC_MAJOR" -eq "$MIN_RUSTC_MAJOR" ] && [ "$RUSTC_MINOR" -lt "$MIN_RUSTC_MINOR" ]; }; then
 	die "rustc is too old: got ${RUSTC_VERSION}, need >= ${MIN_RUSTC_MAJOR}.${MIN_RUSTC_MINOR}" \
-		"agit uses edition 2024; an old toolchain reports an unintelligible edition error" \
+		"sqln uses edition 2024; an old toolchain reports an unintelligible edition error" \
 		"upgrade: rustup update stable"
 fi
 
@@ -160,7 +160,7 @@ cd "$SCRIPT_DIR"
 # resolves the directory, not the symlink itself). Say so early, or cargo complains in a
 # harder-to-read way.
 [ -f "$SCRIPT_DIR/Cargo.toml" ] || die "no Cargo.toml under $SCRIPT_DIR" \
-	"setup.sh stays in the agent-git crate root; do not copy it away and do not symlink it"
+	"setup.sh stays in the sqlana crate root; do not copy it away and do not symlink it"
 
 # With a Cargo.lock present, lock to it. This repository commits the lockfile: whoever
 # installs gets the same dependency versions as the author, not whatever cargo upgrades on
@@ -188,20 +188,20 @@ else
 	cargo build ${LOCKED:+$LOCKED}
 fi
 
-BUILT_BIN="$TARGET_DIR/$BUILD_PROFILE/agit"
+BUILT_BIN="$TARGET_DIR/$BUILD_PROFILE/sqln"
 [ -x "$BUILT_BIN" ] || die "the build reported success, but $BUILT_BIN is missing or not executable" \
 	"if CARGO_TARGET_DIR is set, check that it points where you think it does"
 
 # ── Install ─────────────────────────────────────────────────────────────
 
-INSTALL_DIR="${AGIT_INSTALL_DIR:-$HOME/.local/bin}"
+INSTALL_DIR="${SQLN_INSTALL_DIR:-$HOME/.local/bin}"
 mkdir -p "$INSTALL_DIR"
-DEST="$INSTALL_DIR/agit"
+DEST="$INSTALL_DIR/sqln"
 
 # Write a temporary file in the same directory, then mv: within one filesystem mv is an
-# atomic rename, and a running old agit process keeps reading its own inode, which is never
+# atomic rename, and a running old sqln process keeps reading its own inode, which is never
 # written over. Overwriting with cp directly can let a running process read half a file.
-TMP_DEST="$(mktemp "$INSTALL_DIR/.agit.XXXXXX")"
+TMP_DEST="$(mktemp "$INSTALL_DIR/.sqln.XXXXXX")"
 trap 'rm -f "$TMP_DEST"' EXIT
 cp "$BUILT_BIN" "$TMP_DEST"
 chmod 755 "$TMP_DEST"
@@ -215,9 +215,9 @@ ok "installed ${C_BOLD}${DEST}${C_RESET}"
 if [ "$VERIFY" -eq 1 ]; then
 	# --version rather than a bare run: clap sets arg_required_else_help, so no arguments
 	# prints help and exits non-zero, which set -e misreads as a failure.
-	if VERSION_OUT="$(AGIT_TELEMETRY_DEFER=1 "$DEST" --version 2>&1)"; then
+	if VERSION_OUT="$(SQLN_TELEMETRY_DEFER=1 "$DEST" --version 2>&1)"; then
 		ok "self-check passed: ${VERSION_OUT}"
-		AGIT_INSTALL_CHANNEL=source "$DEST" --internal-install-completed </dev/null || true
+		SQLN_INSTALL_CHANNEL=source "$DEST" --internal-install-completed </dev/null || true
 	else
 		die "the installed binary does not run: ${VERSION_OUT}" \
 			"architecture mismatch or a missing dependency; rebuild with --debug for the full error"
@@ -241,7 +241,7 @@ case ":${PATH}:" in
 			fish) RC="$HOME/.config/fish/config.fish" ;;
 			*)    RC="your shell startup file" ;;
 		esac
-		warn "${INSTALL_DIR} is not on PATH, so agit cannot be called by name yet"
+		warn "${INSTALL_DIR} is not on PATH, so sqln cannot be called by name yet"
 		printf '  %s\n' "${C_DIM}add it to ${RC}, then open a new terminal:${C_RESET}" >&2
 		if [ "${RC##*/}" = config.fish ]; then
 			printf '  %s\n' "${C_BOLD}fish_add_path ${INSTALL_DIR}${C_RESET}" >&2

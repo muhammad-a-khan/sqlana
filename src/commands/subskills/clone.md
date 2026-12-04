@@ -1,13 +1,13 @@
 ---
-name: agit-clone
+name: sqln-clone
 description: Fetch a local checkout of an Agent repo.
 ---
 
-# agit clone
+# sqln clone
 
 ## Purpose
 
-Fetch an Agent repo from the Hub into `~/.agit/repos/<owner>/<name>`, including local branches and remote-tracking refs. The checkout is read-only by default, does not start a runtime, and normally binds the current directory.
+Fetch an Agent repo from the Hub into `~/.sqln/repos/<owner>/<name>`, including local branches and remote-tracking refs. The checkout is read-only by default, does not start a runtime, and normally binds the current directory.
 
 `me/<repo>` uses the signed-in username for the selected Hub. It requires a saved login; an explicit owner remains literal.
 
@@ -16,14 +16,14 @@ Without a target, the current directory must be a code Git repo with an `origin`
 ## Synopsis
 
 ```bash
-agit clone [<owner/repo[@version-or-branch]>]
+sqln clone [<owner/repo[@version-or-branch]>]
 ```
 
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `<owner/repo[@ref]>` | Agent repo to clone; `ref` may be an `agit-<sha>` version or branch |
+| `<owner/repo[@ref]>` | Agent repo to clone; `ref` may be an `sqln-<sha>` version or branch |
 | `--mine` | Copy into your own namespace so it can be pushed |
 | `--name <name>` | Name for a `--mine` copy; invalid without `--mine` |
 | `--no-bind` | Do not bind the current directory |
@@ -38,18 +38,18 @@ agit clone [<owner/repo[@version-or-branch]>]
 ## Examples
 
 ```bash
-agit clone alice/notes
-agit clone me/notes
-agit clone alice/notes@refund-fix
-agit clone alice/notes --mine --name notes
-agit clone alice/notes --no-bind
+sqln clone alice/notes
+sqln clone me/notes
+sqln clone alice/notes@refund-fix
+sqln clone alice/notes --mine --name notes
+sqln clone alice/notes --no-bind
 ```
 
 `clone` fetches and optionally binds. Use `run` or `resume` to run a ref.
 
 An encrypted clone contains sanitized context and immutable ciphertext. Original recovery on the
 execution machine uses the signed-in account's access to the exact source snapshot:
-`agit privacy unlock alice/notes@work --workspace /work/notes`. See [privacy](privacy.md).
+`sqln privacy unlock alice/notes@work --workspace /work/notes`. See [privacy](privacy.md).
 
 Clone preserves session identity and ownership, including inherited history in a `--mine` copy.
 Copies retain the verified source repository ID and route locally for original recovery,
@@ -62,6 +62,6 @@ source authority and is refused when that authority cannot be established.
 
 ## Automatic publishing preference
 
-An interactive repository creation asks whether to inherit the user preference, enable automatic pushing, or disable it for this repository. Use `--auto-push` or `--auto-push=false` to choose explicitly in scripts; omission inherits the user setting. Change or clear the override later with `agit config --repo <owner/repo> push.auto <true|false>` or `agit config --repo <owner/repo> --unset push.auto`.
+An interactive repository creation asks whether to inherit the user preference, enable automatic pushing, or disable it for this repository. Use `--auto-push` or `--auto-push=false` to choose explicitly in scripts; omission inherits the user setting. Change or clear the override later with `sqln config --repo <owner/repo> push.auto <true|false>` or `sqln config --repo <owner/repo> --unset push.auto`.
 
 Fetching an existing clone preserves its preference unless an explicit override is supplied. Making a local copy with `--mine` also offers the preference.

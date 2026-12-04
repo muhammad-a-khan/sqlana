@@ -1,4 +1,4 @@
-const DEFAULT_AGIT_CLI = "agit";
+const DEFAULT_SQLN_CLI = "sqln";
 
 async function request($, path, body) {
   if (!registration || registration.generation !== body.generation) {
@@ -69,7 +69,7 @@ const stepSteers = new Map();
 let lease = null;
 const LEASE_RECHECK_MS = 2000;
 // A daemon that cannot be asked holds the terminal back only this long: waiting beside a writer
-// agit can no longer reach protects nothing. A stale history is not such a wait: nothing but
+// sqln can no longer reach protects nothing. A stale history is not such a wait: nothing but
 // resuming the conversation again brings it up to date, so no timer releases it.
 const LEASE_UNKNOWN_MS = 30000;
 // How long a prompt waits for the daemon's first answer before it goes ahead without one.
@@ -78,18 +78,18 @@ const LEASE_FIRST_ANSWER_MS = 2000;
 // branch, which holds it back as stale.
 const LEAF_WAIT_MS = 2000;
 const STALE_TOAST_MS = 30000;
-const CHECKING = "Checking with agit whether another process still writes this conversation.";
-// agit answered that another process still writes this conversation (the daemon's own writer
+const CHECKING = "Checking with sqln whether another process still writes this conversation.";
+// sqln answered that another process still writes this conversation (the daemon's own writer
 // before it hands the conversation over, or another terminal): a definite answer, so no timer
 // releases it. Any failure of native-control other than not_current_writer still expires after
 // 30 s (LEASE_UNKNOWN_MS).
 const NOT_WRITER = "Not sent yet: another Claude Code is still open on this conversation. Close "
   + "it and this terminal can write; your input waits here.";
-// agit is stopping its own process for this conversation, which ran no turn: this terminal writes
-// once that process is gone. Whoever started that process, on the web or elsewhere, it is agit's.
-const HANDING_OVER = "Not sent yet: agit is stopping its own process for this conversation; "
+// sqln is stopping its own process for this conversation, which ran no turn: this terminal writes
+// once that process is gone. Whoever started that process, on the web or elsewhere, it is sqln's.
+const HANDING_OVER = "Not sent yet: sqln is stopping its own process for this conversation; "
   + "this terminal can write in a moment, and your input waits here.";
-const UNREACHABLE = "agit couldn't check whether another process writes this conversation, so "
+const UNREACHABLE = "sqln couldn't check whether another process writes this conversation, so "
   + "your input is sent as usual.";
 // The command comes first: Claude Code cuts the status line to the terminal's width.
 const STALE = (session) => `Exit and run \`claude --resume ${session}\` now, before typing here, `
@@ -136,11 +136,11 @@ async function ensureRegistered($, target) {
 }
 
 async function hook($, target, argv) {
-  const executable = await $.env.get("AGIT_NATIVE_CONTROL_CLI") || DEFAULT_AGIT_CLI;
+  const executable = await $.env.get("SQLN_NATIVE_CONTROL_CLI") || DEFAULT_SQLN_CLI;
   if (!matches(target)) return null;
   const reply = await $.process.run([executable, "hooks", ...argv], { cwd: target.cwd,
     timeoutMs: 5000,
-    ...(descriptor ? { env: { AGIT_NATIVE_CONTROL_DESCRIPTOR: descriptor } } : {}) });
+    ...(descriptor ? { env: { SQLN_NATIVE_CONTROL_DESCRIPTOR: descriptor } } : {}) });
   if (reply.exitCode !== 0 || reply.isStdoutTruncated || !matches(target)) return null;
   return JSON.parse(reply.stdout);
 }
@@ -208,8 +208,8 @@ async function registerTarget($, target) {
   }
   if (registered.refused === "not_current_writer") {
     // The refusal also told the daemon this terminal waits, and its line says for what: a web
-    // turn to end, and when agit stops it at the latest; or agit's own idle process stopping now.
-    // Without one, another terminal or a Claude Code agit doesn't run holds the conversation.
+    // turn to end, and when sqln stops it at the latest; or sqln's own idle process stopping now.
+    // Without one, another terminal or a Claude Code sqln doesn't run holds the conversation.
     const daemon = registered.lease?.known === true ? registered.lease : null;
     const notice = typeof daemon?.notice === "string" && daemon.notice ? daemon.notice
       : daemon?.state === "releasing" ? HANDING_OVER : NOT_WRITER;
@@ -220,7 +220,7 @@ async function registerTarget($, target) {
     || registered.registration?.generation !== target.generation
     || typeof registered.descriptor !== "string") return false;
   registration = registered.registration;
-  descriptor = await $.env.get("AGIT_NATIVE_CONTROL_DESCRIPTOR") || registered.descriptor;
+  descriptor = await $.env.get("SQLN_NATIVE_CONTROL_DESCRIPTOR") || registered.descriptor;
   learn(target, registered.lease);
   return true;
 }
@@ -540,13 +540,13 @@ export async function poll($) {
 export function registerControl(on) {
   on("session.start", async ($, e, next) => {
     interactive = e.isInteractive !== false;
-    supervised = !interactive && await $.env.get("AGIT_RC_SUPERVISED_HOOK") === "1";
+    supervised = !interactive && await $.env.get("SQLN_RC_SUPERVISED_HOOK") === "1";
     journal = async (target, body) => {
-      const executable = await $.env.get("AGIT_NATIVE_CONTROL_CLI") || DEFAULT_AGIT_CLI;
+      const executable = await $.env.get("SQLN_NATIVE_CONTROL_CLI") || DEFAULT_SQLN_CLI;
       const result = await $.process.run([executable, "hooks", "native-events",
         "--session", target.session, "--generation", target.generation],
       { cwd: target.cwd, timeoutMs: 5000, stdin: JSON.stringify(body),
-        ...(descriptor ? { env: { AGIT_NATIVE_CONTROL_DESCRIPTOR: descriptor } } : {}) });
+        ...(descriptor ? { env: { SQLN_NATIVE_CONTROL_DESCRIPTOR: descriptor } } : {}) });
       if (result.exitCode !== 0 || result.isStdoutTruncated) throw new Error("Native event queue is unavailable");
       const reply = JSON.parse(result.stdout);
       if (!Array.isArray(reply.events) || reply.events.length > MAX_EVENTS) {
@@ -573,7 +573,7 @@ export function registerControl(on) {
     // no prompt may continue the conversation here: the person's stays in the box with the reason
     // (Claude Code keeps a dropped prompt), and web input this plugin carries is reported as not
     // sent. Slash commands run in the terminal itself. Only such a definite answer holds a
-    // prompt: one that agit couldn't get, whatever the reason, goes ahead, because what a person
+    // prompt: one that sqln couldn't get, whatever the reason, goes ahead, because what a person
     // typed must never be lost to an answer nobody has. On an older branch the person may continue
     // knowingly: the same message submitted again at this prompt goes through as typed, and
     // nothing else is added.

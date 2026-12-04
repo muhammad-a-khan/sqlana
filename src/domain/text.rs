@@ -16,7 +16,7 @@
 //! dictionary dependency, and a segmentation error shows up as "nothing found / not grouped
 //! together" — the hardest class of failure to track down.
 //!
-//! # Why this lives in agent-git and not the backend
+//! # Why this lives in sqlana and not the backend
 //!
 //! Four places on the search path split text: query-side term splitting ([`super::query`]), the
 //! inverted index on write and on query, similarity for cross-session grouping, and window
@@ -24,7 +24,7 @@
 //! splits mean "the sessions grouped together" and "the sessions adjacent in the index" are not
 //! the same batch, and that inconsistency never errors; the results just look inexplicable.
 //!
-//! The dependency runs one way (backend → agent-git), and the query syntax lives in agent-git,
+//! The dependency runs one way (backend → sqlana), and the query syntax lives in sqlana,
 //! so `query.rs` cannot reference a splitter on the backend side. For query-side splitting and
 //! index-side splitting to share one implementation, the split must sit on **the depended-on
 //! side**.

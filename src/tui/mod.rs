@@ -6,17 +6,17 @@
 //!
 //! # The tests (`docs/07_tui.md` §1)
 //!
-//! `agit <cmd>` enters the TUI if and only if all four hold:
+//! `sqln <cmd>` enters the TUI if and only if all four hold:
 //!
 //! 1. the command's **key argument is empty** — the caller decides that, so it is not here;
 //! 2. **stdin and stdout are both a tty**;
-//! 3. **not inside an agent session** (neither `AGIT_SESSION` nor any harness session id
+//! 3. **not inside an agent session** (neither `SQLN_SESSION` nor any harness session id
 //!    environment variable is set);
-//! 4. not explicitly turned off (`--no-tui` / `AGIT_TUI=0` / `--json` / `-q` / `-y`).
-//!    `main.rs` translates `--json` into `AGIT_TUI=0`; the other two each have their own
+//! 4. not explicitly turned off (`--no-tui` / `SQLN_TUI=0` / `--json` / `-q` / `-y`).
+//!    `main.rs` translates `--json` into `SQLN_TUI=0`; the other two each have their own
 //!    environment variable.
 //!
-//! `--tui` (`AGIT_TUI=1`) overrides test 3, **but not test 4**: `--json` asks for
+//! `--tui` (`SQLN_TUI=1`) overrides test 3, **but not test 4**: `--json` asks for
 //! machine-readable output, which is incompatible with "pop up a full-screen interface", and
 //! letting one flag silently override another only manufactures "why was this run different"
 //! questions.
@@ -67,7 +67,7 @@ pub enum Verdict {
 pub struct Signals {
     /// Whether stdin and stdout are both attached to a terminal.
     pub interactive: bool,
-    /// `--tui` / `AGIT_TUI=1`.
+    /// `--tui` / `SQLN_TUI=1`.
     pub forced: bool,
     /// Which switch turned it off explicitly (for whether to explain later; only presence is
     /// tested now).
@@ -81,7 +81,7 @@ impl Signals {
     pub fn from_process() -> Signals {
         Signals {
             interactive: std::io::stdin().is_terminal() && std::io::stdout().is_terminal(),
-            forced: switch("AGIT_TUI") == Some(true),
+            forced: switch("SQLN_TUI") == Some(true),
             off: off_switch(),
             agent_session: agent_session(),
         }
@@ -140,7 +140,7 @@ pub fn should_enter() -> Verdict {
 pub fn skip_note(var: &str, value: &str) -> String {
     format!(
         "not opening the TUI: this looks like an agent session ({var}={value}). \
-         use `agit --tui` to open it anyway."
+         use `sqln --tui` to open it anyway."
     )
 }
 
@@ -152,9 +152,9 @@ pub fn warn_skipped(note: &str) {
 
 /// The evidence for "inside an agent session".
 ///
-/// `AGIT_SESSION` comes first: agit injects it itself, so its presence means agit put this
+/// `SQLN_SESSION` comes first: sqln injects it itself, so its presence means sqln put this
 /// process into some agent session. The rest are what each harness exposes on its own, covering
-/// "typing agit by hand inside a claude the user started"; the full set of names is shared with
+/// "typing sqln by hand inside a claude the user started"; the full set of names is shared with
 /// the context-resolution chain, so the two cannot drift apart.
 fn agent_session() -> Option<(&'static str, String)> {
     let named = |var: &'static str| {
@@ -163,7 +163,7 @@ fn agent_session() -> Option<(&'static str, String)> {
             .filter(|v| !v.is_empty())
             .map(|v| (var, v))
     };
-    named("AGIT_SESSION").or_else(|| {
+    named("SQLN_SESSION").or_else(|| {
         // The full set of variable names has one home, `infra::runtime_session`: the
         // context-resolution chain, the guard on `import @` and this lookup must read the same
         // table, or "does this count as inside an agent session" gets two answers depending on
@@ -180,14 +180,14 @@ fn agent_session() -> Option<(&'static str, String)> {
 /// sitting at a terminal" (machine-readable, quiet, do not ask me). A full-screen interface is
 /// compatible with none of the three.
 fn off_switch() -> Option<&'static str> {
-    if switch("AGIT_TUI") == Some(false) {
+    if switch("SQLN_TUI") == Some(false) {
         return Some("--no-tui");
     }
     // `--json` is **not in this table**: it has no environment variable of its own (JSON is a
-    // parameter threaded down through `dispatch`). `main.rs` sees `--json` and writes `AGIT_TUI`
-    // as `0` directly, which is the branch above — an `AGIT_JSON` that nobody writes would read
+    // parameter threaded down through `dispatch`). `main.rs` sees `--json` and writes `SQLN_TUI`
+    // as `0` directly, which is the branch above — an `SQLN_JSON` that nobody writes would read
     // as "this test is handled" while being dead.
-    for (var, flag) in [("AGIT_QUIET", "--quiet"), ("AGIT_YES", "--yes")] {
+    for (var, flag) in [("SQLN_QUIET", "--quiet"), ("SQLN_YES", "--yes")] {
         if std::env::var_os(var).is_some() {
             return Some(flag);
         }
@@ -198,7 +198,7 @@ fn off_switch() -> Option<&'static str> {
 /// Read a three-state switch: `1`/`true` is on, `0`/`false` is off, anything else (including
 /// unset) takes no position.
 ///
-/// "set to any value" is not on: `AGIT_TUI=0` is the most natural way to turn it off, and
+/// "set to any value" is not on: `SQLN_TUI=0` is the most natural way to turn it off, and
 /// reading it as "non-empty is true" turns it on instead — the worst kind of counter-intuitive
 /// behavior.
 fn switch(var: &str) -> Option<bool> {
@@ -253,14 +253,14 @@ mod tests {
     #[test]
     fn an_agent_session_is_refused_out_loud() {
         let s = Signals {
-            agent_session: Some(("AGIT_SESSION", "nana/payments@refund-fix".into())),
+            agent_session: Some(("SQLN_SESSION", "nana/payments@refund-fix".into())),
             ..sig()
         };
         let Verdict::Explain(note) = verdict(&s) else {
             panic!("an agent session must be explained, not silently degraded");
         };
         assert!(
-            note.contains("AGIT_SESSION"),
+            note.contains("SQLN_SESSION"),
             "the note must name which test: {note}"
         );
         assert!(
@@ -312,7 +312,7 @@ mod tests {
         assert_eq!(verdict(&s), Verdict::NoTerminal);
     }
 
-    /// `AGIT_TUI=0` must mean off. Reading it as "non-empty is true" is the most
+    /// `SQLN_TUI=0` must mean off. Reading it as "non-empty is true" is the most
     /// counter-intuitive way to be wrong.
     #[test]
     fn the_switch_reads_zero_as_off_not_as_set() {

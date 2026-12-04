@@ -1,7 +1,7 @@
 //! Local publication evidence survives branch advancement independently of delivery receipts.
 
 use super::{MAX_RECEIPT_BYTES, PublicationReceipt, Repo, SupervisorPushRequest};
-use agit_peer::publication::{Executor, Notification, Receipt};
+use sqln_peer::publication::{Executor, Notification, Receipt};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::PathBuf};
@@ -12,7 +12,7 @@ mod candidates;
 mod reclaim;
 mod recovery;
 
-pub use agit_peer::publication::Capture;
+pub use sqln_peer::publication::Capture;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -262,7 +262,7 @@ impl Entry {
     }
 
     pub(crate) fn scan(repo: &Repo) -> Result<Vec<Self>> {
-        let directory = repo.common_dir()?.join("agit/rc-publications");
+        let directory = repo.common_dir()?.join("sqln/rc-publications");
         let paths = match fs::read_dir(&directory) {
             Ok(paths) => paths,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
@@ -442,7 +442,7 @@ impl Entry {
 }
 
 fn path(repo: &Repo, request: &SupervisorPushRequest) -> Result<PathBuf> {
-    let directory = repo.common_dir()?.join("agit/rc-publications");
+    let directory = repo.common_dir()?.join("sqln/rc-publications");
     let selected = path_in(&directory, request)?;
     if request.notification_id.is_some() && !selected.try_exists()? {
         let mut legacy = request.clone();
@@ -568,7 +568,7 @@ mod tests {
             } else {
                 request.source.clone()
             },
-            projected_session_id: Some(format!("agit-{}", "e".repeat(40))),
+            projected_session_id: Some(format!("sqln-{}", "e".repeat(40))),
             destination: request.destination.clone(),
             url: "https://hub.example/owner/project.git".into(),
             policy_digest: mode.is_encrypted().then(|| "policy".into()),
@@ -588,7 +588,7 @@ mod tests {
         assert_eq!(restored.notification_id, first.notification_id);
         assert_eq!(restored.publication.as_ref(), Some(&receipt));
         let executor = Executor {
-            owner: agit_peer::access::Principal {
+            owner: sqln_peer::access::Principal {
                 issuer: "https://hub.example".into(),
                 account_id: "owner".into(),
             },

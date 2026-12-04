@@ -46,8 +46,8 @@ pub use repository::{
 const VAULT_VERSION: u32 = 1;
 const RECORD_VERSION: u32 = 1;
 const KEY_VERSION: u32 = 1;
-const KEYRING_SERVICE: &str = "com.einsia.agent-git.secret-filter";
-const OS_KEYSTORE_UNAVAILABLE_GUIDANCE: &str = "the selected OS credential store is unavailable; either install and configure an OS credential store (for example, Secret Service/keyring on Linux), or explicitly select the file keystore with `agit config secrets.keystore file`";
+const KEYRING_SERVICE: &str = "com.einsia.sqlana.secret-filter";
+const OS_KEYSTORE_UNAVAILABLE_GUIDANCE: &str = "the selected OS credential store is unavailable; either install and configure an OS credential store (for example, Secret Service/keyring on Linux), or explicitly select the file keystore with `sqln config secrets.keystore file`";
 /// The prefix of the entries `keystore_health` writes and deletes. Each probe carries its own
 /// random suffix, so two diagnostics running at once never read or delete each other's entry;
 /// a vault id is a UUID and collides with neither.
@@ -550,7 +550,7 @@ impl KeyStore for SelectedKeyStore {
     }
 }
 
-/// What `agit doctor` learns about the configured keystore.
+/// What `sqln doctor` learns about the configured keystore.
 #[derive(Debug)]
 pub enum KeystoreHealth {
     /// The store answered a write and a read, and the global vault, if one exists, unlocked.
@@ -1555,11 +1555,11 @@ fn validate_key(key: &[u8], label: &str) -> crate::Result<()> {
 }
 
 fn vault_aad(vault_id: &str, version: u32, key_version: u32) -> Vec<u8> {
-    format!("agent-git/secret-filter/vault/{version}/{key_version}/{vault_id}").into_bytes()
+    format!("sqlana/secret-filter/vault/{version}/{key_version}/{vault_id}").into_bytes()
 }
 
 fn record_aad(vault_id: &str, record_id: &str, version: u32) -> Vec<u8> {
-    format!("agent-git/secret-filter/record/{version}/{vault_id}/{record_id}").into_bytes()
+    format!("sqlana/secret-filter/record/{version}/{vault_id}/{record_id}").into_bytes()
 }
 
 fn seal(key: &[u8], plaintext: &[u8], aad: &[u8]) -> crate::Result<Sealed> {
@@ -1763,7 +1763,7 @@ mod tests {
         assert!(unavailable.contains("the selected OS credential store is unavailable"));
         assert!(unavailable.contains("install and configure an OS credential store"));
         assert!(unavailable.contains("Secret Service/keyring on Linux"));
-        assert!(unavailable.contains("agit config secrets.keystore file"));
+        assert!(unavailable.contains("sqln config secrets.keystore file"));
         assert!(unavailable.contains("No default store"));
 
         for error in [
@@ -1776,7 +1776,7 @@ mod tests {
             assert!(rendered.contains(operation), "{rendered}");
             assert!(rendered.contains(&own_meaning), "{rendered}");
             assert!(
-                !rendered.contains("agit config secrets.keystore file"),
+                !rendered.contains("sqln config secrets.keystore file"),
                 "{rendered}"
             );
             assert!(

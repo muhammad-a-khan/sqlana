@@ -1,9 +1,9 @@
-//! `agit export` — export one branch or one range.
+//! `sqln export` — export one branch or one range.
 //!
 //! * `jsonl`: raw bytes (the original log lines, envelope unwrapped);
 //! * `ir`: the intermediate representation (IR) — common across harnesses, `tool_result` kept —
 //!   the entry point of a data pipeline: downstream formats (training data, eval sets) are the
-//!   pipeline's own to work up from ir, and agit makes no format decision for them;
+//!   pipeline's own to work up from ir, and sqln makes no format decision for them;
 //! * `markdown`: for a human to read;
 //! * a registered runtime name: its native format — a file only, no runtime
 //!   installed.
@@ -73,7 +73,7 @@ pub fn run(args: Args) -> CmdResult {
             let Some(r) = Repo::open(crate::infra::config::repo_dir(o, n).unwrap_or_default())
             else {
                 ui::error(&format!("{o}/{n} does not exist locally."));
-                ui::hint(&format!("`agit clone {o}/{n}` or `agit fetch {o}/{n}`"));
+                ui::hint(&format!("`sqln clone {o}/{n}` or `sqln fetch {o}/{n}`"));
                 return Ok(ExitCode::Precondition);
             };
             let Ok(res) = refs::resolve(&r, &spec) else {
@@ -87,7 +87,7 @@ pub fn run(args: Args) -> CmdResult {
                 Ok(c) => c,
                 Err(e) => {
                     ui::error(&format!("{e:#}"));
-                    ui::hint("or write it fully: `agit export <owner/repo>@<ref>`");
+                    ui::hint("or write it fully: `sqln export <owner/repo>@<ref>`");
                     return Ok(ExitCode::Ref);
                 }
             };
@@ -402,13 +402,13 @@ fn crop_to_turns(envelopes: &str, a: u32, b: u32) -> crate::Result<String> {
     Ok(out)
 }
 
-/// The ir form: one `{agit-ir, kind, text, timestamp, tool, paths}` per line.
+/// The ir form: one `{sqln-ir, kind, text, timestamp, tool, paths}` per line.
 fn to_ir(envelopes: &str) -> crate::Result<String> {
     let ir = transcript::display::parse(envelopes)?;
     let mut out = String::new();
     for e in &ir.events {
         let line = serde_json::json!({
-            "agit-ir": true,
+            "sqln-ir": true,
             "kind": format!("{:?}", e.kind),
             "text": e.text,
             "timestamp": e.timestamp,
@@ -483,7 +483,7 @@ mod tests {
         let saved = crate::domain::transcript::wrap_lines(
             &raw,
             "claude-code",
-            &format!("agit-{}", "a".repeat(40)),
+            &format!("sqln-{}", "a".repeat(40)),
         );
         let projected = dictionary
             .protect_envelopes(&saved, &crate::domain::secret_filter::Matcher::empty())
@@ -496,7 +496,7 @@ mod tests {
             super::to_native(&projected.text, "codex").unwrap(),
         ] {
             assert!(!output.contains(secret));
-            assert!(output.contains("{{AGIT_SECRET_V1:"));
+            assert!(output.contains("{{SQLN_SECRET_V1:"));
         }
         assert_eq!(
             dictionary.hydrate_envelopes(&projected.text).unwrap().text,
@@ -506,7 +506,7 @@ mod tests {
 
     fn render_native(raw: &str, from: &str, target: &str) -> crate::Result<String> {
         let saved =
-            crate::domain::transcript::wrap_lines(raw, from, &format!("agit-{}", "a".repeat(40)));
+            crate::domain::transcript::wrap_lines(raw, from, &format!("sqln-{}", "a".repeat(40)));
         crate::domain::transcript::display::render_native(
             &saved,
             target,
@@ -606,7 +606,7 @@ mod tests {
     /// user file of the same name.
     ///
     /// v0 does not reserve those two names, so a user file coexisting with `session/log.jsonl` is
-    /// legal history. Once a same-named entry wins the logical read, `agit export` exports that
+    /// legal history. Once a same-named entry wins the logical read, `sqln export` exports that
     /// ordinary text — the user gets a file that is not a transcript and on which `--view-only`
     /// means nothing, with no error anywhere along the way.
     #[test]

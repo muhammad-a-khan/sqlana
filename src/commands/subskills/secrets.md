@@ -1,20 +1,20 @@
 ---
-name: agit-secrets
+name: sqln-secrets
 description: Manage global and repository privacy policy with reversible cloud-synchronized mappings.
 ---
 
-# agit secrets
+# sqln secrets
 
 ## Purpose
 
-Local scanning automatically replaces detected secrets with opaque `{{AGIT_SECRET_V2:...}}` placeholders. A durable dictionary retains exact originals for recovery. Default global rules, global user rules and repository user rules keep their scopes; explicit blocks override allows, and allows suppress heuristics.
+Local scanning automatically replaces detected secrets with opaque `{{SQLN_SECRET_V2:...}}` placeholders. A durable dictionary retains exact originals for recovery. Default global rules, global user rules and repository user rules keep their scopes; explicit blocks override allows, and allows suppress heuristics.
 
 Secrets never travel through argv: interactive input is hidden, automation must pass `--stdin`. There is no show/decrypt/export path — `list`, `status` and `review` only ever print opaque ids and the labels you chose.
 
 ## Synopsis
 
 ```bash
-agit secrets <subcommand>
+sqln secrets <subcommand>
 ```
 
 ## Subcommands
@@ -34,21 +34,21 @@ agit secrets <subcommand>
 ## Examples
 
 ```bash
-agit secrets add staging-db-password
-printf %s "$TOKEN" | agit secrets add ci-token --stdin
-agit secrets list
-agit secrets status --json
-agit secrets review
-agit secrets allow RECORD_ID
-agit secrets block add prod-hostname --stdin
-agit secrets remove ci-token --yes
+sqln secrets add staging-db-password
+printf %s "$TOKEN" | sqln secrets add ci-token --stdin
+sqln secrets list
+sqln secrets status --json
+sqln secrets review
+sqln secrets allow RECORD_ID
+sqln secrets block add prod-hostname --stdin
+sqln secrets remove ci-token --yes
 ```
 
 ## Notes
 
 `--allow-short` accepts a 4–7 byte rule. A short rule matches everywhere and materially raises both false positives and enumeration risk; prefer a longer literal when one exists.
 
-`allow` only changes *future* projection. The reverse mapping is retained so placeholders already written into history keep hydrating on this device. An explicit `block` always wins over a heuristic `allow`, and neither registered rules nor block rules honour the store's `.agit-allow-secrets` allowlist or inline pragmas — a repository's contents cannot switch off a policy you set on your own device.
+`allow` only changes *future* projection. The reverse mapping is retained so placeholders already written into history keep hydrating on this device. An explicit `block` always wins over a heuristic `allow`, and neither registered rules nor block rules honour the store's `.sqln-allow-secrets` allowlist or inline pragmas — a repository's contents cannot switch off a policy you set on your own device.
 
 `remove` and `allow` change future policy without deleting recovery records or rewriting existing commits. Dictionary membership alone is not an explicit block.
 

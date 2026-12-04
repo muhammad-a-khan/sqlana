@@ -40,7 +40,7 @@ pub(super) enum Published {
 }
 
 /// What a push says when records an encrypted snapshot published can't be told apart from new ones.
-const UNPROVEN: &str = "a conversation merged into this one was published encrypted, and this computer can't tell which of its turns were already published; nothing was sent. Continue from its latest plain turn without merging the older encrypted one back in, or unlock that conversation's originals here first with `agit privacy unlock`";
+const UNPROVEN: &str = "a conversation merged into this one was published encrypted, and this computer can't tell which of its turns were already published; nothing was sent. Continue from its latest plain turn without merging the older encrypted one back in, or unlock that conversation's originals here first with `sqln privacy unlock`";
 
 /// What a push says when a later LOG doesn't continue the records an encrypted snapshot published.
 const MISALIGNED: &str = "an earlier encrypted snapshot's published view doesn't line up with its turns, so it can't continue as plain; nothing was sent";
@@ -931,7 +931,7 @@ mod tests {
     fn envelope(source: &str, content: serde_json::Value) -> Envelope {
         Envelope {
             source: source.into(),
-            session_id: format!("agit-{}", "a".repeat(40)),
+            session_id: format!("sqln-{}", "a".repeat(40)),
             object_hash: crate::domain::transcript::object_hash(&content),
             content,
         }
@@ -1066,7 +1066,7 @@ mod continuation_tests {
     fn envelope(content: serde_json::Value) -> Envelope {
         Envelope {
             source: "claude-code".into(),
-            session_id: format!("agit-{}", "b".repeat(40)),
+            session_id: format!("sqln-{}", "b".repeat(40)),
             object_hash: crate::domain::transcript::object_hash(&content),
             content,
         }

@@ -1,4 +1,4 @@
-//! `agit login` — sign in to a hub.
+//! `sqln login` — sign in to a hub.
 //!
 //! Three paths:
 //!
@@ -11,16 +11,16 @@
 //!   browser on **any device**. SSH, containers and machines with no browser take this one.
 //! * `--with-token`: read a PAT from stdin, for CI and agent environments (non-interactive).
 //!
-//! Every path proves first that the credentials can be saved under `AGIT_HOME`, before it asks
+//! Every path proves first that the credentials can be saved under `SQLN_HOME`, before it asks
 //! the Hub for anything: an approval the Hub has already consumed cannot be replayed once saving
 //! fails, so a sandbox that forbids writing there must stop the login before the human approves.
 //!
 //! The process that asks for a browser or device-code request is not the only one that can
 //! finish it. Agent runtimes stop a waiting command before the human answers, so every request is
-//! recorded under `AGIT_HOME` the moment the Hub creates it (see
-//! [`crate::infra::credentials::pending`]), and `agit login --complete` without a value claims
+//! recorded under `SQLN_HOME` the moment the Hub creates it (see
+//! [`crate::infra::credentials::pending`]), and `sqln login --complete` without a value claims
 //! the recorded request from any later process, waiting a bounded time for the approval. A new
-//! `agit login` claims a recorded request the human already approved instead of replacing it.
+//! `sqln login` claims a recorded request the human already approved instead of replacing it.
 //! Signing out forgets the recorded request, and a claim of it that receives the session
 //! afterward saves nothing and signs that session out again.
 //!
@@ -60,7 +60,7 @@ const POLL_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(ClapArgs, Default)]
 pub struct Args {
-    /// Hub to sign in to (default: AGIT_HUB_URL → config hub.url → the built-in public hub).
+    /// Hub to sign in to (default: SQLN_HUB_URL → config hub.url → the built-in public hub).
     #[arg(long, value_name = "url")]
     pub hub: Option<String>,
     /// Read an explicitly supplied PAT from stdin and sign in.
@@ -70,7 +70,7 @@ pub struct Args {
     #[arg(long, conflicts_with = "complete")]
     pub device: bool,
     /// Finish a sign-in the human approved and save the credentials. Without a value it finishes
-    /// the request `agit login` recorded for this Hub, including an interrupted device-code
+    /// the request `sqln login` recorded for this Hub, including an interrupted device-code
     /// sign-in; with a value it finishes that browser authorization request.
     #[arg(long, value_name = "state", num_args = 0..=1)]
     pub complete: Option<Option<String>>,
@@ -104,7 +104,7 @@ pub fn run(args: Args) -> CmdResult {
     result
 }
 
-/// Ends `agit login` on the step bare `agit` names next for this folder, or on its footer when
+/// Ends `sqln login` on the step bare `sqln` names next for this folder, or on its footer when
 /// nothing is next, so a sign-in never stops at "done". A command that signs in as one of its
 /// steps goes on with its own work instead and prints its own result.
 fn say_next(hub: &str, capturing: bool) {
@@ -168,7 +168,7 @@ fn host_of(hub: &str) -> &str {
     hub.split("://").nth(1).unwrap_or(hub).trim_end_matches('/')
 }
 
-/// `agit login` as a step of another command, which shows its own notice once it is ready.
+/// `sqln login` as a step of another command, which shows its own notice once it is ready.
 pub(crate) fn run_as_step(args: Args) -> CmdResult {
     let hub = args.hub.clone().unwrap_or_else(config::hub_url);
     if crate::infra::hub_authority::HubAuthority::parse(&hub).is_err() {
@@ -253,7 +253,7 @@ pub(crate) fn run_as_step(args: Args) -> CmdResult {
             ui::success(&match origin {
                 Origin::Obtained => format!("Signed in as {who} on {host}"),
                 Origin::SavedElsewhere => format!(
-                    "Signed in as {who} on {host}; another agit process finished this sign-in"
+                    "Signed in as {who} on {host}; another sqln process finished this sign-in"
                 ),
                 Origin::AlreadySaved => {
                     format!("Already signed in as {who} on {host}; no sign-in request was waiting")
@@ -269,7 +269,7 @@ pub(crate) fn run_as_step(args: Args) -> CmdResult {
             // An unavailable or cancelled prompt cannot select a sign-in flow.
             ui::error("signing in needs an interactive terminal.");
             ui::hint(
-                "CI / agents use `agit login --with-token < token.txt` (reads a PAT from stdin)",
+                "CI / agents use `sqln login --with-token < token.txt` (reads a PAT from stdin)",
             );
             Ok(ExitCode::Interactive)
         }
@@ -381,7 +381,7 @@ fn cancelled(hub: &str, credential: &HubCredential, withdrawal: Withdrawal) -> S
     };
     let (why, next) = match withdrawal {
         Withdrawal::Forgotten => (
-            "`agit logout` cancelled it",
+            "`sqln logout` cancelled it",
             format!("Run `{}` to sign in again.", login_command(hub)),
         ),
         Withdrawal::Replaced => (
@@ -402,7 +402,7 @@ fn cancelled(hub: &str, credential: &HubCredential, withdrawal: Withdrawal) -> S
 fn withdrawn(hub: &str, withdrawal: Withdrawal) -> anyhow::Error {
     anyhow::Error::new(InteractionRequired(match withdrawal {
         Withdrawal::Forgotten => format!(
-            "the sign-in request was cancelled before it was finished: `agit logout` forgot it, or another agit process found it no longer valid. Run `{}` again, then approve the new request.",
+            "the sign-in request was cancelled before it was finished: `sqln logout` forgot it, or another sqln process found it no longer valid. Run `{}` again, then approve the new request.",
             login_command(hub)
         ),
         Withdrawal::Replaced => format!(
@@ -416,7 +416,7 @@ fn withdrawn(hub: &str, withdrawal: Withdrawal) -> anyhow::Error {
 enum Origin {
     /// This process received the credentials from the Hub and has to save them.
     Obtained,
-    /// Another agit process claimed the same request and saved its credentials.
+    /// Another sqln process claimed the same request and saved its credentials.
     SavedElsewhere,
     /// No request was waiting; these are the credentials already saved for the Hub.
     AlreadySaved,
@@ -432,7 +432,7 @@ enum Origin {
 enum Unsaveable {
     /// Refused before any login request existed.
     BeforeRequest,
-    /// Refused before claiming a request an earlier `agit login` created. Its approval is still
+    /// Refused before claiming a request an earlier `sqln login` created. Its approval is still
     /// unused, so the same `--complete` command finishes it later; a new login would ask the
     /// human to approve again. `state` is the value the command named, if it named one.
     Pending { hub: String, state: Option<String> },
@@ -460,7 +460,7 @@ fn refuse_unsaveable(error: &anyhow::Error) -> ExitCode {
     }
     if let Some(Unsaveable::Pending { hub, state }) = error.downcast_ref::<Unsaveable>() {
         ui::hint(&format!(
-            "once AGIT_HOME is writable, rerun `{}` to claim the approved sign-in; a new `agit login` would need another approval",
+            "once SQLN_HOME is writable, rerun `{}` to claim the approved sign-in; a new `sqln login` would need another approval",
             complete_command(hub, state.as_deref())
         ));
     }
@@ -470,7 +470,7 @@ fn refuse_unsaveable(error: &anyhow::Error) -> ExitCode {
 /// The command that finishes a sign-in, printed for this platform's shell. Without `state` it
 /// claims the Hub's recorded request, so no polling value is printed.
 fn complete_command(hub: &str, state: Option<&str>) -> String {
-    let mut command = format!("agit login --hub {} --complete", quote_argument(hub));
+    let mut command = format!("sqln login --hub {} --complete", quote_argument(hub));
     if let Some(state) = state {
         command.push(' ');
         command.push_str(&quote_argument(state));
@@ -482,7 +482,7 @@ fn complete_command(hub: &str, state: Option<&str>) -> String {
 /// names the Hub, because a `--complete` or a claim may concern a Hub other than the configured
 /// one.
 fn login_command(hub: &str) -> String {
-    format!("agit login --hub {}", quote_argument(hub))
+    format!("sqln login --hub {}", quote_argument(hub))
 }
 
 /// The next step while `record` still waits for the human's approval.
@@ -502,7 +502,7 @@ fn still_pending(record: &PendingLogin) -> String {
         ),
     };
     format!(
-        "{approve}, then run the same `agit login --complete` command again. If the {what} expired, run `{}` to get a new {what}.",
+        "{approve}, then run the same `sqln login --complete` command again. If the {what} expired, run `{}` to get a new {what}.",
         login_command(&record.hub)
     )
 }
@@ -519,7 +519,7 @@ fn no_longer_valid(hub: &str) -> anyhow::Error {
 /// waits for the human's approval.
 pub(crate) fn complete_hint(hub: &str) -> String {
     format!(
-        "a sign-in for this Hub is waiting for approval; once it's approved, run `{}` to finish it instead of starting a new `agit login`",
+        "a sign-in for this Hub is waiting for approval; once it's approved, run `{}` to finish it instead of starting a new `sqln login`",
         complete_command(hub, None)
     )
 }
@@ -627,7 +627,7 @@ struct Request {
 }
 
 impl Request {
-    /// Record a request the Hub has just created, so any later `agit login --complete` can claim
+    /// Record a request the Hub has just created, so any later `sqln login --complete` can claim
     /// it. A request that cannot be recorded still works in this process, and for the browser
     /// handoff through the printed command, so failing to record it only warns. Recording waits
     /// for a claim of the earlier request that is in flight (see [`pending::save`]).
@@ -636,7 +636,7 @@ impl Request {
             Ok(replaces) => (true, replaces),
             Err(error) => {
                 ui::warning(&format!(
-                    "cannot record the sign-in request, so another agit process cannot finish it: {error:#}"
+                    "cannot record the sign-in request, so another sqln process cannot finish it: {error:#}"
                 ));
                 (false, false)
             }
@@ -664,7 +664,7 @@ impl Request {
     }
 }
 
-/// `agit login --complete [state]`: claim an approved request, waiting at most `wait` seconds for
+/// `sqln login --complete [state]`: claim an approved request, waiting at most `wait` seconds for
 /// the human's approval.
 fn complete(hub: &str, state: Option<&str>, wait: u64) -> crate::Result<Option<SignedIn>> {
     let wait = Duration::from_secs(wait).min(LONGEST_WAIT);
@@ -679,7 +679,7 @@ fn complete(hub: &str, state: Option<&str>, wait: u64) -> crate::Result<Option<S
                 record,
                 recorded: true,
             },
-            // A request this AGIT_HOME did not record has no known lifetime; only the wait
+            // A request this SQLN_HOME did not record has no known lifetime; only the wait
             // bounds it.
             _ => Request {
                 record: PendingLogin::new(
@@ -742,7 +742,7 @@ fn complete(hub: &str, state: Option<&str>, wait: u64) -> crate::Result<Option<S
 /// another Hub is most likely the one meant, since a login with `--hub` does not change the
 /// configured Hub before it succeeds. A request another process already finished leaves saved
 /// credentials, and the sign-in the agent is after has happened; otherwise only a new
-/// `agit login` can sign in.
+/// `sqln login` can sign in.
 fn nothing_to_complete(hub: &str) -> crate::Result<Option<SignedIn>> {
     let label = crate::infra::hub_authority::safe_label(hub);
     if let Some(other) = pending::waiting_elsewhere(hub).first() {
@@ -949,7 +949,7 @@ enum Recorded {
 /// Claim the Hub's recorded request with one poll, never waiting for the human. With `wait` it
 /// waits, within the bound of [`pending::claim_lock`], for another process claiming the same
 /// request and then reports what that process left; without it, a request another process is
-/// claiming is still waiting. A failed claim leaves the request for `agit login --complete`.
+/// claiming is still waiting. A failed claim leaves the request for `sqln login --complete`.
 ///
 /// A missing record is read without the lock: a claim forgets the record only in the step that
 /// saves its credentials, so no claim in flight hides behind it.
@@ -1000,7 +1000,7 @@ fn claim_recorded_once(hub: &str, wait: bool) -> Recorded {
     }
 }
 
-/// A sign-in the human approved for the request an earlier `agit login` recorded. A new login
+/// A sign-in the human approved for the request an earlier `sqln login` recorded. A new login
 /// claims it first, and waits for another process claiming it: replacing the recorded request
 /// would discard the approval and ask the human to approve again.
 fn approved_request(hub: &str) -> Option<SignedIn> {
@@ -1020,7 +1020,7 @@ fn approved_request(hub: &str) -> Option<SignedIn> {
 /// Claim the Hub's recorded sign-in request with one poll, for a command that needs credentials
 /// and found none.
 ///
-/// An agent runtime can stop `agit login` before the human approves, and the agent then runs
+/// An agent runtime can stop `sqln login` before the human approves, and the agent then runs
 /// the command it wanted to run. Claiming here lets that command continue signed in, instead of
 /// sending the agent back to a new login the human has to approve again.
 pub(crate) fn claim_recorded(hub: &str) -> PendingSignIn {
@@ -1115,7 +1115,7 @@ fn start_browser_handoff(hub: &str, continue_to: Option<&str>) -> CmdResult {
     };
     let url = session.url.clone();
     let message = "Open the login link, sign in, and approve CLI access.";
-    let complete = ["agit", "login", "--hub", hub, "--complete", &session.state];
+    let complete = ["sqln", "login", "--hub", hub, "--complete", &session.state];
     if super::json::is_capturing() {
         println!(
             "{}",
@@ -1358,7 +1358,7 @@ fn login_with_token(hub: &str) -> crate::Result<Option<SignedIn>> {
     let token = buf.trim().to_string();
     if token.is_empty() {
         return crate::input_argument(Err(anyhow::anyhow!(
-            "stdin was empty. usage: `agit login --with-token < token.txt`"
+            "stdin was empty. usage: `sqln login --with-token < token.txt`"
         )));
     }
     ensure_saveable(|| Unsaveable::BeforeRequest)?;
@@ -1414,11 +1414,11 @@ mod identity_tests {
 
     #[test]
     fn windows_url_buffer_keeps_query_and_fragment_as_one_system_argument() {
-        let url = "https://agent-git.com/auth/cli?state=synthetic&installation_id=opaque#fragment";
+        let url = "https://sqlana.com/auth/cli?state=synthetic&installation_id=opaque#fragment";
         let wide = super::browser_url_wide(url).unwrap();
         assert_eq!(wide.last(), Some(&0));
         assert_eq!(String::from_utf16(&wide[..wide.len() - 1]).unwrap(), url);
-        assert!(super::browser_url_wide("https://agent-git.com/\0truncated").is_none());
+        assert!(super::browser_url_wide("https://sqlana.com/\0truncated").is_none());
     }
 
     #[test]

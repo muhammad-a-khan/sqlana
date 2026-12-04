@@ -1,6 +1,6 @@
 //! A daemon outlives whoever started it, so nothing it writes may be what ends it.
 //!
-//! Every `agit` process takes SIGPIPE's default, which suits `agit log | head`. In the daemon that
+//! Every `sqln` process takes SIGPIPE's default, which suits `sqln log | head`. In the daemon that
 //! default turns a write to any peer that went away (a child's stdin, a client's socket) into the
 //! end of the process, with no line anywhere saying why. Standard output is the other half: with
 //! the signal out of the way, a `println!` that can't be written panics. So the daemon catches the
@@ -12,7 +12,7 @@ use std::io::Write;
 /// How large the log `spawn_daemon` made for this daemon grows before it starts over.
 #[cfg(unix)]
 const LOG_BYTES: u64 = 8 * 1024 * 1024;
-pub(super) const LOG_PREFIX: &str = "agitd-";
+pub(super) const LOG_PREFIX: &str = "sqlnd-";
 pub(super) const LOG_SUFFIX: &str = ".log";
 
 /// Holds this process's output for as long as it runs as a daemon. When it stops, stdout and stderr
@@ -71,7 +71,7 @@ pub(super) fn install() -> Guard {
         );
         let _ = writeln!(
             std::io::stderr(),
-            "agitd: panic in {thread} at {file}:{line}"
+            "sqlnd: panic in {thread} at {file}:{line}"
         );
     }));
     guard
@@ -114,7 +114,7 @@ fn pump_output() -> Option<Output> {
         let target = std::fs::File::from_raw_fd(target);
         let (done, drained) = std::sync::mpsc::channel();
         let thread = std::thread::Builder::new()
-            .name("agitd-output".into())
+            .name("sqlnd-output".into())
             .spawn(move || {
                 drain(source, target, limit);
                 let _ = done.send(());
@@ -184,7 +184,7 @@ fn drain(mut source: std::fs::File, mut target: std::fs::File, limit: Option<u64
         }) {
             let _ = target.set_len(0);
             let _ = target.rewind();
-            let _ = target.write_all(b"agitd: output log started over\n");
+            let _ = target.write_all(b"sqlnd: output log started over\n");
         }
         let _ = target.write_all(&buffer[..read]);
     }
@@ -195,7 +195,7 @@ mod tests {
     use super::*;
     use std::os::fd::IntoRawFd;
 
-    const CHILD: &str = "AGIT_DAEMON_GUARD_TEST_CHILD";
+    const CHILD: &str = "SQLN_DAEMON_GUARD_TEST_CHILD";
     const TEST: &str =
         "rc::daemon_guard::tests::a_daemon_survives_a_closed_stdout_and_a_peer_that_hangs_up";
 
@@ -224,7 +224,7 @@ mod tests {
             return;
         };
 
-        // As `main` leaves it for every `agit` process; a test binary starts with it ignored.
+        // As `main` leaves it for every `sqln` process; a test binary starts with it ignored.
         unsafe {
             libc::signal(libc::SIGPIPE, libc::SIG_DFL);
         }
@@ -275,20 +275,20 @@ mod tests {
         const NAME: &str =
             "rc::daemon_guard::tests::a_panic_logs_where_it_happened_and_not_its_message";
         const CANARY: &str = "CANARY-PANIC-MESSAGE-7c1e";
-        let Some(log) = std::env::var_os("AGIT_DAEMON_GUARD_TEST_LOG") else {
+        let Some(log) = std::env::var_os("SQLN_DAEMON_GUARD_TEST_LOG") else {
             let folder = tempfile::tempdir().unwrap();
-            let path = folder.path().join("agitd.log");
+            let path = folder.path().join("sqlnd.log");
             let file = std::fs::File::create(&path).unwrap();
             std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", NAME, "--nocapture"])
-                .env("AGIT_DAEMON_GUARD_TEST_LOG", &path)
+                .env("SQLN_DAEMON_GUARD_TEST_LOG", &path)
                 .stdout(file.try_clone().unwrap())
                 .stderr(file)
                 .status()
                 .unwrap();
             let text = std::fs::read_to_string(&path).unwrap();
             assert!(
-                text.contains("agitd: panic in worker at src/rc/daemon_guard.rs:"),
+                text.contains("sqlnd: panic in worker at src/rc/daemon_guard.rs:"),
                 "{text}"
             );
             assert!(!text.contains(CANARY), "{text}");
@@ -311,13 +311,13 @@ mod tests {
     #[test]
     fn a_daemon_that_stops_loses_nothing_it_printed() {
         const NAME: &str = "rc::daemon_guard::tests::a_daemon_that_stops_loses_nothing_it_printed";
-        let Some(log) = std::env::var_os("AGIT_DAEMON_GUARD_TEST_STOP") else {
+        let Some(log) = std::env::var_os("SQLN_DAEMON_GUARD_TEST_STOP") else {
             let folder = tempfile::tempdir().unwrap();
-            let path = folder.path().join("agitd.log");
+            let path = folder.path().join("sqlnd.log");
             let file = std::fs::File::create(&path).unwrap();
             let status = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", NAME, "--nocapture"])
-                .env("AGIT_DAEMON_GUARD_TEST_STOP", &path)
+                .env("SQLN_DAEMON_GUARD_TEST_STOP", &path)
                 .stdout(file.try_clone().unwrap())
                 .stderr(file)
                 .status()
@@ -347,7 +347,7 @@ mod tests {
     #[test]
     fn the_daemons_output_log_stays_bounded() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("agitd.log");
+        let path = folder.path().join("sqlnd.log");
         let target = std::fs::File::create(&path).unwrap();
         let (read, mut write) = std::io::pipe().unwrap();
         let source = unsafe {
@@ -369,14 +369,14 @@ mod tests {
     #[test]
     fn a_daemon_only_starts_over_the_log_made_for_it() {
         const NAME: &str = "rc::daemon_guard::tests::a_daemon_only_starts_over_the_log_made_for_it";
-        if std::env::var_os("AGIT_DAEMON_GUARD_TEST_OWN").is_none() {
+        if std::env::var_os("SQLN_DAEMON_GUARD_TEST_OWN").is_none() {
             let home = tempfile::tempdir().unwrap();
             let folder = home.path().join("rc");
             std::fs::create_dir_all(&folder).unwrap();
             let history = vec![b'h'; LOG_BYTES as usize];
             for (path, own) in [
-                (folder.join("agitd-a.log"), true),
-                (folder.join("agitd-a.txt"), false),
+                (folder.join("sqlnd-a.log"), true),
+                (folder.join("sqlnd-a.txt"), false),
                 (home.path().join("shared.log"), false),
             ] {
                 std::fs::write(&path, &history).unwrap();
@@ -386,8 +386,8 @@ mod tests {
                     .unwrap();
                 let status = std::process::Command::new(std::env::current_exe().unwrap())
                     .args(["--exact", NAME, "--nocapture"])
-                    .env("AGIT_DAEMON_GUARD_TEST_OWN", "1")
-                    .env("AGIT_HOME", home.path())
+                    .env("SQLN_DAEMON_GUARD_TEST_OWN", "1")
+                    .env("SQLN_HOME", home.path())
                     .stdout(std::process::Stdio::null())
                     .stderr(log)
                     .status()

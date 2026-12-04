@@ -1,8 +1,8 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::meta::{self, Meta};
-use agit::domain::repo::Repo;
+use sqln::domain::meta::{self, Meta};
+use sqln::domain::repo::Repo;
 use lab_env::LabEnv;
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,7 +20,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         let work = root.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
@@ -50,17 +50,17 @@ impl Lab {
     }
 
     fn doctor(&self, hub: &str, args: &[&str]) -> Output {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self._root.path())
             .env("USERPROFILE", self._root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", hub)
-            .env("AGIT_SESSION", "bob/other@unrelated")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", hub)
+            .env("SQLN_SESSION", "bob/other@unrelated")
+            .env("SQLN_TUI", "0")
             .env("NO_COLOR", "1")
             .env("NO_PROXY", "127.0.0.1,localhost")
             .env("no_proxy", "127.0.0.1,localhost")
@@ -162,9 +162,9 @@ fn formats() -> Vec<Vec<&'static str>> {
 fn global_doctor_reports_cross_hub_bindings_without_contacting_or_changing_them() {
     let lab = Lab::new();
     let repo = lab.repo("alice/chosen");
-    agit::hub::identity::pin(
+    sqln::hub::identity::pin(
         &repo,
-        &agit::hub::identity::RemoteIdentity::new(
+        &sqln::hub::identity::RemoteIdentity::new(
             "https://old-hub.example.test",
             "00000000-0000-0000-0000-000000000001",
         )
@@ -186,9 +186,9 @@ fn global_doctor_reports_cross_hub_bindings_without_contacting_or_changing_them(
     assert!(rendered.contains("--to-hub"), "{rendered}");
     assert!(rendered.contains(&hub), "{rendered}");
     let source_assignment = if cfg!(windows) {
-        "$env:AGIT_HUB_URL = 'https://old-hub.example.test'"
+        "$env:SQLN_HUB_URL = 'https://old-hub.example.test'"
     } else {
-        "AGIT_HUB_URL='https://old-hub.example.test'"
+        "SQLN_HUB_URL='https://old-hub.example.test'"
     };
     assert!(rendered.contains(source_assignment), "{rendered}");
     assert!(
@@ -216,7 +216,7 @@ fn global_doctor_preserves_pending_recovery() {
     let output = lab.doctor("http://127.0.0.1:1", &["doctor"]);
     assert_eq!(output.status.code(), Some(4), "{}", text(&output));
     assert!(
-        text(&output).contains("an earlier agit command stopped before it finished"),
+        text(&output).contains("an earlier sqln command stopped before it finished"),
         "{}",
         text(&output)
     );
@@ -276,7 +276,7 @@ fn public_backend_check(credential: &str, expected_problem: Option<&str>) {
     if credential != "absent" {
         let directory = lab.home.join("credentials");
         fs::create_dir_all(&directory).unwrap();
-        let authority = agit::infra::hub_authority::HubAuthority::parse(&hub).unwrap();
+        let authority = sqln::infra::hub_authority::HubAuthority::parse(&hub).unwrap();
         let path = directory.join(format!("{}.json", authority.storage_key()));
         let contents = if credential == "malformed" {
             b"unparseable synthetic-private-token".to_vec()
@@ -438,17 +438,17 @@ fn scoped_doctor_refuses_related_and_unattributable_recovery_without_consuming_i
             assert_eq!(output.status.code(), Some(4), "{}", text(&output));
             assert_unchanged(&lab.home, &before);
             // The selected repository's own evidence names its cause and the step that finishes
-            // it without uploading, as the folder-wide doctor does; evidence agit cannot trace to
+            // it without uploading, as the folder-wide doctor does; evidence sqln cannot trace to
             // a repository is refused as before.
             if contents == "alice/chosen\n" {
                 let said = text(&output);
                 assert!(
-                    said.contains("an earlier agit command stopped before it finished")
-                        && said.contains("`agit config --list` finishes it"),
+                    said.contains("an earlier sqln command stopped before it finished")
+                        && said.contains("`sqln config --list` finishes it"),
                     "{said}"
                 );
-                assert!(!said.contains("original AgentGit store"), "{said}");
-                assert!(!said.contains("agit save"), "{said}");
+                assert!(!said.contains("original Sqlana store"), "{said}");
+                assert!(!said.contains("sqln save"), "{said}");
             }
         }
         fs::remove_file(pending).unwrap();
@@ -460,15 +460,15 @@ fn scoped_doctor_refuses_related_and_unattributable_recovery_without_consuming_i
     let output = lab.doctor("http://127.0.0.1:1", &formats()[0]);
     assert_eq!(output.status.code(), Some(4), "{}", text(&output));
     assert!(
-        text(&output).contains("another agit command is still running"),
+        text(&output).contains("another sqln command is still running"),
         "{}",
         text(&output)
     );
-    assert!(!text(&output).contains("agit save"), "{}", text(&output));
+    assert!(!text(&output).contains("sqln save"), "{}", text(&output));
     drop(lock);
     fs::remove_file(pending).unwrap();
     fs::write(
-        repo.git_path("agit-checkout-transaction.json").unwrap(),
+        repo.git_path("sqln-checkout-transaction.json").unwrap(),
         b"pending checkout",
     )
     .unwrap();
@@ -487,7 +487,7 @@ fn scoped_doctor_checks_recovery_in_registered_worktrees() {
         .unwrap();
     fs::write(
         Repo::at(&linked)
-            .git_path("agit-checkout-transaction.json")
+            .git_path("sqln-checkout-transaction.json")
             .unwrap(),
         b"pending linked checkout",
     )
@@ -530,7 +530,7 @@ fn scoped_doctor_detects_legacy_checkout_recovery_without_a_journal() {
     meta::write(repo.root(), &snapshot).unwrap();
     repo.add_all().unwrap();
     repo.commit(meta::STORAGE_MIGRATION_MESSAGE).unwrap();
-    repo.git(&["update-ref", "refs/agit/layout-v0/main", &old])
+    repo.git(&["update-ref", "refs/sqln/layout-v0/main", &old])
         .unwrap();
     repo.git(&["checkout", &old, "--", meta::FILE]).unwrap();
     let before = files(&lab.home);

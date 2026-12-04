@@ -1,7 +1,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::repo::Repo;
+use sqln::domain::repo::Repo;
 use lab_env::LabEnv;
 use sha2::{Digest, Sha256};
 use std::{fs, process::Command};
@@ -18,22 +18,22 @@ fn invalid_since_is_a_usage_error_before_repository_resolution() {
         "\u{5929}",
         "1\u{5929}",
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let output = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(["log", "missing/repo@main", "--since", duration])
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", tmp.path())
-            .env("AGIT_HOME", tmp.path().join("agit"))
+            .env("SQLN_HOME", tmp.path().join("sqln"))
             .env("CI", "1")
             .current_dir(tmp.path())
             .output()
             .unwrap();
-        assert_eq!(output.status.code(), Some(agit::ExitCode::Usage.as_i32()));
+        assert_eq!(output.status.code(), Some(sqln::ExitCode::Usage.as_i32()));
         assert!(output.stdout.is_empty());
         let error = String::from_utf8_lossy(&output.stderr);
         assert!(error.contains("invalid value"), "{error}");
         assert!(error.contains("--since"), "{error}");
-        assert!(!tmp.path().join("agit").exists());
+        assert!(!tmp.path().join("sqln").exists());
     }
 }
 
@@ -64,11 +64,11 @@ fn slash_ref_uses_the_explicit_session_repository() {
     )
     .unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let output = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["log", "topic/first-session", "--oneline"])
         .current_dir(&work)
-        .env("AGIT_HOME", &home)
-        .env("AGIT_SESSION", "drh/qa@topic/first-session")
+        .env("SQLN_HOME", &home)
+        .env("SQLN_SESSION", "drh/qa@topic/first-session")
         .output()
         .unwrap();
     assert!(
@@ -107,11 +107,11 @@ fn branch_list_views_keep_repository_semantics_over_a_same_name_local_branch() {
     .unwrap();
 
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&work)
-            .env("AGIT_HOME", &home)
-            .env("AGIT_SESSION", "drh/qa@alice/ci-notes")
+            .env("SQLN_HOME", &home)
+            .env("SQLN_SESSION", "drh/qa@alice/ci-notes")
             .output()
             .unwrap()
     };

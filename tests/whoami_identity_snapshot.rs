@@ -162,14 +162,14 @@ impl Lab {
     fn credential_path(&self, hub: &str) -> PathBuf {
         self.store.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(hub).unwrap()
+            sqln::infra::config::hub_host_key(hub).unwrap()
         ))
     }
 
     fn save(&self, hub: &str, account: &str, access: &str, refresh: &str) {
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &self.credential_path(hub),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: account.into(),
                 email: None,
@@ -184,7 +184,7 @@ impl Lab {
     }
 
     fn run(&self, hub: Option<&str>, json: bool, check: bool) -> Output {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         if json {
             command.arg("--json");
         }
@@ -197,12 +197,12 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .env("GIT_CONFIG_GLOBAL", &self.git_config)
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .env("NO_PROXY", "*")
@@ -212,10 +212,10 @@ impl Lab {
             command.env("SystemRoot", system_root);
         }
         match hub {
-            Some(hub) => command.env("AGIT_HUB_URL", hub),
+            Some(hub) => command.env("SQLN_HUB_URL", hub),
             // The stored config selects the Hub, and every config this file writes names a local
             // test Hub.
-            None => command.env_remove("AGIT_HUB_URL"),
+            None => command.env_remove("SQLN_HUB_URL"),
         };
         command.output().unwrap()
     }

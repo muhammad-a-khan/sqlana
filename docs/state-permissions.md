@@ -1,6 +1,6 @@
 # Local state permissions and recovery
 
-Agit's state-directory helper uses Unix mode `0700`; new Link and migration
+Sqln's state-directory helper uses Unix mode `0700`; new Link and migration
 locks use mode `0600`. The caller's umask can further restrict those modes; the
 helpers do not change the process umask or widen existing permissions. Link
 replacement files and private archive publications also receive safe modes at
@@ -13,7 +13,7 @@ remain independent requirements.
 
 ## Required paths
 
-These paths are relative to `AGIT_HOME` (normally `~/.agit`). The strict native
+These paths are relative to `SQLN_HOME` (normally `~/.sqln`). The strict native
 selection and archive paths have different requirements; the entire state tree
 is not a private archive.
 
@@ -24,13 +24,13 @@ is not a private archive.
 | `store/<runtime>/<session-id>.json.lock` | Stable Link exclusion inode; created privately. The lock is not itself passed to the archive permission validator. |
 | `store/.locks/branches/<digest>.lock`, `store/.locks/repositories/<digest>.lock` | Branch/repository exclusion; their directories and new lock files are private. They are not archive journals. |
 | `repos/<owner>/<repo>/.git` | The common Git directory is ordinary authority when probing or settling archive state. Repository preparation uses protected parent directories. |
-| `repos/<owner>/<repo>/.git/AGIT_MERGE_ARCHIVES` | Private archive namespace. |
-| `AGIT_MERGE_ARCHIVES/<generation>.json`, `.recovery`, `.control` inside that Git directory | Private journal, recovery receipt and stable control inode. Their existing creation/publication paths enforce private modes. |
-| `AGIT_MERGE_TX`, `AGIT_MERGE_TX.control` inside that Git directory | Transaction state and exclusion. Ordinary activation state is checked before private transition publication. |
-| `AGIT_MERGE_TX.landed-<generation>.json`, `AGIT_MERGE_TX.aborted-<generation>.json` inside that Git directory | Private completion evidence. |
+| `repos/<owner>/<repo>/.git/SQLN_MERGE_ARCHIVES` | Private archive namespace. |
+| `SQLN_MERGE_ARCHIVES/<generation>.json`, `.recovery`, `.control` inside that Git directory | Private journal, recovery receipt and stable control inode. Their existing creation/publication paths enforce private modes. |
+| `SQLN_MERGE_TX`, `SQLN_MERGE_TX.control` inside that Git directory | Transaction state and exclusion. Ordinary activation state is checked before private transition publication. |
+| `SQLN_MERGE_TX.landed-<generation>.json`, `SQLN_MERGE_TX.aborted-<generation>.json` inside that Git directory | Private completion evidence. |
 | `layout-v1.lock` | Startup exclusion. Startup recovery directory/evidence and migration spool locks also use permission-safe creation. |
 
-`AGIT_HOME`, `repos`, owner/repository directories and other ancestors must prevent
+`SQLN_HOME`, `repos`, owner/repository directories and other ancestors must prevent
 untrusted replacement. External ancestors may belong to the effective user or
 root; the validator permits sticky directories such as the system temporary
 directory. Startup update-cache, configuration and migration preparation use the
@@ -43,18 +43,18 @@ If settlement reports an owner-controlled-state or ancestor-permission error,
 use the diagnostic's path with the explicit Unix recovery command:
 
 ```sh
-agit doctor --repair-permissions "$HOME/.agit/store/codex/<session-id>.json"
+sqln doctor --repair-permissions "$HOME/.sqln/store/codex/<session-id>.json"
 ```
 
 With a custom home, use that same configuration for repair and for the retry:
 
 ```sh
-AGIT_HOME=/path/to/state agit doctor --repair-permissions /path/to/state/store
+SQLN_HOME=/path/to/state sqln doctor --repair-permissions /path/to/state/store
 ```
 
 The command accepts only the named authority paths in the table and their
 managed directory prefixes. It repairs the selected carrier and its ancestors
-inside `AGIT_HOME`; selecting a directory does not visit its children. Repeat for
+inside `SQLN_HOME`; selecting a directory does not visit its children. Repeat for
 another reported carrier when needed, then retry the original import or commit.
 `doctor --repair-permissions` cannot be combined with other doctor checks.
 

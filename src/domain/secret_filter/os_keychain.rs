@@ -272,7 +272,7 @@ mod tests {
                 );
                 assert!(rendered.contains("rerun this command from a terminal"));
                 assert!(rendered.contains("keep the current keystore"));
-                assert!(!rendered.contains("agit config secrets.keystore file"));
+                assert!(!rendered.contains("sqln config secrets.keystore file"));
             }
         }
     }
@@ -295,7 +295,7 @@ mod tests {
                 super::super::OsKeyStore::failure("cannot access vault key", error)
             );
             assert_eq!(
-                rendered.contains("agit config secrets.keystore file"),
+                rendered.contains("sqln config secrets.keystore file"),
                 unavailable
             );
         }

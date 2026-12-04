@@ -1,12 +1,12 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::commands::merge::marker_envelope;
-use agit::domain::{mergetx, meta, repo::Repo, storage, transcript};
+use sqln::commands::merge::marker_envelope;
+use sqln::domain::{mergetx, meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use std::process::{Command, Output};
 
-const CLAIM: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const CLAIM: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 struct MergeFixture {
     _temporary: tempfile::TempDir,
@@ -85,7 +85,7 @@ impl MergeFixture {
     }
 
     fn command(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_agit"))
+        Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(["merge", "--into", "local/merge-test@target"])
             .args(args)
             .env_clear_local()
@@ -93,7 +93,7 @@ impl MergeFixture {
             .env("HOME", &self.home)
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
-            .env("AGIT_HOME", &self.home)
+            .env("SQLN_HOME", &self.home)
             .env("CI", "1")
             .current_dir(self.repo.root())
             .output()
@@ -202,7 +202,7 @@ fn misplaced_or_mismatched_marker_pairs_cannot_land() {
     let wrong_claim = marker_envelope(
         "__merge_end__",
         "codex",
-        "agit-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "sqln-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "nested",
     );
     let inner_start = marker("__cherry_pick_start__", "inner");

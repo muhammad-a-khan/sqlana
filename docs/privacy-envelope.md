@@ -7,7 +7,7 @@ retain their recorded scheme and accepted history. Missing configuration, unavai
 requests cannot authorize plaintext publication for an encrypted session.
 
 Before remote registration, the creator can select encryption with
-`agit privacy mode OWNER/REPO@BRANCH encrypted`, or return to `plain`. The authenticated local choice is scoped to the
+`sqln privacy mode OWNER/REPO@BRANCH encrypted`, or return to `plain`. The authenticated local choice is scoped to the
 Hub, destination and logical session, and is bound to the immutable repository ID before
 registration. A registered mode always wins and conflicts refuse publication. Native source
 commits remain unchanged; initially plain publication normalizes encrypted birth metadata in
@@ -46,7 +46,7 @@ must equal `OwnerKeyBinding::recipient_id()` for the authenticated account and k
 The shared Rust type is the authority for this encoding.
 
 Additional authenticated data is the UTF-8 encoding of
-`agit-privacy-envelope-v2` followed by NUL and the canonical JSON SHA-256 digest of:
+`sqln-privacy-envelope-v2` followed by NUL and the canonical JSON SHA-256 digest of:
 
 ```text
 {format_version, session_binding, policy_digest, snapshot_digest,
@@ -86,7 +86,7 @@ The platform holds account keys and can decrypt; this is not a platform-blind de
 
 The private layer is UTF-8 JSON with `version: 1`, `session`, `metadata`, `path_aliases`,
 `source_committer`, and optional `protected_values`. `session.log` and `session.view` contain
-Base64 canonical AgentGit envelope JSONL, including original LOG events omitted from VIEW.
+Base64 canonical Sqlana envelope JSONL, including original LOG events omitted from VIEW.
 VIEW must reference events reachable from LOG. Raw Git committer evidence and optional account
 attribution are retained in this layer to authenticate the public account or digest binding.
 Generated Git commits preserve the source author, committer, timestamps, time zones, message
@@ -119,8 +119,8 @@ Base64-encoded LOG and VIEW sequences, so both contribute to its budget even whe
 fails before upload. Referenced paths never cause independent file or attachment bodies to be
 collected.
 
-`agit privacy unlock OWNER/REPO@REF --workspace DIRECTORY` installs validated local recovery
-under `<git-common-dir>/agit/privacy-recovery/<commit>` without changing branch refs. A caller
+`sqln privacy unlock OWNER/REPO@REF --workspace DIRECTORY` installs validated local recovery
+under `<git-common-dir>/sqln/privacy-recovery/<commit>` without changing branch refs. A caller
 supplies the local workspace; historical paths never select write destinations. Restoration
 clears source-device runtime claims, baselines and worktree observations. `resume` can request
 originals automatically and uses the same validation and continuity checks. Locally recovered
@@ -164,8 +164,8 @@ A decision's `rule` points into the effective policy, such as `repository.exclud
 `metadata.privacy` is sanitized display data validated by `privacy_metadata::validate_public`.
 Git metadata and the envelope's public metadata reconstruct to the same canonical bytes.
 
-`agit export OWNER/REPO@REF --privacy` emits sanitized selected content in the requested
-format. `agit share` sends a structured sanitized value to `POST /api/shares/privacy` with
+`sqln export OWNER/REPO@REF --privacy` emits sanitized selected content in the requested
+format. `sqln share` sends a structured sanitized value to `POST /api/shares/privacy` with
 `format_version: 2`. Both public and encrypted links carry the same selected sanitized
 records and metadata. Encrypted links use outer AES-256-GCM transport with unpadded Base64URL
 nonce/ciphertext and a key in the link fragment. A link does not carry an original layer or
@@ -180,7 +180,7 @@ encrypted snapshot has a minimal public tree containing sanitized session storag
 and `privacy/envelope.json`. Raw originals and native archives cannot accompany that tree.
 Generated commits preserve parent relationships while referencing accepted or generated objects.
 
-Preparation uses an isolated object store under `<git-common-dir>/agit/privacy-publication`.
+Preparation uses an isolated object store under `<git-common-dir>/sqln/privacy-publication`.
 It has no object alternates into private source history. Authenticated mappings and immutable
 candidates bind source/public commits, parents, source/public session IDs, policy, destination,
 and owner key. Retries reuse prepared ciphertext. Accepted history is immutable across policy
@@ -234,7 +234,7 @@ or malformed refs fail; symbolic HEAD and peeled tag pseudo-refs are excluded.
 The response echoes the bindings and adds `preview_id`, `expires_at` and
 `mandatory_policy_digest`. Confirmation sends the same request plus `preview_id` to
 `.../publication/confirm`. Every field and expiry is checked before receive. Git receives
-`X-AgentGit-Privacy-Preview-Id` and `X-AgentGit-Privacy-Receiver-Scope` through URL-scoped
+`X-Sqlana-Privacy-Preview-Id` and `X-Sqlana-Privacy-Receiver-Scope` through URL-scoped
 environment configuration, outside argv and saved Git config. Redirects are disabled.
 Each receive is atomic; retries retain its receipt and subsequent batches use fresh receipts.
 
@@ -255,11 +255,11 @@ The optional system policy is discovered at:
 
 | Platform | Path |
 | --- | --- |
-| macOS | `/Library/Application Support/AgentGit/privacy-policy.json` |
-| Other Unix | `/etc/agit/privacy-policy.json` |
-| Windows | `%PROGRAMDATA%\AgentGit\privacy-policy.json` |
+| macOS | `/Library/Application Support/Sqlana/privacy-policy.json` |
+| Other Unix | `/etc/sqln/privacy-policy.json` |
+| Windows | `%PROGRAMDATA%\Sqlana\privacy-policy.json` |
 
-Additional organization/device sources are listed in `$AGIT_HOME/privacy-policy-sources.json`:
+Additional organization/device sources are listed in `$SQLN_HOME/privacy-policy-sources.json`:
 
 ```json
 {"version": 1, "sources": ["/managed/organization-privacy.json"]}
@@ -296,8 +296,8 @@ the digest. Device setup must install trusted sources separately after clone. Th
 
 Automatic publication requires the repository's `push.auto` preference and authenticated
 write authority. Project enrollment records its account, immutable destination and audience;
-it does not choose a repository-wide encryption mode. Children use `AGIT_AUTO_PUSH=1` and
-remove inherited `AGIT_YES`. Each attempt resolves registered session authority and prepares
+it does not choose a repository-wide encryption mode. Children use `SQLN_AUTO_PUSH=1` and
+remove inherited `SQLN_YES`. Each attempt resolves registered session authority and prepares
 and checks captured content again. Enrollment and publication settings remain device-local.
 
 Local ordinary receipts use version `2` and preserve source/public identity. Encrypted receipts
@@ -307,12 +307,12 @@ encrypted-snapshot binding. Retained object
 lookup requires an authenticated ledger mapping and isolated storage; current branch tips do
 not substitute for saved publication identity.
 
-RC settlement records publication intents in `<git-common-dir>/agit/rc-publications/` before
+RC settlement records publication intents in `<git-common-dir>/sqln/rc-publications/` before
 transport. Distinct candidates retain distinct notification IDs and outcomes; exact retries
 reuse their own immutable candidate. Git success and a local receipt do not prove notification
 delivery. Pending entries survive restart until a matching durable receiver acknowledgement.
 
-The shared delivery contract is `agit_peer::publication`. An enrolled executor sends
+The shared delivery contract is `sqln_peer::publication`. An enrolled executor sends
 `Delivery { grant_id, controller_generation, notification }` to
 `POST /api/peer/publications/confirm`. The notification binds executor, immutable repository,
 public commit, projected session and capture coordinates. Private source IDs and session text
@@ -353,7 +353,7 @@ denial and native continuation; they do not establish compatibility with a deplo
 Mutable policy lives outside `SessionPrivacy` and publication configuration revisions.
 The shared Rust types are in `domain::session_grants`. The session path is
 `/api/agents/{owner}/{name}/sessions/{logical_session_id}`; requests retain the immutable
-repository ID in `X-AgentGit-Expected-Agent-Id`, even when a repository route changes.
+repository ID in `X-Sqlana-Expected-Agent-Id`, even when a repository route changes.
 
 `GET original-grant-policy` returns `{agent_id, session_id, grant_scope, policy_revision,
 grant_revision}`. The policy's grant revision is the session grant counter; commit

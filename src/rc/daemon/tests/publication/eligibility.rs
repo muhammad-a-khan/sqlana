@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn configure(repo: &Repo, hub: &str) {
     unsafe {
-        std::env::set_var("AGIT_HUB_URL", hub);
+        std::env::set_var("SQLN_HUB_URL", hub);
     }
     crate::infra::credentials::save(
         hub,

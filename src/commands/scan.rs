@@ -1,9 +1,9 @@
-//! `agit scan` — the review before anything goes out.
+//! `sqln scan` — the review before anything goes out.
 //!
 //! * `--secrets` (default): an advisory scan of the publish surface; `push` neither scans nor
 //!   blocks. It lists the high-confidence findings (provider signatures, private keys, credential
 //!   assignments, registered values), each with file / line / redacted snippet and the record id
-//!   `agit secrets allow` accepts, and states how many there are. Entropy-only values are not
+//!   `sqln secrets allow` accepts, and states how many there are. Entropy-only values are not
 //!   reported by default: runtime ids, hashes and encrypted carriers are opaque too, and listing
 //!   them buries the credentials. `--low-confidence` lists those in what push publishes, grouped
 //!   by shape ([`secrets::published_low_confidence`]).
@@ -12,7 +12,7 @@
 //!   `<repo>` alone, or `--all`, it is what any push of the repository may send: the workspace
 //!   plus every branch's reachable blobs, commits and tags the Hub doesn't hold. A surface that
 //!   skips the workspace misses the most common shape of all, a secret already pushed and still
-//!   sitting in a workspace file. With branches named, it is what `agit push` of those branches
+//!   sitting in a workspace file. With branches named, it is what `sqln push` of those branches
 //!   would send, from the rule the push sends by
 //!   ([`crate::domain::repo::publication::sent_branches`]): a session branch's push carries
 //!   `main` when it fast-forwards the Hub's, so a scan of it covers `main` too. The workspace is
@@ -26,7 +26,7 @@
 //! * `--sensitive`: **brings up a local review agent** to vet the transcript (content off the
 //!   session's topic, out-of-scope sensitive information, directory structure leaked through
 //!   absolute paths). Every entry in the report carries an `@#n.k` locator and a directly
-//!   runnable remedy guarded by the reviewed head. AgentGit reports without changing LOG or VIEW;
+//!   runnable remedy guarded by the reviewed head. Sqlana reports without changing LOG or VIEW;
 //!   the trusted native runtime retains its authentication housekeeping and administrator policies.
 //!
 //!   With no model available it reports the unmet precondition explicitly (exit 4) and points
@@ -318,20 +318,20 @@ pub fn run(args: Args) -> CmdResult {
         // repeated. Unsaid, a capped list looks exactly like "this is all of it".
         if found.truncated {
             ui::hint(&format!(
-                "· this list shows the first {} — handle these, then run `agit scan` again to see the rest",
+                "· this list shows the first {} — handle these, then run `sqln scan` again to see the rest",
                 found.hits.len()
             ));
         }
         ui::hint(
-            "· this scan is advisory: `agit push` doesn't run it. A push replaces what today's rules recognize in the session records and commit messages it adds; other files, branch names, tag messages and low-confidence values go out as they are",
+            "· this scan is advisory: `sqln push` doesn't run it. A push replaces what today's rules recognize in the session records and commit messages it adds; other files, branch names, tag messages and low-confidence values go out as they are",
         );
         match &records {
             Some(_) => ui::hint(&format!(
-                "· only if you know the value is yours and it is not a credential: `agit secrets allow <record> --repo {}`, then scan again",
+                "· only if you know the value is yours and it is not a credential: `sqln secrets allow <record> --repo {}`, then scan again",
                 repo.root().display()
             )),
             None => ui::hint(
-                "· record ids are unavailable because the local privacy store did not answer; `agit secrets review --repo <path>` lists the records it holds",
+                "· record ids are unavailable because the local privacy store did not answer; `sqln secrets review --repo <path>` lists the records it holds",
             ),
         }
         super::hint_secret_hit_remedies(found.hits.iter().map(|(_, hit)| hit));
@@ -642,7 +642,7 @@ pub(super) fn sensitive_report(
                 },
                 reason: "selected VIEW/LOG could not be read within the review limits".into(),
                 message: "sensitive review is incomplete: the selected committed VIEW/LOG is unavailable, invalid, or exceeds the review limits.".into(),
-                hint: Some("select a valid session ref or a smaller turn range; `agit scan --secrets` remains a separate check"),
+                hint: Some("select a valid session ref or a smaller turn range; `sqln scan --secrets` remains a separate check"),
                 scopes: Vec::new(),
             }
         }
@@ -671,7 +671,7 @@ pub(super) fn sensitive_report(
         reason: error.to_string(),
         message: format!("sensitive review is incomplete: {error}"),
         hint: Some(
-            "check the configured local runtime; `agit scan --secrets` remains a separate deterministic check",
+            "check the configured local runtime; `sqln scan --secrets` remains a separate deterministic check",
         ),
         scopes: scopes.clone(),
     })?;
@@ -718,7 +718,7 @@ fn scope_line(slug: &str, named: Option<&[String]>, scope: &Scope) -> String {
     match (&scope.branches, named) {
         (Some(sent), Some(named)) => {
             let push = match named {
-                [branch] => format!("`agit push {slug}@{branch}`"),
+                [branch] => format!("`sqln push {slug}@{branch}`"),
                 _ => format!("pushing {} of {slug}", listed(named)),
             };
             let tree = if scope.worktree {
@@ -790,10 +790,10 @@ struct Found {
 /// ref was written on the command line — the publish surface is not a function of any one ref.
 /// A per-ref pass is wrong in both directions:
 ///
-/// * **Misses**: it looks only at that ref's tree, while `agit push -b other` has the publish
-///   plan bring `main` along; with the secret in a current file on `main`, `agit scan other`
+/// * **Misses**: it looks only at that ref's tree, while `sqln push -b other` has the publish
+///   plan bring `main` along; with the secret in a current file on `main`, `sqln scan other`
 ///   reports clean while push blocks.
-/// * **Rescans, re-reports**: `agit scan main other` scans the same objects twice, the same hit
+/// * **Rescans, re-reports**: `sqln scan main other` scans the same objects twice, the same hit
 ///   appears twice in the report and the user believes there are two places to fix; each is also
 ///   prefixed with the target of that pass, so a hit that exists only on `main` shows up as
 ///   `other:...` — pointing at a ref that does not have it, and chasing that is a dead end.
@@ -812,7 +812,7 @@ fn collect(
     named: Option<&[String]>,
 ) -> crate::Result<Found> {
     // `agent` is the third element of the destination identity: the name this repo resolves to,
-    // which is the one `agit push` publishes to from here. Without it, when `origin` points at
+    // which is the one `sqln push` publishes to from here. Without it, when `origin` points at
     // another agent under the same account, that agent's history is subtracted wholesale from
     // the scan surface.
     let destination = super::publish_destination(repo, agent, false);
@@ -958,7 +958,7 @@ mod tests {
         assert_eq!(found, [on_main.clone()]);
         assert_eq!(
             line,
-            "Scanned what `agit push me/photo@main` would send: main, their whole history, since the Hub couldn't be asked, and the working tree."
+            "Scanned what `sqln push me/photo@main` would send: main, their whole history, since the Hub couldn't be asked, and the working tree."
         );
         let (found, line) = scan(Some(&["other"]));
         assert_eq!(found, [on_main.clone()], "{line}");
@@ -1036,7 +1036,7 @@ mod tests {
     /// function of how many refs the user wrote.
     ///
     /// The scan surface is the whole repo's publish surface. A per-ref scan has
-    /// `agit scan main other` scan the same objects twice and report them twice — the user
+    /// `sqln scan main other` scan the same objects twice and report them twice — the user
     /// believes there are two places to fix, and the count does not drop after fixing one.
     #[test]
     fn a_repo_wide_hit_is_reported_exactly_once() {
@@ -1080,12 +1080,12 @@ mod tests {
         );
     }
 
-    /// This pins that `agit scan` and `agit push` return the **same** verdict on the same repo.
+    /// This pins that `sqln scan` and `sqln push` return the **same** verdict on the same repo.
     ///
     /// # What this pins
     ///
-    /// Two entry points behind the two gates — `agit scan` on `scan_repo_wide` (reachable
-    /// objects only), `agit push` on `scan_agent_repo` (which also walks the whole workspace) —
+    /// Two entry points behind the two gates — `sqln scan` on `scan_repo_wide` (reachable
+    /// objects only), `sqln push` on `scan_agent_repo` (which also walks the whole workspace) —
     /// split on the **most common** shape of all: a secret already pushed and still lying in a
     /// workspace file. scan says `clean scan` (exit 0), push says
     /// `1 suspected secrets found — publish blocked`. The user cannot reproduce locally why they
@@ -1152,7 +1152,7 @@ mod tests {
 
         assert!(
             !scanned.hits.is_empty(),
-            "`agit scan` must see the secret in the workspace file — reporting clean is the bug"
+            "`sqln scan` must see the secret in the workspace file — reporting clean is the bug"
         );
         assert_eq!(
             scanned.hits.len(),

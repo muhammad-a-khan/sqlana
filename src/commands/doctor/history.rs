@@ -87,11 +87,11 @@ struct Limits {
 }
 
 impl Default for Limits {
-    /// One snapshot is bounded as agit's reader bounds it: an event is at most
+    /// One snapshot is bounded as sqln's reader bounds it: an event is at most
     /// `storage::MAX_EVENT_BYTES`, a LOG or VIEW expands to at most `storage::MAX_MATERIALIZED_BYTES`
     /// over at most `storage::MAX_SEQUENCE_EVENTS` events, and a v0 LOG or VIEW is a single blob of
-    /// up to that size. A tighter bound leaves incomplete a history agit reads; a looser one calls
-    /// valid an object agit refuses. The commit, read and byte budgets bound the walk over the
+    /// up to that size. A tighter bound leaves incomplete a history sqln reads; a looser one calls
+    /// valid an object sqln refuses. The commit, read and byte budgets bound the walk over the
     /// whole history, and running out of them also leaves the report incomplete.
     fn default() -> Self {
         Self {
@@ -443,7 +443,7 @@ impl Objects {
             .ok_or_else(|| Failure::unavailable("history byte budget is exhausted"))?;
         if size > cap {
             return Err(Failure::unavailable(
-                "a history object is larger than agit reads",
+                "a history object is larger than sqln reads",
             ));
         }
         if total > self.limits.total_bytes {
@@ -1099,7 +1099,7 @@ fn check_legacy(objects: &mut Objects, tree: &str) -> Checked<()> {
     for (index, line) in text(&log)?.split_inclusive('\n').enumerate() {
         if index == objects.limits.sequence_events {
             return Err(Failure::unavailable(
-                "a historical LOG or VIEW is longer than agit reads",
+                "a historical LOG or VIEW is longer than sqln reads",
             ));
         }
         let envelope = storage::parse_legacy_envelope_line(line)
@@ -1114,7 +1114,7 @@ fn check_legacy(objects: &mut Objects, tree: &str) -> Checked<()> {
     for (index, line) in text(&view)?.split_inclusive('\n').enumerate() {
         if index == objects.limits.sequence_events {
             return Err(Failure::unavailable(
-                "a historical LOG or VIEW is longer than agit reads",
+                "a historical LOG or VIEW is longer than sqln reads",
             ));
         }
         let envelope = storage::parse_legacy_envelope_line(line)
@@ -1145,10 +1145,10 @@ pub(super) fn legacy_view_only_record(content: &serde_json::Value) -> bool {
             matches!(
                 content.get("subtype").and_then(serde_json::Value::as_str),
                 Some(
-                    "agit:__merge_start__"
-                        | "agit:__merge_end__"
-                        | "agit:__cherry_pick_start__"
-                        | "agit:__cherry_pick_end__"
+                    "sqln:__merge_start__"
+                        | "sqln:__merge_end__"
+                        | "sqln:__cherry_pick_start__"
+                        | "sqln:__cherry_pick_end__"
                 )
             ) && content
                 .get("source")
@@ -1156,7 +1156,7 @@ pub(super) fn legacy_view_only_record(content: &serde_json::Value) -> bool {
                 .is_some_and(|source| !source.is_empty())
         }
         Some("user") => {
-            content.get("agit").and_then(serde_json::Value::as_str) == Some("merge_summary")
+            content.get("sqln").and_then(serde_json::Value::as_str) == Some("merge_summary")
                 && content
                     .get("message")
                     .and_then(serde_json::Value::as_object)
@@ -1177,7 +1177,7 @@ pub(super) fn legacy_view_only_record(content: &serde_json::Value) -> bool {
 fn sequence(bytes: &[u8], limit: usize) -> Checked<Vec<String>> {
     if bytes.iter().filter(|byte| **byte == b'\n').count() > limit {
         return Err(Failure::unavailable(
-            "a historical LOG or VIEW is longer than agit reads",
+            "a historical LOG or VIEW is longer than sqln reads",
         ));
     }
     storage::parse_sequence(text(bytes)?)
@@ -1234,7 +1234,7 @@ fn append_view(view: &mut String, line: &str, cap: usize) -> Checked<()> {
         .is_none_or(|size| size > cap)
     {
         return Err(Failure::unavailable(
-            "a historical VIEW is larger than agit reads",
+            "a historical VIEW is larger than sqln reads",
         ));
     }
     view.push_str(line);
@@ -1288,7 +1288,7 @@ mod tests {
 
         fn session(&self, raw: &str) -> String {
             let metadata = meta::Meta::new(
-                format!("agit-{}", "a".repeat(40)),
+                format!("sqln-{}", "a".repeat(40)),
                 "claude-code".into(),
                 "/synthetic".into(),
             );
@@ -1305,7 +1305,7 @@ mod tests {
 
         fn legacy_session(&self, log: &str, view: &str) -> String {
             let mut metadata = meta::Meta::new(
-                format!("agit-{}", "a".repeat(40)),
+                format!("sqln-{}", "a".repeat(40)),
                 "claude-code".into(),
                 "/synthetic".into(),
             );
@@ -1485,7 +1485,7 @@ mod tests {
     fn legacy_field_order_and_mixed_session_envelopes_are_valid() {
         let lab = Lab::new();
         let mut metadata = meta::Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             "claude-code".into(),
             "/synthetic".into(),
         );
@@ -1494,7 +1494,7 @@ mod tests {
         let envelope = transcript::wrap_lines(
             "{\"message\":\"hello\"}\n",
             "codex",
-            &format!("agit-{}", "b".repeat(40)),
+            &format!("sqln-{}", "b".repeat(40)),
         );
         let reordered = format!(
             "{}\n",
@@ -1516,7 +1516,7 @@ mod tests {
         use crate::commands::merge::{marker_envelope, summary_envelope};
         for kind in ["merge", "cherry_pick"] {
             let lab = Lab::new();
-            let session = format!("agit-{}", "a".repeat(40));
+            let session = format!("sqln-{}", "a".repeat(40));
             let log = transcript::wrap_lines("{\"message\":\"hello\"}\n", "claude-code", &session);
             let start = marker_envelope(
                 &format!("__{kind}_start__"),
@@ -1561,7 +1561,7 @@ mod tests {
     #[test]
     fn legacy_view_exemptions_require_closed_shapes_and_balanced_markers() {
         use crate::commands::merge::{marker_envelope, summary_envelope};
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines("{\"message\":\"hello\"}\n", "claude-code", &session);
         let start = marker_envelope("__merge_start__", "claude-code", &session, "source#1");
         let end = marker_envelope("__merge_end__", "claude-code", &session, "source#1");
@@ -1610,7 +1610,7 @@ mod tests {
     fn current_layout_still_requires_synthetic_records_in_log() {
         use crate::commands::merge::summary_envelope;
         let lab = Lab::new();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let real = transcript::wrap_lines("{\"message\":\"hello\"}\n", "claude-code", &session);
         let synthetic = summary_envelope("Synthetic summary", "claude-code", &session);
         lab.session("{\"message\":\"hello\"}\n");
@@ -1660,9 +1660,9 @@ mod tests {
                 }
                 _ => {
                     let log = transcript::wrap_lines(
-                        "{\"subtype\":\"agit:__merge_start__\",\"source\":\"alice/source\"}\n",
+                        "{\"subtype\":\"sqln:__merge_start__\",\"source\":\"alice/source\"}\n",
                         "claude-code",
-                        &format!("agit-{}", "a".repeat(40)),
+                        &format!("sqln-{}", "a".repeat(40)),
                     );
                     storage::write_snapshot(lab.repo.root(), &log, &log).unwrap();
                 }
@@ -1689,8 +1689,8 @@ mod tests {
         assert_eq!(report.findings[0].commit.as_deref(), Some(broken.as_str()));
     }
 
-    /// `--deep` bounds one snapshot exactly as agit's reader does: a bound below the storage
-    /// constant leaves incomplete a history agit reads, one above it calls valid an object agit
+    /// `--deep` bounds one snapshot exactly as sqln's reader does: a bound below the storage
+    /// constant leaves incomplete a history sqln reads, one above it calls valid an object sqln
     /// refuses, and a copied constant drifts when storage changes it.
     #[test]
     fn snapshot_bounds_are_the_storage_reader_bounds() {
@@ -1701,15 +1701,15 @@ mod tests {
         assert_eq!(limits.sequence_events, storage::MAX_SEQUENCE_EVENTS);
     }
 
-    /// A session past agit's own read limits is listed as not inspected whether doctor reads it by
-    /// reference or from its checkout: agit does not read it either, so it is neither consistent
+    /// A session past sqln's own read limits is listed as not inspected whether doctor reads it by
+    /// reference or from its checkout: sqln does not read it either, so it is neither consistent
     /// nor broken. A path that loses the reader's error type, or a classifier that matches on
     /// message text, reports it as unreadable storage instead.
     #[test]
-    fn a_session_past_agits_read_limits_is_not_inspected_either_way() {
+    fn a_session_past_sqlns_read_limits_is_not_inspected_either_way() {
         let lab = Lab::new();
         let metadata = meta::Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             "claude-code".into(),
             "/synthetic".into(),
         );
@@ -1742,11 +1742,11 @@ mod tests {
         }
     }
 
-    /// A session whose sequences are longer than any one Git inspection output, but within agit's
+    /// A session whose sequences are longer than any one Git inspection output, but within sqln's
     /// own limits, is consistent both by reference and through its checkout: a check that rereads
     /// the committed sequences under a smaller private cap reports it as unreadable storage.
     #[test]
-    fn long_sequences_within_agits_limits_are_consistent_either_way() {
+    fn long_sequences_within_sqlns_limits_are_consistent_either_way() {
         let lab = Lab::new();
         lab.session("{\"message\":\"hello\"}\n");
         let view = fs::read_to_string(lab.repo.root().join(meta::VIEW_FILE)).unwrap();
@@ -2209,7 +2209,7 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.incomplete);
-        assert!(error.message.contains("larger than agit reads"));
+        assert!(error.message.contains("larger than sqln reads"));
         assert!(!error.message.contains("private metadata sentinel"));
         assert_eq!(
             prior_declaration(lab.repo.root(), &head).unwrap(),

@@ -63,10 +63,10 @@ def run(binary):
         controller_home = root / "controller"
         executor_home = root / "executor"
         shim = root / "ssh"
-        shim.write_text("#!/usr/bin/env python3\nimport os, sys\nos.environ['AGIT_HOME'] = " + repr(str(executor_home)) + "\nos.execv('/bin/sh', ['sh', '-c', sys.argv[-1]])\n")
+        shim.write_text("#!/usr/bin/env python3\nimport os, sys\nos.environ['SQLN_HOME'] = " + repr(str(executor_home)) + "\nos.execv('/bin/sh', ['sh', '-c', sys.argv[-1]])\n")
         shim.chmod(0o700)
-        env = dict(os.environ, AGIT_HOME=str(controller_home), PATH=str(root) + os.pathsep + os.environ["PATH"])
-        remote_env = dict(os.environ, AGIT_HOME=str(executor_home))
+        env = dict(os.environ, SQLN_HOME=str(controller_home), PATH=str(root) + os.pathsep + os.environ["PATH"])
+        remote_env = dict(os.environ, SQLN_HOME=str(executor_home))
         log = (root / "daemon.log").open("w")
         daemon = subprocess.Popen([binary, "rc", "local", "start"], env=env, stdout=log, stderr=log)
         clients = []
@@ -84,7 +84,7 @@ def run(binary):
             assert peer["state"] == "online"
             assert peer["worker_pid"] != daemon.pid
             first_worker = peer["worker_pid"]
-            remote_pid = int((executor_home / "desktop-rc" / "agitd.pid").read_text())
+            remote_pid = int((executor_home / "desktop-rc" / "sqlnd.pid").read_text())
             assert remote_pid not in (first_worker, daemon.pid)
             restart = subprocess.run([binary, "rc", "local", "restart", "--if-idle"], env=env,
                                      capture_output=True, text=True, timeout=10)

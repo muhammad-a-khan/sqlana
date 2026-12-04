@@ -7,7 +7,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo};
+use sqln::domain::{meta, repo::Repo};
 use lab_env::LabEnv;
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -108,7 +108,7 @@ impl Lab {
             std::fs::create_dir_all(root.path().join(dir)).unwrap();
         }
         let lab = Self {
-            home: root.path().join("agit"),
+            home: root.path().join("sqln"),
             hub: Hub::new(&source),
             root,
         };
@@ -116,7 +116,7 @@ impl Lab {
             lab.root.path(),
             &["init", "--quiet", "--bare", "source.git"],
         );
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "alice".into(),
             email: None,
@@ -126,8 +126,8 @@ impl Lab {
             refresh_token: "synthetic-refresh".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(&lab.hub.base).unwrap();
-        agit::infra::credentials::save_at(
+        let key = sqln::infra::config::hub_host_key(&lab.hub.base).unwrap();
+        sqln::infra::credentials::save_at(
             &lab.home.join("credentials").join(format!("{key}.json")),
             &credential,
         )
@@ -146,8 +146,8 @@ impl Lab {
         let root = self.root.path();
         cmd.env("HOME", root)
             .env("USERPROFILE", root)
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.hub.base)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.hub.base)
             .env("TMP", root.join("tmp"))
             .env("TEMP", root.join("tmp"))
             .env("TMPDIR", root.join("tmp"))
@@ -157,19 +157,19 @@ impl Lab {
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(root.join("work"))
             .stdin(Stdio::null());
         cmd
     }
 
-    fn agit(&self, args: &[&str]) -> Output {
+    fn sqln(&self, args: &[&str]) -> Output {
         let out = self
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .output()
             .unwrap();
-        assert!(out.status.success(), "agit {args:?}: {out:?}");
+        assert!(out.status.success(), "sqln {args:?}: {out:?}");
         out
     }
 
@@ -189,7 +189,7 @@ impl Lab {
 #[test]
 fn first_file_commit_lands_on_main_from_the_checkout_an_empty_clone_prints() {
     let lab = Lab::new();
-    lab.agit(&["clone", "alice/wiki", "--no-bind", "--auto-push=false"]);
+    lab.sqln(&["clone", "alice/wiki", "--no-bind", "--auto-push=false"]);
     let checkout = lab.home.join("repos/alice/wiki");
     assert_eq!(
         lab.git(&checkout, &["symbolic-ref", "HEAD"]),
@@ -201,7 +201,7 @@ fn first_file_commit_lands_on_main_from_the_checkout_an_empty_clone_prints() {
     ));
 
     std::fs::write(checkout.join("README.md"), "# Team wiki\n").unwrap();
-    lab.agit(&[
+    lab.sqln(&[
         "commit",
         "alice/wiki@main",
         "-m",
@@ -211,7 +211,7 @@ fn first_file_commit_lands_on_main_from_the_checkout_an_empty_clone_prints() {
     ]);
     assert_eq!(
         lab.git(&checkout, &["log", "--format=%s", "refs/heads/main"]),
-        "wiki: first page\nagit: init (main file line)"
+        "wiki: first page\nsqln: init (main file line)"
     );
     assert_eq!(
         lab.git(&checkout, &["show", "refs/heads/main:README.md"]),
@@ -224,14 +224,14 @@ fn first_file_commit_lands_on_main_from_the_checkout_an_empty_clone_prints() {
     );
 }
 
-/// A clone that fails before anything lands leaves nothing for startup to finish, so `agit status`
+/// A clone that fails before anything lands leaves nothing for startup to finish, so `sqln status`
 /// still answers afterwards instead of refusing over a command that never got going.
 #[test]
 fn a_clone_that_fails_leaves_status_working() {
     let lab = Lab::new();
     std::fs::remove_dir_all(lab.root.path().join("source.git")).unwrap();
     let out = lab
-        .command(env!("CARGO_BIN_EXE_agit"))
+        .command(env!("CARGO_BIN_EXE_sqln"))
         .args(["clone", "alice/wiki", "--no-bind", "--auto-push=false"])
         .output()
         .unwrap();
@@ -240,5 +240,5 @@ fn a_clone_that_fails_leaves_status_working() {
         .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
         .unwrap_or_default();
     assert!(pending.is_empty(), "{pending:?}");
-    lab.agit(&["status"]);
+    lab.sqln(&["status"]);
 }

@@ -59,7 +59,7 @@ fn published_low_confidence_within(
     plan: &ScanPlan,
     limits: &ScanLimits,
 ) -> crate::Result<PublishedLowConfidence> {
-    let home = crate::infra::config::agit_home().context(ScanPreparationFailure::LocalState)?;
+    let home = crate::infra::config::sqln_home().context(ScanPreparationFailure::LocalState)?;
     let mut allowlist = load_allowlist(&home);
     allowlist.extend(allowed.iter().cloned());
     let registered = registered_matcher_for_repo(repo)?;
@@ -588,8 +588,8 @@ mod tests {
         let repo = Repo::init(dir.path()).unwrap();
         for (key, value) in [
             ("commit.gpgsign", "false"),
-            ("user.name", "agit"),
-            ("user.email", "agit@localhost"),
+            ("user.name", "sqln"),
+            ("user.email", "sqln@localhost"),
         ] {
             repo.git(&["config", key, value]).unwrap();
         }
@@ -599,7 +599,7 @@ mod tests {
         repo.commit("File line").unwrap();
         for (branch, id) in [("a", FIRST), ("b", SECOND)] {
             let session = meta::Meta::new(
-                format!("agit-{}", branch.repeat(40)),
+                format!("sqln-{}", branch.repeat(40)),
                 "claude-code".into(),
                 String::new(),
             );

@@ -13,10 +13,10 @@ pub const NOTICE_VERSION: u32 = 2;
 /// installation's first-command receipt, may still be recorded. Outside it, an installation is
 /// not new, so a receipt would count an old installation as a fresh one.
 pub(crate) const RECEIPT_WINDOW_MS: i64 = 86_400_000;
-pub const REQUIRED_NOTICE: &str = "Usage statistics are required when using agent-git.com and are linked to your account when signed in.";
+pub const REQUIRED_NOTICE: &str = "Usage statistics are required when using sqlana.com and are linked to your account when signed in.";
 pub const ENABLED_NOTICE: &str =
     "Usage statistics are enabled and linked to your account when signed in.";
-pub const DISCLOSURE: &str = "Help improve AgentGit by sharing CLI usage statistics.\n\nIncludes command and subcommand names, supported options, feature outcomes, performance, and basic environment information. When signed in, statistics are linked to your AgentGit account ID and analyzed using PostHog.\n\nExcludes repository names, paths, content, command text, and free-text arguments.\nStatistics are required for agent-git.com. Other Hubs can use AGIT_TELEMETRY_DISABLED=1 to disable statistics.\nDetails: https://github.com/Einsia/agent-git/blob/main/docs/telemetry.md\n";
+pub const DISCLOSURE: &str = "Help improve Sqlana by sharing CLI usage statistics.\n\nIncludes command and subcommand names, supported options, feature outcomes, performance, and basic environment information. When signed in, statistics are linked to your Sqlana account ID and analyzed using PostHog.\n\nExcludes repository names, paths, content, command text, and free-text arguments.\nStatistics are required for sqlana.com. Other Hubs can use SQLN_TELEMETRY_DISABLED=1 to disable statistics.\nDetails: https://github.com/muhammad-a-khan/sqlana/blob/main/docs/telemetry.md\n";
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,7 +34,7 @@ pub enum DecisionSource {
     SetupPrompt,
     SetupYes,
     SetupNoninteractive,
-    CreateAgitYes,
+    CreateSqlnYes,
     FirstInvocation,
     ExplicitEnable,
     ExplicitDisable,
@@ -67,7 +67,7 @@ pub struct Preferences {
     pub acquisition_completed: bool,
     pub first_acquisition_account: Option<AcquisitionAccount>,
     pub acquisition_reported: bool,
-    /// When this state was first written into an AGIT_HOME that held nothing older than the
+    /// When this state was first written into an SQLN_HOME that held nothing older than the
     /// receipt window. Identity rotation keeps it. State that lacks it belongs to an installation
     /// that existed before it, so it can never send a first-command receipt.
     pub created_at: Option<chrono::DateTime<chrono::Utc>>,
@@ -87,7 +87,7 @@ impl Preferences {
 }
 
 pub fn directory() -> Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?.join("telemetry"))
+    Ok(crate::infra::config::sqln_home()?.join("telemetry"))
 }
 
 pub(crate) fn read_json<T: serde::de::DeserializeOwned>(
@@ -169,7 +169,7 @@ pub fn required(hub: &str) -> bool {
 }
 
 pub fn debug(hub: &str) -> bool {
-    !required(hub) && positive("AGIT_TELEMETRY_DEBUG")
+    !required(hub) && positive("SQLN_TELEMETRY_DEBUG")
 }
 
 pub fn override_reason(hub: &str) -> Option<&'static str> {
@@ -177,9 +177,9 @@ pub fn override_reason(hub: &str) -> Option<&'static str> {
         return None;
     }
     [
-        "AGIT_TELEMETRY_DISABLED",
+        "SQLN_TELEMETRY_DISABLED",
         "DO_NOT_TRACK",
-        "AGIT_TELEMETRY_DEFER",
+        "SQLN_TELEMETRY_DEFER",
     ]
     .into_iter()
     .find(|name| asserted(name))
@@ -195,7 +195,7 @@ pub(crate) fn asserted(name: &str) -> bool {
     })
 }
 
-/// Whether AGIT_HOME holds an entry created or last modified before the receipt window. Such an
+/// Whether SQLN_HOME holds an entry created or last modified before the receipt window. Such an
 /// installation is not new even when its statistics state is missing: releases before usage
 /// statistics never wrote it, and an upgrade that runs no installer receipt path creates it on
 /// the next command. Without this check that command would report an old installation as new.
@@ -288,8 +288,8 @@ fn choose_at(
     current.acquisition_reported = false;
     current.first_upload_reported = false;
     current.first_share_reported = false;
-    current.channel = match std::env::var("AGIT_INSTALL_CHANNEL").as_deref() {
-        Ok("create_agit") => "create_agit",
+    current.channel = match std::env::var("SQLN_INSTALL_CHANNEL").as_deref() {
+        Ok("create_sqln") => "create_sqln",
         Ok("npm_global") => "npm_global",
         Ok("source") => "source",
         Ok("archive") => "archive",
@@ -348,12 +348,12 @@ pub fn onboarding() -> Result<()> {
     let hub = crate::infra::config::hub_url();
     if required(&hub) {
         enforce(&hub)?;
-        if !positive("AGIT_INSTALLER_ONBOARDING_HANDLED") {
+        if !positive("SQLN_INSTALLER_ONBOARDING_HANDLED") {
             crate::ui::progress(REQUIRED_NOTICE);
         }
         return Ok(());
     }
-    if override_reason(&hub).is_some() || positive("AGIT_INSTALLER_ONBOARDING_HANDLED") {
+    if override_reason(&hub).is_some() || positive("SQLN_INSTALLER_ONBOARDING_HANDLED") {
         return Ok(());
     }
     let current = read()?;
@@ -366,9 +366,9 @@ pub fn onboarding() -> Result<()> {
         return Ok(());
     }
     eprintln!("{DISCLOSURE}");
-    let (answer, source) = if positive("AGIT_INSTALLER_YES") {
-        (Some(true), DecisionSource::CreateAgitYes)
-    } else if positive("AGIT_YES") {
+    let (answer, source) = if positive("SQLN_INSTALLER_YES") {
+        (Some(true), DecisionSource::CreateSqlnYes)
+    } else if positive("SQLN_YES") {
         (Some(true), DecisionSource::SetupYes)
     } else if crate::ui::prompt::interactive() && !crate::commands::json::requested() {
         (
@@ -406,20 +406,20 @@ mod tests {
     #[test]
     fn required_policy_matches_only_the_official_https_authority() {
         for hub in [
-            "https://agent-git.com",
-            "https://www.agent-git.com:443/",
+            "https://sqlana.com",
+            "https://www.sqlana.com:443/",
             "https://AGENT-GIT.COM",
         ] {
             assert!(required(hub), "{hub}");
         }
         for hub in [
-            "http://agent-git.com",
-            "https://agent-git.com:8443",
-            "https://staging.agent-git.com",
-            "https://agent-git.com.example.test",
-            "https://example.test/agent-git.com",
-            "https://agent-git.com@example.test",
-            "https://agent-git.com?host=example.test",
+            "http://sqlana.com",
+            "https://sqlana.com:8443",
+            "https://staging.sqlana.com",
+            "https://sqlana.com.example.test",
+            "https://example.test/sqlana.com",
+            "https://sqlana.com@example.test",
+            "https://sqlana.com?host=example.test",
         ] {
             assert!(!required(hub), "{hub}");
         }
@@ -450,7 +450,7 @@ mod tests {
             choose_at(
                 dir.path(),
                 Preference::Enabled,
-                DecisionSource::CreateAgitYes,
+                DecisionSource::CreateSqlnYes,
                 true
             )
             .unwrap()

@@ -1,4 +1,4 @@
-//! `agit view` — read-only plumbing: print the ordered composition of the VIEW at a point.
+//! `sqln view` — read-only plumbing: print the ordered composition of the VIEW at a point.
 //!
 //! Output columns: index, event handle (log line number), kind, byte count, source label
 //! (this branch / merged-from / compact-summary / merge_summary), excerpt.
@@ -123,12 +123,12 @@ pub fn run(args: Args) -> CmdResult {
             "this point carries no {} — its line was never declared.",
             meta::FILE
         ));
-        ui::hint("re-fetch this checkout: `agit fetch` (or `agit clone` again)");
+        ui::hint("re-fetch this checkout: `sqln fetch` (or `sqln clone` again)");
         return Ok(ExitCode::Precondition);
     };
     if snap.is_file_line() {
         ui::error("file lines have no VIEW.");
-        ui::hint("shared files: `agit show <ref>:<path>`; history: `agit log`");
+        ui::hint("shared files: `sqln show <ref>:<path>`; history: `sqln log`");
         return Ok(ExitCode::Precondition);
     }
     let (log, view) = storage::materialize_pair_at(repo.root(), &resolved.sha)?;
@@ -271,15 +271,15 @@ fn classify(
     if content
         .get("subtype")
         .and_then(|s| s.as_str())
-        .is_some_and(|s| s.starts_with("agit:"))
+        .is_some_and(|s| s.starts_with("sqln:"))
     {
         let name = content["subtype"]
             .as_str()
             .unwrap()
-            .trim_start_matches("agit:");
+            .trim_start_matches("sqln:");
         return ("marker".into(), format!("marker:{name}"), String::new());
     }
-    if content.get("agit").and_then(|s| s.as_str()) == Some("merge_summary") {
+    if content.get("sqln").and_then(|s| s.as_str()) == Some("merge_summary") {
         let text = content
             .pointer("/message/content")
             .and_then(|c| c.as_str())
@@ -332,7 +332,7 @@ mod tests {
 
     #[test]
     fn classifies_markers() {
-        let v = serde_json::json!({"type":"system","subtype":"agit:__merge_start__"});
+        let v = serde_json::json!({"type":"system","subtype":"sqln:__merge_start__"});
         assert_eq!(super::classify(&v, "x", "x").0, "marker");
     }
 
@@ -347,8 +347,8 @@ mod tests {
                 content: content.clone(),
             })
         };
-        let first = line(&format!("agit-{}", "a".repeat(40)));
-        let second = line(&format!("agit-{}", "b".repeat(40)));
+        let first = line(&format!("sqln-{}", "a".repeat(40)));
+        let second = line(&format!("sqln-{}", "b".repeat(40)));
         assert_eq!(super::item_of(0, &second, "", Some(1)).log_index, Some(1));
         assert_ne!(
             storage::event_id(&first).unwrap(),
@@ -358,7 +358,7 @@ mod tests {
 
     #[test]
     fn repeated_events_keep_distinct_log_coordinates() {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let content = serde_json::json!({"type":"user","message":{"content":"same"}});
         let line = storage::envelope_line(&transcript::Envelope {
             source: "codex".into(),

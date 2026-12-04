@@ -1,11 +1,11 @@
-//! AgentGit CLI.
+//! Sqlana CLI.
 //!
 //! # The product premise (it decides every design below)
 //!
 //! The target user **already uses Claude Code or Codex every day**. So every command has to
 //! answer why it is worth learning one more action. Three hard constraints follow:
 //!
-//! 1. **Adoption is explicit, and it arrives in one step**. `agit import <session-id> -n <agent>`
+//! 1. **Adoption is explicit, and it arrives in one step**. `sqln import <session-id> -n <agent>`
 //!    picks one session, names it and records the version that opens its history — one command.
 //!    The intermediate "has a link, has no version" state means nothing to the user; nobody wants
 //!    to stop there.
@@ -15,7 +15,7 @@
 //!    not whatever happens to be on disk.
 //!
 //!    The rule for the cost half: **an operation that scales with the number of sessions must not
-//!    open a transcript**. `agit log` (the list), `agit status` and the candidate search inside
+//!    open a transcript**. `sqln log` (the list), `sqln status` and the candidate search inside
 //!    `import` read store links and the runtime index only (Codex queries the `threads` table in
 //!    0.40 ms, Claude Code globs one level in 2.2 ms). Parsing one 3 MB session costs 6.8 ms and
 //!    a list of 18810 sessions costs 390 ms — that is what does not hold.
@@ -25,12 +25,12 @@
 //!    on disk — the same cost `commit` owes anyway, only earlier. What must not break is the
 //!    sentence above about enumeration.
 //!
-//!    Offline still works: `agit import --link-only` is the link-only route.
+//!    Offline still works: `sqln import --link-only` is the link-only route.
 //!
-//! 2. **A version comes from one act of the author**. `agit commit` is that act: it produces one
+//! 2. **A version comes from one act of the author**. `sqln commit` is that act: it produces one
 //!    piece of session metadata (see [`domain::meta`]) covering everything in the transcript at
 //!    that moment. `import` records the opening version through the same code. A version lands in
-//!    `~/.agit/repos/<owner>/<name>/`; that path needs the account name and the signature is
+//!    `~/.sqln/repos/<owner>/<name>/`; that path needs the account name and the signature is
 //!    bound to it too, so both commands require being signed in.
 //!
 //! 3. **"Picking up" is the core of the product**. `clone` / `resume` are about the person on the
@@ -58,7 +58,7 @@
 //!
 //! # The hub backend uses this crate as a library too
 //!
-//! A session transcript on the web must be the same thing as `agit show`, so the backend reuses
+//! A session transcript on the web must be the same thing as `sqln show`, so the backend reuses
 //! the IR of [`adapter`] and the turn splitting of [`domain::turn`] instead of writing a second
 //! parser — two IR definitions drift silently. Of the layers above only `adapter` and
 //! `domain` are shared: `commands` / `ui` / `hub` all sit behind the `cli` feature (see
@@ -78,7 +78,7 @@ pub mod protocol;
 mod publication_test_process;
 #[cfg(all(test, feature = "cli", windows))]
 use crate::rc::windows_job as publication_windows_job;
-/// `agit rc` — the resident daemon (`agitd`). Behind the `rc` feature so the
+/// `sqln rc` — the resident daemon (`sqlnd`). Behind the `rc` feature so the
 /// backend's `default-features = false` import stays free of tokio and TLS.
 #[cfg(feature = "rc")]
 pub mod rc;
@@ -115,7 +115,7 @@ pub mod domain {
     /// The merge transaction lock (the target branch is locked between opening the merge and
     /// recording it).
     pub mod mergetx;
-    /// Session metadata `session/meta.json`: the product of `agit commit`, and the version ID
+    /// Session metadata `session/meta.json`: the product of `sqln commit`, and the version ID
     /// itself.
     pub mod meta;
     pub mod metadata_facts;
@@ -196,7 +196,7 @@ pub mod domain {
 /// Cross-domain infrastructure.
 ///
 /// **Not** another junk drawer: only what every domain needs and what belongs to no single domain
-/// goes here (where $AGIT_HOME is, where the token is kept). What only one domain uses stays out.
+/// goes here (where $SQLN_HOME is, where the token is kept). What only one domain uses stays out.
 pub mod infra {
     /// How helper processes are started: no console window, and only the handles they are given.
     pub mod background;

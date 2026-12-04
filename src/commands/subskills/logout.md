@@ -1,20 +1,20 @@
 ---
-name: agit-logout
-description: Sign out of the AgentGit Hub.
+name: sqln-logout
+description: Sign out of the Sqlana Hub.
 ---
 
-# agit logout
+# sqln logout
 
 ## Purpose
 
-Revoke the server session and remove local credentials. It does not delete `~/.agit/repos`, `~/.agit/store`, or workspace records.
+Revoke the server session and remove local credentials. It does not delete `~/.sqln/repos`, `~/.sqln/store`, or workspace records.
 
 Credentials are deleted only after the Hub confirms the session is over. When it doesn't (unreachable, a server error, a refusal that doesn't show the session ended), they are kept for another try and the command exits non-zero (`6` network, `5` auth, `4` unreadable credentials or no Hub address, `1` for `--all` with mixed reasons). Tell the person the session may still be valid. Retry later, or run `--local-only` only when the person accepts that the session stays valid on the Hub until it expires.
 
 ## Synopsis
 
 ```bash
-agit logout [--all] [--local-only]
+sqln logout [--all] [--local-only]
 ```
 
 ## Options
@@ -33,9 +33,9 @@ agit logout [--all] [--local-only]
 ## Examples
 
 ```bash
-agit logout
-agit logout --all
-agit logout --local-only
+sqln logout
+sqln logout --all
+sqln logout --local-only
 ```
 
 With `--json`, `result.value.hubs` holds one entry per Hub: `hub`, `revocation` (`confirmed`, `already_invalid`, `unconfirmed`, `not_attempted`) and `credentials_removed`.

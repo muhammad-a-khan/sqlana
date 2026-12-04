@@ -7,7 +7,7 @@ mod lab_env;
 #[cfg(unix)]
 mod unix {
     use super::lab_env::LabEnv;
-    use agit::infra::credentials::{HubCredential, save_at};
+    use sqln::infra::credentials::{HubCredential, save_at};
     use serde_json::{Value, json};
     use std::collections::{BTreeMap, VecDeque};
     use std::fs;
@@ -224,16 +224,16 @@ mod unix {
         }
 
         fn command(&self, base: &str, args: &[&str]) -> Command {
-            let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+            let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
             command
                 .args(args)
                 .stdin(Stdio::null())
                 .env_clear_local()
                 .env("PATH", std::env::var_os("PATH").unwrap_or_default())
                 .env("HOME", &self.home)
-                .env("AGIT_HOME", &self.store)
-                .env("AGIT_HUB_URL", base)
-                .env("AGIT_SECRETS_KEYSTORE", "file")
+                .env("SQLN_HOME", &self.store)
+                .env("SQLN_HUB_URL", base)
+                .env("SQLN_SECRETS_KEYSTORE", "file")
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("GIT_TERMINAL_PROMPT", "0")
@@ -246,7 +246,7 @@ mod unix {
         fn credential_path(&self, base: &str) -> PathBuf {
             self.store.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(base).unwrap()
+                sqln::infra::config::hub_host_key(base).unwrap()
             ))
         }
 
@@ -302,7 +302,7 @@ mod unix {
             let path = self.store.join("repos/me/qa");
             assert!(path.join(".git").is_dir());
             let pin = json!({"hub":base,"agent_id":AGENT_ID}).to_string();
-            self.git(&path, &["config", "--local", "agit.remoteIdentity", &pin]);
+            self.git(&path, &["config", "--local", "sqln.remoteIdentity", &pin]);
             self.git(
                 &path,
                 &["remote", "add", "origin", &format!("{base}/me/qa.git")],
@@ -331,10 +331,10 @@ mod unix {
             assert_eq!(
                 value["fix"],
                 json!([{
-                    "kind":"agit_command",
-                    "argv":["agit","login","--hub",base],
+                    "kind":"sqln_command",
+                    "argv":["sqln","login","--hub",base],
                     "cwd":self.work,
-                    "env":{"AGIT_HOME":self.store,"AGIT_HUB_URL":base},
+                    "env":{"SQLN_HOME":self.store,"SQLN_HUB_URL":base},
                     "requires_interaction":true
                 }]),
                 "{value}"
@@ -799,7 +799,7 @@ mod unix {
             let stderr = String::from_utf8(output.stderr).unwrap();
             let line = stderr
                 .lines()
-                .find(|line| line.contains("with `agit login --hub "))
+                .find(|line| line.contains("with `sqln login --hub "))
                 .unwrap();
             let copied = line
                 .split_once("with `")
@@ -807,12 +807,12 @@ mod unix {
                 .1
                 .strip_suffix('`')
                 .unwrap();
-            let script = format!("agit() {{ printf '%s\\n' \"$@\"; }}; {copied}");
+            let script = format!("sqln() {{ printf '%s\\n' \"$@\"; }}; {copied}");
             let replay = Command::new("sh")
                 .args(["-c", &script])
                 .env_clear_local()
                 .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-                .env("AGIT_HUB_URL", "https://different.invalid")
+                .env("SQLN_HUB_URL", "https://different.invalid")
                 .env("HOME", &lab.home)
                 .output()
                 .unwrap();
@@ -849,7 +849,7 @@ mod unix {
                 let value = lab.json(&selected, &["--json", "share", "list"], 5);
                 assert_eq!(value["fix"], json!([]));
                 assert!(value.to_string().contains(&selected));
-                assert!(value.to_string().contains("agit login --hub"));
+                assert!(value.to_string().contains("sqln login --hub"));
                 assert_eq!(hub.finish().len(), usize::from(authenticated));
             }
         }
@@ -869,7 +869,7 @@ mod unix {
                 let lab = Lab::new();
                 let hub = Hub::new(|_| {
                     let mut step =
-                        Step::error("GET", target, authentication_error("HTTP 401: agit login"));
+                        Step::error("GET", target, authentication_error("HTTP 401: sqln login"));
                     step.status = status;
                     vec![step]
                 });
@@ -882,9 +882,9 @@ mod unix {
                     lab.assert_login(&value, &hub.base);
                 } else {
                     assert_eq!(value["fix"], json!([]));
-                    assert!(!value.to_string().contains("log in with `agit login --hub"));
+                    assert!(!value.to_string().contains("log in with `sqln login --hub"));
                 }
-                assert!(value.to_string().contains("HTTP 401: agit login"));
+                assert!(value.to_string().contains("HTTP 401: sqln login"));
                 assert_eq!(fs::read(lab.credential_path(&hub.base)).unwrap(), before);
                 assert_eq!(hub.finish().len(), 1);
             }
@@ -937,7 +937,7 @@ mod unix {
                 assert!(value.to_string().contains("synthetic credential refusal"));
                 assert!(value.to_string().contains(&hub.base));
                 assert_eq!(
-                    value.to_string().contains("log in with `agit login --hub"),
+                    value.to_string().contains("log in with `sqln login --hub"),
                     login
                 );
                 if version == Some("1") {
@@ -958,7 +958,7 @@ mod unix {
             let text = String::from_utf8(output.stderr).unwrap();
             assert!(text.contains("synthetic credential refusal"));
             assert!(text.contains(&hub.base));
-            assert_eq!(text.contains("log in with `agit login --hub"), login);
+            assert_eq!(text.contains("log in with `sqln login --hub"), login);
             assert_eq!(fs::read(lab.credential_path(&hub.base)).unwrap(), before);
             assert_eq!(hub.finish().len(), 4);
         }
@@ -1135,7 +1135,7 @@ mod unix {
                 lab.assert_login(&value, &hub.base);
             } else {
                 assert_eq!(value["fix"], json!([]));
-                assert!(!value.to_string().contains("agit login"));
+                assert!(!value.to_string().contains("sqln login"));
             }
             assert_eq!(value["result"]["value"]["account"], "me");
             assert_eq!(value["result"]["value"]["check"]["server_reachable"], true);
@@ -1213,7 +1213,7 @@ mod unix {
             assert!(!value.to_string().contains("synthetic expired access"));
             assert_eq!(value["result"]["value"]["check"]["server_reachable"], true);
             assert_eq!(
-                value.to_string().contains("log in with `agit login --hub"),
+                value.to_string().contains("log in with `sqln login --hub"),
                 login
             );
             if login {
@@ -1236,7 +1236,7 @@ mod unix {
                 "{stderr}"
             );
             assert!(!stderr.contains("synthetic expired access"));
-            assert_eq!(stderr.contains("log in with `agit login --hub"), login);
+            assert_eq!(stderr.contains("log in with `sqln login --hub"), login);
             if !login {
                 assert!(!stderr.contains("sign in again"));
             }
@@ -1278,7 +1278,7 @@ mod unix {
                     .to_string()
                     .contains("synthetic repository unavailable")
             );
-            assert!(!value.to_string().contains("agit login"));
+            assert!(!value.to_string().contains("sqln login"));
             assert!(!value.to_string().contains("mint a token"));
             assert!(!value.to_string().contains("needs an interactive terminal"));
             assert!(!value.to_string().contains(OLD_ACCESS));
@@ -1357,7 +1357,7 @@ mod unix {
                     fs::create_dir_all(native.parent().unwrap()).unwrap();
                     fs::write(&native, b"retained native transcript evidence\n").unwrap();
                     let before = lab.state();
-                    let args = agit::commands::rc::land_argv(
+                    let args = sqln::commands::rc::land_argv(
                         if case == "lineage" { "../qa" } else { "me/qa" },
                         AGENT_ID,
                         "rc-http",
@@ -1411,7 +1411,7 @@ mod unix {
                             .join("store/codex/synthetic-rc-land.json")
                             .exists()
                     );
-                    assert!(!lab.store.join("rc/agitd.pid").exists());
+                    assert!(!lab.store.join("rc/sqlnd.pid").exists());
                     let requests = hub.finish();
                     assert_eq!(requests.len(), usize::from(sends_request));
                     if sends_request {
@@ -1473,9 +1473,9 @@ mod unix {
         }
     }
 
-    /// `agit repo create <org>/<name>` asks the Hub for a private repository under the
+    /// `sqln repo create <org>/<name>` asks the Hub for a private repository under the
     /// organization and pins the checkout in the organization's directory, where
-    /// `agit init <org>/<name>` completes it in place. The organization may be typed in any case.
+    /// `sqln init <org>/<name>` completes it in place. The organization may be typed in any case.
     /// Omitting the owner would create the repository in the caller's namespace, asking for
     /// public would be refused for a member, and an init that ignored the owner would build a
     /// second, unpinned repository.
@@ -1521,7 +1521,7 @@ mod unix {
         assert!(created.status.success(), "{created:?}");
         let checkout = lab.store.join("repos/acme/notes");
         assert!(!lab.store.join("repos/me/notes").exists());
-        let pin = lab.git(&checkout, &["config", "--local", "agit.remoteIdentity"]);
+        let pin = lab.git(&checkout, &["config", "--local", "sqln.remoteIdentity"]);
         assert!(String::from_utf8_lossy(&pin).contains(AGENT_ID));
 
         // An owner that is not a namespace name is refused before anything is written, so `..`
@@ -1599,7 +1599,7 @@ mod unix {
             let value = lab.json(&hub.base, &["--json", "search", "needle"], 5);
             assert_eq!(value["fix"], json!([]), "{value}");
             assert!(value.to_string().contains("synthetic retained diagnosis"));
-            assert!(!value.to_string().contains("log in with `agit login --hub"));
+            assert!(!value.to_string().contains("log in with `sqln login --hub"));
             assert!(!value.to_string().contains("unsafe-command"));
             assert!(!value.to_string().contains("foreign.invalid"));
         }
@@ -1721,7 +1721,7 @@ mod unix {
             if malformed {
                 lab.git(
                     &repo,
-                    &["config", "--local", "agit.remoteIdentity", "invalid-json"],
+                    &["config", "--local", "sqln.remoteIdentity", "invalid-json"],
                 );
             }
             let refs = lab.git(&repo, &["show-ref"]);
@@ -1758,13 +1758,13 @@ mod unix {
             if !pinned {
                 lab.git(
                     &repo,
-                    &["config", "--local", "--unset", "agit.remoteIdentity"],
+                    &["config", "--local", "--unset", "sqln.remoteIdentity"],
                 );
             }
             let refs = lab.git(&repo, &["show-ref"]);
             let config = fs::read(repo.join(".git/config")).unwrap();
             let mut command = lab.command(&hub.base, &["--json", "push", "me/qa", "-b", "main"]);
-            command.env("AGIT_EXPECTED_AGENT_ID", AGENT_ID);
+            command.env("SQLN_EXPECTED_AGENT_ID", AGENT_ID);
             let output = run_bounded(command);
             assert!(!output.status.success(), "{output:?}");
             assert_eq!(lab.git(&repo, &["show-ref"]), refs);

@@ -284,11 +284,11 @@ impl Daemon {
                 (row.title.clone(), row.gist.clone(), row.modified_at.clone())
             };
             let lineage = entry
-                .agit_session
+                .sqln_session
                 .as_deref()
                 .zip(entry.expected_agent_id.as_deref())
                 .and_then(|(route, identity)| {
-                    crate::rc::lineage::AgitSession::parse(route, identity).ok()
+                    crate::rc::lineage::SqlnSession::parse(route, identity).ok()
                 });
             let source_id = entry
                 .native_source
@@ -402,7 +402,7 @@ impl Daemon {
                         cwd: cwd.clone(),
                         workspace_id: workspace.clone(),
                         project_id: Some(p.project_id.clone()),
-                        agit_session: None,
+                        sqln_session: None,
                         expected_agent_id: None,
                         permission_mode: None,
                         guard_attempts: Default::default(),
@@ -470,7 +470,7 @@ impl Daemon {
 
     /// Take over a local session.
     ///
-    /// Same semantics as `agit resume`: the fast path resumes natively (the harness's own
+    /// Same semantics as `sqln resume`: the fast path resumes natively (the harness's own
     /// `--resume`), content untouched, id unchanged. The slow path (across harnesses,
     /// materializing a new id) is not done in RC — that changes something on the user's machine
     /// without being asked.
@@ -562,7 +562,7 @@ impl Daemon {
         }
 
         // The durable mapping for logical ids (the main path after a daemon restart): the web
-        // stores the `agit-...` id while the harness only knows its own thread id. The roster
+        // stores the `sqln-...` id while the harness only knows its own thread id. The roster
         // joins the two ids back together and the session keeps one logical identity — for the
         // web, "the daemon restarted" does not exist.
         if let Some(project) = p.project_id.as_deref()
@@ -667,7 +667,7 @@ impl Daemon {
             // own ledger, and refusing to resume a whole conversation over one questionable
             // lineage plainly costs more. It must not pretend nothing is wrong either — a
             // session with no lineage runs normally and simply **settles no commit ever again**,
-            // and `agit rc start --detach` points stderr at /dev/null, which is exactly the
+            // and `sqln rc start --detach` points stderr at /dev/null, which is exactly the
             // deployment shape where this most needs to be seen. So: degrade to "no lineage",
             // and carry that word through to the web.
             let lineage = resume_lineage(
@@ -677,9 +677,9 @@ impl Daemon {
                 p.expected_agent_id.as_deref(),
                 p.branch.as_deref(),
             )?;
-            if lineage.is_none() && entry.agit_session.is_some() {
+            if lineage.is_none() && entry.sqln_session.is_some() {
                 eprintln!(
-                    "agitd: session {} has legacy or unusable repository lineage; \
+                    "sqlnd: session {} has legacy or unusable repository lineage; \
                      it will run but will not settle — start a new session after upgrading the hub",
                     p.session_id
                 );
@@ -721,7 +721,7 @@ impl Daemon {
             let spec = LaunchSpec {
                 cwd,
                 resume_from: Some(entry.thread_id.clone()),
-                agit_session: lineage,
+                sqln_session: lineage,
                 // Native resume owns the current model; start receipts are immutable history.
                 effort: None,
                 model: None,
@@ -891,11 +891,11 @@ impl Daemon {
         //
         // **The workspace is part of the `logical_for_thread` test**, and that cell exists for
         // exactly this. The same directory can be bound once by each of two workspaces (the
-        // comment on `watch_stream_id` is written for the same thing): A has session `agit-X`
+        // comment on `watch_stream_id` is written for the same thing): A has session `sqln-X`
         // (thread `t1`, cwd `/srv/app`), and B binds `/srv/app` too. Looking up by
         // `(runtime, thread_id)` alone lets B's operator send `session.resume(t1)` and run that
         // session under B, and `SessionNote::Bound` then **rewrites to B** the workspace on the
-        // `agit-X` row in the roster. A's members get "it belongs to another workspace" for
+        // `sqln-X` row in the roster. A's members get "it belongs to another workspace" for
         // their own conversation from then on, while B's viewers receive its events and lineage.
         //
         // (The danger bit does not follow this test: that question is "did this transcript ever
@@ -916,7 +916,7 @@ impl Daemon {
         // particular, a legacy slug-only row cannot silently adopt the ID now
         // occupying that name. A clean row with neither field may accept the
         // first complete, negotiated identity (the checkout pin still gates it).
-        let agit_session = match &prior {
+        let sqln_session = match &prior {
             Some(entry) => resume_lineage(
                 self.settlement_feature(),
                 entry,
@@ -990,8 +990,8 @@ impl Daemon {
             workspace_id: p.workspace_id.clone(),
             project_id,
             runtime: runtime.clone(),
-            agent: agit_session.as_ref().map(|l| l.slug()),
-            branch: agit_session.as_ref().map(|l| l.branch().to_string()),
+            agent: sqln_session.as_ref().map(|l| l.slug()),
+            branch: sqln_session.as_ref().map(|l| l.branch().to_string()),
             status: SessionStatus::Idle,
             last_seq: 0,
             gist,
@@ -1011,7 +1011,7 @@ impl Daemon {
             cwd,
             // This line is "keep talking where it left off": hand the harness back its own id.
             resume_from: Some(p.session_id.clone()),
-            agit_session,
+            sqln_session,
             effort: None,
             model: None,
             dangerous: false,
@@ -1278,7 +1278,7 @@ impl Daemon {
             // Its uploads are judged by this project's own destination.
             (|| -> crate::Result<()> {
                 let repo =
-                    crate::rc::local_repository::require(&crate::rc::lineage::AgitSession::new(
+                    crate::rc::local_repository::require(&crate::rc::lineage::SqlnSession::new(
                         &repository.slug,
                         &repository.agent_id,
                         "main",
@@ -1303,7 +1303,7 @@ impl Daemon {
                 Some(crate::protocol::PermissionMode::Default),
             )?;
         }
-        let agit_session = lineage_from_params(
+        let sqln_session = lineage_from_params(
             self.settlement_feature(),
             p.agent.as_deref(),
             p.expected_agent_id.as_deref(),
@@ -1325,8 +1325,8 @@ impl Daemon {
                 project_id: p.project_id.clone(),
                 runtime: p.runtime.clone(),
                 cwd: intent.spec.cwd.clone(),
-                agit_session: agit_session.as_ref().map(ToString::to_string),
-                expected_agent_id: agit_session
+                sqln_session: sqln_session.as_ref().map(ToString::to_string),
+                expected_agent_id: sqln_session
                     .as_ref()
                     .map(|lineage| lineage.agent_id().to_string()),
                 prompt: p.prompt.clone(),
@@ -1376,7 +1376,7 @@ impl Daemon {
                 format!("workspace {} is not bound on this machine", p.workspace_id),
             )
             .with_hint(
-                "bind it from the web, or run `agit rc status` to see what this machine has",
+                "bind it from the web, or run `sqln rc status` to see what this machine has",
             ));
         }
         let cwd = self
@@ -1418,8 +1418,8 @@ impl Daemon {
             workspace_id: p.workspace_id.clone(),
             project_id: Some(p.project_id.clone()),
             runtime: p.runtime.clone(),
-            agent: agit_session.as_ref().map(|l| l.slug()),
-            branch: agit_session.as_ref().map(|l| l.branch().to_string()),
+            agent: sqln_session.as_ref().map(|l| l.slug()),
+            branch: sqln_session.as_ref().map(|l| l.branch().to_string()),
             status: SessionStatus::Idle,
             last_seq: 0,
             gist: None,
@@ -1434,7 +1434,7 @@ impl Daemon {
         let spec = LaunchSpec {
             cwd: cwd.clone(),
             resume_from: None,
-            agit_session: agit_session.clone(),
+            sqln_session: sqln_session.clone(),
             effort: p.effort.clone(),
             model: p.model.clone(),
             dangerous: mode.is_dangerous(),
@@ -1466,8 +1466,8 @@ impl Daemon {
             project_id: p.project_id.clone(),
             runtime: p.runtime.clone(),
             cwd: cwd.to_string_lossy().into_owned(),
-            agit_session: agit_session.as_ref().map(ToString::to_string),
-            expected_agent_id: agit_session
+            sqln_session: sqln_session.as_ref().map(ToString::to_string),
+            expected_agent_id: sqln_session
                 .as_ref()
                 .map(|lineage| lineage.agent_id().to_string()),
             prompt: p.prompt.clone(),
@@ -1603,7 +1603,7 @@ impl Daemon {
         danger::stamp(&mut info, danger);
         if self.opts.local_owner
             && spec.resume_from.is_none()
-            && let Some(lineage) = &mut spec.agit_session
+            && let Some(lineage) = &mut spec.sqln_session
         {
             crate::rc::local_repository::require(lineage).map_err(|error| {
                 SpawnFailure::before_launch(RpcError::new(
@@ -1640,7 +1640,7 @@ impl Daemon {
         //
         // Writing the durable record only in `SessionNote::Bound` is too late: for claude that is
         // an async stretch after launch, for codex not until native Ready, and a `save()` failure
-        // there is only an eprintln. If agitd crashes inside that window, the disk holds no trace
+        // there is only an eprintln. If sqlnd crashes inside that window, the disk holds no trace
         // that this session ran without checks — whoever then takes it over by harness thread id
         // finds nothing through `logical_for_thread` and mints a clean `ever_dangerous == false`
         // identity that any operator can drive, picking up everything that unchecked run read
@@ -1672,9 +1672,9 @@ impl Daemon {
                             cwd: spec.cwd.to_string_lossy().into_owned(),
                             workspace_id: info.workspace_id.clone(),
                             project_id: info.project_id.clone(),
-                            agit_session: spec.agit_session.as_ref().map(ToString::to_string),
+                            sqln_session: spec.sqln_session.as_ref().map(ToString::to_string),
                             expected_agent_id: spec
-                                .agit_session
+                                .sqln_session
                                 .as_ref()
                                 .map(|lineage| lineage.agent_id().to_string()),
                             permission_mode: info.permission_mode,
@@ -1733,7 +1733,7 @@ impl Daemon {
                             "could not durably record that this session starts without permission checks: {error:#}"
                         ),
                     )
-                    .with_hint("nothing was launched; check that ~/.agit/rc is writable and retry"),
+                    .with_hint("nothing was launched; check that ~/.sqln/rc is writable and retry"),
                 ));
             }
         }
@@ -2031,7 +2031,7 @@ mod discovery_preview_tests {
 
     #[test]
     fn agy_remains_addressable_only_from_its_workspace_after_restart() {
-        const CHILD: &str = "AGIT_RC_AGY_DISCOVERY_HOME";
+        const CHILD: &str = "SQLN_RC_AGY_DISCOVERY_HOME";
         let Some(home) = std::env::var_os(CHILD).map(std::path::PathBuf::from) else {
             let home = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -2039,7 +2039,7 @@ mod discovery_preview_tests {
                 .env(CHILD, home.path())
                 .env("HOME", home.path())
                 .env("USERPROFILE", home.path())
-                .env("AGIT_HOME", home.path().join("agit"))
+                .env("SQLN_HOME", home.path().join("sqln"))
                 .output()
                 .unwrap();
             assert!(output.status.success(), "{output:?}");
@@ -2089,7 +2089,7 @@ mod discovery_preview_tests {
     #[cfg(unix)]
     #[test]
     fn approval_sessions_cannot_displace_human_choices_but_remain_addressable() {
-        const CHILD: &str = "AGIT_RC_INTERNAL_DISCOVERY_TEST_CHILD";
+        const CHILD: &str = "SQLN_RC_INTERNAL_DISCOVERY_TEST_CHILD";
         let Some(root) = std::env::var_os(CHILD).map(std::path::PathBuf::from) else {
             let directory = tempfile::tempdir().unwrap();
             let bin = directory.path().join("bin");
@@ -2102,7 +2102,7 @@ mod discovery_preview_tests {
                 ])
                 .env(CHILD, directory.path())
                 .env("CODEX_HOME", directory.path().join("codex"))
-                .env("AGIT_HOME", directory.path().join("agit"))
+                .env("SQLN_HOME", directory.path().join("sqln"))
                 .env("HOME", directory.path().join("home"))
                 .env("PATH", bin)
                 .output()
@@ -2165,7 +2165,7 @@ mod discovery_preview_tests {
 
     #[test]
     fn database_preview_does_not_materialize_native_history() {
-        const CHILD: &str = "AGIT_RC_PREVIEW_TEST_CHILD";
+        const CHILD: &str = "SQLN_RC_PREVIEW_TEST_CHILD";
         let Some(root) = std::env::var_os(CHILD).map(std::path::PathBuf::from) else {
             let directory = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -2175,7 +2175,7 @@ mod discovery_preview_tests {
                     "--nocapture",
                 ])
                 .env(CHILD, directory.path())
-                .env("AGIT_HOME", directory.path().join("agit"))
+                .env("SQLN_HOME", directory.path().join("sqln"))
                 .env("XDG_DATA_HOME", directory.path().join("data"))
                 .output()
                 .unwrap();

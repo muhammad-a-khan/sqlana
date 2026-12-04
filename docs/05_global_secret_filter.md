@@ -9,7 +9,7 @@ explicit global/repository literal blocks share a compiled policy snapshot.
 Explicit blocks override allows; user allows override default heuristics. A
 recovery dictionary entry is not a block rule.
 
-`agit secrets add NAME` reads a global literal through a hidden prompt.
+`sqln secrets add NAME` reads a global literal through a hidden prompt.
 Automation uses `--stdin`; values never belong in argv. `list` and `status`
 show non-secret metadata. `remove ID --yes` disables a block while preserving
 older recovery mappings. Repository rules use `secrets block add/remove` with
@@ -23,6 +23,6 @@ Legacy vaults are read for migration inside the disposable worker; unreadable
 legacy state cannot stop business operations. The `secrets.keystore` setting
 only selects how existing legacy keys are read.
 
-`agit scan --secrets` is an explicitly requested diagnostic. Neither its result
+`sqln scan --secrets` is an explicitly requested diagnostic. Neither its result
 nor successful initialization is a prerequisite for push. All LFS payloads are
 excluded from privacy processing, regardless of whether they contain text.

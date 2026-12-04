@@ -1726,7 +1726,7 @@
       "expect": "rewrite",
       "value": "API_TOKEN = \"ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm\"\nTIMEOUT_SECONDS = 30\nFEATURE_ENABLED = True\n",
       "input_pointer": "/records/2/message/content/0/content",
-      "replacement_pattern": "API_TOKEN\\ =\\ \"(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})\"\\\nTIMEOUT_SECONDS\\ =\\ 30\\\nFEATURE_ENABLED\\ =\\ True\\\n"
+      "replacement_pattern": "API_TOKEN\\ =\\ \"(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})\"\\\nTIMEOUT_SECONDS\\ =\\ 30\\\nFEATURE_ENABLED\\ =\\ True\\\n"
     }
   ],
   "scenario-relative-paths-and-cwd": [
@@ -1819,7 +1819,7 @@
       "expect": "rewrite",
       "value": "The icon upload returns 401. My request uses Authorization: Bearer u7JmQ3pV9cL2xR8hF4aN6wK1sD5bG0tY. Please check the header.",
       "input_pointer": "/records/0/message/content/0/text",
-      "replacement_pattern": "The\\ icon\\ upload\\ returns\\ 401\\.\\ My\\ request\\ uses\\ Authorization:\\ Bearer\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})\\.\\ Please\\ check\\ the\\ header\\."
+      "replacement_pattern": "The\\ icon\\ upload\\ returns\\ 401\\.\\ My\\ request\\ uses\\ Authorization:\\ Bearer\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})\\.\\ Please\\ check\\ the\\ header\\."
     },
     {
       "pointer": "/records/0/message/content/1",
@@ -1858,7 +1858,7 @@
       "expect": "rewrite",
       "value": "ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm\n",
       "input_pointer": "/records/1/payload/output",
-      "replacement_pattern": "(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})\\\n"
+      "replacement_pattern": "(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})\\\n"
     }
   ],
   "scenario-branch-checklist-release": [
@@ -3151,14 +3151,14 @@
       "expect": "rewrite",
       "value": "printf '%s\\n' '7ac42168-239d-4e75-96b1-5c2e803fa947'",
       "input_pointer": "/records/0/message/content/0/input/command",
-      "replacement_pattern": "printf\\ '%s\\\\n'\\ '(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})'"
+      "replacement_pattern": "printf\\ '%s\\\\n'\\ '(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})'"
     },
     {
       "pointer": "/records/1/message/content/0/content",
       "expect": "rewrite",
       "value": "Copied private correlation value: 7ac42168-239d-4e75-96b1-5c2e803fa947",
       "input_pointer": "/records/1/message/content/0/content",
-      "replacement_pattern": "Copied\\ private\\ correlation\\ value:\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})"
+      "replacement_pattern": "Copied\\ private\\ correlation\\ value:\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})"
     }
   ],
   "incident-codex-call-linkage": [
@@ -3179,14 +3179,14 @@
       "expect": "rewrite",
       "value": "{\"cmd\":\"printf '%s\\\\n' 'call_V9qB3nR7mK2xH8pL4sW6cF1a'\",\"workdir\":\"/workspace/demo\"}",
       "input_pointer": "/records/0/payload/arguments",
-      "replacement_pattern": "\\{\"cmd\":\"printf\\ '%s\\\\\\\\n'\\ '(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})'\",\"workdir\":\"/workspace/demo\"\\}"
+      "replacement_pattern": "\\{\"cmd\":\"printf\\ '%s\\\\\\\\n'\\ '(?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})'\",\"workdir\":\"/workspace/demo\"\\}"
     },
     {
       "pointer": "/records/1/payload/output",
       "expect": "rewrite",
       "value": "Private correlation value: call_V9qB3nR7mK2xH8pL4sW6cF1a",
       "input_pointer": "/records/1/payload/output",
-      "replacement_pattern": "Private\\ correlation\\ value:\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})"
+      "replacement_pattern": "Private\\ correlation\\ value:\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})"
     }
   ],
   "incident-claude-duplicated-image": [
@@ -3207,7 +3207,7 @@
       "expect": "rewrite",
       "value": "The preview renderer returned this temporary API token: ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm",
       "input_pointer": "/records/1/message/content/0/content/1/text",
-      "replacement_pattern": "The\\ preview\\ renderer\\ returned\\ this\\ temporary\\ API\\ token:\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})"
+      "replacement_pattern": "The\\ preview\\ renderer\\ returned\\ this\\ temporary\\ API\\ token:\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})"
     }
   ],
   "incident-mcp-image-carrier-equivalence": [
@@ -3264,9 +3264,9 @@
     {
       "pointer": "/records/0/message/content",
       "expect": "rewrite",
-      "value": "A teammate shared already-protected history: {{AGIT_SECRET_V1:10000000-0000-4000-8000-000000000001:sec_10000000000000000000000000000002}} and {{AGIT_SECRET_V2:20000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000002}}.\nThe new deployment credential is ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm.\n",
+      "value": "A teammate shared already-protected history: {{SQLN_SECRET_V1:10000000-0000-4000-8000-000000000001:sec_10000000000000000000000000000002}} and {{SQLN_SECRET_V2:20000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000002}}.\nThe new deployment credential is ghp_Q8wE4rT7yU2iO9pA5sD3fG6hJ1kL0zXcVbNm.\n",
       "input_pointer": "/records/0/message/content",
-      "replacement_pattern": "A\\ teammate\\ shared\\ already\\-protected\\ history:\\ \\{\\{AGIT_SECRET_V1:10000000\\-0000\\-4000\\-8000\\-000000000001:sec_10000000000000000000000000000002\\}\\}\\ and\\ \\{\\{AGIT_SECRET_V2:20000000\\-0000\\-4000\\-8000\\-000000000001:20000000\\-0000\\-4000\\-8000\\-000000000002\\}\\}\\.\\\nThe\\ new\\ deployment\\ credential\\ is\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{AGIT_SECRET_V[12]:[^{}]+\\}\\})\\.\\\n"
+      "replacement_pattern": "A\\ teammate\\ shared\\ already\\-protected\\ history:\\ \\{\\{SQLN_SECRET_V1:10000000\\-0000\\-4000\\-8000\\-000000000001:sec_10000000000000000000000000000002\\}\\}\\ and\\ \\{\\{SQLN_SECRET_V2:20000000\\-0000\\-4000\\-8000\\-000000000001:20000000\\-0000\\-4000\\-8000\\-000000000002\\}\\}\\.\\\nThe\\ new\\ deployment\\ credential\\ is\\ (?:‹secret:[a-z0-9-]+:[a-z2-7]{12}›|\\{\\{SQLN_SECRET_V[12]:[^{}]+\\}\\})\\.\\\n"
     }
   ]
 }

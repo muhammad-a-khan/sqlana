@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, ensure};
 use serde::{Deserialize, Serialize};
 
-const LOCK_NAME: &str = "agitd.lock";
+const LOCK_NAME: &str = "sqlnd.lock";
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct SocketIdentity {
@@ -138,10 +138,10 @@ impl Ownership {
     /// reclaimed only with evidence that no listener holds it: nothing can be bound to a regular
     /// file, and on Linux a socket bound in this network namespace is listed in `/proc/net/unix`
     /// as soon as `bind` returns. A refused connection is no such evidence, since a listener with
-    /// a full queue refuses too, and neither is `agitd.pid`: a daemon that does not take this lock
+    /// a full queue refuses too, and neither is `sqlnd.pid`: a daemon that does not take this lock
     /// writes it only after binding, so until then it names the previous daemon. Where no such
     /// evidence exists, a socket the record does not name stays uncertain. The process
-    /// `agitd.pid` names must also be gone, or be this one.
+    /// `sqlnd.pid` names must also be gone, or be this one.
     pub(super) fn verify_stale(&self, path: &Path) -> crate::Result<Proof> {
         self.validate()?;
         let mut file = &self.file;
@@ -174,20 +174,20 @@ impl Ownership {
         let pid = self.published_pid()?;
         ensure!(
             pid == std::process::id() || process_is_gone(pid),
-            "daemon ownership record does not identify this socket, and agitd.pid names running process {pid}"
+            "daemon ownership record does not identify this socket, and sqlnd.pid names running process {pid}"
         );
         Ok(Proof::Relocated)
     }
 
     fn published_pid(&self) -> crate::Result<u32> {
-        let text = std::fs::read_to_string(self.directory.join("agitd.pid")).context(
-            "daemon ownership record does not identify this socket, and agitd.pid is missing",
+        let text = std::fs::read_to_string(self.directory.join("sqlnd.pid")).context(
+            "daemon ownership record does not identify this socket, and sqlnd.pid is missing",
         )?;
         let pid: u32 = text
             .trim()
             .parse()
-            .context("agitd.pid does not hold a process id")?;
-        ensure!(pid > 0, "agitd.pid does not hold a process id");
+            .context("sqlnd.pid does not hold a process id")?;
+        ensure!(pid > 0, "sqlnd.pid does not hold a process id");
         Ok(pid)
     }
 
@@ -255,7 +255,7 @@ impl Ownership {
 
         let mut pid = tempfile::NamedTempFile::new_in(&self.directory)?;
         write!(pid, "{}", std::process::id())?;
-        pid.persist(self.directory.join("agitd.pid"))?;
+        pid.persist(self.directory.join("sqlnd.pid"))?;
         Ok(())
     }
 }

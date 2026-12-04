@@ -18,7 +18,7 @@ fn save(
     let mut metadata = Meta::new(sid.into(), "claude-code".into(), "/fixture".into());
     metadata.layout = layout;
     metadata.turn = Some(turn);
-    // Every version carries the largest metadata agit writes: a reader with a smaller cap fails
+    // Every version carries the largest metadata sqln writes: a reader with a smaller cap fails
     // each of these reads instead of attributing the save.
     metadata.milestone = Some(String::new());
     let unpadded = meta::to_text(&metadata).unwrap().len();
@@ -222,8 +222,8 @@ fn texts(pages: &[Page]) -> Vec<(String, String)> {
 fn saved_contributions_use_committer_time_and_continue_across_later_saves() {
     let temp = tempfile::tempdir().unwrap();
     let repo = Repo::init(temp.path()).unwrap();
-    let sid = format!("agit-{}", "a".repeat(40));
-    let foreign = format!("agit-{}", "b".repeat(40));
+    let sid = format!("sqln-{}", "a".repeat(40));
+    let foreign = format!("sqln-{}", "b".repeat(40));
     let mut log = record(&sid, "user", "before range");
     save(
         &repo,
@@ -262,7 +262,7 @@ fn saved_contributions_use_committer_time_and_continue_across_later_saves() {
             "{}\n{}\n{}\n",
             json!({"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"private thinking"},{"type":"text","text":"answer two"},{"type":"tool_use","id":"t1","name":"shell","input":{"command":"tool secret"}}]}}),
             json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"tool output"}]}}),
-            json!({"type":"user","agit":"merge_summary","message":{"role":"user","content":"synthetic summary"}})
+            json!({"type":"user","sqln":"merge_summary","message":{"role":"user","content":"synthetic summary"}})
         ),
         "claude-code",
         &sid,
@@ -318,7 +318,7 @@ fn saved_contributions_use_committer_time_and_continue_across_later_saves() {
     assert_eq!(contribution.messages[0].role, "user");
 
     repo.git(&["checkout", "-qb", "forked-session"]).unwrap();
-    let forked_sid = format!("agit-{}", "d".repeat(40));
+    let forked_sid = format!("sqln-{}", "d".repeat(40));
     log += &record(&forked_sid, "user", "fork contribution");
     save(
         &repo,
@@ -359,7 +359,7 @@ fn saved_contributions_use_committer_time_and_continue_across_later_saves() {
 fn message_chunks_preserve_utf8_and_incompleteness_spans_pages() {
     let temp = tempfile::tempdir().unwrap();
     let repo = Repo::init(temp.path()).unwrap();
-    let broken = format!("agit-{}", "e".repeat(40));
+    let broken = format!("sqln-{}", "e".repeat(40));
     let mut metadata = Meta::new(broken, "claude-code".into(), "/fixture".into());
     metadata.turn = Some(1);
     std::fs::create_dir_all(repo.root().join("session")).unwrap();
@@ -370,7 +370,7 @@ fn message_chunks_preserve_utf8_and_incompleteness_spans_pages() {
     .unwrap();
     std::fs::write(repo.root().join(meta::LOG_FILE), "broken\n").unwrap();
     let unreadable = commit(&repo, "alice", "2026-10-01T00:00:00Z");
-    let sid = format!("agit-{}", "c".repeat(40));
+    let sid = format!("sqln-{}", "c".repeat(40));
     // Fixture data exercises UTF-8 chunk boundaries.
     let text = "你好".repeat(60_000);
     save(
@@ -477,7 +477,7 @@ pub(crate) fn assert_encrypted_publication_activity(
     let publication = attribution.facts.publications[0].clone();
     assert_unattributed_projection(repo, &publication.commit);
     attribution.accepted = accepted;
-    query.session = Some(format!("agit-{}", "b".repeat(40)));
+    query.session = Some(format!("sqln-{}", "b".repeat(40)));
     let result = page(&mut attribution, &query);
     assert!(!result.incomplete, "{:?}", result.reasons);
     assert_eq!(result.contributions.len(), 1);
@@ -513,7 +513,7 @@ pub(crate) fn assert_encrypted_publication_activity(
 fn oversized_contributions_continue_inside_the_commit_without_repeating_tools_or_context() {
     let temp = tempfile::tempdir().unwrap();
     let repo = Repo::init(temp.path()).unwrap();
-    let sid = format!("agit-{}", "c".repeat(40));
+    let sid = format!("sqln-{}", "c".repeat(40));
     let mut log = record(&sid, "user", &"Historical evidence. ".repeat(450_000));
     save(
         &repo,
@@ -602,7 +602,7 @@ fn oversized_contributions_continue_inside_the_commit_without_repeating_tools_or
 fn messages_are_selected_by_the_time_their_harness_recorded() {
     let temp = tempfile::tempdir().unwrap();
     let repo = Repo::init(temp.path()).unwrap();
-    let sid = format!("agit-{}", "e".repeat(40));
+    let sid = format!("sqln-{}", "e".repeat(40));
     let mut log = sent(&sid, "user", "sent before range", "2026-09-30T23:00:00Z");
     log += &record(&sid, "assistant", "untimed answer");
     let early = save(
@@ -708,14 +708,14 @@ impl Store for LargeMetadata {
 }
 
 /// Reading metadata ahead of need leaves the first contribution at least half of what the page can
-/// still read: with metadata as large as agit writes, the commit needed now is read and read-ahead
+/// still read: with metadata as large as sqln writes, the commit needed now is read and read-ahead
 /// takes no more than half of the rest. Reading the whole window before charging it ends the page
 /// with no progress, and so does re-halving what is left for every chunk, which adds up to nearly
 /// all of it.
 #[test]
 fn metadata_read_ahead_stays_within_the_page_budget() {
     let mut metadata = Meta::new(
-        format!("agit-{}", "c".repeat(40)),
+        format!("sqln-{}", "c".repeat(40)),
         "claude-code".into(),
         "/fixture".into(),
     );

@@ -57,7 +57,7 @@ pub(crate) fn checkout_lock_cleared(session: Option<&str>) {
         let request = super::control::Request::CheckoutLockCleared {
             session_id: session.map(str::to_owned),
         };
-        let Ok(home) = crate::infra::config::agit_home() else {
+        let Ok(home) = crate::infra::config::sqln_home() else {
             return;
         };
         for namespace in [super::LOCAL_NAMESPACE, "rc"] {
@@ -87,10 +87,10 @@ pub(crate) fn settle(timeout: Duration) {
     }
 }
 
-/// The newest daemon log in each daemon namespace (the desktop daemon's first), for `agit
+/// The newest daemon log in each daemon namespace (the desktop daemon's first), for `sqln
 /// doctor`. Nothing is created: a namespace without a log has none to name.
 pub(super) fn newest_logs() -> Vec<PathBuf> {
-    let Ok(home) = crate::infra::config::agit_home() else {
+    let Ok(home) = crate::infra::config::sqln_home() else {
         return Vec::new();
     };
     [super::LOCAL_NAMESPACE, "rc"]
@@ -191,7 +191,7 @@ impl Log {
         let handled = Arc::new(AtomicU64::new(0));
         let finished = handled.clone();
         let worker = std::thread::Builder::new()
-            .name("agitd-diagnostics".into())
+            .name("sqlnd-diagnostics".into())
             .spawn(move || drain(file, &writer_path, receive, limit, retry, &lost, &finished))?;
         Ok(Self(Arc::new(Inner {
             sender: Some(sender),
@@ -270,7 +270,7 @@ impl Log {
         );
     }
 
-    pub(super) fn peer(&self, status: &agit_controller::Status) {
+    pub(super) fn peer(&self, status: &sqln_controller::Status) {
         self.record("peer.state", json!({
             "peer_id": status.peer_id, "route_id": status.route_id, "generation": status.generation,
             "state": status.state, "worker_pid": status.worker_pid,
@@ -398,7 +398,7 @@ fn write_line(
     });
     if !matches!(written, Some(Ok(()))) {
         if suspended_until.is_none() {
-            eprintln!("agitd: diagnostic writer suspended: {written:?}");
+            eprintln!("sqlnd: diagnostic writer suspended: {written:?}");
         }
         *file = None;
         *suspended_until = Some(Instant::now() + retry);

@@ -1,7 +1,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
@@ -51,15 +51,15 @@ impl Lab {
     }
 
     fn command(&self, range: &str, mode: &str) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(["diff", range, mode])
             .current_dir(self.temporary.path())
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.temporary.path())
-            .env("AGIT_HOME", self.temporary.path())
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", self.temporary.path())
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env("CI", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null");
@@ -78,7 +78,7 @@ fn success(output: std::process::Output) -> String {
 
 fn turn(repo: &Repo, branch: &str, index: u32, content: &str) -> String {
     repo.git(&["checkout", "-B", branch]).unwrap();
-    let claim = format!("agit-{}", "a".repeat(40));
+    let claim = format!("sqln-{}", "a".repeat(40));
     let raw = format!(
         "{}\n",
         serde_json::json!({"type":"response_item","payload":{
@@ -181,7 +181,7 @@ fn historic_points_and_slash_branches_keep_their_selected_repository() {
             &format!("alice/history@{selector}..topic/session"),
             "--view",
         );
-        assert_eq!(output.status.code(), Some(agit::ExitCode::Usage.as_i32()));
+        assert_eq!(output.status.code(), Some(sqln::ExitCode::Usage.as_i32()));
         assert!(output.stdout.is_empty());
     }
     let output = lab.diff("alice/history@topic/session#1..#2", "--view");
@@ -217,7 +217,7 @@ fn current_session_endpoints_keep_repo_and_branch_together() {
     ] {
         let output = lab
             .command(range, "--files")
-            .env("AGIT_SESSION", identity)
+            .env("SQLN_SESSION", identity)
             .output()
             .unwrap();
         let text = success(output);
@@ -229,14 +229,14 @@ fn current_session_endpoints_keep_repo_and_branch_together() {
     ] {
         let output = lab
             .command(range, "--files")
-            .env("AGIT_SESSION", "alice/right@topic")
+            .env("SQLN_SESSION", "alice/right@topic")
             .output()
             .unwrap();
         assert!(!output.status.success() && output.stdout.is_empty());
         assert!(String::from_utf8_lossy(&output.stderr).contains("belongs to alice/right"));
     }
     let output = lab.diff("@..alice/right@topic", "--files");
-    assert_eq!(output.status.code(), Some(agit::ExitCode::Ref.as_i32()));
+    assert_eq!(output.status.code(), Some(sqln::ExitCode::Ref.as_i32()));
     assert!(output.stdout.is_empty());
 }
 
@@ -275,7 +275,7 @@ fn multiple_merge_bases_require_an_explicit_comparison_base() {
         let output = lab.diff("alice/left@left...alice/right@right", mode);
         assert_eq!(
             output.status.code(),
-            Some(agit::ExitCode::Precondition.as_i32())
+            Some(sqln::ExitCode::Precondition.as_i32())
         );
         assert!(output.stdout.is_empty());
         assert!(String::from_utf8_lossy(&output.stderr).contains("multiple common Git ancestors"));
@@ -415,7 +415,7 @@ fn current_session_uses_only_its_local_branch_despite_other_ref_names() {
     repo.git(&["tag", &head, "main"]).unwrap();
     let output = lab
         .command("alice/history@main..@#1", "--files")
-        .env("AGIT_SESSION", "alice/history@topic")
+        .env("SQLN_SESSION", "alice/history@topic")
         .output()
         .unwrap();
     let text = success(output);
@@ -434,7 +434,7 @@ fn a_missing_current_session_branch_never_falls_back_to_tags_or_remotes() {
         repo.git(&["update-ref", replacement, &head]).unwrap();
         let output = lab
             .command("alice/history@main..@", "--files")
-            .env("AGIT_SESSION", "alice/history@topic")
+            .env("SQLN_SESSION", "alice/history@topic")
             .output()
             .unwrap();
         if output.status.success() {

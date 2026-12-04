@@ -1,8 +1,8 @@
-# Feasibility of Claude Desktop / ChatGPT Desktop as `agit` targets and sources
+# Feasibility of Claude Desktop / ChatGPT Desktop as `sqln` targets and sources
 
 Machine surveyed: macOS darwin 24.6.0, 2026-08-01. Read-only throughout: nothing was written to or
 deleted from either application's storage, and no message was sent and no session created through
-their UI. Every SQLite database was `cp`-ed into `/tmp/agit-desktop/raw/` before being opened;
+their UI. Every SQLite database was `cp`-ed into `/tmp/sqln-desktop/raw/` before being opened;
 LevelDB was likewise copied, and its `LOCK` removed, before the scan.
 
 Evidence labels: **[observed]** = a file / table / string actually inspected on this machine;
@@ -19,7 +19,7 @@ more.
 
 | Target surface | `parse` / `import` (read) | `install` / `clone --as` (write) |
 |---|---|---|
-| **ChatGPT Desktop** — the Codex surface | **Already works**. It is `~/.codex`; agit's existing `codex` adapter covers it unchanged | **Feasible**. Same as above; no new code, only a clear statement in `doctor` |
+| **ChatGPT Desktop** — the Codex surface | **Already works**. It is `~/.codex`; sqln's existing `codex` adapter covers it unchanged | **Feasible**. Same as above; no new code, only a clear statement in `doctor` |
 | **ChatGPT Desktop** — the ChatGPT chat surface | **Not feasible**. No local session storage on this machine | **Not feasible** |
 | **Claude Desktop** — Code tab | **Already works (and is already happening quietly)**. The transcript is `~/.claude/projects/**.jsonl` | **Feasible, through a hand-off**. There is an official URL scheme `claude://resume?session=<uuid>` |
 | **Claude Desktop** — Cowork / Chat (non-VM) | **Feasible, `parse` needs extending**. It is Claude Code jsonl with three extra record types | **Should not be done**. HMAC audit chain + migrating into a VM disk image |
@@ -34,7 +34,7 @@ Two sentences:
 - **Claude Desktop needs a new runtime name, but its value is not "writing a file", it is the
   hand-off.** `--as claude-code` already delivers the transcript; what `--as claude-desktop` adds
   is that deep link, which lets the desktop application ingest the transcript **itself** and build
-  its own index entry — agit writes not one byte into its private storage.
+  its own index entry — sqln writes not one byte into its private storage.
 
 ---
 
@@ -109,7 +109,7 @@ The direction of derivation is stated by the protocol itself. The installed CLI
 (`codex-cli 0.144.6`) emits its own protocol schema:
 
 ```
-$ codex app-server generate-json-schema --out /tmp/agit-desktop/codex-app-server-schema
+$ codex app-server generate-json-schema --out /tmp/sqln-desktop/codex-app-server-schema
 ```
 
 The description of `ThreadListParams.useStateDbOnly`, verbatim:
@@ -130,7 +130,7 @@ The doc comment on `ThreadResumeParams` is more direct:
 The protocol also carries `thread/inject_items` ("Raw Responses API items to append to the
 thread's model-visible history"), `thread/fork` (takes `lastTurnId`, so it can truncate to a given
 turn) and `thread/rollback`. The full method table is in
-`/tmp/agit-desktop/chatgpt-desktop/app-server-write-path-schemas.json`.
+`/tmp/sqln-desktop/chatgpt-desktop/app-server-write-path-schemas.json`.
 
 **The ChatGPT chat surface (not Codex)** holds no local conversation text at all: the
 application's own Chromium profile `~/Library/Application Support/Codex/Default/` has **no
@@ -155,7 +155,7 @@ Query persistence envelopes — snapshots from several points in time, verbatim:
 
 The `buster` is literally named `conversations_v2`, and `queries` is invariably an empty array.
 This is not "the cache expired", it is **never cached**. `Local Storage` is 3 MB across 80 keys,
-every one of them read (the list is in `/tmp/agit-desktop/claude-desktop/localstorage-keys.txt`),
+every one of them read (the list is in `/tmp/sqln-desktop/claude-desktop/localstorage-keys.txt`),
 and all of it is UI state:
 `LSS-persisted.starred-local-code-sessions`, `banner_dismissed:*`, `epitaxy-tasks-store`,
 `ccd-session-store`, `composer-draft:epitaxy-local_<uuid>` (an unsent composer draft), and so on.
@@ -206,7 +206,7 @@ Those three basenames are exactly the `cliSessionId` of three desktop sidecars (
 | `local_1ccc2de6-ebf0-4247-a3ad-27ccbf9a2166.json` | `ea6537b3-9381-4ab4-be0a-f5f48662eded` |
 
 The sidecar itself carries **no conversation text**, only metadata (sample at
-`/tmp/agit-desktop/claude-desktop/sidecar-local_XXXX.json`):
+`/tmp/sqln-desktop/claude-desktop/sidecar-local_XXXX.json`):
 
 ```
 sessionId cliSessionId cwd originCwd lastFocusedAt createdAt lastActivityAt
@@ -297,14 +297,14 @@ Next to it sits `importAllCliSessions` (bulk ingestion).
 
 **What this means**: the desktop application **ships** an entry point that says "ingest one Claude
 Code session by CLI session id", and while ingesting it resolves accountId/orgId itself and builds
-the sidecar itself. So agit never has to forge
+the sidecar itself. So sqln never has to forge
 `claude-code-sessions/<accountId>/<orgId>/local_*.json` — it writes the transcript into
-`~/.claude/projects/` (which agit already does), then runs
+`~/.claude/projects/` (which sqln already does), then runs
 `open 'claude://resume?session=<uuid>'`.
 
 The limits, stated honestly: this route is **publicly undocumented** and was read out of the
 shipped bundle; success and failure show up only in the application's own UI and its own telemetry
-(`desktop_code_deeplink_received`, `desktop_code_deeplink_resume_failed`), so **agit cannot
+(`desktop_code_deeplink_received`, `desktop_code_deeplink_resume_failed`), so **sqln cannot
 observe the outcome**.
 
 The `Fr.Code` branch of the same enum carries the telemetry fields `has_prompt` / `has_folder` /
@@ -325,13 +325,13 @@ codex remote-control {start,stop,pair}
 codex app [PATH]            # open a workspace in the desktop application
 ```
 
-The available methods relevant to agit: `thread/start`, `thread/resume`, `thread/fork`,
+The available methods relevant to sqln: `thread/start`, `thread/resume`, `thread/fork`,
 `thread/list`, `thread/read`, `thread/inject_items`, `thread/metadata/update`, `thread/name/set`,
 `thread/archive`, `thread/rollback`, `turn/start`.
 
-**agit should still not go through app-server.** The `thread/resume` doc says "Prefer using
+**sqln should still not go through app-server.** The `thread/resume` doc says "Prefer using
 thread_id whenever possible", and resuming by `thread_id` presupposes exactly that the rollout
-file is already under `~/.codex/sessions/` — which is what agit's existing `codex::install` does.
+file is already under `~/.codex/sessions/` — which is what sqln's existing `codex::install` does.
 Going through JSON-RPC drags in a `--listen`/daemon lifecycle, an `initialize` handshake and a
 dependency on an experimental protocol version, and buys only "one fewer scan". Writing the file
 is the smaller, steadier path, and the CLI and the desktop side share it.
@@ -350,9 +350,9 @@ specifically records imports out of Claude Desktop's Cowork directory:
  "contentSha256":"90ac967c...","importedAtMs":1782875773804}
 ```
 
-Two things follow for agit. First, "an idempotent import ledger keyed by `content_sha256` +
-`source_modified_at`" is a proven pattern, and it shares its reasoning with agit's chained hashes.
-Second, agit's imports and Codex's **see each other's output**, so `agit doctor` is worth a line
+Two things follow for sqln. First, "an idempotent import ledger keyed by `content_sha256` +
+`source_modified_at`" is a proven pattern, and it shares its reasoning with sqln's chained hashes.
+Second, sqln's imports and Codex's **see each other's output**, so `sqln doctor` is worth a line
 saying "this session is a copy Codex already imported", otherwise the same session gets adopted
 twice.
 
@@ -360,7 +360,7 @@ twice.
 
 - Claude Desktop has **no** session export/import feature. **[documented]**
   anthropics/claude-code#75185 is a request for exactly that feature, and the community's approach
-  in the thread is **a script that reverse-engineers the `local_*.json` sidecar**. agit should not
+  in the thread is **a script that reverse-engineers the `local_*.json` sidecar**. sqln should not
   take that road (see §3.2).
 - Neither application has a public REST API that **creates a session**. The Anthropic Messages API
   and the OpenAI Responses API are both stateless inference interfaces; what they create never
@@ -374,12 +374,12 @@ twice.
 
 ### 3.1 ChatGPT Desktop: read and write are both feasible, and no new adapter is needed
 
-**Read: already works.** What agit's existing `codex` adapter reads —
+**Read: already works.** What sqln's existing `codex` adapter reads —
 `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` + `state_5.sqlite.threads` — is the desktop
 application's Codex storage. This machine has 108 rollouts / 124 threads, with `source` taking the
 values `vscode`(87) / `cli`(21) / subagent JSON(16). **`source` has no `desktop` value**, so the
 `threads` table cannot tell "this one was opened from the desktop" from "this one was opened from
-the CLI" — `local_thread_catalog` is the desktop's footprint. Which means `agit log` **cannot**
+the CLI" — `local_thread_catalog` is the desktop's footprint. Which means `sqln log` **cannot**
 label the originating surface reliably, and **need not**: they are the same session.
 
 **Write: feasible.** The mechanism is identical to `--as codex`. The grounds are the
@@ -388,16 +388,16 @@ scan-and-repair semantics in §1.2.
 **Robustness: good, but the desktop side is strictly weaker than the CLI.** Two concrete risks:
 
 1. If the application calls `thread/list` with `useStateDbOnly: true` (for list speed, the only
-   reason that parameter exists), a rollout agit has just written **does not appear in the
+   reason that parameter exists), a rollout sqln has just written **does not appear in the
    sidebar** until the next full scan. This is **[inferred, medium confidence]** — the value the
    application actually passes was not observed. The mitigation is not to write `state_5.sqlite`
-   (that is a database the application has open; agit holding a write lock carries a real
+   (that is a database the application has open; sqln holding a write lock carries a real
    corruption risk, and the comments in `codex_index.rs` already lay down the "open read-only"
    rule) but to **also hand the user the last-resort command that always works**,
    `codex resume <id>`.
 2. The `state_5.sqlite` filename carries a version number, which `codex_index.rs` already handles
    (take the highest number; fall back to scanning files when the schema is incomplete).
-   `codex-dev.db` is the same, but agit never needs to touch it.
+   `codex-dev.db` is the same, but sqln never needs to touch it.
 
 **Design conclusion: `chatgpt-desktop` is an alias for `codex`, not a new runtime.** Two or three
 aliases in `normalize()`, one explanatory line in `doctor`, `RUNTIMES` unchanged, the set of
@@ -406,10 +406,10 @@ than by adding code.
 
 ### 3.2 Claude Desktop: reading already happens, writing goes through a hand-off, not a forgery
 
-**Read: the Code tab already works (and agit reads it today without knowing).** The Code tab's
+**Read: the Code tab already works (and sqln reads it today without knowing).** The Code tab's
 transcript lands at `~/.claude/projects/<slug>/<cliSessionId>.jsonl`, and
-`claude_code::all_sessions()` walks exactly `~/.claude/projects/*`. So **`agit import` already
-adopts Claude Desktop Code tab sessions today** — agit merely mixes them in with CLI sessions and
+`claude_code::all_sessions()` walks exactly `~/.claude/projects/*`. So **`sqln import` already
+adopts Claude Desktop Code tab sessions today** — sqln merely mixes them in with CLI sessions and
 draws no distinction.
 
 That is an opportunity, not a problem: reading the sidecars (read-only, 7 files, a few hundred
@@ -451,20 +451,20 @@ entirely different thing (and the credentials sit in the Keychain).
 
 There are two roads; the first is the recommended one:
 
-> **Road A (recommended)**: agit writes the transcript into
+> **Road A (recommended)**: sqln writes the transcript into
 > `~/.claude/projects/<slug>/<new_uuid>.jsonl` (the existing `claude-code::install`, a byte-level
 > rewrite, lossless), then hands over `open 'claude://resume?session=<new_uuid>'`. The desktop
 > application validates the UUID itself, resolves account/org itself, and builds the sidecar
-> itself. **agit writes not one byte into the desktop application's private storage.**
+> itself. **sqln writes not one byte into the desktop application's private storage.**
 >
-> **Road B (not recommended)**: agit synthesizes
+> **Road B (not recommended)**: sqln synthesizes
 > `claude-code-sessions/<accountId>/<orgId>/local_<uuid>.json` directly.
 
 Three reasons Road B is rejected:
 
-1. **It has to guess an identity.** The path is segmented by `<accountId>/<orgId>`, so agit would
+1. **It has to guess an identity.** The path is segmented by `<accountId>/<orgId>`, so sqln would
    have to dig the user's Anthropic account and organization UUIDs off the disk and then assert in
-   their name that "this session belongs to this account". agit does not get to make that kind of
+   their name that "this session belongs to this account". sqln does not get to make that kind of
    assertion.
 2. **The format is unstable, and it is migrating.** This directory has been renamed once already
    (`local-agent-mode-sessions` → `claude-code-sessions`, **[documented]** per community
@@ -494,7 +494,7 @@ That is not a technical obstacle, it is design intent, and it deserves respect.
 
 ### 4.1 The problem
 
-Without `--as`, `agit clone` defaults to `adapter::RUNTIMES.to_vec()` — **install into every
+Without `--as`, `sqln clone` defaults to `adapter::RUNTIMES.to_vec()` — **install into every
 registered runtime**. The moment a non-resumable target gets into `RUNTIMES`, that fan-out
 silently produces something that is installed but cannot be launched. So "capability" has to
 become a first-class concept, and **the default target set must be derived from capability, not
@@ -509,7 +509,7 @@ and the module comment in `domain/install/mod.rs` exists precisely to prevent th
 ### 4.2 What gets added to `Adapter` (two methods, one enum, one field retyped)
 
 ```rust
-/// How far agit can go with a target runtime.
+/// How far sqln can go with a target runtime.
 ///
 /// Deliberately one enum and not several bools: combinations of bools produce
 /// meaningless states (can install but cannot parse), while `match` forces every
@@ -526,7 +526,7 @@ pub enum Capability {
     ImportOnly,
 
     /// Installs a real deliverable (a file plus one hand-off instruction), but the
-    /// last step happens in a process agit cannot observe, so **agit must not claim
+    /// last step happens in a process sqln cannot observe, so **sqln must not claim
     /// success**.
     ///
     /// Example: Claude Desktop — the transcript goes into `~/.claude/projects/`, and
@@ -575,14 +575,14 @@ pub struct Installed {
 pub enum Next {
     /// Run this command to resume.
     Resume(String),
-    /// agit stops here. This holds **steps that can be followed**, not a sentence
+    /// sqln stops here. This holds **steps that can be followed**, not a sentence
     /// like "manual import may be required" that names no next step.
     HandOff { trigger: String, fallback: String },
 }
 ```
 
 `HandOff` splits into a `trigger` and a `fallback` field rather than one block of free text
-because the two differ in kind: `trigger` can fail without agit observing it, `fallback` is known
+because the two differ in kind: `trigger` can fail without sqln observing it, `fallback` is known
 to work. The UI must be able to **present them separately**, or the user cannot read off "which
 one is the steady one".
 
@@ -621,7 +621,7 @@ pub fn normalize(s: &str) -> Result<&'static str> {
         "chatgpt-desktop" | "chatgpt" | "chatgpt-app" | "codex-app" => Ok("codex"),
         "claude-desktop" | "claude-app" => Ok("claude-desktop"),
         other => anyhow::bail!(
-            "unknown runtime `{other}`, registered: {} (`agit doctor` shows what each reaches)",
+            "unknown runtime `{other}`, registered: {} (`sqln doctor` shows what each reaches)",
             RUNTIMES.join(", ")
         ),
     }
@@ -679,15 +679,15 @@ The output of `--as claude-desktop` (written in the register of the existing `ui
                         (native format, complete — encrypted reasoning and compact
                         boundaries are all there)
 
-  ⚠ claude-desktop cannot be resumed by agit directly. The desktop application's session
+  ⚠ claude-desktop cannot be resumed by sqln directly. The desktop application's session
     list is an index it maintains itself (claude-code-sessions/<account>/<org>/local_*.json),
-    and agit does not forge that index: it has no public format, it has been renamed once,
+    and sqln does not forge that index: it has no public format, it has been renamed once,
     and it is moving into a VM disk image.
 
   let the desktop application ingest this one (it builds its own index entry):
       open 'claude://resume?session=019f9a81-...'
       the desktop application must be signed in. on failure it raises the error inside
-      the application, where agit cannot see it, so a 0 exit from this command does not
+      the application, where sqln cannot see it, so a 0 exit from this command does not
       mean success.
 
   the path that is certain to work (bypassing the desktop application):
@@ -700,12 +700,12 @@ When `--as` is given an `ImportOnly` target:
   ✗ cannot install into claude-desktop-cowork: it can only be read.
 
     The audit.jsonl in a Cowork session directory is HMAC-chained — the **purpose** of
-    that chain is to make writes detectable. agit does not write into it.
+    that chain is to make writes detectable. sqln does not write into it.
 
     What works is the other direction:
-      agit import --from claude-desktop-cowork   adopt it into version control
+      sqln import --from claude-desktop-cowork   adopt it into version control
     To get some context into the desktop application, pick a target that can ingest it:
-      agit clone <agent> --as claude-desktop
+      sqln clone <agent> --as claude-desktop
 ```
 
 For `--as chatgpt-desktop` (normalized to `codex`, but say plainly what happened):
@@ -721,7 +721,7 @@ For `--as chatgpt-desktop` (normalized to `codex`, but say plainly what happened
   to open this workspace in the application now:  open -a ChatGPT /Users/nana/Projects/payments
 ```
 
-### 4.5 The capability report in `agit doctor`
+### 4.5 The capability report in `sqln doctor`
 
 `doctor` today only runs `which(cli())` per runtime. Add a capability column, and probe the
 desktop applications separately as **another interface onto the same runtime** — because "the CLI
@@ -729,7 +729,7 @@ is not installed but the desktop application is" is a real state, and `doctor` c
 it as "unavailable", which misleads the user:
 
 ```
-agit doctor
+sqln doctor
 
   [✓] runtime claude-code     resumable     ~/.local/bin/claude
   [✓] runtime codex           resumable     ~/.nvm/.../bin/codex  (codex-cli 0.144.6)
@@ -740,7 +740,7 @@ agit doctor
                                             transcript goes to ~/.claude/projects/,
                                             ingestion runs through
                                             claude://resume?session=<uuid>, whose result
-                                            agit cannot observe
+                                            sqln cannot observe
 ```
 
 `available()` has to be implemented directly for desktop targets (the PATH lookup behind `cli()`
@@ -786,7 +786,7 @@ The concrete losses in `codex → claude-desktop` (derived from reading `claude_
   agent called" has become prose.
 - `EventKind::FileEdit` — the same, and **`paths` is dropped entirely**. `render` takes only
   `e.text` (the tool name); `e.paths` is never written out. This is the heaviest single loss in
-  cross-runtime conversion, because "which files this session changed" is one of agit's core
+  cross-runtime conversion, because "which files this session changed" is one of sqln's core
   signals.
 
 **This loss is not specific to the desktop target** — `--as claude-code` behaves this way today.
@@ -809,18 +809,18 @@ corresponding structure. To narrow the cross-vendor loss, changing `claude_code:
 
 These four are structural, not questions of implementation quality:
 
-1. **agit cannot confirm success.** A CLI target delivers a command; the user runs it and success
+1. **sqln cannot confirm success.** A CLI target delivers a command; the user runs it and success
    or failure is visible at once. A desktop target delivers a hand-off, and the outcome sits in
    another process's UI. `Next::HandOff` carries a `fallback` exactly so that the user has a path
    they can verify themselves when the hand-off fails.
 2. **The sidebar index and the transcript have two lifecycles.** The 7 sidecars on this machine
-   matching 0/7 against existing transcripts is the evidence of that drift. agit writes the
+   matching 0/7 against existing transcripts is the evidence of that drift. sqln writes the
    transcript, the application writes the index, and each side is cleaned by its own retention
    policy.
 3. **The Cowork/VM side refuses writes by design.** The purpose of the HMAC audit chain is to make
    modification detectable; `sessiondata.img` puts the content out of the host's reach entirely.
 4. **The server mirror never holds this copy.** Claude Desktop `transcript_mirror`s the local
-   transcript to the server; a transcript agit injected has no server counterpart, so anything
+   transcript to the server; a transcript sqln injected has no server counterpart, so anything
    rendered from the server (cross-device, full-text search) cannot see it. **[inferred, medium
    confidence]** — the application's concrete behavior for "a local session with no server
    counterpart" was not observed.
@@ -832,7 +832,7 @@ These four are structural, not questions of implementation quality:
 Ordered by impact on the design:
 
 1. **What does the application pass for `useStateDbOnly` when it calls `thread/list`?** Impact: it
-   decides whether a rollout agit has just written shows up in the ChatGPT Desktop sidebar at
+   decides whether a rollout sqln has just written shows up in the ChatGPT Desktop sidebar at
    once. **What would settle it**: write a synthetic rollout under `~/.codex/sessions/` and watch
    the sidebar (needs write permission, out of scope here); or a deeper static analysis of
    `Contents/Resources/codex` and its TS/Swift call sites. **The current design does not depend on
@@ -860,7 +860,7 @@ Ordered by impact on the design:
    per-session working directory?** The official 3P documentation says "in the same per-session
    layout", but this machine has only `local_*.json` and no working directory. **[inferred, low
    confidence]** The difference may come from 3P versus standard mode, or from the version. The
-   impact is small: agit does not intend to read or write that directory.
+   impact is small: sqln does not intend to read or write that directory.
 
 ---
 
@@ -885,7 +885,7 @@ Ordered so that "every step is worth landing on its own, and none depends on the
 
 ---
 
-## Appendix: forensic material in `/tmp/agit-desktop/`
+## Appendix: forensic material in `/tmp/sqln-desktop/`
 
 ```
 claude-desktop/

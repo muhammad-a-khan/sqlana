@@ -319,7 +319,7 @@ impl Adapter for AntigravityCli {
             return native_snapshot::source_at(self.id(), id, path);
         }
         let home =
-            crate::infra::config::agit_home().map_err(|_| native_snapshot::Unavailable::Read)?;
+            crate::infra::config::sqln_home().map_err(|_| native_snapshot::Unavailable::Read)?;
         let path = home
             .join("captures")
             .join(self.id())

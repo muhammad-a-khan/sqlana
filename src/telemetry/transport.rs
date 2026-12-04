@@ -31,11 +31,11 @@ pub(crate) fn environment(hub: &str) -> &'static str {
     };
     let host = uri.host().map(str::to_ascii_lowercase);
     match (uri.scheme_str(), host.as_deref(), uri.port_u16()) {
-        (Some("https"), Some("agent-git.com" | "www.agent-git.com"), None | Some(443)) => {
+        (Some("https"), Some("sqlana.com" | "www.sqlana.com"), None | Some(443)) => {
             "production"
         }
-        (Some("https"), Some("staging.agent-git.com"), _) => "staging",
-        (_, Some("dev.agent-git.com" | "localhost" | "127.0.0.1" | "[::1]"), _) => "development",
+        (Some("https"), Some("staging.sqlana.com"), _) => "staging",
+        (_, Some("dev.sqlana.com" | "localhost" | "127.0.0.1" | "[::1]"), _) => "development",
         _ => "self_hosted",
     }
 }
@@ -43,8 +43,8 @@ pub(crate) fn environment(hub: &str) -> &'static str {
 impl Destination {
     pub fn for_hub(hub: &str) -> Option<Self> {
         let environment = environment(hub);
-        let host = std::env::var("AGIT_TELEMETRY_HOST").ok();
-        let key = std::env::var("AGIT_TELEMETRY_KEY").ok();
+        let host = std::env::var("SQLN_TELEMETRY_HOST").ok();
+        let key = std::env::var("SQLN_TELEMETRY_KEY").ok();
         if let (Some(host), Some(key)) = (&host, &key)
             && let Some(destination) = Self::checked(hub, host.clone(), key.clone(), environment)
         {
@@ -280,7 +280,7 @@ pub(crate) fn spawn_worker(hub: &str) {
     };
     command
         .arg("--internal-telemetry-flush")
-        .env("AGIT_HUB_URL", hub)
+        .env("SQLN_HUB_URL", hub)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
@@ -468,7 +468,7 @@ mod tests {
         ] {
             assert!(
                 Destination::checked(
-                    "https://agent-git.com",
+                    "https://sqlana.com",
                     host.into(),
                     "synthetic".into(),
                     "production"
@@ -478,7 +478,7 @@ mod tests {
         }
         assert!(
             Destination::checked(
-                "https://agent-git.com",
+                "https://sqlana.com",
                 "https://example.test".into(),
                 "synthetic".into(),
                 "production"
@@ -486,7 +486,7 @@ mod tests {
             .is_some()
         );
         let one = Destination::checked(
-            "https://agent-git.com",
+            "https://sqlana.com",
             "http://127.0.0.1:9".into(),
             "synthetic".into(),
             "production",

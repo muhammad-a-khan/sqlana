@@ -19,10 +19,10 @@ impl Recorded {
     }
 }
 
-const AUTO_PUSH_KEY: &str = "agit.autoPush";
-const WRITE_ACCESS_KEY: &str = "agit.writeAccess";
-/// Set on a device-local repository when the person turned its folder off with `agit off`.
-const UPLOADS_OFF_KEY: &str = "agit.uploadsOff";
+const AUTO_PUSH_KEY: &str = "sqln.autoPush";
+const WRITE_ACCESS_KEY: &str = "sqln.writeAccess";
+/// Set on a device-local repository when the person turned its folder off with `sqln off`.
+const UPLOADS_OFF_KEY: &str = "sqln.uploadsOff";
 
 impl Repo {
     /// Only the repository's local config can override the user's automatic publishing choice.
@@ -35,7 +35,7 @@ impl Repo {
                 "true" => Ok(Some(true)),
                 "false" => Ok(Some(false)),
                 _ => bail!(
-                    "invalid repository push.auto preference; set it to true or false with agit config"
+                    "invalid repository push.auto preference; set it to true or false with sqln config"
                 ),
             },
             Some(1) => Ok(None),
@@ -182,7 +182,7 @@ impl Repo {
         Recorded::Unset
     }
 
-    /// Whether the person turned this repository's folder off (`agit off`): nothing re-enables
+    /// Whether the person turned this repository's folder off (`sqln off`): nothing re-enables
     /// its automatic uploads, a later bind of the folder included, until they turn it on again.
     pub fn uploads_turned_off(&self) -> Result<bool> {
         let (status, output, error) = self.git_status(&[

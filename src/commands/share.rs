@@ -1,4 +1,4 @@
-//! `agit share` — mint a one-off read-only link.
+//! `sqln share` — mint a one-off read-only link.
 //!
 //! # End-to-end encryption
 //!
@@ -26,7 +26,7 @@ use clap::{Args as ClapArgs, Subcommand};
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// AgentGit ref or native session ID/prefix; omitted targets use AGIT_SESSION.
+    /// Sqlana ref or native session ID/prefix; omitted targets use SQLN_SESSION.
     #[arg(value_name = "owner/repo@ref | session")]
     pub target: Option<String>,
 
@@ -142,7 +142,7 @@ pub fn run(mut args: Args) -> CmdResult {
                 }
             }
             (None, Some(repository), Some(branch)) => ui::hint(&format!(
-                "`agit log {repository}@{branch}` lists the turns this branch holds"
+                "`sqln log {repository}@{branch}` lists the turns this branch holds"
             )),
             _ => {}
         }
@@ -208,7 +208,7 @@ pub fn run(mut args: Args) -> CmdResult {
     if !left_out.conversation.is_empty() {
         let n = left_out.conversation.len();
         ui::warning(&format!(
-            "this link leaves out {n} record{} of the conversation that agit can't show; the preview above names {}",
+            "this link leaves out {n} record{} of the conversation that sqln can't show; the preview above names {}",
             if n == 1 { "" } else { "s" },
             if n == 1 { "it" } else { "them" }
         ));
@@ -218,7 +218,7 @@ pub fn run(mut args: Args) -> CmdResult {
             "this link ends at this command: what this conversation writes after it, the agent's answer included, is not in it",
         );
         ui::hint(&format!(
-            "for a link that holds this whole turn: `agit share {session}` again once the turn has ended"
+            "for a link that holds this whole turn: `sqln share {session}` again once the turn has ended"
         ));
     }
     if let Some(running) = &source.running {
@@ -253,7 +253,7 @@ pub fn run(mut args: Args) -> CmdResult {
         .views
         .map(|v| v.to_string())
         .unwrap_or_else(|| "unlimited".into());
-    if std::env::var_os("AGIT_YES").is_none() {
+    if std::env::var_os("SQLN_YES").is_none() {
         match ui::prompt::confirm(
             &format!(
                 "create {visibility} share for {}? Anyone with the full link can read it until it expires or is withdrawn (expires {expiry}, {views} views)",
@@ -325,7 +325,7 @@ pub fn run(mut args: Args) -> CmdResult {
                 "made_in_this_conversation": source.inside.is_some(),
             })
         );
-        ui::hint(&format!("revoke: agit share rm {}", resp.slug));
+        ui::hint(&format!("revoke: sqln share rm {}", resp.slug));
         return Ok(ExitCode::Ok);
     }
     ui::success("read-only copy created");
@@ -373,7 +373,7 @@ pub fn run(mut args: Args) -> CmdResult {
             "the key lives after # in the link — never sent to the server; only the full link decrypts",
         );
     }
-    ui::hint(&format!("revoke: agit share rm {}", resp.slug));
+    ui::hint(&format!("revoke: sqln share rm {}", resp.slug));
     Ok(ExitCode::Ok)
 }
 
@@ -505,7 +505,7 @@ struct SharePoint {
 
 fn selected_source(target: Option<&str>, full_log: bool) -> crate::Result<ShareSource> {
     let Some(target) = target else {
-        if std::env::var_os("AGIT_SESSION").is_none_or(|value| value.is_empty()) {
+        if std::env::var_os("SQLN_SESSION").is_none_or(|value| value.is_empty()) {
             return this_conversation_source(full_log);
         }
         let point = resolve_point(refs::parse("@")?, false)?
@@ -537,13 +537,13 @@ fn selected_source(target: Option<&str>, full_log: bool) -> crate::Result<ShareS
         (Err(error), Some(native)) if refs::is_not_found(&error) => live_source(native, full_log),
         (Err(error), _) => Err(error),
         (Ok(None), None) => anyhow::bail!(
-            "`{target}` is not a native session ID; name owner/repo@ref or set AGIT_SESSION to select a saved ref"
+            "`{target}` is not a native session ID; name owner/repo@ref or set SQLN_SESSION to select a saved ref"
         ),
     }
 }
 
-/// A bare share without `AGIT_SESSION` names the agent conversation the runtime's own variables
-/// name, read as `agit status` and `agit commit` read them. Several are never narrowed to one, and
+/// A bare share without `SQLN_SESSION` names the agent conversation the runtime's own variables
+/// name, read as `sqln status` and `sqln commit` read them. Several are never narrowed to one, and
 /// a conversation with no branch yet holds nothing a link could show.
 fn this_conversation_source(full_log: bool) -> crate::Result<ShareSource> {
     let sessions = super::context::runtime_sessions();
@@ -557,17 +557,17 @@ fn this_conversation_source(full_log: bool) -> crate::Result<ShareSource> {
     match sessions.as_slice() {
         [] => Err(refusal(
             "nothing to share was named",
-            "name it: `agit share <owner>/<repo>@<branch>` or `agit share <session-id>`".into(),
+            "name it: `sqln share <owner>/<repo>@<branch>` or `sqln share <session-id>`".into(),
         )),
         [session] => {
             let Some(target) = &session.target else {
                 let mut hint = live_copy(&session.session_id, true);
                 match &session.project {
                     Some(save) if save.upload_off => hint.push_str(
-                        "\nor, once this turn has ended and saved on this computer: `agit share`",
+                        "\nor, once this turn has ended and saved on this computer: `sqln share`",
                     ),
                     Some(save) if save.sign_in == super::project::SignIn::Current => hint.push_str(
-                        "\nor, once this turn has ended and uploaded by itself: `agit share`",
+                        "\nor, once this turn has ended and uploaded by itself: `sqln share`",
                     ),
                     _ => {}
                 }
@@ -577,7 +577,7 @@ fn this_conversation_source(full_log: bool) -> crate::Result<ShareSource> {
                 ));
             };
             let mut point = resolve_point(parse_share_ref(target)?, false)?
-                .ok_or_else(|| anyhow::anyhow!("{target} has no local AgentGit repo"))?;
+                .ok_or_else(|| anyhow::anyhow!("{target} has no local Sqlana repo"))?;
             point.selection_source = super::echo::Source::ThisConversation;
             point_source(point, full_log)
         }
@@ -585,7 +585,7 @@ fn this_conversation_source(full_log: bool) -> crate::Result<ShareSource> {
             "this command runs inside more than one agent conversation; name the one to share",
             several
                 .iter()
-                .map(|session| format!("`agit share {}`", session.session_id))
+                .map(|session| format!("`sqln share {}`", session.session_id))
                 .collect::<Vec<_>>()
                 .join("\n"),
         )),
@@ -602,7 +602,7 @@ fn live_copy(session: &str, inside: bool) -> String {
         "the turn in progress included"
     };
     format!(
-        "`agit share {session}` makes a read-only copy of the conversation as it is now, {holds}; it does not upload the conversation to the repository"
+        "`sqln share {session}` makes a read-only copy of the conversation as it is now, {holds}; it does not upload the conversation to the repository"
     )
 }
 
@@ -630,7 +630,7 @@ fn parse_share_ref(target: &str) -> crate::Result<refs::RefSpec> {
 }
 
 fn native_link(target: &str) -> crate::Result<Option<link::Link>> {
-    // Before agit's first record on this computer there is no store, and none is made to look.
+    // Before sqln's first record on this computer there is no store, and none is made to look.
     let Some(store) = Store::open()? else {
         return discovered_native(target.trim());
     };
@@ -661,7 +661,7 @@ fn recorded_folder(adapter: &dyn crate::adapter::Adapter, raw: &str) -> Option<S
         })
 }
 
-/// A conversation agit has no record of yet, found read-only by its full native ID in the
+/// A conversation sqln has no record of yet, found read-only by its full native ID in the
 /// runtimes' own stores on this computer, as the runtime variables find the current one. A prefix
 /// finds nothing here, and an ID two runtimes both hold names neither.
 fn discovered_native(id: &str) -> crate::Result<Option<link::Link>> {
@@ -690,7 +690,7 @@ fn discovered_native(id: &str) -> crate::Result<Option<link::Link>> {
 fn live_source(native: link::Link, full_log: bool) -> crate::Result<ShareSource> {
     if full_log {
         anyhow::bail!(
-            "--full-log needs an AgentGit ref such as owner/repo@branch; native session IDs select the live transcript"
+            "--full-log needs an Sqlana ref such as owner/repo@branch; native session IDs select the live transcript"
         );
     }
     let protection_repo = match (&native.owner, &native.agent) {
@@ -864,7 +864,7 @@ fn resolve_point(
             }
         }
         refs::RepoSel::Context => {
-            if std::env::var_os("AGIT_SESSION").is_none() {
+            if std::env::var_os("SQLN_SESSION").is_none() {
                 return Ok(None);
             }
             match context.map(Ok).unwrap_or_else(super::context::at_context) {
@@ -878,7 +878,7 @@ fn resolve_point(
     let repo = match Repo::open(config::repo_dir(&owner, &name)?) {
         Some(repo) => repo,
         None if native_available && matches!(spec.repo, refs::RepoSel::Context) => return Ok(None),
-        None => anyhow::bail!("{slug} has no local AgentGit repo; clone it before sharing"),
+        None => anyhow::bail!("{slug} has no local Sqlana repo; clone it before sharing"),
     };
     let resolved = refs::resolve(&repo, &spec)?;
     Ok(Some(SharePoint {
@@ -907,10 +907,10 @@ fn point_source(point: SharePoint, full_log: bool) -> crate::Result<ShareSource>
         };
         return Err(super::Hinted {
             message: format!(
-                "{named}, not a conversation, and `agit share` shares a saved conversation; no share was created"
+                "{named}, not a conversation, and `sqln share` shares a saved conversation; no share was created"
             ),
             hint: format!(
-                "share a conversation by its branch: `agit share {slug}@<session branch>`; `agit log {slug}` lists them"
+                "share a conversation by its branch: `sqln share {slug}@<session branch>`; `sqln log {slug}` lists them"
             ),
         }
         .into());
@@ -1033,7 +1033,7 @@ fn including_running(source: &ShareSource, running: &link::Link) -> Vec<String> 
     else {
         return lines;
     };
-    let share = format!("agit share {repository}@{branch}");
+    let share = format!("sqln share {repository}@{branch}");
     let folder = std::path::Path::new(cwd);
     if !super::project::captured_by_project(&running.source, &running.session_id, folder) {
         return lines;
@@ -1063,18 +1063,18 @@ fn legacy_synthetic(content: &serde_json::Value) -> bool {
         && matches!(
             content["subtype"].as_str(),
             Some(
-                "agit:__merge_start__"
-                    | "agit:__merge_end__"
-                    | "agit:__cherry_pick_start__"
-                    | "agit:__cherry_pick_end__"
-                    | "agit:__revert__"
+                "sqln:__merge_start__"
+                    | "sqln:__merge_end__"
+                    | "sqln:__cherry_pick_start__"
+                    | "sqln:__cherry_pick_end__"
+                    | "sqln:__revert__"
             )
         )
     {
         return true;
     }
     content["type"] == "user"
-        && content["agit"] == "merge_summary"
+        && content["sqln"] == "merge_summary"
         && content["message"]
             .as_object()
             .is_some_and(|message| message.len() == 2)
@@ -1088,7 +1088,7 @@ fn repair_hint(source: &ShareSource, error: &anyhow::Error) -> Option<String> {
     let merged = source
         .projection_log
         .as_deref()
-        .is_some_and(|log| log.contains("agit:__merge_start__"));
+        .is_some_and(|log| log.contains("sqln:__merge_start__"));
     let repeated =
         format!("{error:#}").contains(crate::domain::privacy_publication::REPEATED_EVENT);
     let (Some(repository), Some(branch)) = (&source.repository, &source.branch) else {
@@ -1096,7 +1096,7 @@ fn repair_hint(source: &ShareSource, error: &anyhow::Error) -> Option<String> {
     };
     (merged && repeated).then(|| {
         format!(
-            "a merge recorded some of this session's history again; `agit repair merges {repository}@{branch} --dry-run` lists what a repaired copy would leave out"
+            "a merge recorded some of this session's history again; `sqln repair merges {repository}@{branch} --dry-run` lists what a repaired copy would leave out"
         )
     })
 }
@@ -1162,7 +1162,7 @@ fn parse_expire(s: &str) -> crate::Result<i64> {
 fn hash_password(p: &str) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
-    h.update(b"agit-share-v1\0");
+    h.update(b"sqln-share-v1\0");
     h.update(p.as_bytes());
     hex::encode(h.finalize())
 }
@@ -1285,7 +1285,7 @@ mod tests {
     /// The selected session's ref owns the shared transcript even when another ref is checked out.
     /// The step "share the branch once the turn has ended" is offered only for a conversation the
     /// folder saves by itself. In a folder that uploads by itself, a Claude Code conversation gets
-    /// it; an OpenCode one that agit's plugin never ran for does not, since its turn never reaches
+    /// it; an OpenCode one that sqln's plugin never ran for does not, since its turn never reaches
     /// the branch. Judging by the folder's state alone gives both the step.
     #[test]
     fn waiting_for_the_turn_is_offered_only_for_a_conversation_the_folder_saves() {
@@ -1297,8 +1297,8 @@ mod tests {
         const HUB: &str = "https://example.test";
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
-            std::env::set_var("AGIT_HUB_URL", HUB);
+            std::env::set_var("SQLN_HOME", home.path());
+            std::env::set_var("SQLN_HUB_URL", HUB);
         }
         crate::infra::credentials::save_at(
             &home
@@ -1355,7 +1355,7 @@ mod tests {
             including_running(&source, &conversation)
         };
         let wait =
-            "or, once that turn has ended and uploaded by itself: `agit share alice/app@talk`";
+            "or, once that turn has ended and uploaded by itself: `sqln share alice/app@talk`";
         assert!(lines("claude-code").iter().any(|line| line == wait));
         let opencode = lines("opencode");
         assert!(
@@ -1364,7 +1364,7 @@ mod tests {
                 .any(|line| line.contains("once that turn has ended")),
             "{opencode:?}"
         );
-        assert!(opencode[0].starts_with("`agit share 46246246-0000-4000-8000-000000000001`"));
+        assert!(opencode[0].starts_with("`sqln share 46246246-0000-4000-8000-000000000001`"));
     }
 
     #[test]

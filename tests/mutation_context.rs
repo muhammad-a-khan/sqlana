@@ -1,4 +1,4 @@
-use agit::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
+use sqln::domain::{link, meta, repo::Repo, storage, store::Store, transcript};
 use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf, process::Command};
 
@@ -12,17 +12,17 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
-        let home = temp.path().join("agit");
+        let home = temp.path().join("sqln");
         let work = temp.path().join("work");
         fs::create_dir_all(&work).unwrap();
         let work = work.canonicalize().unwrap();
         let hub = "http://127.0.0.1:1";
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &home.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(hub).unwrap()
+                sqln::infra::config::hub_host_key(hub).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -41,8 +41,8 @@ impl Lab {
         repo.add_all().unwrap();
         repo.commit("shared file line").unwrap();
         repo.git(&["branch", "work", "main"]).unwrap();
-        let tree = agit::commands::worktree::checkout(&repo, "work").unwrap();
-        let id = format!("agit-{}", "a".repeat(40));
+        let tree = sqln::commands::worktree::checkout(&repo, "work").unwrap();
+        let id = format!("sqln-{}", "a".repeat(40));
         let raw = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fixture conversation\"}}\n";
         let envelope = transcript::wrap_lines(raw, "claude-code", &id);
         storage::write_snapshot(tree.root(), &envelope, &envelope).unwrap();
@@ -85,18 +85,18 @@ impl Lab {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .current_dir(&self.work)
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_TUI", "0")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env_remove("AGIT_SESSION")
-            .env_remove("AGIT_YES");
-        for (variable, _) in agit::infra::runtime_session::ENV_SESSIONS {
+            .env_remove("SQLN_SESSION")
+            .env_remove("SQLN_YES");
+        for (variable, _) in sqln::infra::runtime_session::ENV_SESSIONS {
             command.env_remove(variable);
         }
         command
@@ -110,11 +110,11 @@ fn directory_pins_cannot_choose_daily_write_targets() {
     fs::write(lab.repo.root().join("README.md"), "unsaved user file\n").unwrap();
     let before = lab.repo.git(&["rev-parse", "main"]).unwrap();
     for (args, names) in [
-        (vec!["push", "--dry-run"], "AGIT_SESSION"),
-        (vec!["commit", "-m", "must not commit"], "AGIT_SESSION"),
+        (vec!["push", "--dry-run"], "SQLN_SESSION"),
+        (vec!["commit", "-m", "must not commit"], "SQLN_SESSION"),
         (
             vec!["share", "--public"],
-            "`agit share <owner>/<repo>@<branch>`",
+            "`sqln share <owner>/<repo>@<branch>`",
         ),
     ] {
         let output = lab.command(&args).output().unwrap();
@@ -172,7 +172,7 @@ fn adoption_cannot_replace_explicit_process_identity() {
     }
     let head = lab.repo.git(&["rev-parse", "work"]).unwrap();
     let mut selected = lab.command(&["share", "--public"]);
-    selected.env("AGIT_SESSION", "me/fixture@work");
+    selected.env("SQLN_SESSION", "me/fixture@work");
     selected.env("CLAUDE_CODE_SESSION_ID", "fixture-one");
     let output = selected.output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -185,7 +185,7 @@ fn adoption_cannot_replace_explicit_process_identity() {
         "{stderr}"
     );
 
-    selected.env("AGIT_SESSION", "me/fixture@main");
+    selected.env("SQLN_SESSION", "me/fixture@main");
     let output = selected.output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("refusing the stale target"), "{stderr}");

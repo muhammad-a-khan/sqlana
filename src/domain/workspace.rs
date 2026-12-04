@@ -15,7 +15,7 @@ pub struct Workspace {
 }
 
 pub fn dir() -> Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?.join("workspaces"))
+    Ok(crate::infra::config::sqln_home()?.join("workspaces"))
 }
 
 /// Directory → workspace file. When canonicalization fails (the directory does not exist), the

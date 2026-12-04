@@ -47,7 +47,7 @@ pub fn sessions_dir() -> Result<PathBuf> {
 }
 
 /// The folder `PI_CODING_AGENT_SESSION_DIR` moves Pi's sessions to, when it names one. Pi keeps
-/// them there flat, one file per session. The `sessionDir` setting can move them too; agit does
+/// them there flat, one file per session. The `sessionDir` setting can move them too; sqln does
 /// not read Pi's settings, so a session kept only there is not found by listing.
 fn moved_sessions_dir() -> Option<PathBuf> {
     std::env::var_os("PI_CODING_AGENT_SESSION_DIR")
@@ -55,7 +55,7 @@ fn moved_sessions_dir() -> Option<PathBuf> {
         .filter(|dir| dir.is_absolute())
 }
 
-/// Whether `path` is a Pi session file agit may read: a regular `.jsonl` file named
+/// Whether `path` is a Pi session file sqln may read: a regular `.jsonl` file named
 /// `<timestamp>_<id>.jsonl`, in a project folder (`--<cwd>--`) of Pi's sessions folder or directly
 /// in the folder `PI_CODING_AGENT_SESSION_DIR` names, judged by where it really is, and opening
 /// with a Pi session header. Any other path a caller names is not read.
@@ -524,7 +524,7 @@ impl Adapter for Pi {
 
 /// Installs `raw` as session `id` of `cwd` in Pi's sessions folder `sessions`: a file of its own in
 /// the folder Pi keeps `cwd`'s sessions in, named for the moment it is created as Pi names its
-/// own, and opened by its path. A header agit gave a copy that brought none (a published copy)
+/// own, and opened by its path. A header sqln gave a copy that brought none (a published copy)
 /// holds the fixed time of [`stamp`]; that session is created now, so its header says so too, as
 /// Pi shows and orders sessions by that time.
 fn install_at(sessions: &Path, raw: &str, id: &str, cwd: &Path) -> Result<Installed> {
@@ -937,7 +937,7 @@ mod tests {
     }
 
     /// A session installed for a folder lands where Pi keeps that folder's sessions, under the new
-    /// id and with the folder in its header, is listed for that folder, is a session file agit
+    /// id and with the folder in its header, is listed for that folder, is a session file sqln
     /// reads, and is resumed by its path. A path outside Pi's sessions folder, one that only names
     /// a session through a link leading out of it, a file not named as a session, and a file
     /// without a Pi header are not session files; a session in the folder

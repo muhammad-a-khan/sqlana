@@ -1,11 +1,11 @@
 ---
-name: agit-file
+name: sqln-file
 description: Manage deliverables and ordinary files in an explicitly selected branch worktree.
 ---
 
-# agit file
+# sqln file
 
-Use `AGIT_SESSION=owner/repo@branch`, or the global `--into owner/repo@branch`
+Use `SQLN_SESSION=owner/repo@branch`, or the global `--into owner/repo@branch`
 option. Each session branch has its own worktree and index. This command does not
 touch the project code repository.
 
@@ -31,16 +31,16 @@ recursively. Storage paths, path traversal and symlinks are refused. Other
 commands take paths relative to the file worktree.
 
 ```bash
-agit file --into alice/research@report cwd
-agit file --into alice/research@report add /absolute/path/report.pdf
-agit file --into alice/research@report commit -m "Deliver the research report"
-agit file --into alice/research@report link artifacts/report.pdf
+sqln file --into alice/research@report cwd
+sqln file --into alice/research@report add /absolute/path/report.pdf
+sqln file --into alice/research@report commit -m "Deliver the research report"
+sqln file --into alice/research@report link artifacts/report.pdf
 ```
 
 Editing a file after `add` does not change the staged version. Call `add` again to
 replace that snapshot. Turn settlement and automatic memory collection do not
-consume manually staged files. The legacy `agit commit -m` file mode stages
-working changes itself; use `agit file commit` when explicit staging matters.
+consume manually staged files. The legacy `sqln commit -m` file mode stages
+working changes itself; use `sqln file commit` when explicit staging matters.
 
 An empty staged snapshot creates no commit. A file commit preserves the VIEW,
 transcript and turn number. It remains local until the branch is pushed. A link
@@ -53,24 +53,24 @@ repository's remote first.
 ## Large binary deliverables
 
 Use Git LFS for videos and large or frequently revised binary files. Prebuilt
-AgentGit binaries include Git LFS. Source builds and `AGIT_USE_SYSTEM_GIT=1` use
+Sqlana binaries include Git LFS. Source builds and `SQLN_USE_SYSTEM_GIT=1` use
 the system installation; install Git LFS from [git-lfs.com](https://git-lfs.com/)
-and use a version at least 3.7.1. `agit doctor` reports the selected runtime.
+and use a version at least 3.7.1. `sqln doctor` reports the selected runtime.
 
 ```bash
-agit file add --lfs /absolute/path/demo.mp4
-agit file diff --staged
-agit file commit -m "Deliver the demo video"
-agit push alice/research@report
-agit file link artifacts/demo.mp4
+sqln file add --lfs /absolute/path/demo.mp4
+sqln file diff --staged
+sqln file commit -m "Deliver the demo video"
+sqln push alice/research@report
+sqln file link artifacts/demo.mp4
 ```
 
 `--lfs` stages both the content pointer and literal path tracking in the root
 `.gitattributes`. Resolve existing unstaged attribute edits before adding files.
-Moving a tracked file with `agit file mv` retains its LFS tracking. The same
+Moving a tracked file with `sqln file mv` retains its LFS tracking. The same
 isolated index and explicit commit rules apply to ordinary files and LFS files.
 
-`agit push` verifies the actual payloads and scans text payloads, then uploads every LFS object
+`sqln push` verifies the actual payloads and scans text payloads, then uploads every LFS object
 reachable from the selected refs, including older versions, before publishing
 Git history. Missing or corrupt local objects and incomplete scans stop
 publication. It does not upload objects from unrelated branches. Upload success
@@ -87,7 +87,7 @@ Cloning and checking out history leave cold LFS entries as pointers. To read or
 edit an artifact, extract its payload explicitly:
 
 ```bash
-agit file get artifacts/demo.mp4 --output /absolute/path/demo.mp4
+sqln file get artifacts/demo.mp4 --output /absolute/path/demo.mp4
 ```
 
 A cached object is verified locally; otherwise the command uses the repository's
@@ -102,16 +102,16 @@ user: documents, PDFs, slides, images, videos, or HTML. Put them in `artifacts/`
 beside `memory/` and `skills/`, and explicitly stage and commit them:
 
 ```bash
-agit file cwd
-agit file add /absolute/path/report.pdf
-agit file diff --staged
-agit file commit -m "Deliver the report"
-agit file link artifacts/report.pdf
+sqln file cwd
+sqln file add /absolute/path/report.pdf
+sqln file diff --staged
+sqln file commit -m "Deliver the report"
+sqln file link artifacts/report.pdf
 ```
 
 `cwd` prints the selected branch's real file directory, where you can read and
 edit files directly. External inputs default to `artifacts/<name>`; `--to` chooses
-another relative path. Use `agit file --into owner/repo@branch` when `AGIT_SESSION`
+another relative path. Use `sqln file --into owner/repo@branch` when `SQLN_SESSION`
 is absent. Read `file.md` for the complete command set.
 
 Commit only material useful to the user; exclude scratch files, caches and build
@@ -120,19 +120,19 @@ that branch's index and never settles the conversation. Turn settlement and
 automatic memory collection preserve manually staged files. Memory continues to
 be collected automatically; other files require an explicit file commit.
 
-Present the commit-and-path permalink returned by `agit file link`. Publish the
-branch with `agit push` when the user has asked to share it or the workflow already
+Present the commit-and-path permalink returned by `sqln file link`. Publish the
+branch with `sqln push` when the user has asked to share it or the workflow already
 authorizes publication; a local file commit alone does not upload anything.
-Use `agit file add --lfs /absolute/path/video.mp4` for videos and large binary
+Use `sqln file add --lfs /absolute/path/video.mp4` for videos and large binary
 deliverables. This stages standard Git LFS pointers and their attributes; finish
-with the same explicit file commit. `agit push` uploads selected history's objects
+with the same explicit file commit. `sqln push` uploads selected history's objects
 before publishing its Git refs and refuses missing or corrupt payloads. LFS payloads are excluded from privacy processing. Git LFS
 must be installed. Hub PPTX preview keeps the editable original; include a PDF
 when exact presentation fidelity matters. HTML preview is a static document;
 use inline styles and embedded images, without scripts or external assets.
 
 After cloning or switching a branch, an LFS worktree entry can still contain its
-pointer. Use `agit file get artifacts/video.mp4 --output /absolute/path/video.mp4`
+pointer. Use `sqln file get artifacts/video.mp4 --output /absolute/path/video.mp4`
 to extract verified payload bytes. A cold object is downloaded through that
 repository's authenticated Hub connection. Automatic checkout never follows a
 repository-supplied LFS endpoint.

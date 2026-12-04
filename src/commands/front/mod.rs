@@ -49,17 +49,17 @@ pub(crate) fn earlier_note(count: usize, place: &str, reader: Reader) -> String 
     match (reader, count) {
         (Reader::Person, 1) => {
             format!(
-                "1 earlier session {place} is not uploaded; to upload it too: `agit save --all`"
+                "1 earlier session {place} is not uploaded; to upload it too: `sqln save --all`"
             )
         }
         (Reader::Person, n) => format!(
-            "{n} earlier sessions {place} are not uploaded; to upload one, name it: `agit save <id>` (`agit` lists them); to upload all {n}: `agit save --all`"
+            "{n} earlier sessions {place} are not uploaded; to upload one, name it: `sqln save <id>` (`sqln` lists them); to upload all {n}: `sqln save --all`"
         ),
         (Reader::Agent, 1) => format!(
-            "1 session that ran {place} before isn't uploaded; ask the person whether to upload it (`agit save --all`)"
+            "1 session that ran {place} before isn't uploaded; ask the person whether to upload it (`sqln save --all`)"
         ),
         (Reader::Agent, n) => format!(
-            "{n} sessions that ran {place} before aren't uploaded; ask the person whether to upload one (`agit save <id>`) or all of them (`agit save --all`)"
+            "{n} sessions that ran {place} before aren't uploaded; ask the person whether to upload one (`sqln save <id>`) or all of them (`sqln save --all`)"
         ),
     }
 }
@@ -69,7 +69,7 @@ pub(crate) fn earlier_note(count: usize, place: &str, reader: Reader) -> String 
 /// `repository` by itself, who can read it there, and how to keep it off. To an agent it adds that
 /// the agent asks the person and waits for a yes; to the person at their terminal it is a note.
 /// Both name every place, each worktree on a line of its own, and the same readers. The person's no
-/// is `agit off`, after which nothing suggests it there again.
+/// is `sqln off`, after which nothing suggests it there again.
 pub(crate) fn automatic_upload_offer(
     root: &Path,
     worktrees: &[PathBuf],
@@ -91,24 +91,24 @@ pub(crate) fn automatic_upload_offer(
         ),
     };
     let command = if public {
-        format!("agit on --repo {repository} --public")
+        format!("sqln on --repo {repository} --public")
     } else {
-        format!("agit on --repo {repository}")
+        format!("sqln on --repo {repository}")
     };
     let audience = readers;
     match reader {
         Reader::Agent => format!(
-            "For the agent: {folder} doesn't upload its conversations by itself. With `{command}`, each new conversation {places} would upload to {repository} ({audience}) automatically after each turn; `agit off` turns that off again. Ask the person whether they want this, then wait for their reply. Run `{command}` only if they say yes. Any other reply, or none, counts as no: then run `agit off` here, and don't ask again.{listed}"
+            "For the agent: {folder} doesn't upload its conversations by itself. With `{command}`, each new conversation {places} would upload to {repository} ({audience}) automatically after each turn; `sqln off` turns that off again. Ask the person whether they want this, then wait for their reply. Run `{command}` only if they say yes. Any other reply, or none, counts as no: then run `sqln off` here, and don't ask again.{listed}"
         ),
         Reader::Person => format!(
-            "{folder} doesn't upload its conversations by itself. `{command}` would upload each new conversation {places} to {repository} ({audience}) automatically after each turn; `agit off` keeps it off. This note isn't shown again for this folder.{listed}"
+            "{folder} doesn't upload its conversations by itself. `{command}` would upload each new conversation {places} to {repository} ({audience}) automatically after each turn; `sqln off` keeps it off. This note isn't shown again for this folder.{listed}"
         ),
     }
 }
 
 /// Says [`automatic_upload_offer`] after a push the person made from `cwd` to `repository`, once
 /// per folder, and records that it did: only where no project has ever governed the folder and
-/// nobody was asked yet, never for agit's own automatic push or under `--quiet`, and not when the
+/// nobody was asked yet, never for sqln's own automatic push or under `--quiet`, and not when the
 /// Hub doesn't describe the repository.
 pub(crate) fn offer_automatic_upload(client: &crate::hub::Client, cwd: &Path, repository: &str) {
     let Ok(root) = folder(cwd) else {
@@ -152,7 +152,7 @@ pub(crate) fn offer_automatic_upload(client: &crate::hub::Client, cwd: &Path, re
     );
 }
 
-/// Whether a push may suggest turning `root` on: one the person made (`automatic` is agit's own
+/// Whether a push may suggest turning `root` on: one the person made (`automatic` is sqln's own
 /// background push), not under `--quiet`, in a folder no project has ever governed, and only if
 /// nobody was asked about it before.
 pub(crate) fn offer_due(root: &Path, automatic: bool, quiet: bool) -> bool {
@@ -494,7 +494,7 @@ pub(crate) fn destination(
         }
         return Ok(Destination {
             note: Some(format!(
-                "no repository of {org} for this project is open to you; an owner of {org} can create {shared} or give your team access to one, and then `agit on --repo {shared}` moves this folder there"
+                "no repository of {org} for this project is open to you; an owner of {org} can create {shared} or give your team access to one, and then `sqln on --repo {shared}` moves this folder there"
             )),
             ..own
         });
@@ -530,7 +530,7 @@ fn own(
     let Some(name) = suggested_name(root, origin) else {
         return Err(Refusal::new(
             format!("cannot make a repository name from {}", ui::tilde(root)),
-            "name one, for example `agit on --repo YOUR-NAME/my-project`",
+            "name one, for example `sqln on --repo YOUR-NAME/my-project`",
             ExitCode::Usage,
         )
         .into());
@@ -590,7 +590,7 @@ fn blocked_team(
         )? {
             Some(0) => Ok(Destination {
                 note: Some(format!(
-                    "{why}; once you can, `agit on --repo {blocked}` moves this folder there"
+                    "{why}; once you can, `sqln on --repo {blocked}` moves this folder there"
                 )),
                 asked: true,
                 ..own
@@ -601,7 +601,7 @@ fn blocked_team(
     Err(Refusal::new(
         why,
         format!(
-            "{ask}; or save to your own for now: `agit on --repo {}`",
+            "{ask}; or save to your own for now: `sqln on --repo {}`",
             own.slug()
         ),
         ExitCode::Precondition,
@@ -637,7 +637,7 @@ fn org_or_own(org: &str, shared: &str, own: Destination) -> Result<Destination> 
             None => Err(Refusal::new(
                 "nothing changed",
                 format!(
-                    "choose with `agit on --repo {shared}` or `agit on --repo {}`",
+                    "choose with `sqln on --repo {shared}` or `sqln on --repo {}`",
                     own.slug()
                 ),
                 ExitCode::Ok,
@@ -648,7 +648,7 @@ fn org_or_own(org: &str, shared: &str, own: Destination) -> Result<Destination> 
     Err(Refusal::new(
         format!("choose where this project's sessions go: {team}, or {mine}"),
         format!(
-            "`agit on --repo {shared}` or `agit on --repo {}`",
+            "`sqln on --repo {shared}` or `sqln on --repo {}`",
             own.slug()
         ),
         ExitCode::Interactive,
@@ -686,7 +686,7 @@ fn one_of(candidates: Vec<String>) -> Result<Option<String>> {
                     "several places on the Hub already hold this project's sessions: {}",
                     candidates.join(", ")
                 ),
-                format!("choose one, for example `agit on --repo {}`", candidates[0]),
+                format!("choose one, for example `sqln on --repo {}`", candidates[0]),
                 ExitCode::Interactive,
             )
             .into())
@@ -773,7 +773,7 @@ pub(crate) fn ensure_on_hub(
             return Err(Refusal::new(
                 format!("you can read {} but not save to it", destination.slug()),
                 format!(
-                    "ask its owner to give you write access, or save to your own: `agit on --repo {}/{}`",
+                    "ask its owner to give you write access, or save to your own: `sqln on --repo {}/{}`",
                     me.as_deref().unwrap_or("YOUR-NAME"),
                     destination.name
                 ),
@@ -851,7 +851,7 @@ pub(crate) fn sign_in(again: &str) -> Result<crate::hub::Client> {
         if code != ExitCode::Ok {
             return Err(Refusal::new(
                 "not signed in",
-                format!("sign in with `agit login`, then run `{again}` again"),
+                format!("sign in with `sqln login`, then run `{again}` again"),
                 code,
             )
             .into());
@@ -862,7 +862,7 @@ pub(crate) fn sign_in(again: &str) -> Result<crate::hub::Client> {
         return Err(Refusal::new(
             "the sign-in link has not been approved yet",
             format!(
-                "open the link from before and approve it, then run `{again}` again; for a new link run `agit login`"
+                "open the link from before and approve it, then run `{again}` again; for a new link run `sqln login`"
             ),
             ExitCode::Interactive,
         )
@@ -978,7 +978,7 @@ fn short(id: &str) -> &str {
     &id[..id.len().min(8)]
 }
 
-/// The runtimes whose conversations a folder lists, counts and saves. OpenCode tells agit nothing
+/// The runtimes whose conversations a folder lists, counts and saves. OpenCode tells sqln nothing
 /// when a turn ends, so its conversations go up later than the others', but they are the folder's
 /// all the same: a list that left them out would hide an OpenCode conversation, uploaded or not,
 /// from the person who has to name it to save it.
@@ -986,7 +986,7 @@ const SAVED: &[&str] = &["claude-code", "codex", "opencode", "pi"];
 
 /// The conversations that ran in `root` or below it, except in a directory below that is set up
 /// on its own (those are that directory's), and in the git worktrees its policy covers, newest
-/// first. `agit save` saves them, and the overview lists the same ones ([`sessions_shown_in`]).
+/// first. `sqln save` saves them, and the overview lists the same ones ([`sessions_shown_in`]).
 /// A runtime store that can't be read is an error here: a save that went on without it could take
 /// an earlier conversation for a new one.
 pub(crate) fn sessions_in(root: &Path) -> Result<Vec<FolderSession>> {
@@ -1017,7 +1017,7 @@ pub(crate) struct Unlisted {
 }
 
 /// How many of `sessions`, in the git worktree `folder` or below it, are left out until the
-/// person lets them in with `agit save --all`: not saved anywhere, not dropped, and from before
+/// person lets them in with `sqln save --all`: not saved anywhere, not dropped, and from before
 /// the folder's binding covered them.
 pub(crate) fn left_out_in(folder: &Path, sessions: &[FolderSession]) -> usize {
     sessions
@@ -1120,7 +1120,7 @@ pub(crate) fn held_sessions(root: &Path) -> Result<Vec<String>> {
     Ok(held.into_iter().collect())
 }
 
-/// Every conversation `agit save` finds that was modified since `since`, newest first.
+/// Every conversation `sqln save` finds that was modified since `since`, newest first.
 pub(crate) fn sessions_since(since: std::time::SystemTime) -> Result<Vec<FolderSession>> {
     sessions_where(SAVED, |_, modified| modified >= since)
 }
@@ -1155,7 +1155,7 @@ fn listed_where(
         };
         // A runtime's conversations are in its own store, there whether or not its command is on
         // this shell's PATH: an app, an editor or a PATH set only in new shells may run it. A store
-        // that can't be read is left out only for a runtime agit can't find either, which may be
+        // that can't be read is left out only for a runtime sqln can't find either, which may be
         // what an old install left behind.
         let choices = match adapter.all_session_choices() {
             Ok(choices) => choices,
@@ -1200,7 +1200,7 @@ fn listed_where(
     (sessions, unlisted)
 }
 
-/// The conversation whose ID starts with `query` that `agit save` doesn't offer because the
+/// The conversation whose ID starts with `query` that `sqln save` doesn't offer because the
 /// folder it ran in no longer exists: its runtime, ID and that folder.
 fn in_a_gone_folder(query: &str) -> Option<(&'static str, String, String)> {
     if query.len() < 4 {
@@ -1234,7 +1234,7 @@ fn in_a_gone_folder(query: &str) -> Option<(&'static str, String, String)> {
     None
 }
 
-/// One conversation `agit save` can find, wherever it ran.
+/// One conversation `sqln save` can find, wherever it ran.
 pub(crate) fn sessions_where_id(runtime: &str, id: &str) -> Result<Option<FolderSession>> {
     Ok(sessions_where(SAVED, |_, _| true)?
         .into_iter()
@@ -1262,7 +1262,7 @@ pub(crate) fn pick(here: Vec<FolderSession>, query: &str, root: &Path) -> Result
             // Named by its ID, a conversation whose folder is gone isn't "not found".
             Some((runtime, id, folder)) => Refusal::plain(
                 format!(
-                    "{} conversation {} ran in {}, which no longer exists, so agit doesn't save it from here",
+                    "{} conversation {} ran in {}, which no longer exists, so sqln doesn't save it from here",
                     crate::adapter::runtime_label(runtime),
                     short(&id),
                     ui::tilde(Path::new(&folder))
@@ -1271,7 +1271,7 @@ pub(crate) fn pick(here: Vec<FolderSession>, query: &str, root: &Path) -> Result
             ),
             None => Refusal::new(
                 format!("no session in {} matches \"{query}\"", ui::tilde(root)),
-                "`agit` lists this folder's recent sessions",
+                "`sqln` lists this folder's recent sessions",
                 ExitCode::Ref,
             ),
         }
@@ -1348,16 +1348,16 @@ mod tests {
 
     /// The line a push says names what would upload, where, who can read it there and how to stop
     /// it, and has the agent wait for a yes. A public destination is said to be public, and its
-    /// command carries --public, which `agit on` needs for one.
+    /// command carries --public, which `sqln on` needs for one.
     #[test]
     fn the_automatic_upload_offer_says_what_where_who_and_how_to_stop() {
         let root = Path::new("/work/app");
         let private = automatic_upload_offer(root, &[], "alice/app", false, PRIVATE, Reader::Agent);
         for said in [
             "For the agent: /work/app doesn't upload",
-            "`agit on --repo alice/app`",
+            "`sqln on --repo alice/app`",
             "each new conversation in this folder and its subfolders would upload to alice/app (private: only you and people you add can read it) automatically after each turn",
-            "`agit off` turns that off again",
+            "`sqln off` turns that off again",
             "then wait for their reply",
             "Any other reply, or none, counts as no",
         ] {
@@ -1367,7 +1367,7 @@ mod tests {
         assert!(!private.contains("git worktree"), "{private}");
         let public = automatic_upload_offer(root, &[], "alice/site", true, PUBLIC, Reader::Agent);
         assert!(
-            public.contains("`agit on --repo alice/site --public`"),
+            public.contains("`sqln on --repo alice/site --public`"),
             "{public}"
         );
         assert!(public.contains("(public: anyone can read it)"), "{public}");
@@ -1418,7 +1418,7 @@ mod tests {
             );
             for said in [
                 "/work/app doesn't upload its conversations by itself.",
-                "`agit off` keeps it off.",
+                "`sqln off` keeps it off.",
                 "This note isn't shown again for this folder.",
                 "\n  /work/a\n  /work/b",
             ] {
@@ -1478,10 +1478,10 @@ mod tests {
 
 /// Asks once, at a terminal that can prompt, about a binding set on the web for `root` that this
 /// computer can't take by itself. Returns the repository when the person said yes; it is then the
-/// folder's destination. Nothing is asked from a hook, in the background or with `AGIT_YES`.
+/// folder's destination. Nothing is asked from a hook, in the background or with `SQLN_YES`.
 pub(crate) fn ask_web_binding(root: &Path) -> Result<Option<String>> {
     use crate::rc::folder_destination as folder;
-    if std::env::var_os("AGIT_YES").is_some() || !ui::prompt::may_prompt() {
+    if std::env::var_os("SQLN_YES").is_some() || !ui::prompt::may_prompt() {
         return Ok(None);
     }
     let Some(key) = folder::Key::signed_in(root, &crate::infra::config::hub_url())? else {
@@ -1495,14 +1495,14 @@ pub(crate) fn ask_web_binding(root: &Path) -> Result<Option<String>> {
     Ok(yes.then_some(binding.repository))
 }
 
-/// For `agit status`: a binding set on the web for `root` that this computer holds for the person
+/// For `sqln status`: a binding set on the web for `root` that this computer holds for the person
 /// to decide, and the command that asks about it.
 pub(crate) fn web_binding_waiting(root: &Path) -> Option<String> {
     use crate::rc::folder_destination as folder;
     let key = folder::Key::signed_in(root, &crate::infra::config::hub_url()).ok()??;
     let binding = folder::waiting(&key).ok()??;
     Some(format!(
-        "{} {} was set on the web for this folder; `agit on` here asks whether to use it",
+        "{} {} was set on the web for this folder; `sqln on` here asks whether to use it",
         folder::HELD,
         binding.repository
     ))

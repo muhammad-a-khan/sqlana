@@ -5,7 +5,7 @@ import { REEXEC, freshness } from './freshness.mjs'
 
 const NPM = '/usr/lib/node_modules/npm/bin/npm-cli.js'
 const registry = (version) => async (url) => {
-  assert.equal(url, 'https://mirror.example/create-agit/latest')
+  assert.equal(url, 'https://mirror.example/create-sqln/latest')
   return { ok: true, json: async () => ({ version }) }
 }
 
@@ -35,7 +35,7 @@ test('a stale installer hands the install to the newest release once', async () 
   assert.deepEqual(await result, { exit: 0 })
   assert.equal(runs.length, 1)
   assert.equal(runs[0].program, '/usr/bin/node')
-  assert.deepEqual(runs[0].args, [NPM, 'exec', '--yes', '--package=create-agit@0.2.10', '--', 'create-agit',
+  assert.deepEqual(runs[0].args, [NPM, 'exec', '--yes', '--package=create-sqln@0.2.10', '--', 'create-sqln',
     '--acquisition-id', 'x', '--campaign-url', 'https://a.example/?q=1&r=2'])
   assert.equal(runs[0].env[REEXEC], '1')
 

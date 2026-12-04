@@ -1,8 +1,8 @@
 //! Where a folder's conversations upload, as it was chosen for that folder on this computer, for
 //! one account.
 //!
-//! The person chooses it in a terminal (`agit on --repo`, `agit project bind`, or a first
-//! `agit push --to` for a folder that has none), or the device's own account binds the folder's
+//! The person chooses it in a terminal (`sqln on --repo`, `sqln project bind`, or a first
+//! `sqln push --to` for a folder that has none), or the device's own account binds the folder's
 //! project on the web. Terminal and workspace conversations of the folder both follow it. A
 //! workspace conversation uploads only to the destination chosen for its own project: one chosen
 //! for another project of the same folder, or under another account, is never used, and such a
@@ -123,7 +123,7 @@ impl Key {
 }
 
 fn directory() -> Result<PathBuf> {
-    Ok(crate::infra::config::agit_home()?.join("folder-destinations"))
+    Ok(crate::infra::config::sqln_home()?.join("folder-destinations"))
 }
 
 fn read(key: &Key) -> Result<Option<Record>> {
@@ -413,7 +413,7 @@ mod tests {
     #[test]
     fn a_conversation_uploads_only_to_its_own_projects_destination() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let folder = tempfile::tempdir().unwrap();
             let key = Key::new(folder.path(), "https://hub.example", "account-yuki").unwrap();
             let other = Key::new(folder.path(), "https://hub.example", "account-hao").unwrap();
@@ -459,7 +459,7 @@ mod tests {
     #[test]
     fn a_first_push_sets_a_destination_and_a_later_one_does_not() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let folder = tempfile::tempdir().unwrap();
             let key = Key::new(folder.path(), "https://hub.example", "account").unwrap();
             assert!(choose_first(&key, "me/first", "repo-first").unwrap());
@@ -473,7 +473,7 @@ mod tests {
     #[test]
     fn a_binding_is_asked_about_once() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let folder = tempfile::tempdir().unwrap();
             let key = Key::new(folder.path(), "https://hub.example", "account").unwrap();
             let team = binding("simco/agents", "repo-team");

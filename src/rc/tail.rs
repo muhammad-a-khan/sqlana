@@ -1,16 +1,16 @@
 //! Transcript tailer.
 //!
-//! `agitd` does not invent its own record of what happened: it tails the file
+//! `sqlnd` does not invent its own record of what happened: it tails the file
 //! the harness is already writing, because that file is exactly what
-//! `agit commit` will snapshot. If the live view came from stdout and the
+//! `sqln commit` will snapshot. If the live view came from stdout and the
 //! committed history came from the file, the two could disagree — and "we
-//! talked about it on the web but `agit log` doesn't have it" is the one crack
+//! talked about it on the web but `sqln log` doesn't have it" is the one crack
 //! this product cannot have.
 //!
 //! Polling, not inotify. The harness appends every few hundred ms at most, a
 //! 100 ms poll is imperceptible, and polling has no platform matrix, no
 //! descriptor limits, and behaves identically when the file is replaced (which
-//! `agit resume`'s slow path does — it materializes a *new* file and the
+//! `sqln resume`'s slow path does — it materializes a *new* file and the
 //! session's transcript path changes underneath us).
 //!
 //! Line numbers are physical and 0-based, matching `adapter::Event::line`:

@@ -13,9 +13,9 @@
 //! cargo bench --bench startup_migration -- 0,1,4 3
 //! ```
 
-use agit::commands::migration::{Report, migrate_startup};
-use agit::domain::meta::{self, LayoutVersion, Meta};
-use agit::domain::repo::Repo;
+use sqln::commands::migration::{Report, migrate_startup};
+use sqln::domain::meta::{self, LayoutVersion, Meta};
+use sqln::domain::repo::Repo;
 use anyhow::{Context, Result};
 use std::hint::black_box;
 use std::path::Path;
@@ -27,11 +27,11 @@ const DEFAULT_SAMPLES: usize = 5;
 fn main() -> Result<()> {
     let (counts, samples) = arguments()?;
     let fixture = tempfile::tempdir().context("cannot create benchmark home")?;
-    let home = fixture.path().join("agit-home");
+    let home = fixture.path().join("sqln-home");
     std::fs::create_dir_all(home.join("repos/bench"))?;
 
     // This benchmark sets process input before starting any concurrent work.
-    unsafe { std::env::set_var("AGIT_HOME", &home) };
+    unsafe { std::env::set_var("SQLN_HOME", &home) };
 
     println!("repos\tsamples\tmedian_ms\tmin_ms\tmax_ms");
     let mut present = 0usize;

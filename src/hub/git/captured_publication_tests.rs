@@ -203,7 +203,7 @@ fn native_captured_publication_uploads_only_missing_owned_bytes_after_promotion_
             return native_locks_unavailable();
         }
         assert_eq!(
-            request.header("X-AgentGit-Expected-Agent-Id"),
+            request.header("X-Sqlana-Expected-Agent-Id"),
             Some(AGENT_ID)
         );
         if request.path.ends_with("/objects/batch") {

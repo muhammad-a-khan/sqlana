@@ -1,4 +1,4 @@
-//! `agit pull` — fetch, fast-forward, or reconcile explicitly declared file branches.
+//! `sqln pull` — fetch, fast-forward, or reconcile explicitly declared file branches.
 //!
 //! A non-fast-forward means the same session continued in two places — a **true divergence**.
 //! Each branch reports how far ahead either side is and prints the two ways out verbatim
@@ -8,14 +8,14 @@
 //! # The two ways out must actually run
 //!
 //! In the reference syntax `a/b` is `owner/repo` (see [`crate::domain::refs`]), so
-//! `agit merge origin/refund-fix --into refund-fix` looks `origin` up as a username and ends at
+//! `sqln merge origin/refund-fix --into refund-fix` looks `origin` up as a username and ends at
 //! "this machine has no origin/refund-fix". A command printed inside an error that fails when
 //! typed back is worse than printing nothing: it sends the reader into a second layer of
 //! confusion.
 //!
 //! So what gets printed is **the commit id on the remote side**. A sha prefix is a form the
-//! reference syntax already accepts (four hex digits or more), so `agit merge <sha> --into <b>`
-//! and `agit fork <sha> -b <b>-remote` both resolve straight to the point `origin/<b>` is at.
+//! reference syntax already accepts (four hex digits or more), so `sqln merge <sha> --into <b>`
+//! and `sqln fork <sha> -b <b>-remote` both resolve straight to the point `origin/<b>` is at.
 
 use super::CmdResult;
 use crate::domain::link;
@@ -77,13 +77,13 @@ pub fn run(args: Args) -> CmdResult {
     let dir = crate::infra::config::repo_dir(&owner, &name)?;
     let Some(repo) = Repo::open(&dir) else {
         ui::error(&format!("{owner}/{name} doesn’t exist locally."));
-        ui::hint(&format!("fetch it first: `agit clone {owner}/{name}`"));
+        ui::hint(&format!("fetch it first: `sqln clone {owner}/{name}`"));
         return Ok(ExitCode::Precondition);
     };
     let client = crate::hub::Client::from_env();
     if repo.remote("origin").is_none() && !bind_origin(&repo, &client, &owner, &name) {
         ui::error("this repo has no origin remote (never pushed / purely local).");
-        ui::hint("create the remote first with `agit push`");
+        ui::hint("create the remote first with `sqln push`");
         return Ok(ExitCode::Precondition);
     }
 
@@ -109,7 +109,7 @@ pub fn run(args: Args) -> CmdResult {
             return Ok(ExitCode::Precondition);
         }
         ui::error(&format!("fetch failed: {}", out.stderr.trim()));
-        ui::hint("network or auth. Check credentials with `agit whoami --check`");
+        ui::hint("network or auth. Check credentials with `sqln whoami --check`");
         return Ok(ExitCode::Network);
     }
     // A merge on top of damaged history cannot be written; stopping here leaves no merge
@@ -221,7 +221,7 @@ pub fn run(args: Args) -> CmdResult {
                         Err(e) => ui::warning(&format!("{b}: fast-forward failed: {e:#}")),
                     },
                     (ahead, 0) => ui::info(format_args!(
-                        "{b} is {ahead} turns ahead — publish with `agit push`"
+                        "{b} is {ahead} turns ahead — publish with `sqln push`"
                     )),
                     (ahead, behind) => {
                         let local_head = repo.git(&["rev-parse", &format!("refs/heads/{b}")])?;
@@ -290,7 +290,7 @@ pub fn run(args: Args) -> CmdResult {
                             // With no point to name, no command can be printed — printing one
                             // that does not resolve is worse than printing nothing.
                             None => ui::hint(&format!(
-                                "couldn’t read where origin/{b} points; `agit fetch` again, then re-run"
+                                "couldn’t read where origin/{b} points; `sqln fetch` again, then re-run"
                             )),
                         }
                         println!(
@@ -362,8 +362,8 @@ fn ways_out(slug: &str, branch: &str, sha: &str) -> Vec<String> {
     let target = quote_arg(&format!("{slug}@{branch}"));
     let fork = quote_arg(&format!("{branch}-remote"));
     vec![
-        format!("reconcile: `agit merge {source} --into {target}` (the merge agent)"),
-        format!("keep both: `agit fork {source} -b {fork} --resume`"),
+        format!("reconcile: `sqln merge {source} --into {target}` (the merge agent)"),
+        format!("keep both: `sqln fork {source} -b {fork} --resume`"),
     ]
 }
 
@@ -573,7 +573,7 @@ fn compare_with_published(
                     }
                 }
                 _ => ui::hint(&format!(
-                    "reconcile first: `agit pull {}`, then run this again",
+                    "reconcile first: `sqln pull {}`, then run this again",
                     quote_arg(&format!("{slug}@{branch}"))
                 )),
             }
@@ -602,7 +602,7 @@ fn resolve_targets(
             },
             Err(e) => {
                 ui::error(&format!("{e:#}"));
-                ui::hint("or name the repo: `agit pull <owner/repo> --all`");
+                ui::hint("or name the repo: `sqln pull <owner/repo> --all`");
                 Err(ExitCode::Ref)
             }
         },
@@ -623,7 +623,7 @@ mod tests {
     #[test]
     fn the_two_ways_out_are_commands_that_actually_resolve() {
         let dir = std::env::temp_dir().join(format!(
-            "agit-pull-diverge-{}-{:?}",
+            "sqln-pull-diverge-{}-{:?}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -655,12 +655,12 @@ mod tests {
         let lines = ways_out("alice/notes", "refund-fix", &sha);
         assert!(
             lines[0].contains(&format!(
-                "agit merge alice/notes@{sha} --into alice/notes@refund-fix"
+                "sqln merge alice/notes@{sha} --into alice/notes@refund-fix"
             )),
             "{lines:?}"
         );
         assert!(
-            lines[1].contains(&format!("agit fork alice/notes@{sha} -b refund-fix-remote")),
+            lines[1].contains(&format!("sqln fork alice/notes@{sha} -b refund-fix-remote")),
             "{lines:?}"
         );
 

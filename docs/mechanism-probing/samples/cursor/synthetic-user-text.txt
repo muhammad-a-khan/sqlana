@@ -20,14 +20,14 @@
      5  Start multitasking
      4  了解一下这个项目是做什么的
      4  ssh host-b 帮我把 backend 部署到这个机器上 可以在 /mnt/data 下面建个目录放代码和依赖
-     3  ~/Projects/AgentGit/agent-git~/Projects/AgentGit/agent-git 这下面写个 setup.sh 可以一键
+     3  ~/Projects/Sqlana/sqlana~/Projects/Sqlana/sqlana 这下面写个 setup.sh 可以一键
      3  能跟我详细地讲下现在这个 store 里 随着你 commit push use 别人的 或者 fork  有什么变化吗；然后你再试着研究一下 codex 
      3  然后我们来给后端部分加点功能。一个是用户界面。一个是 agent 展示界面。要像 github 一样。
      3  然后是 agent session 展示页面。在我访问 https://backend/@user/agent_name?{ref=...} 的时候 我希望
      3  我其实希望你跟我讨论一个更合理的方案
      3  就是现在 每个 表 更新的字段 能不能直接和 context 里的某个请求 ID 直接关联起来，方便我直接去看这个请求输入和输出是啥。现在还是有一些 混项目
      3  用中文回答我 这次都改了哪些文件的哪些内容 带我简单review一下代码 和关键的配置里需要修改的参数
-     2  Build the first version of a web frontend for the **AgentGit** project. Scope 
+     2  Build the first version of a web frontend for the **Sqlana** project. Scope 
      2  You are the forked subagent; continue executing your task.
      2  然后是用户页面，我希望搞个类似这个的用户页面 在我访问 https://backend/@user 的时候
      2  Reverse-engineer a reference web app that visualizes AI agent sessions, and tu

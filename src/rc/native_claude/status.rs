@@ -24,7 +24,7 @@ pub(crate) fn unavailable() -> Option<&'static str> {
 
 fn unavailable_in(profile: &Path, managed: &[std::path::PathBuf]) -> Option<&'static str> {
     if !profile
-        .join("skills/agit-native-control/.claude-plugin/plugin.json")
+        .join("skills/sqln-native-control/.claude-plugin/plugin.json")
         .is_file()
     {
         return Some("plugin_not_installed");
@@ -110,7 +110,7 @@ mod tests {
         );
         let manifest = profile
             .path()
-            .join("skills/agit-native-control/.claude-plugin/plugin.json");
+            .join("skills/sqln-native-control/.claude-plugin/plugin.json");
         std::fs::create_dir_all(manifest.parent().unwrap()).unwrap();
         std::fs::write(&manifest, "{}").unwrap();
         assert_eq!(unavailable_in(profile.path(), &[]), None);

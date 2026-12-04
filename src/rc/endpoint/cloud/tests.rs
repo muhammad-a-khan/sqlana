@@ -1,6 +1,6 @@
 use super::*;
 use crate::protocol::{ErrorCode, Frame};
-use agit_peer::{
+use sqln_peer::{
     Identity,
     access::{Access, Policy, Principal, Resource, Rule},
     cloud::{ConnectionGrant, Device},
@@ -18,7 +18,7 @@ use tokio::{
 /// loaded the machine is, not whether a reader waited behind another.
 const HANG_GUARD: Duration = Duration::from_secs(180);
 
-async fn receive(source: &mut agit_tunnel::PacketSource) -> Frame {
+async fn receive(source: &mut sqln_tunnel::PacketSource) -> Frame {
     let packet = source.next().await.unwrap().unwrap();
     let Packet::Text(text) = packet else {
         panic!("expected an RPC frame")
@@ -119,7 +119,7 @@ async fn encrypted_cloud_ingress() {
     let description = receive(&mut source).await.result.unwrap();
     assert_eq!(description["authority"], "cloud-principal");
     // A browser-only member reads the daemon's release from here; the local log path stays home.
-    assert_eq!(description["agit_version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(description["sqln_version"], env!("CARGO_PKG_VERSION"));
     assert!(description.get("diagnostic_log").is_none());
 
     let list = Frame::request(
@@ -367,7 +367,7 @@ async fn exhausted_cloud_output_closes_only_its_client_without_waiting() {
 #[tokio::test]
 async fn renewal_recovers_transport_failure_but_refusal_revokes_before_queued_cleanup() {
     use crate::rc::ticket::ticket_authorized;
-    use agit_peer::cloud::{DeviceCredential, Secret};
+    use sqln_peer::cloud::{DeviceCredential, Secret};
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -470,7 +470,7 @@ async fn renewal_recovers_transport_failure_but_refusal_revokes_before_queued_cl
             grant,
             stopped,
             renewal: Some(host::Renewal {
-                api: agit_peer::client::Client::new(&origin).unwrap(),
+                api: sqln_peer::client::Client::new(&origin).unwrap(),
                 credential: DeviceCredential {
                     device,
                     token: Secret::new("test-device-token".into()),
@@ -521,9 +521,9 @@ async fn renewal_recovers_transport_failure_but_refusal_revokes_before_queued_cl
 /// failure, the route would back off and redial, and requests would fail as retryable `not_sent`.
 #[tokio::test]
 async fn a_refused_controller_stops_redialing_and_reports_the_executor_error() {
-    use agit_controller::{Authority, Connector, Opening};
+    use sqln_controller::{Authority, Connector, Opening};
 
-    struct Once(std::sync::Mutex<Option<agit_tunnel::Connection>>);
+    struct Once(std::sync::Mutex<Option<sqln_tunnel::Connection>>);
     impl Connector for Once {
         fn key(&self) -> &str {
             "refused-project"
@@ -531,7 +531,7 @@ async fn a_refused_controller_stops_redialing_and_reports_the_executor_error() {
         fn authority(&self) -> Authority {
             Authority::CloudProjectController
         }
-        fn open<'a>(&'a self, _: &'a agit_controller::Worker) -> Opening<'a> {
+        fn open<'a>(&'a self, _: &'a sqln_controller::Worker) -> Opening<'a> {
             let connection = self.0.lock().unwrap().take();
             Box::pin(async move { connection.context("the route was dialed again") })
         }
@@ -575,7 +575,7 @@ async fn a_refused_controller_stops_redialing_and_reports_the_executor_error() {
         target: device("executor", &target_identity),
         expires_at_ms: i64::MAX,
         session_controller: None,
-        project_controller: Some(agit_peer::cloud::ProjectController {
+        project_controller: Some(sqln_peer::cloud::ProjectController {
             project_id: "unbound".into(),
             local_path: "/unbound".into(),
             generation: 1,
@@ -599,7 +599,7 @@ async fn a_refused_controller_stops_redialing_and_reports_the_executor_error() {
             .await
             .is_ok()
     );
-    let controller = agit_controller::Controller::new(agit_controller::Worker {
+    let controller = sqln_controller::Controller::new(sqln_controller::Worker {
         executable: Default::default(),
         args: vec![],
     });
@@ -615,7 +615,7 @@ async fn a_refused_controller_stops_redialing_and_reports_the_executor_error() {
     );
     assert!(matches!(
         controller.list()[0].state,
-        agit_controller::State::Rejected
+        sqln_controller::State::Rejected
     ));
     let reply = controller
         .request(

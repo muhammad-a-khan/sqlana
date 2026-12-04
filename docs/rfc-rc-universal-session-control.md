@@ -5,7 +5,7 @@ browser interaction acceptance remains open; this RFC is not fully accepted yet.
 
 ## Delivery status
 
-[CLI 0.2.8](https://github.com/Einsia/agent-git/releases/tag/agit-v0.2.8)
+[CLI 0.2.8](https://github.com/muhammad-a-khan/sqlana/releases/tag/sqln-v0.2.8)
 ships runtime-source registration, source-qualified discovery and control, shared
 Codex attachment, and fallback-only intent expiry. The production backend source
 is `faa838190bd8a732801f74849a0a5d834646b117`; deployment uses the same verified
@@ -13,7 +13,7 @@ image in all three regions.
 
 Actual Codex 0.155.1 acceptance covers both launch orders on the standard socket,
 co-control, queue execution, reconnect/replay, and shared streams beyond the
-fallback deadline. The server and active native task survive Agit exit. A separate
+fallback deadline. The server and active native task survive Sqln exit. A separate
 real fallback run verifies background release without stopping execution or losing
 subsequent output. The default remains fifteen minutes.
 
@@ -54,15 +54,15 @@ the remaining production acceptance and evidence updates are complete.
 ## Decision
 
 Make the authorized project catalog independent of who starts a conversation.
-Agit must discover native conversations across enrolled runtime environments,
+Sqln must discover native conversations across enrolled runtime environments,
 observe them without acquiring their writer, and choose the strongest available
 control channel whenever an authorized operator opens or sends to a conversation.
 
 For Codex, the primary architecture is a shared app-server per enrolled runtime
-source. Agit and native clients attach to that server regardless of who launched
+source. Sqln and native clients attach to that server regardless of who launched
 it. A loaded conversation has one executor/writer and multiple authorized clients;
 joining it does not require the other client to surrender a native writer lock.
-Agit starts a discoverable server only when no compatible endpoint exists.
+Sqln starts a discoverable server only when no compatible endpoint exists.
 
 Opening an inactive conversation for control resumes it through the selected
 shared server. A writer outside that server requires its own verified endpoint or
@@ -83,7 +83,7 @@ The affected device has ordinary terminal conversations in a custom Codex home,
 with their native index recording the same project cwd as RC. The daemon has no
 `CODEX_HOME` override. The device also runs project-child conversations with
 individual Codex homes. This is not a requirement to launch conversations through
-Agit: existing discovery already supports external sessions in the default store.
+Sqln: existing discovery already supports external sessions in the default store.
 
 | Path | Baseline limitation | Required change |
 | --- | --- | --- |
@@ -128,10 +128,10 @@ metadata, not a condition for admitting another client.
 
 | Launch order | Required behavior |
 | --- | --- |
-| Agit starts the server, then native CLI joins | Agit exposes the standard source socket; the native CLI connects and resumes the same thread, while RC remains subscribed and usable. |
-| Native desktop, native daemon, or another tool starts the server, then Agit joins | Agit discovers and validates the existing endpoint, joins it, and resumes the same thread without launching a competing server or replacing its settings. |
-| Agit and another launcher race to start | The native startup lock/socket bind determines the listener. The loser re-probes and joins the winner; it never removes a live socket. |
-| Existing server uses an explicit nonstandard endpoint | Register and validate that endpoint. Agit and the native CLI both use its explicit address. |
+| Sqln starts the server, then native CLI joins | Sqln exposes the standard source socket; the native CLI connects and resumes the same thread, while RC remains subscribed and usable. |
+| Native desktop, native daemon, or another tool starts the server, then Sqln joins | Sqln discovers and validates the existing endpoint, joins it, and resumes the same thread without launching a competing server or replacing its settings. |
+| Sqln and another launcher race to start | The native startup lock/socket bind determines the listener. The loser re-probes and joins the winner; it never removes a live socket. |
+| Existing server uses an explicit nonstandard endpoint | Register and validate that endpoint. Sqln and the native CLI both use its explicit address. |
 | Existing runtime is embedded or stdio-only | There is no independently attachable listener. Preserve discovery/observation and use only verified cooperative operations; explain that shared-server attachment is unavailable. |
 
 The standard Unix rendezvous is:
@@ -162,8 +162,8 @@ CODEX_HOME=/absolute/runtime-home codex --remote unix:// resume THREAD_ID
 CODEX_HOME=/absolute/runtime-home codex --remote unix:///absolute/server.sock resume THREAD_ID
 ```
 
-These are native CLI commands, not a requirement to launch the TUI through Agit.
-Agit must provide the correct command for the selected source and thread. Do not
+These are native CLI commands, not a requirement to launch the TUI through Sqln.
+Sqln must provide the correct command for the selected source and thread. Do not
 use `--last` or infer a conversation from cwd when several conversations can match.
 
 Automatic discovery is opportunistic. In the audited revision, arbitrary `-c`
@@ -177,7 +177,7 @@ silent embedded fallback, but unsupported launch options must still be rejected
 or configured on the server; never silently discard a requested option.
 
 Starting plain `codex` when no shared listener exists can create an embedded
-runtime. A subsequent Agit process cannot retroactively turn that live execution
+runtime. A subsequent Sqln process cannot retroactively turn that live execution
 into a shared server. Guaranteeing arbitrary cold-start ordering requires prior
 shared-daemon setup or upstream support for a discoverable listener; no claim of
 unconditional compatibility with every process named `app-server` is made.
@@ -189,7 +189,7 @@ unconditional compatibility with every process named `app-server` is made.
    source coordinates, protocol handshake, and required operation support. A PID
    match or successful socket connect alone is insufficient. Keep remote endpoint
    credentials local and preserve workspace scope filtering on all returned data.
-2. Reuse a compatible listener even if Agit did not start it. If a listener exists
+2. Reuse a compatible listener even if Sqln did not start it. If a listener exists
    but is unreachable, unauthorized, or incompatible, return that specific state;
    do not silently start a different executor in the same source.
 3. If absent, use supported daemon management where its behavior is compatible,
@@ -197,7 +197,7 @@ unconditional compatibility with every process named `app-server` is made.
    Keep its lifetime independent of browser sockets and individual conversations.
    Prefer the native startup reservation. On an address-in-use race, re-probe the
    winner. Do not unlink a live socket, replace credentials, or restart another
-   client's server. Agit shutdown disconnects its clients without stopping a shared
+   client's server. Sqln shutdown disconnects its clients without stopping a shared
    server or a task belonging to another client.
 4. Connect over the native WebSocket protocol on the Unix socket (directly or using
    `app-server proxy` as a byte transport). Perform normal initialization, then
@@ -214,15 +214,15 @@ unconditional compatibility with every process named `app-server` is made.
 
 ### Co-control and background behavior
 
-Native clients already share one execution actor. Agit must not add a global
+Native clients already share one execution actor. Sqln must not add a global
 exclusive controller lease that makes other native subscribers wait for expiry.
-An Agit controller lease, when needed, tracks RC interaction and authorization; it
+An Sqln controller lease, when needed, tracks RC interaction and authorization; it
 is separate from the native writer and from the set of viewing subscribers.
 
 All clients observe the same live turn and settings. Use native turn/approval IDs
 and operation-specific capabilities for mutations. Input from another client can
-start or steer the shared turn; the native server arbitrates it. Serialize Agit's
-own conflicting requests, but do not claim that an Agit lock serializes native
+start or steer the shared turn; the native server arbitrates it. Serialize Sqln's
+own conflicting requests, but do not claim that an Sqln lock serializes native
 clients. Duplicate approval responses must resolve cleanly through the native
 protocol, and one client's settings change must refresh the other clients.
 
@@ -292,7 +292,7 @@ A conversation uses this canonical key:
 (device_id, os_principal_id, runtime, source_id, native_session_id)
 ```
 
-Agit assigns an opaque stable `session_ref` for wire use. A workspace binding
+Sqln assigns an opaque stable `session_ref` for wire use. A workspace binding
 relates that resource to its authorized project; it does not rename or re-own the
 native conversation. Symlink aliases of one store converge locally. A copied store
 with the same native UUID is a different source until an explicit verified
@@ -303,7 +303,7 @@ Every adapter operation takes the resolved context: enumerate, locate, history,
 writer probe, settings, enqueue, attach, resume, approvals, and stop. The selected
 context supplies `CODEX_HOME`, executable, provider/auth configuration references,
 and necessary runtime options. A browser cannot supply an arbitrary executable,
-home, or OS principal. Agit does not copy authentication files, rewrite provider
+home, or OS principal. Sqln does not copy authentication files, rewrite provider
 IDs, or borrow daemon credentials to make a resume succeed.
 
 ## Continuous project catalog
@@ -320,7 +320,7 @@ Resolve symlinks before admission. Nested bindings use the most specific authori
 binding. A session moving outside its authorized roots loses control authorization;
 an old catalog row never proves current authority.
 
-Use an Agit-owned indexed catalog for prefix queries and stable pagination, rather
+Use an Sqln-owned indexed catalog for prefix queries and stable pagination, rather
 than repeatedly scanning every transcript or silently dropping older entries.
 Catalog rows include source health and freshness. Errors in one source do not erase
 other rows or turn the complete list into an empty success.
@@ -350,9 +350,9 @@ device-owner credential is used.
 Keep separate observations for native ownership, execution state, transport health,
 and available operations. A transcript with no recent writes can still have an
 active writer. A running process can have an idle conversation. Neither implies
-that Agit may take its writer.
+that Sqln may take its writer.
 
-Native ownership is `free`, `external`, `agit`, or `unknown`, with evidence and a
+Native ownership is `free`, `external`, `sqln`, or `unknown`, with evidence and a
 source generation. On attach or mutation, revalidate authorization and coordinates,
 reserve the canonical resource in the broker, then negotiate with the runtime.
 
@@ -381,7 +381,7 @@ capabilities immediately without replacing the row or discarding history.
 ## Cooperative control and capability model
 
 For Codex, prefer the validated shared app-server endpoint before considering an
-Agit-private harness or a native inbox.
+Sqln-private harness or a native inbox.
 Verify it belongs to the selected source, principal, native session, and owner
 instance before sending anything. Connecting to a newly started app-server is not
 attaching to an existing terminal writer.
@@ -489,11 +489,11 @@ the agreed device-owner folder-add restriction.
 
 ## Acceptance gates
 
-- Agit-first: start a shared server from Agit, start a thread through RC, then use
+- Sqln-first: start a shared server from Sqln, start a thread through RC, then use
   the native CLI to resume that ID. Verify the same server instance, native thread,
   active turn, and writer remain; both clients can issue supported operations.
 - Native-server-first: start the listener independently, open a native CLI thread,
-  then attach RC. Check the same identity and ensure Agit creates no second server.
+  then attach RC. Check the same identity and ensure Sqln creates no second server.
 - Verify plain `codex` discovers the server without claiming it selects an existing
   thread. Verify `codex resume ID` joins that thread. Test explicit `--remote` mode
   separately, including failed handshakes and configurations that disable implicit
@@ -509,7 +509,7 @@ the agreed device-owner folder-add restriction.
 - In both shared-server launch orders, keep RC silent past the configured fallback
   timeout while output streams. Verify there is no inactivity release, unsubscribe,
   unload, or interruption and native CLI co-control remains available. Restart or
-  exit Agit while a native client is attached; the shared server and task continue.
+  exit Sqln while a native client is attached; the shared server and task continue.
 - Acquire fallback control after shared attachment is unavailable, then verify
   non-disruptive release at the no-user-instruction deadline with live observation
   preserved. Keep the default at 15 minutes until that fallback path passes the
@@ -531,7 +531,7 @@ the agreed device-owner folder-add restriction.
   transitions to the appropriate control mode with the same history identity.
 - Follow an active idle/running/approval-waiting owner. Enable only demonstrated
   endpoint operations; never infer writer exit from transcript age.
-- Exit an owner with pending input; reconnect the browser or restart Agit during
+- Exit an owner with pending input; reconnect the browser or restart Sqln during
   delivery. Verify no silent duplicate, no invisible pending command, and no false
   execution acknowledgment.
 - Revoke membership, rebind a project, replace a source path, or reuse a PID while a
@@ -543,4 +543,4 @@ the agreed device-owner folder-add restriction.
   for interrupt, approval, ownership-race, and queue-handoff tests.
 
 Completion requires the web path through the actual cloud controller and device,
-not just direct adapter tests or a newly created Agit conversation.
+not just direct adapter tests or a newly created Sqln conversation.

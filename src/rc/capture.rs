@@ -3,13 +3,13 @@
 use crate::{
     domain::{link, repo::Repo, store::Store},
     hub::identity::{self, RemoteIdentity},
-    rc::{lineage::AgitSession, local_repository::Authority},
+    rc::{lineage::SqlnSession, local_repository::Authority},
 };
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-pub(crate) const CAPTURE_ENV: &str = "AGIT_RC_CAPTURE_KIND";
+pub(crate) const CAPTURE_ENV: &str = "SQLN_RC_CAPTURE_KIND";
 
 /// Another writer changed the claim while it was read; reading it again settles the race.
 #[derive(Debug, thiserror::Error)]
@@ -24,15 +24,15 @@ pub(crate) enum RepositoryKind {
 }
 
 impl RepositoryKind {
-    pub(crate) fn discover(lineage: &AgitSession) -> Result<Self> {
+    pub(crate) fn discover(lineage: &SqlnSession) -> Result<Self> {
         Self::discover_by(lineage, Authority::Process)
     }
 
     /// The kind of `lineage`'s capture repository, a device-local one owned by `authority`.
-    fn discover_by(lineage: &AgitSession, authority: Authority) -> Result<Self> {
+    fn discover_by(lineage: &SqlnSession, authority: Authority) -> Result<Self> {
         let repo = Repo::open(&lineage.repo_dir()?).context("capture repository is missing")?;
         if repo
-            .git_opt(&["config", "--local", "--get", "agit.desktopIdentity"])
+            .git_opt(&["config", "--local", "--get", "sqln.desktopIdentity"])
             .is_some()
         {
             super::local_repository::require_by(lineage, authority)?;
@@ -50,7 +50,7 @@ impl RepositoryKind {
         }
     }
 
-    fn require_by(&self, lineage: &AgitSession, authority: Authority) -> Result<Repo> {
+    fn require_by(&self, lineage: &SqlnSession, authority: Authority) -> Result<Repo> {
         ensure!(
             Self::discover_by(lineage, authority)? == *self,
             "capture repository kind or identity changed"
@@ -60,7 +60,7 @@ impl RepositoryKind {
 }
 
 /// Whether RC may save and upload the conversation `native` of `runtime`, running or watched at
-/// `cwd`, without the person asking. The agit folder governing `cwd` decides (see
+/// `cwd`, without the person asking. The sqln folder governing `cwd` decides (see
 /// [`crate::commands::project::folder_decision`]). With no such folder, the RC workspace project
 /// the conversation runs in is the consent: `bound` when the caller knows it was started in one,
 /// otherwise a project this computer's workspaces bind around `cwd`. Anywhere else, nothing is
@@ -78,20 +78,20 @@ pub(crate) fn consented(cwd: &std::path::Path, runtime: &str, native: &str, boun
     }
 }
 
-pub(crate) fn require(lineage: &AgitSession) -> Result<Repo> {
+pub(crate) fn require(lineage: &SqlnSession) -> Result<Repo> {
     require_by(lineage, Authority::Process)
 }
 
 /// `lineage`'s capture repository, verified against `authority` as the owner of a device-local
 /// one.
-pub(crate) fn require_by(lineage: &AgitSession, authority: Authority) -> Result<Repo> {
+pub(crate) fn require_by(lineage: &SqlnSession, authority: Authority) -> Result<Repo> {
     match &lineage.capture {
         Some(kind) => kind.require_by(lineage, authority),
         None => super::local_repository::require_by(lineage, authority),
     }
 }
 
-pub(crate) fn from_environment(mut lineage: AgitSession) -> Result<AgitSession> {
+pub(crate) fn from_environment(mut lineage: SqlnSession) -> Result<SqlnSession> {
     if let Some(value) = std::env::var_os(CAPTURE_ENV) {
         lineage.capture = Some(serde_json::from_str(
             value.to_str().context("invalid capture environment")?,
@@ -106,9 +106,9 @@ pub(crate) fn resolve(
     runtime: &str,
     native: &str,
     cwd: &Path,
-    prior: Option<&AgitSession>,
+    prior: Option<&SqlnSession>,
     saved: Option<&RepositoryKind>,
-) -> Result<Option<AgitSession>> {
+) -> Result<Option<SqlnSession>> {
     select(runtime, native, cwd, prior, saved, true)
 }
 
@@ -118,9 +118,9 @@ pub(crate) fn inspect(
     runtime: &str,
     native: &str,
     cwd: &Path,
-    prior: Option<&AgitSession>,
+    prior: Option<&SqlnSession>,
     saved: Option<&RepositoryKind>,
-) -> Result<Option<AgitSession>> {
+) -> Result<Option<SqlnSession>> {
     select(runtime, native, cwd, prior, saved, false)
 }
 
@@ -128,10 +128,10 @@ fn select(
     runtime: &str,
     native: &str,
     cwd: &Path,
-    prior: Option<&AgitSession>,
+    prior: Option<&SqlnSession>,
     saved: Option<&RepositoryKind>,
     serialize: bool,
-) -> Result<Option<AgitSession>> {
+) -> Result<Option<SqlnSession>> {
     let Some(store) = Store::open()? else {
         ensure!(
             prior.is_none() && saved.is_none(),
@@ -164,7 +164,7 @@ fn select(
         .clone()
         .context("capture claim has no branch")?;
     let (owner, name, branch) = (owner.as_str(), name.as_str(), branch.as_str());
-    let probe = AgitSession::new(
+    let probe = SqlnSession::new(
         &format!("{owner}/{name}"),
         "00000000-0000-0000-0000-000000000001",
         branch,
@@ -214,7 +214,7 @@ fn select(
         repo.has_ref(&format!("refs/heads/{branch}")),
         "capture branch is missing"
     );
-    let id = match repo.git_opt(&["config", "--local", "--get", "agit.desktopIdentity"]) {
+    let id = match repo.git_opt(&["config", "--local", "--get", "sqln.desktopIdentity"]) {
         Some(id) => id.trim().to_owned(),
         None => {
             identity::read(&repo)?
@@ -222,7 +222,7 @@ fn select(
                 .agent_id
         }
     };
-    let mut lineage = AgitSession::new(&probe.slug(), &id, branch)?;
+    let mut lineage = SqlnSession::new(&probe.slug(), &id, branch)?;
     let kind = RepositoryKind::discover(&lineage)?;
     if let Some(prior) = prior {
         ensure!(
@@ -278,7 +278,7 @@ impl PublicationDestination {
         let hub = &self.identity.hub;
         ensure!(
             crate::infra::credentials::load_checked(hub)?.is_some(),
-            "not uploaded: this computer isn't signed in to {hub}; `AGIT_HUB_URL={hub} agit login` signs in without changing the default Hub"
+            "not uploaded: this computer isn't signed in to {hub}; `SQLN_HUB_URL={hub} sqln login` signs in without changing the default Hub"
         );
         Ok(())
     }
@@ -286,14 +286,14 @@ impl PublicationDestination {
 
 pub(crate) fn destination(
     repo: &Repo,
-    lineage: &AgitSession,
+    lineage: &SqlnSession,
 ) -> Result<Option<PublicationDestination>> {
     destination_by(repo, lineage, Authority::Process)
 }
 
 /// Where `lineage`'s turns upload from this computer, read from its capture repository: `None`
 /// when it has no destination, or one can't be read.
-pub(crate) fn upload_target(lineage: &AgitSession) -> Option<crate::protocol::PublicationTarget> {
+pub(crate) fn upload_target(lineage: &SqlnSession) -> Option<crate::protocol::PublicationTarget> {
     let repo = Repo::open(lineage.repo_dir().ok()?)?;
     Some(destination(&repo, lineage).ok()??.target())
 }
@@ -301,7 +301,7 @@ pub(crate) fn upload_target(lineage: &AgitSession) -> Option<crate::protocol::Pu
 /// Where `lineage`'s capture publishes, its device-local repository verified against `authority`.
 pub(crate) fn destination_by(
     repo: &Repo,
-    lineage: &AgitSession,
+    lineage: &SqlnSession,
     authority: Authority,
 ) -> Result<Option<PublicationDestination>> {
     let kind = lineage
@@ -350,7 +350,7 @@ pub(crate) enum Confirmed {
 /// doesn't record one.
 pub(crate) fn confirmed_destination(
     repo: &Repo,
-    lineage: &AgitSession,
+    lineage: &SqlnSession,
     project: Option<&str>,
 ) -> Result<Confirmed> {
     use super::local_repository::publication;
@@ -388,7 +388,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let cwd = root.path().join("project");
@@ -429,7 +429,7 @@ mod tests {
         claim.agent = Some("imported".into());
         claim.branch = Some("work".into());
         link::write(&store, &claim).unwrap();
-        let route = AgitSession::new(
+        let route = SqlnSession::new(
             "alice/imported",
             "00000000-0000-0000-0000-000000000001",
             "work",
@@ -491,7 +491,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
             std::env::set_var("CLAUDE_CONFIG_DIR", root.path().join("claude"));
         }
         crate::rc::select_local_authority();
@@ -512,7 +512,7 @@ mod tests {
         claim.baseline_bytes = Some(3);
         claim.baseline_hash = Some("baseline".into());
         link::write(&store, &claim).unwrap();
-        let route = AgitSession::new(
+        let route = SqlnSession::new(
             "alice/imported",
             "00000000-0000-0000-0000-000000000001",
             "work",
@@ -562,7 +562,7 @@ mod tests {
             .unwrap(),
             Some(binding.clone())
         );
-        let wrong = AgitSession::new("alice/imported", route.agent_id(), "other").unwrap();
+        let wrong = SqlnSession::new("alice/imported", route.agent_id(), "other").unwrap();
         assert!(resolve("claude-code", &id, &cwd, Some(&wrong), None).is_err());
         let competing_id = uuid::Uuid::now_v7().to_string();
         adapter.install("{}\n", &competing_id, &cwd).unwrap();
@@ -610,11 +610,11 @@ mod tests {
         claim.superseded_by = None;
         link::write(&store, &claim).unwrap();
         let machine = crate::rc::identity::identity().unwrap();
-        repo.git(&["config", "agit.desktopIdentity", route.agent_id()])
+        repo.git(&["config", "sqln.desktopIdentity", route.agent_id()])
             .unwrap();
         repo.git(&[
             "config",
-            "agit.desktopAuthority",
+            "sqln.desktopAuthority",
             &format!("local:{}", machine.machine_fingerprint),
         ])
         .unwrap();
@@ -684,7 +684,7 @@ mod consent_tests {
 
         let home = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
+            std::env::set_var("SQLN_HOME", home.path());
         }
         let folder = home.path().join("folder");
         std::fs::create_dir(&folder).unwrap();

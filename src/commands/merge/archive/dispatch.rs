@@ -50,9 +50,9 @@ pub(in crate::commands::merge) fn select(
         let branch = branch.context("archive completion requires an explicit branch")?;
         ensure!(
             marker.as_deref() == Some(format!("{slug}@{branch}").as_str()),
-            "archive completion requires the exact AGIT_MERGE_TX route"
+            "archive completion requires the exact SQLN_MERGE_TX route"
         );
-        generation.context("archive completion requires AGIT_MERGE_GENERATION; historical journals are never selected implicitly")?
+        generation.context("archive completion requires SQLN_MERGE_GENERATION; historical journals are never selected implicitly")?
     };
     let journal = merge_archive::read_preparation_intent(repo.root(), &generation)?
         .context("the selected archive generation has no retained journal")?;

@@ -309,7 +309,7 @@ impl Collector {
                     let failure = format!("{result:?}");
                     if self.reported.get(&logical) != Some(&failure) {
                         eprintln!(
-                            "agitd: observed conversation archive remains pending ({logical}): {failure}"
+                            "sqlnd: observed conversation archive remains pending ({logical}): {failure}"
                         );
                         self.reported.insert(logical, failure);
                     }
@@ -406,10 +406,10 @@ async fn collect(
             }),
             "Observed native binding changed during capture"
         );
-        entry.agit_session = Some(lineage.to_string());
+        entry.sqln_session = Some(lineage.to_string());
         entry.expected_agent_id = Some(lineage.agent_id().into());
         let changed = state.roster.get(&logical).is_none_or(|current| {
-            current.agit_session != entry.agit_session
+            current.sqln_session != entry.sqln_session
                 || current.expected_agent_id != entry.expected_agent_id
         }) || state.roster.captures.get(&logical) != lineage.capture.as_ref();
         if changed {
@@ -436,7 +436,7 @@ async fn collect(
 fn capture_boundary(
     logical: &str,
     entry: &roster::Entry,
-    lineage: &crate::rc::lineage::AgitSession,
+    lineage: &crate::rc::lineage::SqlnSession,
     previous: Option<&Recorded>,
     now: tokio::time::Instant,
 ) -> crate::Result<Option<Recorded>> {
@@ -673,10 +673,10 @@ fn completed_after(
 
 /// Whether the conversation `native` of `runtime`, running in `root` inside the project folder
 /// `project` an RC workspace binds, may be saved and uploaded without the person asking: as the
-/// agit folder governing `root` decides, else by that binding (see
+/// sqln folder governing `root` decides, else by that binding (see
 /// [`crate::rc::capture::consented`]); never one the project folder held when its uploads were
 /// turned on ([`crate::rc::folder_cutoff::leaves_out`], the rule its publication is held back by
-/// too); and for Codex only once AgentGit saw a hook of that very conversation.
+/// too); and for Codex only once Sqlana saw a hook of that very conversation.
 fn capture_allowed(
     runtime: &str,
     project: &std::path::Path,
@@ -824,7 +824,7 @@ impl Daemon {
                 cwd: cwd.to_string_lossy().into(),
                 workspace_id: info.workspace_id.clone(),
                 project_id: Some(project.clone()),
-                agit_session: None,
+                sqln_session: None,
                 expected_agent_id: None,
                 permission_mode: info.permission_mode,
                 guard_attempts: Default::default(),
@@ -838,11 +838,11 @@ impl Daemon {
         let mut archive = info.clone();
         archive.session_id = logical.clone();
         if let Some((session, identity)) = entry
-            .agit_session
+            .sqln_session
             .as_deref()
             .zip(entry.expected_agent_id.as_deref())
         {
-            let lineage = crate::rc::lineage::AgitSession::parse(session, identity)?;
+            let lineage = crate::rc::lineage::SqlnSession::parse(session, identity)?;
             archive.agent = Some(lineage.slug());
             archive.branch = Some(lineage.branch().into());
         }
@@ -1226,14 +1226,14 @@ mod tests {
     #[test]
     fn a_completion_receipt_changes_an_unchanged_claude_carrier() {
         let _environment = crate::infra::config::env_lock();
-        let previous = std::env::var_os("AGIT_HOME");
+        let previous = std::env::var_os("SQLN_HOME");
         let home = tempfile::tempdir().unwrap();
         // SAFETY: this test holds the process-wide configuration lock.
-        unsafe { std::env::set_var("AGIT_HOME", home.path()) };
+        unsafe { std::env::set_var("SQLN_HOME", home.path()) };
         let restore_home = scopeguard(move || match previous {
             // SAFETY: the configuration lock is still held.
-            Some(previous) => unsafe { std::env::set_var("AGIT_HOME", previous) },
-            None => unsafe { std::env::remove_var("AGIT_HOME") },
+            Some(previous) => unsafe { std::env::set_var("SQLN_HOME", previous) },
+            None => unsafe { std::env::remove_var("SQLN_HOME") },
         });
         let thread = "71717171-7171-4171-8171-717171717171";
         let transcript = home.path().join("native.jsonl");
@@ -1271,7 +1271,7 @@ mod tests {
         Guard(Some(run))
     }
 
-    /// A Codex conversation watched from the Hub is taken in and collected only when AgentGit saw a
+    /// A Codex conversation watched from the Hub is taken in and collected only when Sqlana saw a
     /// hook of that very conversation. Hooks that ran for one conversation in the folder, then
     /// stopped being trusted, don't let a later one in: it stays on this computer.
     #[test]
@@ -1283,7 +1283,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -1351,7 +1351,7 @@ mod tests {
             // Without the record of its hooks, a conversation already taken in is not collected.
             std::fs::remove_file(
                 root.path()
-                    .join("agit/hooks-seen/codex-sessions/hooked-native"),
+                    .join("sqln/hooks-seen/codex-sessions/hooked-native"),
             )
             .unwrap();
             assert!(
@@ -1373,7 +1373,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -1494,7 +1494,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -1590,7 +1590,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -1649,7 +1649,7 @@ mod tests {
                     &LaunchSpec {
                         cwd: project.clone(),
                         resume_from: Some("native".into()),
-                        agit_session: None,
+                        sqln_session: None,
                         effort: None,
                         model: None,
                         dangerous: false,

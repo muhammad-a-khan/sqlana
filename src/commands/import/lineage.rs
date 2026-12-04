@@ -221,7 +221,7 @@ impl Report {
 }
 
 /// A typed action carries the confirmation only when this invocation already supplied it
-/// (`--yes` or `AGIT_YES`): reporting never confirms on the caller's behalf.
+/// (`--yes` or `SQLN_YES`): reporting never confirms on the caller's behalf.
 fn action(
     runtime: &str,
     session_id: &str,
@@ -234,7 +234,7 @@ fn action(
         .map(|commit| format!("--onto={commit}"))
         .unwrap_or_else(|| "--independent".to_owned());
     let mut args = vec!["import", &runtime, &destination, &choice];
-    if std::env::var_os("AGIT_YES").is_some() {
+    if std::env::var_os("SQLN_YES").is_some() {
         args.push("-y");
     }
     args.extend(["--", session_id]);

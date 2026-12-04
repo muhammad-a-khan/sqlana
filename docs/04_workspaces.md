@@ -1,7 +1,7 @@
 # Workspaces: decoupling a session from the terminal
 
 The first three documents are about "a session as an asset" — the session runs on your machine,
-and agit versions it losslessly, publishes it, fetches it back. This one is about the other half:
+and sqln versions it losslessly, publishes it, fetches it back. This one is about the other half:
 **which machine a session runs on is decoupled from where you watch and direct it**.
 
 Closing the laptop must not stop the session. The session itself keeps running on the machine
@@ -23,13 +23,13 @@ in".
 
 So every message sent from the web interface still lands as a turn commit, through the existing
 automatic hooks settlement — **no new commit path**. Otherwise a gap opens between "talked to it
-on the web" and "not in `agit log`", and that is the one gap this product cannot have.
+on the web" and "not in `sqln log`", and that is the one gap this product cannot have.
 
 ## 2. Start an executor
 
 ```bash
-agit login
-agit rc start --detach
+sqln login
+sqln rc start --detach
 ```
 
 Startup enables inbound Cloud control for the signed-in owner, registers a peer device,
@@ -39,15 +39,15 @@ forwards opaque endpoint traffic. SSH authenticates through the machine's SSH se
 
 Cloud registration retries in the background without holding local daemon startup or session
 execution. A ready local RPC endpoint does not imply Cloud presence is online. Use
-`agit rc status`, `agit rc cloud status --hub <origin>`, and the private daemon logs to
+`sqln rc status`, `sqln rc cloud status --hub <origin>`, and the private daemon logs to
 inspect the local process and peer registration, then verify Online in the Cloud device list.
 
 The device's owner can create a workspace without another enrollment command. Other accounts
 need explicit device admission and executor permissions. Reconnect preserves the existing
 peer identity; it does not consume another device slot. Revocation removes remote access.
 
-Desktop's `agit rc local start --detach` starts outgoing control independently of inbound
-access. `agit rc cloud inbound --hub <origin> --enabled false` disables incoming Cloud control.
+Desktop's `sqln rc local start --detach` starts outgoing control independently of inbound
+access. `sqln rc cloud inbound --hub <origin> --enabled false` disables incoming Cloud control.
 The standard peer startup works on native Windows, Linux, and macOS. The peer startup path is
 the only supported remote-control path; older CLI builds must be upgraded before connecting.
 
@@ -56,12 +56,12 @@ the only supported remote-control path; older CLI builds must be upgraded before
 **Bind a folder** in the web interface, or let someone else see it inside your workspace:
 
 * At the moment of binding, the **private agent repo** for that folder is created (its name comes
-  from the folder name, `/home/me/projects/Agent Git` → `agent-git`). The user is not asked for a
+  from the folder name, `/home/me/projects/SQLANA` → `sqlana`). The user is not asked for a
   name again — they just pointed at a folder, and that is this project's identity.
 * From then on every session in this project is a branch of that repo and every turn's settlement
   is a commit, pushed the moment it settles.
 
-**The bound folders are the allowlist.** agitd refuses every fs and exec request outside them,
+**The bound folders are the allowlist.** sqlnd refuses every fs and exec request outside them,
 and this check runs **on the machine**, not in the hub. The reason is the trust boundary: the hub
 relays instructions and projects state, it is not the source of permission; even with the hub
 broken into, the ceiling on the damage is pinned by local policy on the machine.
@@ -91,7 +91,7 @@ a second writer on the same transcript file, and once the two streams of appends
 histories are destroyed. That is data corruption, not an experience problem, so the machine side
 refuses outright and the UI blocks it too. Quit in that terminal first, then take over.
 
-Taking over uses the same semantics as `agit resume`: the fast path is a native resume (the
+Taking over uses the same semantics as `sqln resume`: the fast path is a native resume (the
 harness's own `--resume`), content untouched and id unchanged.
 
 ## 4.5 Drive a session from the web
@@ -103,7 +103,7 @@ session**. So everything you would do in the terminal has to be here:
 |---|---|---|
 | Talk | `turn.start` (when idle) / `turn.steer` (mid-turn) | see below |
 | Interrupt | `turn.interrupt` | claude-code leaves `[Request interrupted by user]` in the transcript; that turn is recorded as `interrupted` |
-| Stop / close | `session.stop` / `session.close` | ends agit's hold on the session; see [rc-collaboration](rc-collaboration.md#stopping-and-closing) |
+| Stop / close | `session.stop` / `session.close` | ends sqln's hold on the session; see [rc-collaboration](rc-collaboration.md#stopping-and-closing) |
 | Answer an approval | `approval.decide` | `session_id` required, `allow` / `deny`, plus a `scope` |
 | Switch permission mode | `session.setPermissionMode` | see the table below |
 
@@ -186,7 +186,7 @@ machine, and sharing a whole machine must have no entry point at all.
 This is not compliance talk, it is this feature's largest risk surface. What gets shared is the
 real filesystem and the real shell of a **real machine**. Hence four hard constraints:
 
-1. **The path allowlist is enforced in agitd**, not in the hub.
+1. **The path allowlist is enforced in sqlnd**, not in the hub.
 2. **A dangerous configuration is refused by default**: a session started with
    `--dangerously-skip-permissions` is marked, and nobody but the owner may drive it — that would
    be handing out an approval-free root shell.
@@ -206,11 +206,11 @@ or clear the writer gate. Conflicting writes must not start a second native turn
 ## 7. Command table
 
 ```text
-agit rc start [--detach] [--name <machine>]   start the daemon and enable owner Cloud access
-agit rc status                                connection state, uptime, active sessions
-agit rc list                                  every machine under your name
-agit rc revoke <device-id>                    revoke one Cloud device
-agit rc stop                                  stop the daemon
+sqln rc start [--detach] [--name <machine>]   start the daemon and enable owner Cloud access
+sqln rc status                                connection state, uptime, active sessions
+sqln rc list                                  every machine under your name
+sqln rc revoke <device-id>                    revoke one Cloud device
+sqln rc stop                                  stop the daemon
 ```
 
 Creating, listing, editing and deleting the workspaces themselves happen in the web interface
@@ -222,8 +222,8 @@ current one.
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| `path must be shorter than SUN_LEN` | `$AGIT_HOME` is too deep; a unix socket path caps at 108 bytes | it already falls back to `$XDG_RUNTIME_DIR`; if that still fails, move `AGIT_HOME` somewhere shallower |
-| `rc start` says it is already running, but `rc status` says it is not | a stale socket file / pidfile | the test is **whether the socket connects**; inspect the private daemon log and use `agit rc stop` before restarting |
+| `path must be shorter than SUN_LEN` | `$SQLN_HOME` is too deep; a unix socket path caps at 108 bytes | it already falls back to `$XDG_RUNTIME_DIR`; if that still fails, move `SQLN_HOME` somewhere shallower |
+| `rc start` says it is already running, but `rc status` says it is not | a stale socket file / pidfile | the test is **whether the socket connects**; inspect the private daemon log and use `sqln rc stop` before restarting |
 | the page says the machine is offline, but local RPC is ready | Cloud registration or presence has not completed | check the selected Hub, peer registration, and timestamped Cloud logs |
 | taking over a session is refused with still open in a terminal | that session is open right now, and taking it over destroys both histories | quit in that terminal, then take over |
 | binding a folder is refused | the path does not exist, or it is a system root | use a real project directory |

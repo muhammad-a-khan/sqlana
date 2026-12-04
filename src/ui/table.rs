@@ -1,7 +1,7 @@
 //! Table rendering.
 //!
 //! On a tty this draws an aligned, bordered table; off a tty it degrades to tab-separated plain
-//! text, so `agit log | cut -f2` works.
+//! text, so `sqln log | cut -f2` works.
 
 use comfy_table::{Cell, ContentArrangement, Table, presets};
 use unicode_width::UnicodeWidthStr;

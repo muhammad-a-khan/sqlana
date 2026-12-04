@@ -1,6 +1,6 @@
 //! Reverse lookup ambiguity requires an explicit choice before any checkout or binding.
 
-use agit::domain::meta;
+use sqln::domain::meta;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -106,7 +106,7 @@ struct Lab {
 impl Lab {
     fn new(count: usize, lookup_status: u16, origin: bool) -> Self {
         let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join("agit");
+        let home = tmp.path().join("sqln");
         let work = tmp.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
         let lab = Self {
@@ -142,10 +142,10 @@ impl Lab {
             .current_dir(&self.work)
             .env("HOME", self._tmp.path())
             .env("USERPROFILE", self._tmp.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.hub.base)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.hub.base)
             .env("CI", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .env("NO_COLOR", "1")
             .env(
                 "GIT_CONFIG_GLOBAL",
@@ -216,7 +216,7 @@ impl Lab {
     }
 
     fn clone(&self, args: &[&str]) -> Output {
-        self.command(env!("CARGO_BIN_EXE_agit"))
+        self.command(env!("CARGO_BIN_EXE_sqln"))
             .arg("clone")
             .args(args)
             .output()
@@ -263,7 +263,7 @@ fn ambiguous_clone_is_interactive_refusal_with_stderr_candidates() {
             String::from_utf8_lossy(&out.stdout)
         );
         let errors = String::from_utf8_lossy(&out.stderr);
-        for expected in ["alice/paper", "org/paper", "agit clone <owner>/<agent>"] {
+        for expected in ["alice/paper", "org/paper", "sqln clone <owner>/<agent>"] {
             assert!(errors.contains(expected), "{errors}");
         }
         assert_eq!(std::fs::read(lab.work.join(".git/config")).unwrap(), before);
@@ -281,9 +281,9 @@ fn ambiguous_clone_tty_cancellation_preserves_usage_exit() {
     for (key_name, key) in [("Esc", b'\x1b'), ("q", b'q')] {
         let lab = Lab::new(2, 200, true);
         let git_config = std::fs::read(lab.work.join(".git/config")).unwrap();
-        let agit_config = std::fs::read(lab.home.join("config.json")).ok();
-        let template = lab.command(env!("CARGO_BIN_EXE_agit"));
-        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let sqln_config = std::fs::read(lab.home.join("config.json")).ok();
+        let template = lab.command(env!("CARGO_BIN_EXE_sqln"));
+        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         command.arg("clone");
         command.cwd(&lab.work);
         command.env_clear();
@@ -386,7 +386,7 @@ fn ambiguous_clone_tty_cancellation_preserves_usage_exit() {
         );
         assert_eq!(
             std::fs::read(lab.home.join("config.json")).ok(),
-            agit_config
+            sqln_config
         );
         lab.assert_no_target();
     }
@@ -447,7 +447,7 @@ fn unique_clone_candidate_still_opens_its_existing_checkout() {
     lab.git(&repo, &["add", "-A"]);
     lab.git(&repo, &["commit", "--quiet", "-m", "synthetic file line"]);
     let pin = json!({"hub":lab.hub.base,"agent_id":AGENT_ID}).to_string();
-    lab.git(&repo, &["config", "--local", "agit.remoteIdentity", &pin]);
+    lab.git(&repo, &["config", "--local", "sqln.remoteIdentity", &pin]);
     lab.git(
         &repo,
         &[

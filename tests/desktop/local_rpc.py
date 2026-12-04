@@ -12,7 +12,7 @@ import time
 def run(binary):
     with tempfile.TemporaryDirectory(prefix="agd-", dir="/tmp") as directory:
         home = Path(directory)
-        env = dict(os.environ, AGIT_HOME=directory)
+        env = dict(os.environ, SQLN_HOME=directory)
         work = home / "project"
         work.mkdir()
         with (home / "daemon.log").open("w") as log:

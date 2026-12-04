@@ -138,7 +138,7 @@ fn write_exclusions(
     names: &[String],
 ) -> Result<tempfile::NamedTempFile> {
     anyhow::ensure!(plain_refname(remote), "unexpected remote name");
-    let directory = repo.common_dir()?.join("agit");
+    let directory = repo.common_dir()?.join("sqln");
     crate::infra::config::create_state_dir(&directory)?;
     let mut file = tempfile::Builder::new()
         .prefix("fetch-exclusions-")

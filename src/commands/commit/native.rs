@@ -413,7 +413,7 @@ impl NativeSnapshots {
 mod tests {
     use super::*;
 
-    const CLAIM: &str = "agit-0123456789abcdef0123456789abcdef01234567";
+    const CLAIM: &str = "sqln-0123456789abcdef0123456789abcdef01234567";
 
     fn compare_prefixes(raw: &str, protected: &str, runtime: &str) {
         let adapter = crate::adapter::get(runtime).unwrap();

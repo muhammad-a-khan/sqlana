@@ -143,7 +143,7 @@ impl Query {
             .is_some_and(|s| s.is_empty() || s.len() > 256 || s.chars().any(char::is_control))
         {
             return Err(invalid(
-                "session must be a branch name or exact AgentGit session ID",
+                "session must be a branch name or exact Sqlana session ID",
             ));
         }
         Ok(Selection {

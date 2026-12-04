@@ -8,7 +8,7 @@ if (process.platform !== 'win32') {
   console.error('PowerShell host verification requires native Windows.');
   process.exit(2);
 }
-const root = mkdtempSync(join(tmpdir(), 'agit-powershell-host-'));
+const root = mkdtempSync(join(tmpdir(), 'sqln-powershell-host-'));
 const home = join(root, 'home');
 const work = join(root, 'work');
 mkdirSync(home);
@@ -17,8 +17,8 @@ const inherited = { ...process.env };
 const lookup = (name) => Object.entries(process.env).find(([key]) => key.toUpperCase() === name.toUpperCase())?.[1];
 const fixture = {
   PATH: lookup('PATH') || '', HOME: home, USERPROFILE: home,
-  AGIT_HOME: join(root, 'agit'), AGIT_HUB_URL: 'http://127.0.0.1:1',
-  AGIT_SECRETS_KEYSTORE: 'os', GIT_CONFIG_GLOBAL: join(home, 'empty-gitconfig'),
+  SQLN_HOME: join(root, 'sqln'), SQLN_HUB_URL: 'http://127.0.0.1:1',
+  SQLN_SECRETS_KEYSTORE: 'os', GIT_CONFIG_GLOBAL: join(home, 'empty-gitconfig'),
   GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0', CI: '1', NO_COLOR: '1',
 };
 for (const key of ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'ComSpec']) {

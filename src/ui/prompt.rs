@@ -2,7 +2,7 @@
 //!
 //! # Non-interactive environments must work
 //!
-//! agit runs in CI and in pipes. There stdin is not a tty, and code that tries to read input
+//! sqln runs in CI and in pipes. There stdin is not a tty, and code that tries to read input
 //! gets EOF immediately — done wrong, that becomes "silently took the default" or "hangs waiting
 //! for input that never comes".
 //!
@@ -25,7 +25,7 @@ pub(crate) fn interactive() -> bool {
 /// Terminals on stdin and stdout are necessary but not sufficient. An agent's tool shell can run
 /// commands under a pseudo-terminal that nobody types into, and a question there blocks the
 /// command until the tool call times out — while holding whatever locks it holds. So nothing is
-/// asked inside an agent session (`AGIT_SESSION` or any runtime session variable), or when
+/// asked inside an agent session (`SQLN_SESSION` or any runtime session variable), or when
 /// stderr, where the question is drawn, is not a terminal. Every question in this module passes
 /// through this check, so a call site cannot bring the wait back; a caller that chooses between
 /// an interactive and an unattended flow tests this rather than [`interactive`].

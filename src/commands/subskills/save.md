@@ -1,9 +1,9 @@
 ---
-name: agit-save
+name: sqln-save
 description: Upload now - this conversation, this folder's unsaved sessions, all of them, or the whole day's.
 ---
 
-# agit save
+# sqln save
 
 ## Purpose
 
@@ -14,7 +14,7 @@ Claude Code or Codex conversation.
 
 `--repo` selects the folder's future saving and upload destination, including when the folder
 already has one. To publish an already saved ordinary session to another repository once, use
-`agit push SOURCE_OWNER/SOURCE_REPO@SESSION_BRANCH --to DEST_OWNER/DEST_REPO` instead. Name the
+`sqln push SOURCE_OWNER/SOURCE_REPO@SESSION_BRANCH --to DEST_OWNER/DEST_REPO` instead. Name the
 actual saved source session; the destination must be writable on the same Hub. This publishes
 saved history without moving the source claim or changing the folder's future destination.
 See `push.md` for publication consent, privacy checks and the device-local RC restriction:
@@ -30,7 +30,7 @@ per-session upstream setting, and `import --independent` is not a destination sw
 ## Synopsis
 
 ```bash
-agit save [SESSION] [--all | --today] [--repo OWNER/NAME [--public]]
+sqln save [SESSION] [--all | --today] [--repo OWNER/NAME [--public]]
 ```
 
 ## Result
@@ -43,21 +43,21 @@ that run succeeds, tell them which account they are signed in as and give them t
 links it returned.
 
 `result.value.opencode_earlier` (`earlier`, `already_saved`), when not null, means this save looked
-once at the OpenCode conversations of a folder turned on before agit recorded them. The ones it
+once at the OpenCode conversations of a folder turned on before sqln recorded them. The ones it
 counted stay out of plain saves, as the folder's other earlier sessions do. Tell the user how many,
 and that naming one saves it. Don't save them yourself.
 
 `result.value.folders_turned_on[]` (`folder`, `repository`) lists the folders this save turned
 on. Tell the user that new sessions there now upload by themselves and ask once whether they
 should keep doing so (`result.value.next.ask_user`). If the user says no, run
-`agit off --json <folder>` (the folder's `if_no`): new sessions there stay on this computer, and
-you do not ask again. Turn it back on (`agit on --json`) only when the user asks.
+`sqln off --json <folder>` (the folder's `if_no`): new sessions there stay on this computer, and
+you do not ask again. Turn it back on (`sqln on --json`) only when the user asks.
 
 ## Examples
 
 ```bash
-agit save --json
-agit save --today
-agit save --all
-agit save "login redirect"
+sqln save --json
+sqln save --today
+sqln save --all
+sqln save "login redirect"
 ```

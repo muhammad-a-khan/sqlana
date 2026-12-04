@@ -9,7 +9,7 @@ $tool = (Get-Content (Join-Path $PSScriptRoot 'windows-test-tools.json') -Raw | 
 $version = $tool.version
 $checksum = $tool.sha256
 $asset = $tool.archive
-$temporary = Join-Path ([System.IO.Path]::GetTempPath()) ("agit-test-lfs-" + [Guid]::NewGuid().ToString('N'))
+$temporary = Join-Path ([System.IO.Path]::GetTempPath()) ("sqln-test-lfs-" + [Guid]::NewGuid().ToString('N'))
 $archive = Join-Path $temporary $asset
 $cached = Join-Path $CacheDirectory "$checksum-$asset"
 

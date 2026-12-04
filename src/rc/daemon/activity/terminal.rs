@@ -2,7 +2,7 @@
 //!
 //! Such a session runs outside the daemon, so the daemon decides from its folder where it may be
 //! listed. It is listed to a Hub only when its folder resolves to exactly one bound project,
-//! that project's device-local repository is confirmed to publish to that Hub, and agit uploads
+//! that project's device-local repository is confirmed to publish to that Hub, and sqln uploads
 //! the session's turns there. Anything less certain lists it nowhere: a folder in no bound
 //! project or in more than one, a spelling of the folder that lies in other bound projects than
 //! its canonical path, a destination that cannot be read, a claim or a remote-control row that
@@ -11,7 +11,7 @@
 //!
 //! A session in a folder no Workspace project binds, under either spelling, may instead be
 //! listed by the opaque id of the Hub repository its folder's CLI binding uploads it to, on the
-//! same terms: exactly one folder binding covers it, agit uploads the session there now
+//! same terms: exactly one folder binding covers it, sqln uploads the session there now
 //! ([`crate::commands::project::sole_upload`]), no remote-control row places it in a project, and
 //! the binding uploads as the account that owns this device's enrollment on that Hub, under which
 //! the report goes out. The reporter sends such a session only to a Hub that says it accepts one.
@@ -52,7 +52,7 @@ pub(super) struct Publication {
     pub destination: Option<Destination>,
     pub capture: Capture,
     pub rows: Vec<Row>,
-    /// `owner/repo` of the agit claim on the conversation.
+    /// `owner/repo` of the sqln claim on the conversation.
     pub claim: Option<String>,
 }
 

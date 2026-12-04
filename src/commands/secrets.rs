@@ -1,4 +1,4 @@
-//! `agit secrets` — manage local policy and reversible recovery records.
+//! `sqln secrets` — manage local policy and reversible recovery records.
 //!
 //! A secret never travels through argv: interactive input does not echo, and a non-interactive
 //! run must say `--stdin` explicitly. This command returns only the opaque id and the label the
@@ -51,7 +51,7 @@ enum Action {
     },
     /// Review recovered candidates and repository policy without revealing values
     Review {
-        /// AgentGit repository checkout (defaults to the current directory).
+        /// Sqlana repository checkout (defaults to the current directory).
         #[arg(long)]
         repo: Option<PathBuf>,
         #[arg(long)]
@@ -323,7 +323,7 @@ fn read_new_secret(stdin: bool) -> crate::Result<Zeroizing<String>> {
 fn repository_path(repo: Option<PathBuf>) -> crate::Result<PathBuf> {
     let path = repo.map(Ok).unwrap_or_else(std::env::current_dir)?;
     let repo = Repo::open(&path).ok_or_else(|| {
-        anyhow::anyhow!("not an AgentGit repository checkout; pass --repo <path>")
+        anyhow::anyhow!("not an Sqlana repository checkout; pass --repo <path>")
     })?;
     Ok(repo.root().to_owned())
 }
@@ -356,23 +356,23 @@ mod tests {
     #[test]
     fn cli_accepts_management_commands_but_never_a_positional_secret() {
         for argv in [
-            vec!["agit", "secrets", "add", "production", "--stdin"],
+            vec!["sqln", "secrets", "add", "production", "--stdin"],
             vec![
-                "agit",
+                "sqln",
                 "secrets",
                 "add",
                 "short",
                 "--stdin",
                 "--allow-short",
             ],
-            vec!["agit", "secrets", "list", "--json"],
-            vec!["agit", "secrets", "remove", "sec_example", "--yes"],
-            vec!["agit", "secrets", "status", "--json"],
-            vec!["agit", "secrets", "review", "--json"],
-            vec!["agit", "secrets", "allow", "sec_example"],
-            vec!["agit", "secrets", "unallow", "sec_example"],
-            vec!["agit", "secrets", "block", "add", "production", "--stdin"],
-            vec!["agit", "secrets", "block", "remove", "sec_example"],
+            vec!["sqln", "secrets", "list", "--json"],
+            vec!["sqln", "secrets", "remove", "sec_example", "--yes"],
+            vec!["sqln", "secrets", "status", "--json"],
+            vec!["sqln", "secrets", "review", "--json"],
+            vec!["sqln", "secrets", "allow", "sec_example"],
+            vec!["sqln", "secrets", "unallow", "sec_example"],
+            vec!["sqln", "secrets", "block", "add", "production", "--stdin"],
+            vec!["sqln", "secrets", "block", "remove", "sec_example"],
         ] {
             assert!(
                 crate::commands::Cli::try_parse_from(&argv).is_ok(),
@@ -381,7 +381,7 @@ mod tests {
         }
         assert!(
             crate::commands::Cli::try_parse_from([
-                "agit",
+                "sqln",
                 "secrets",
                 "add",
                 "production",

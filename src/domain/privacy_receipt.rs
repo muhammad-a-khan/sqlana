@@ -10,12 +10,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const SUPERVISOR_RESULT_ENV: &str = "AGIT_RC_SUPERVISOR_PUSH_RESULT";
+pub const SUPERVISOR_RESULT_ENV: &str = "SQLN_RC_SUPERVISOR_PUSH_RESULT";
 const MAX_RECEIPT_BYTES: usize = 64 * 1024;
 /// Where [`save_acknowledged_tags`] keeps a branch's tag listing, beside its receipt.
-const ACKNOWLEDGED_TAGS: &str = "agit/privacy-published-tags";
+const ACKNOWLEDGED_TAGS: &str = "sqln/privacy-published-tags";
 /// Where [`record_published_tags`] keeps the session tags published under another commit.
-const PUBLISHED_SESSION_TAGS: &str = "agit/privacy-published-session-tags.json";
+const PUBLISHED_SESSION_TAGS: &str = "sqln/privacy-published-session-tags.json";
 /// A repository can hold thousands of such tags; each entry is a name and two object ids.
 const MAX_PUBLISHED_SESSION_TAGS_BYTES: usize = 16 * 1024 * 1024;
 
@@ -248,7 +248,7 @@ impl PublicationReceipt {
 }
 
 fn receipt_path(repo: &Repo, branch: &str) -> Result<PathBuf> {
-    branch_record_path(repo, "agit/privacy-published", branch)
+    branch_record_path(repo, "sqln/privacy-published", branch)
 }
 
 fn branch_record_path(repo: &Repo, directory: &str, branch: &str) -> Result<PathBuf> {
@@ -314,7 +314,7 @@ pub(crate) fn current_tag_listing(repo: &Repo) -> Result<String> {
 
 /// The tag listing a branch's acknowledged publication was frozen from. It is kept beside the
 /// receipt, not in it: receipts are read with unknown fields refused, so a field there makes every
-/// agit that predates it refuse the receipt.
+/// sqln that predates it refuse the receipt.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AcknowledgedTags {
@@ -350,7 +350,7 @@ pub(crate) fn forget_acknowledged_tags(repo: &Repo, branch: &str) -> Result<()> 
 }
 
 /// The tag listing recorded for `branch`'s acknowledged publication of `source`. `None` when the
-/// record names another source, as when an agit that keeps no listing published the branch since.
+/// record names another source, as when an sqln that keeps no listing published the branch since.
 pub(crate) fn acknowledged_tags(repo: &Repo, branch: &str, source: &str) -> Result<Option<String>> {
     let path = branch_record_path(repo, ACKNOWLEDGED_TAGS, branch)?;
     match fs::symlink_metadata(&path) {
@@ -738,7 +738,7 @@ mod tests {
         mismatched.mode = PublicationMode::SessionPlain;
         mismatched.version = 3;
         assert!(mismatched.validate().is_err());
-        mismatched.projected_session_id = Some(format!("agit-{}", "c".repeat(40)));
+        mismatched.projected_session_id = Some(format!("sqln-{}", "c".repeat(40)));
         mismatched.validate().unwrap();
         mismatched.policy_digest =
             Some(super::super::privacy_envelope::digest_bytes(b"unexpected"));

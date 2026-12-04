@@ -3,56 +3,56 @@
 The mechanism told along one complete use: install the CLI → sign in → adopt a
 session → record a version → publish → someone else picks it up.
 
-## 1. `agit login`
+## 1. `sqln login`
 
 The only prerequisite step, and a hard precondition for recording a
-version — `agit import` and `agit commit` both count.
+version — `sqln import` and `sqln commit` both count.
 
 ```bash
-agit login
+sqln login
 ```
 
-It puts a token pair in `~/.agit/credentials/<authority-key>.json` (0600): access lasts an hour,
+It puts a token pair in `~/.sqln/credentials/<authority-key>.json` (0600): access lasts an hour,
 refresh lasts thirty days. Once access expires the client swaps in a new one and
 retries, so one sign-in lasts a month.
 
 Recording a version requires signing in first, because a commit records **who
 recorded it** (git's `user.name` / `user.email`, taken from the sign-in
-credentials), and the agent repo path is `~/.agit/repos/<owner>/<name>/` — both
+credentials), and the agent repo path is `~/.sqln/repos/<owner>/<name>/` — both
 need the account name, and neither can be filled in afterwards.
 
-`agit import` records the first version by default, so it needs a sign-in too.
+`sqln import` records the first version by default, so it needs a sign-in too.
 To mark a session down where there is no network, use
-`agit import <session> --link-only`: that path writes only the link, stays
-usable offline. After sign-in, `agit import <session> --into <owner/repo>@<branch>`
+`sqln import <session> --link-only`: that path writes only the link, stays
+usable offline. After sign-in, `sqln import <session> --into <owner/repo>@<branch>`
 records the opening version with explicit ownership. `log` / `show` /
 `status` / `doctor` stay offline as always.
 
-There is no other installation step. agit writes nothing into
+There is no other installation step. sqln writes nothing into
 `~/.claude/settings.json` or `~/.codex/config.toml`, installs no hooks and runs
 nothing in the background — it works only while you are typing a command.
 
 The cost is that **adoption is explicit**: a finished session does not enter
-version control by itself; `agit import` has to name it.
+version control by itself; `sqln import` has to name it.
 
 ## 2. Disk layout
 
-The default storage root is `~/.agit`; `AGIT_HOME` can select another root.
+The default storage root is `~/.sqln`; `SQLN_HOME` can select another root.
 Credential filenames are derived from the normalized Hub authority. They are
-opaque keys, and each credential record is bound to that Hub. Use `agit login`
-and `agit logout` to manage them rather than copying a token file between Hubs.
+opaque keys, and each credential record is bound to that Hub. Use `sqln login`
+and `sqln logout` to manage them rather than copying a token file between Hubs.
 
 ```text
-~/.agit/
+~/.sqln/
   credentials/<authority-key>.json     token pair and account identity, per Hub (0600)
   store/<runtime>/<session-id>.json    the local session link
   repos/<owner>/<name>/               the Agent repository
 ```
 
-Two levels, not three. A middle level `drafts/<agent>/` — `agit commit`
-materializing the content there, `agit push` copying it into the repo and then
+Two levels, not three. A middle level `drafts/<agent>/` — `sqln commit`
+materializing the content there, `sqln push` copying it into the repo and then
 **deleting the draft** — produces two bugs: the next commit loses its comparison
-baseline, and the hint "rerun agit push if the tag did not get pushed" cannot be
+baseline, and the hint "rerun sqln push if the tag did not get pushed" cannot be
 carried out, because what has to be re-pushed is already deleted. `commit`
 writes straight into the agent repo and makes one git commit, `push` is
 `git push`, and both bugs are structurally impossible.
@@ -66,11 +66,11 @@ One session corresponds to one concrete rollout entry in the runtime:
 | Codex | `~/.codex/sessions/YYYY/MM/DD/rollout-<ISO>-<uuid>.jsonl` | the `threads` table of `~/.codex/state_<N>.sqlite`, 0.40 ms |
 | Claude Code | `~/.claude/projects/<cwd-slug>/<uuid>.jsonl` | one glob level, `projects/*/<id>.jsonl`, 2.2 ms |
 
-`agit import <session-id> --from claude-code --into nana/opd@topic` adopts the
+`sqln import <session-id> --from claude-code --into nana/opd@topic` adopts the
 native session and records its initial version. Its local link lives at:
 
 ```text
-~/.agit/store/claude-code/db57fdab-….json
+~/.sqln/store/claude-code/db57fdab-….json
 ```
 
 ```json
@@ -88,7 +88,7 @@ path and are not repeated in the JSON body; absent optional fields are omitted.
 * `cwd` records the native session's project directory.
 * `owner`, `agent` and `branch` identify its local repository claim. A session
   adopted with `--link-only` can remain unclaimed. Ordinary commands select an
-  existing session through explicit arguments or `AGIT_SESSION`; a saved link
+  existing session through explicit arguments or `SQLN_SESSION`; a saved link
   does not authorize guessing a command target.
 * Materialization and settlement can also persist `baseline_bytes`,
   `baseline_hash` and `materialized_from` to distinguish saved context from
@@ -119,14 +119,14 @@ is drawn there:
 
 | Command | Reads transcripts | Count depends on |
 |---|---|---|
-| `agit log` / `status` | no | the number of adopted sessions |
-| `agit import` finding candidates | no | the number of sessions under this directory |
-| `agit commit` | **yes, once** | one |
-| `agit import -n <agent>` recording the first version | **yes, once** | one (the same code as above) |
-| `agit log <session>` | yes | the one the user named |
-| `agit doctor` | yes | every agent repo on this machine + the adopted live transcripts |
+| `sqln log` / `status` | no | the number of adopted sessions |
+| `sqln import` finding candidates | no | the number of sessions under this directory |
+| `sqln commit` | **yes, once** | one |
+| `sqln import -n <agent>` recording the first version | **yes, once** | one (the same code as above) |
+| `sqln log <session>` | yes | the one the user named |
+| `sqln doctor` | yes | every agent repo on this machine + the adopted live transcripts |
 
-The rule is not "session state is read in full only at `agit commit`, so
+The rule is not "session state is read in full only at `sqln commit`, so
 `import` never touches a transcript". The first half holds — recording one
 version is one read; the second half attaches the reason to the wrong object:
 what `import` parses after the selection is **that one** session, the same cost
@@ -134,7 +134,7 @@ as `commit` parsing it, and it does not change with 18858 sessions on disk or
 with 3. So that cost is affordable and worth paying — the user wants "this
 session is in version control", not "half of it is".
 
-The one exception is `agit import`'s interactive list: Claude Code has no index
+The one exception is `sqln import`'s interactive list: Claude Code has no index
 of the opening prompt, and showing it means reading the file. The scope is
 pinned to "unadopted candidates under the current directory", and with a single
 candidate there is nothing to ask and so nothing to read.
@@ -142,28 +142,28 @@ candidate there is nothing to ask and so nothing to read.
 ## 3. Snapshot = version
 
 **Recording a version is an explicit action.** It covers everything in the
-transcript at that moment. The first version is recorded by `agit import` along
-the way, every later one by `agit commit`:
+transcript at that moment. The first version is recorded by `sqln import` along
+the way, every later one by `sqln commit`:
 
 ```bash
-agit import db57fdab -n opd     # adopt + first version
-agit commit opd                 # after more work, record another
+sqln import db57fdab -n opd     # adopt + first version
+sqln commit opd                 # after more work, record another
 ```
 
 ```
 ✓ adopted claude-code db57fdab-2f3
   cwd      ~/Projects/OpenPad
-  link     ~/.agit/store/claude-code/db57fdab-….json
+  link     ~/.sqln/store/claude-code/db57fdab-….json
 
 ✓ recorded db57fdab-2f3 → nana/pad
-  version  agit-21fc4fdc111ed596a78771f54f45f7a6004d9d5d
-  session  agit-a1b2c3d4… (this branch's first snapshot claimed it)
+  version  sqln-21fc4fdc111ed596a78771f54f45f7a6004d9d5d
+  session  sqln-a1b2c3d4… (this branch's first snapshot claimed it)
   turns    3
   code     git@github.com:nana/OpenPad.git@1839e61
-  repo     ~/.agit/repos/nana/pad
-  created the local repo for nana/pad; `agit push` creates it on the hub
+  repo     ~/.sqln/repos/nana/pad
+  created the local repo for nana/pad; `sqln push` creates it on the hub
 
-  `agit push opd` publishes
+  `sqln push opd` publishes
 ```
 
 Why the name has to be given: an automatically chosen agent name silently
@@ -175,7 +175,7 @@ directory name, but typing it stays the user's own step.
 ### id
 
 ```text
-snapshot id = "agit-" + <the git commit SHA-1 of this snapshot>
+snapshot id = "sqln-" + <the git commit SHA-1 of this snapshot>
 ```
 
 A git commit hash is already a content address: it covers the whole
@@ -184,11 +184,11 @@ the git tag, which cannot be edited. No second hash layer is
 needed — `SHA256(parent ‖ cwd ‖ transcript bytes)` only repeats what git already
 does.
 
-The `agit-` prefix has two uses: telling one from a bare git SHA at a glance;
-and in `agit clone x/y@Z` a `Z` that starts with it is a version, otherwise a
-branch name (so a branch name must not start with `agit-`; an agent name is not
-in that position and is not restricted). A hyphen, not an underscore — `agit_`
-+ 64 hex hits the backend secret rule `\bagit_[0-9a-f]{64}\b`.
+The `sqln-` prefix has two uses: telling one from a bare git SHA at a glance;
+and in `sqln clone x/y@Z` a `Z` that starts with it is a version, otherwise a
+branch name (so a branch name must not start with `sqln-`; an agent name is not
+in that position and is not restricted). A hyphen, not an underscore — `sqln_`
++ 64 hex hits the backend secret rule `\bsqln_[0-9a-f]{64}\b`.
 
 The id exists only after the commit, so the commit message does not contain it;
 the tag is applied after the commit, so its name is right by construction.
@@ -218,7 +218,7 @@ only place that produces it is `meta::write`.
 ```json
 {
   "line":    "session",
-  "session": "agit-a1b2c3d4…",
+  "session": "sqln-a1b2c3d4…",
   "runtime": "claude-code",
   "cwd":     "/Users/nana/Projects/OpenPad",
   "code":    "git@github.com:nana/OpenPad.git@1839e61",
@@ -299,7 +299,7 @@ The legacy `snapshot.json` format does not acquire this kind.
 `docs/03_branch_model.md`): the root snapshot claims it with a content hash —
 
 ```text
-session = "agit-" + hex(SHA-256(cwd ‖ 0x00 ‖ transcript bytes))[..40]
+session = "sqln-" + hex(SHA-256(cwd ‖ 0x00 ‖ transcript bytes))[..40]
 ```
 
 The root snapshot's own commit SHA cannot be computed before the commit (the
@@ -359,7 +359,7 @@ streams after materialization, independently of their v0 or v1 storage.
 ### Event objects materialize into envelope lines
 
 ```json
-{"_source":"claude-code","_session_id":"agit-…","_object_hash":"…","content":{…the original line…}}
+{"_source":"claude-code","_session_id":"sqln-…","_object_hash":"…","content":{…the original line…}}
 ```
 
 Four keys, and **the field declaration order is the wire byte order** (serde
@@ -403,7 +403,7 @@ always goes through Value/hash, never raw bytes.
 ### VIEW = the resume selection
 
 The full saved event sequence is `LOG`; the selected resume sequence is `VIEW`.
-Repository-backed `agit show` reads `VIEW` by default and `LOG` with
+Repository-backed `sqln show` reads `VIEW` by default and `LOG` with
 `--log-only`. Resume materializes `VIEW` into envelopes and unwraps the native
 records before installation. For ordinary capture, the selection runs from the
 last compact boundary (inclusive) to the end; without compaction it contains
@@ -435,7 +435,7 @@ one version:
    workspace file: the committed envelope hash sequence must be a **prefix** of
    the hash sequence of live's parseable lines (`transcript::continuity`). Three
    verdicts —
-   * `Noop`: nothing grew, a no-op (printing "nothing new since agit-…").
+   * `Noop`: nothing grew, a no-op (printing "nothing new since sqln-…").
      A last line written halfway (non-empty but not parseable as JSON) is not
      accounted for under the skip rule, and the output says it was skipped.
    * `Append`: pure append; carry on.
@@ -444,8 +444,8 @@ one version:
 
      ```
      the current branch of alice/photo is already taken by another session.
-       this branch's session is agit-…, and 019fb2… does not continue it
-       → record it elsewhere: agit commit 019fb2… -n <another agent name>
+       this branch's session is sqln-…, and 019fb2… does not continue it
+       → record it elsewhere: sqln commit 019fb2… -n <another agent name>
      ```
 
      Native installation is a separate resume/run step (§7); clone itself
@@ -457,20 +457,20 @@ one version:
    body under an existing event id is refused.
 3. Overwrite session/meta.json: `session` is inherited from the tip, and only a
    branch's first snapshot claims it by content.
-4. git commit (message shaped `agit: 3 turns`; the author comes from the account
-   name and email in the sign-in credentials), tag `agit-<40hex>` on the commit
+4. git commit (message shaped `sqln: 3 turns`; the author comes from the account
+   name and email in the sign-in credentials), tag `sqln-<40hex>` on the commit
    SHA, and the ownership written back to the store link — the next
-   `agit commit <agent>` finds it through that.
+   `sqln commit <agent>` finds it through that.
 
 ### The read path: show / clone / resume
 
 | Command | Which content it reads | How |
 |---|---|---|
-| Repository-backed `agit show` | selected `VIEW` | Materializes the selected point's sequence into envelopes for parsing/rendering; `--raw` strictly unwraps native records |
-| Repository-backed `agit show --log-only` | full `LOG` | Uses the same layout-aware materializer for the complete saved sequence |
-| `agit clone` | Git history and repository metadata | Fetches, creates the local checkout/branches and optionally binds the workspace; it does not install or launch a runtime |
-| Repository-backed `agit resume` | selected branch head's `VIEW` | The slow path materializes and unwraps the VIEW, restores required native bootstrap metadata when available, then installs it; an eligible existing native instance can use the fast path |
-| `agit show` selecting a native transcript or store link | the runtime's live transcript | Reads native content directly, with no repository envelope unwrapping |
+| Repository-backed `sqln show` | selected `VIEW` | Materializes the selected point's sequence into envelopes for parsing/rendering; `--raw` strictly unwraps native records |
+| Repository-backed `sqln show --log-only` | full `LOG` | Uses the same layout-aware materializer for the complete saved sequence |
+| `sqln clone` | Git history and repository metadata | Fetches, creates the local checkout/branches and optionally binds the workspace; it does not install or launch a runtime |
+| Repository-backed `sqln resume` | selected branch head's `VIEW` | The slow path materializes and unwraps the VIEW, restores required native bootstrap metadata when available, then installs it; an eligible existing native instance can use the fast path |
+| `sqln show` selecting a native transcript or store link | the runtime's live transcript | Reads native content directly, with no repository envelope unwrapping |
 
 A missing or unreadable required `VIEW` or event object is an incomplete
 checkout. Materialization refuses instead of substituting the full `LOG`.
@@ -518,13 +518,13 @@ turn hash = hex(SHA256(previous turn hash ‖ 0x00 ‖ normalized content of thi
 ```
 
 It carries **no** timestamp, no machine identity, no account name, and no
-`agit-` prefix (a prefix would suggest it could be handed to
-`agit clone x/y:<hash>`). It is truncated to 12 digits for display.
+`sqln-` prefix (a prefix would suggest it could be handed to
+`sqln clone x/y:<hash>`). It is truncated to 12 digits for display.
 
 They are **never persisted**: the transcript is append-only, so reading the file
 once at any moment recomputes the whole chain, identical to the letter with what
 was computed turn by turn (observed as a session grew from 73 turns to 74: not
-one of the first 73 hashes changed). `agit log <session>` computes on the spot,
+one of the first 73 hashes changed). `sqln log <session>` computes on the spot,
 so what it shows is the true state at this moment, including the turn in
 progress.
 
@@ -554,7 +554,7 @@ separator characters inside text cannot impersonate additional fields or events.
 These hashes remain computed diagnostics rather than persisted identifiers.
 
 ```
-agit log db57fdab
+sqln log db57fdab
 
   49b46fec2d20  2026-07-28T03:54  what is qmt what is a low-latency trading desk
                   36 events · 19 not in the hash
@@ -569,7 +569,7 @@ line. The following paths describe a session-branch checkout; `main` does not
 require session LOG or VIEW files:
 
 ```text
-~/.agit/repos/nana/pad/
+~/.sqln/repos/nana/pad/
   .git/
   session/
     meta.json                          metadata, including layout: v1
@@ -583,7 +583,7 @@ require session LOG or VIEW files:
 ```text
 refs/heads/main              the default branch
 refs/heads/<branch>          other branches
-refs/tags/agit-<40hex>       one snapshot
+refs/tags/sqln-<40hex>       one snapshot
 ```
 
 The lineage is git's own commit chain, not something to be guessed at. Guessing
@@ -602,18 +602,18 @@ is guarded) has its own document, `docs/03_branch_model.md`.
 With unchanged content a commit is a no-op (as with `git commit`):
 
 ```
-· db57fdab-2f3 has nothing new since agit-21fc4fdc.
+· db57fdab-2f3 has nothing new since sqln-21fc4fdc.
   → go back into the session and keep working, then commit
 ```
 
-Rerunning `agit import` on an already adopted session takes the same path: the
+Rerunning `sqln import` on an already adopted session takes the same path: the
 link stays unchanged and it lands on that same no-op. No extra root appears and
 no duplicate snapshot with identical content — the test is the continuity of the
 committed envelope blob with live, not byte equality of workspace files.
 
 ### On a detached HEAD, switching back depends on whether there is a choice
 
-`agit clone x/y:<version>` checks out a tag, which detaches HEAD. A commit on a
+`sqln clone x/y:<version>` checks out a tag, which detaches HEAD. A commit on a
 detached HEAD lands on a commit no branch points at, and the branch that push
 sends does not contain it — a silent loss.
 
@@ -629,7 +629,7 @@ git's own job today: `git -C <repo> switch -c <branch>`).
 ## 7. Publishing and picking up
 
 ```bash
-agit push opd
+sqln push opd
 ```
 
 It is `git push`: confirm the remote exists (the first time creates the agent on
@@ -639,7 +639,7 @@ retrying.
 
 When the remote has moved ahead the push is refused (not a fast-forward), and
 nothing is reset automatically — that would lose local snapshots. The hint is to
-pick it up with `agit clone` and carry on.
+pick it up with `sqln clone` and carry on.
 
 ### git authentication
 
@@ -673,7 +673,7 @@ not a leak, and a commit that refuses to record a version because of a secret
 makes people stop recording versions at all. The same division of labor as
 git — commit freely, block at the push.
 
-The allowlist is `~/.agit/.agit-allow-secrets` (not inside the agent repo: that
+The allowlist is `~/.sqln/.sqln-allow-secrets` (not inside the agent repo: that
 repo gets pushed).
 
 The client-side gate can be bypassed, so the server scans too — but only at
@@ -697,34 +697,34 @@ a commit that is not on the default branch).
 ### Picking up
 
 ```bash
-agit clone alice/photo                     # a read-only pickup, the newest main
-agit clone alice/photo:exif                # a branch
-agit clone alice/photo:agit-21fc4fdc…      # one snapshot
-agit clone alice/photo --mine              # make a copy under your name
+sqln clone alice/photo                     # a read-only pickup, the newest main
+sqln clone alice/photo:exif                # a branch
+sqln clone alice/photo:sqln-21fc4fdc…      # one snapshot
+sqln clone alice/photo --mine              # make a copy under your name
 ```
 
 **Read-only by default**: nothing is created under your name and `origin`
 points at alice's copy. Clone fetches the repository and optionally binds the
 workspace; it stops before native installation or launch. Use an explicit
-`agit run` / `agit resume` selection to continue afterward. Materialization and
+`sqln run` / `sqln resume` selection to continue afterward. Materialization and
 session identity belong to that separate operation, not to fetching a copy.
 
 The two remotes are configured the way git itself means them:
 
 | How it came to be | `origin` | `upstream` |
 |---|---|---|
-| created by your own `agit import` | yours | none |
-| `agit clone alice/photo` | **alice's** | none |
-| `agit clone alice/photo --mine` | your copy | alice's |
+| created by your own `sqln import` | yours | none |
+| `sqln clone alice/photo` | **alice's** | none |
+| `sqln clone alice/photo --mine` | your copy | alice's |
 
 `.git/config` persists both of these anyway, so there is no new state to invent.
 The read-only tier deliberately sets no `upstream` (its `origin` is the source),
 so "is there an `upstream`" is exactly equivalent to "is this one mine" — the
-test `agit push` uses. `@{upstream}` (git's tracking branch) and a remote named
+test `sqln push` uses. `@{upstream}` (git's tracking branch) and a remote named
 `upstream` are two different things; the shared name is git's own baggage.
 
 A read-only checkout's `origin` is the source, so **running
-`agit clone alice/photo` again picks up the original author's later work**
+`sqln clone alice/photo` again picks up the original author's later work**
 (fetch + fast-forward; when both sides have moved it says "local and remote have
 diverged, local left unchanged" and merges nothing). The recorded source is what
 makes that path exist at all: a copy diverges the moment it is cloned, and with
@@ -762,7 +762,7 @@ bootstrap records may be restored separately from LOG; this does not restore
 compacted-away context wholesale.
 
 ```text
-agit clone alice/photo
+sqln clone alice/photo
   fetch repository history and prepare local branches
   bind the current workspace unless --no-bind is set
   print next-step guidance; no runtime is launched
@@ -774,18 +774,18 @@ author recorded and every commit's author field hold unchanged in your checkout.
 When the copy already exists under your name and is a copy of exactly this
 source, repeating `clone --mine` is idempotent (a retry of the same copy).
 Colliding with an **unrelated** agent of the same name returns 409, and no new
-name is guessed — your next step is `agit push`, and what it pushes must be the
+name is guessed — your next step is `sqln push`, and what it pushes must be the
 agent you think it is. Use `--name` for another name in that case (`--name`
 means something only under `--mine`: a read-only pickup produces no copy, so
 there is nothing to name).
 
 When one name matches **two** local checkouts (your own `<you>/photo` and the
-`alice/photo` left behind by a read-only pickup), `agit commit` / `agit push`
+`alice/photo` left behind by a read-only pickup), `sqln commit` / `sqln push`
 error out and list both instead of picking one: the two readings point at
 different lineages, and picking the wrong one records a stretch of work into the
 other chain without being noticed right away.
 
-### `agit push` in a read-only checkout
+### `sqln push` in a read-only checkout
 
 `origin` points at someone else's copy, and you cannot push into it. `push` can
 then mean only one thing: make it yours and publish. So it **asks once** and
@@ -799,28 +799,28 @@ create bob/photo under your name and publish it? [Y/n]
 
 Answering no does nothing, and every local version is still there. In a
 non-interactive environment (CI, scripts) it **errors** and offers
-`agit clone alice/photo --mine`: a namespace write nobody nodded at does not
+`sqln clone alice/photo --mine`: a namespace write nobody nodded at does not
 belong in automation. The promotion comes **after** every local judgment (are
 there snapshots, a detached HEAD, the secret scan) — a repo that cannot be
 pushed must not leave an agent behind on the server.
 
 ## 8. Integrity
 
-`agit doctor` runs three checks over every agent repo on this machine, plus one
+`sqln doctor` runs three checks over every agent repo on this machine, plus one
 aggregated warning about legacy layouts (repos left from before the upgrade are
 gathered into one line instead of flooding the screen one by one). The VIEW check
-(3) reads every branch's LOG and VIEW, so it runs only with `agit doctor --deep`,
+(3) reads every branch's LOG and VIEW, so it runs only with `sqln doctor --deep`,
 together with the walk over committed history; a plain run says it did not read them:
 
 ```
 === session metadata integrity ===
   ✓ session metadata is self-consistent for 2 agents
-  ✓ checked against 2 live transcripts: both continue the committed content, 1 of them has 12 new lines since its latest version — `agit commit` records the next one
+  ✓ checked against 2 live transcripts: both continue the committed content, 1 of them has 12 new lines since its latest version — `sqln commit` records the next one
   ✓ VIEW is self-consistent in 2 repos
 ```
 
 1. **Metadata self-consistency**: `session/meta.json` reads out and this branch
-   has commits. Requiring instead that HEAD carry an `agit-<sha>` tag named
+   has commits. Requiring instead that HEAD carry an `sqln-<sha>` tag named
    after the version id makes the check self-referential once the version id is
    the commit SHA itself — the commit SHA covers the whole
    parent → tree → log → VIEW tree, touched content necessarily changes the SHA,
@@ -837,8 +837,8 @@ together with the walk over committed history; a plain run says it did not read 
    reachable in `LOG`, and merge / cherry-pick markers must close in
    pairs (the self-consistency invariant, §4); a log present with no VIEW is an
    error too (the VIEW is a required file). doctor only reports. A branch
-   without a worktree is read with the materializer and limits agit itself
-   uses, so a session agit can read is never reported as unreadable; one past
+   without a worktree is read with the materializer and limits sqln itself
+   uses, so a session sqln can read is never reported as unreadable; one past
    those limits is listed as not inspected, since nothing about it is known.
 
 Check 2 depends on the committed content staying: a staging area deleted after a
@@ -860,30 +860,30 @@ A reported problem looks like this:
   ! checked against 3 live transcripts: 2 diverge from the latest version
     nana/smoke (claude-code db57fdab): the local session diverges from the latest version — handle this before resume / clone
   → what was committed is still in the agent repo, nothing is lost
-  → to keep the new work after the divergence, record it into another lineage: agit commit <session id> -n <another agent name>
+  → to keep the new work after the divergence, record it into another lineage: sqln commit <session id> -n <another agent name>
 ```
 
 ```
   ! found 2 legacy-layout repos (session files are not under session/): alice/one, bob/two
-  → the layout is not migrated in place: clear those directories, then adopt again with `agit import` and record the first version
+  → the layout is not migrated in place: clear those directories, then adopt again with `sqln import` and record the first version
 ```
 
 ## Command table
 
 ```bash
-agit login                                sign in (a hard precondition for recording a version)
-agit import -n <agent>                    list this repo's sessions, adopt one and record the first version
-agit import <session-id> -n <agent>       adopt the named one
-agit import <session-id> --link-only      adopt without recording a version (works offline)
-agit commit <agent>                       record another (continuity check, append envelopes, rebuild the VIEW)
-agit commit <session>                     the same, named by session (when one agent has several sessions)
-agit push <agent>                         publish (it is git push)
-agit log                                  the adopted sessions
-agit log <session>                        each of its turns (computed on the spot)
-agit log <owner>/<agent>                  the snapshots of one agent
-agit show <session>                       read a session (saved VIEW by default; --log-only selects LOG)
-agit resume <session>                     continue a session (materialize saved VIEW when installation is needed)
-agit clone <owner>/<agent>                fetch a read-only checkout; no runtime installation or launch
-agit clone <owner>/<agent> --mine         make a copy under your name (origin yours, upstream the source)
-agit doctor                               session metadata integrity, live transcript check, runtimes, backend (--deep: VIEW check, committed history)
+sqln login                                sign in (a hard precondition for recording a version)
+sqln import -n <agent>                    list this repo's sessions, adopt one and record the first version
+sqln import <session-id> -n <agent>       adopt the named one
+sqln import <session-id> --link-only      adopt without recording a version (works offline)
+sqln commit <agent>                       record another (continuity check, append envelopes, rebuild the VIEW)
+sqln commit <session>                     the same, named by session (when one agent has several sessions)
+sqln push <agent>                         publish (it is git push)
+sqln log                                  the adopted sessions
+sqln log <session>                        each of its turns (computed on the spot)
+sqln log <owner>/<agent>                  the snapshots of one agent
+sqln show <session>                       read a session (saved VIEW by default; --log-only selects LOG)
+sqln resume <session>                     continue a session (materialize saved VIEW when installation is needed)
+sqln clone <owner>/<agent>                fetch a read-only checkout; no runtime installation or launch
+sqln clone <owner>/<agent> --mine         make a copy under your name (origin yours, upstream the source)
+sqln doctor                               session metadata integrity, live transcript check, runtimes, backend (--deep: VIEW check, committed history)
 ```

@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::infra::credentials::{HubCredential, save_at};
+use sqln::infra::credentials::{HubCredential, save_at};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -148,7 +148,7 @@ impl Lab {
         let path = root.path().canonicalize().unwrap();
         let lab = Self {
             home: path.join("home"),
-            store: path.join("agit"),
+            store: path.join("sqln"),
             work: path.join("work"),
             root,
         };
@@ -158,7 +158,7 @@ impl Lab {
             save_at(
                 &lab.store.join("credentials").join(format!(
                     "{}.json",
-                    agit::infra::config::hub_host_key(base).unwrap()
+                    sqln::infra::config::hub_host_key(base).unwrap()
                 )),
                 &HubCredential {
                     account_id: None,
@@ -198,18 +198,18 @@ impl Lab {
     }
 
     fn command(&self, base: &str, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", base)
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", base)
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
@@ -251,12 +251,12 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         if let Ok(bytes) = fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -296,7 +296,7 @@ fn page(kind: &str, applied: Option<Value>) -> Value {
     let hit = if kind == "agents" {
         json!({"owner":"acme", "name":HIT, "slug":format!("acme/{HIT}"), "visibility":"private", "category":"general", "fork":false, "size_bytes":1, "updated_at":"2026-09-01T00:00:00Z", "url":"https://example.test/selected"})
     } else {
-        json!({"agent":format!("acme/{HIT}"), "session_id":"agit-1111111111111111111111111111111111111111", "excerpt":HIT, "url":"https://example.test/selected"})
+        json!({"agent":format!("acme/{HIT}"), "session_id":"sqln-1111111111111111111111111111111111111111", "excerpt":HIT, "url":"https://example.test/selected"})
     };
     let mut page = json!({"type":kind,"total":4,"page":2,"per":1,"items":[hit],"incomplete":true,"unknown":["synthetic-unknown"]});
     if let Some(applied) = applied {

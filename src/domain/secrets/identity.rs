@@ -13,10 +13,10 @@ pub(super) mod seed_cache;
 
 const MAX_PROOFS: usize = 1024;
 static CANDIDATE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:refs/tags/)?agit-[0-9a-f]+|[0-9a-f]{4,64}").unwrap());
+    LazyLock::new(|| Regex::new(r"(?:refs/tags/)?sqln-[0-9a-f]+|[0-9a-f]{4,64}").unwrap());
 static GIT_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\A[0-9a-f]{4,64}\z").unwrap());
 static VERSION: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\Aagit-(?:[0-9a-f]{8}|[0-9a-f]{40})\z").unwrap());
+    LazyLock::new(|| Regex::new(r"\Asqln-(?:[0-9a-f]{8}|[0-9a-f]{40})\z").unwrap());
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RecordMask(pub Vec<(String, Range<usize>)>);
@@ -225,7 +225,7 @@ impl Evidence {
         let command = args["cmd"].as_str().or_else(|| args["command"].as_str())?;
         let words = command_words(command)?;
         let program = words.first()?.as_str();
-        if !matches!(program, "git" | "agit") {
+        if !matches!(program, "git" | "sqln") {
             return None;
         }
         let mut at = 1;
@@ -261,7 +261,7 @@ impl Evidence {
         {
             return None;
         }
-        if program == "agit" {
+        if program == "sqln" {
             if !matches!(verb, "commit" | "log" | "show") {
                 return None;
             }
@@ -291,7 +291,7 @@ impl Evidence {
                 }
             }
         }
-        let commit = program == "agit" || matches!(verb, "commit" | "log" | "rev-list");
+        let commit = program == "sqln" || matches!(verb, "commit" | "log" | "rev-list");
         Some(Operation {
             root,
             program: program.into(),
@@ -384,7 +384,7 @@ fn candidates(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
 fn output_location(op: &Operation, line: &str, span: &Range<usize>) -> bool {
     let before = line[..span.start].trim();
     let after = line[span.end..].trim();
-    if op.program == "agit" {
+    if op.program == "sqln" {
         return before
             .strip_prefix('#')
             .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
@@ -652,7 +652,7 @@ mod tests {
             None
         );
         assert_eq!(
-            resolve_identity(&repo, &format!("agit-{commit}"), true),
+            resolve_identity(&repo, &format!("sqln-{commit}"), true),
             None
         );
 
@@ -672,7 +672,7 @@ mod tests {
             Some(oid.clone())
         );
         assert_eq!(
-            resolve_identity(&sha256, &format!("agit-{oid}"), true),
+            resolve_identity(&sha256, &format!("sqln-{oid}"), true),
             None
         );
     }
@@ -761,7 +761,7 @@ mod tests {
         repo.git(&["commit", "--allow-empty", "-m", "identity object"])
             .unwrap();
         let oid = repo.git(&["rev-parse", "HEAD"]).unwrap();
-        let session = "agit-1111111111111111111111111111111111111111";
+        let session = "sqln-1111111111111111111111111111111111111111";
         let native = "d30bc5c5-8532-49f2-8505-b155dd31a139";
         let command = serde_json::json!({"type":"response_item", "payload":{
             "type":"function_call", "name":"exec_command", "call_id":"identity-call",
@@ -810,7 +810,7 @@ mod tests {
             "type":"message", "role":"assistant", "content":[{"type":"output_text", "text":format!("token: {oid}")}]}});
         assert!(replayed.record("codex", native, &credential).0.is_empty());
 
-        let dictionary = repo.root().join(".git/agit/secret-dictionary/vault.json");
+        let dictionary = repo.root().join(".git/sqln/secret-dictionary/vault.json");
         std::fs::create_dir_all(dictionary.parent().unwrap()).unwrap();
         std::fs::write(&dictionary, b"invalid dictionary").unwrap();
         assert!(

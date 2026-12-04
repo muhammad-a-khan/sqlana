@@ -22,20 +22,20 @@ impl Lab {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_TELEMETRY_DISABLED", "1")
-            // A lab is a computer where agit is set up; the not-set-up notice has tests of its own.
-            .env("AGIT_SKIP_SETUP", "1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_TELEMETRY_DISABLED", "1")
+            // A lab is a computer where sqln is set up; the not-set-up notice has tests of its own.
+            .env("SQLN_SKIP_SETUP", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env(
@@ -67,18 +67,18 @@ impl Lab {
         if mode == "flag" {
             command.arg("--quiet");
         } else if mode != "ordinary" {
-            command.env("AGIT_QUIET", mode);
+            command.env("SQLN_QUIET", mode);
         }
         command
     }
 
     fn signed_in(&self) {
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &self.store.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(HUB).unwrap()
+                sqln::infra::config::hub_host_key(HUB).unwrap()
             )),
-            &agit::infra::credentials::HubCredential {
+            &sqln::infra::credentials::HubCredential {
                 account_id: None,
                 username: "me".into(),
                 email: None,
@@ -118,21 +118,21 @@ impl Lab {
         ]));
     }
 
-    fn repo(&self) -> agit::domain::repo::Repo {
-        agit::domain::repo::Repo::open(self.store.join("repos/me/quiet")).unwrap()
+    fn repo(&self) -> sqln::domain::repo::Repo {
+        sqln::domain::repo::Repo::open(self.store.join("repos/me/quiet")).unwrap()
     }
 
     /// Declare a session line `empty` that has not settled a turn.
     fn declare_empty_session(&self) {
         let repo = self.repo();
         repo.git(&["switch", "--create", "empty", "main"]).unwrap();
-        let meta = agit::domain::meta::Meta::new_session_line(
+        let meta = sqln::domain::meta::Meta::new_session_line(
             "codex".into(),
             self.root.path().to_string_lossy().into_owned(),
         );
-        agit::domain::meta::write(repo.root(), &meta).unwrap();
+        sqln::domain::meta::write(repo.root(), &meta).unwrap();
         repo.git(&["add", "-A"]).unwrap();
-        repo.git(&["commit", "-m", "agit: declare empty session"])
+        repo.git(&["commit", "-m", "sqln: declare empty session"])
             .unwrap();
     }
 
@@ -163,7 +163,7 @@ impl Lab {
         let config = self.home.join(".claude");
         let project = config
             .join("projects")
-            .join(agit::adapter::claude_code::slug_for(&cwd));
+            .join(sqln::adapter::claude_code::slug_for(&cwd));
         let memory = self.root.path().join("runtime-memory");
         std::fs::create_dir_all(&project).unwrap();
         std::fs::create_dir_all(&memory).unwrap();
@@ -199,13 +199,13 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = std::fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -290,16 +290,16 @@ fn quiet_setup_keeps_installation_and_idempotence_without_routine_notices() {
             serde_json::from_slice(&std::fs::read(opencode.join("opencode.json")).unwrap())
                 .unwrap();
         assert_eq!(config["userPreference"], "retained");
-        assert_eq!(config["mcp"]["agit"]["type"], "local");
-        assert!(opencode.join("skills/agit/SKILL.md").is_file());
+        assert_eq!(config["mcp"]["sqln"]["type"], "local");
+        assert!(opencode.join("skills/sqln/SKILL.md").is_file());
         assert!(
             opencode
-                .join("skills/agit/references/commands/setup.md")
+                .join("skills/sqln/references/commands/setup.md")
                 .is_file()
         );
         let instructions = std::fs::read_to_string(&agents).unwrap();
         assert!(instructions.starts_with("User-owned instructions.\n"));
-        assert_eq!(instructions.matches("<!-- agit:begin -->").count(), 1);
+        assert_eq!(instructions.matches("<!-- sqln:begin -->").count(), 1);
         let installed = setup_files(&lab);
         for args in commands {
             let output = success(lab.quiet_command(args, mode).output().unwrap());
@@ -362,8 +362,8 @@ fn outside_native_plugin(
 ) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
     let skills = std::path::Path::new("home/.claude/skills");
     files.retain(|path, _| {
-        !path.starts_with(skills.join("agit-native-control"))
-            && *path != skills.join(".agit-native-control.lock")
+        !path.starts_with(skills.join("sqln-native-control"))
+            && *path != skills.join(".sqln-native-control.lock")
     });
     files
 }
@@ -419,7 +419,7 @@ fn json_mcp_setup_refuses_invalid_configuration_and_preserves_other_fields() {
             success(setup_config_command(&lab, &args, mode).output().unwrap());
             let created: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-            let entry = created[key]["agit"].clone();
+            let entry = created[key]["sqln"].clone();
             assert!(entry.is_object());
             let original = serde_json::json!({
                 "userPreference": {"model": "SYNTHETIC-USER-MODEL", "enabled": false},
@@ -430,7 +430,7 @@ fn json_mcp_setup_refuses_invalid_configuration_and_preserves_other_fields() {
             success(setup_config_command(&lab, &args, mode).output().unwrap());
             let installed = std::fs::read(&path).unwrap();
             let mut expected = original;
-            expected[key]["agit"] = entry;
+            expected[key]["sqln"] = entry;
             assert_eq!(
                 serde_json::from_slice::<serde_json::Value>(&installed).unwrap(),
                 expected
@@ -457,7 +457,7 @@ fn codex_mcp_setup_preserves_invalid_files_and_installs_a_literal_executable() {
         for (bytes, diagnostic) in [
             (b"model = [\n".to_vec(), "not valid TOML"),
             (b"mcp_servers = 'user-data'\n".to_vec(), "must be a table"),
-            (b"[mcp_servers]\nagit = 1\n".to_vec(), "must be a table"),
+            (b"[mcp_servers]\nsqln = 1\n".to_vec(), "must be a table"),
             (vec![0xff, 0xfe], "failed to read"),
         ] {
             std::fs::write(&path, &bytes).unwrap();
@@ -487,7 +487,7 @@ fn codex_mcp_setup_preserves_invalid_files_and_installs_a_literal_executable() {
         for original in [
             None,
             Some(
-                "# [mcp_servers.agit] is only a comment\nmodel = 'SYNTHETIC'\n['mcp_servers'.'other']\ncommand = 'other'\n",
+                "# [mcp_servers.sqln] is only a comment\nmodel = 'SYNTHETIC'\n['mcp_servers'.'other']\ncommand = 'other'\n",
             ),
             Some("model = 'SYNTHETIC'\nmcp_servers = { other = { command = 'other' } }\n"),
         ] {
@@ -504,12 +504,12 @@ fn codex_mcp_setup_preserves_invalid_files_and_installs_a_literal_executable() {
                 .unwrap()
                 .as_table_mut()
                 .unwrap();
-            let entry = servers.remove("agit").unwrap();
+            let entry = servers.remove("sqln").unwrap();
             assert_eq!(
                 std::path::Path::new(entry["command"].as_str().unwrap())
                     .canonicalize()
                     .unwrap(),
-                std::path::Path::new(env!("CARGO_BIN_EXE_agit"))
+                std::path::Path::new(env!("CARGO_BIN_EXE_sqln"))
                     .canonicalize()
                     .unwrap()
             );
@@ -530,7 +530,7 @@ fn codex_mcp_setup_preserves_invalid_files_and_installs_a_literal_executable() {
             success(setup_config_command(&lab, &args, mode).output().unwrap());
             assert_eq!(setup_files(&lab), expected_files);
         }
-        let quoted = "# keep this user configuration\n['mcp_servers'.'agit']\ncommand = 'user-selected-agit'\nargs = ['mcp']\n";
+        let quoted = "# keep this user configuration\n['mcp_servers'.'sqln']\ncommand = 'user-selected-sqln'\nargs = ['mcp']\n";
         std::fs::write(&path, quoted).unwrap();
         let before = setup_files(&lab);
         success(setup_config_command(&lab, &args, mode).output().unwrap());
@@ -592,8 +592,8 @@ fn hook_setup_refuses_non_array_events_before_editing_configuration() {
                 "SessionStart: hooks ingest",
                 "Stop: hooks settle",
                 "upload follows your settings",
-                "agit off (explicitly linked sessions can still save locally)",
-                "agit config --global commit.auto false",
+                "sqln off (explicitly linked sessions can still save locally)",
+                "sqln config --global commit.auto false",
                 "leave hooks installed",
             ] {
                 assert!(said.contains(expected), "{expected}: {said}");
@@ -633,7 +633,7 @@ fn hook_setup_refuses_non_array_events_before_editing_configuration() {
             .unwrap()
             .as_os_str()
             .to_owned();
-        backup.push(".agit-backup");
+        backup.push(".sqln-backup");
         expected_files.insert(backup.into(), original.to_string().into_bytes());
         assert_eq!(setup_files(&lab), expected_files);
         let unchanged = success(setup_config_command(&lab, &args, mode).output().unwrap());
@@ -744,10 +744,10 @@ fn quiet_setup_preserves_native_registration_output_and_manual_recovery() {
             assert_eq!(stderr.contains("register MCP manually"), child_exit != "0");
             let arguments = std::fs::read_to_string(&recorded).unwrap();
             let args: Vec<_> = arguments.lines().collect();
-            assert_eq!(&args[..6], &["mcp", "add", "--scope", "user", "agit", "--"]);
+            assert_eq!(&args[..6], &["mcp", "add", "--scope", "user", "sqln", "--"]);
             assert_eq!(
                 std::path::Path::new(args[6]),
-                std::path::Path::new(env!("CARGO_BIN_EXE_agit"))
+                std::path::Path::new(env!("CARGO_BIN_EXE_sqln"))
             );
             assert_eq!(args[7], "mcp");
             assert_eq!(args.len(), 8);
@@ -768,7 +768,7 @@ fn quiet_config_mutates_silently_but_getters_remain_data() {
     for value in ["", "1"] {
         silent(
             lab.command(&["config", "runtime.default", "codex"])
-                .env("AGIT_QUIET", value)
+                .env("SQLN_QUIET", value)
                 .output()
                 .unwrap(),
         );
@@ -835,9 +835,9 @@ fn quiet_mcp_preserves_noop_and_settlement_results() {
         } else {
             &["mcp"]
         });
-        command.env("AGIT_SESSION", "me/quiet@work");
+        command.env("SQLN_SESSION", "me/quiet@work");
         if let Some(value) = quiet.filter(|value| *value != "flag") {
-            command.env("AGIT_QUIET", value);
+            command.env("SQLN_QUIET", value);
         }
         let mut child = command
             .stdin(Stdio::piped())
@@ -900,7 +900,7 @@ fn quiet_mcp_preserves_noop_and_settlement_results() {
     }
 }
 
-/// A push whose session branch, inferred from `AGIT_SESSION`, has settled nothing is a successful
+/// A push whose session branch, inferred from `SQLN_SESSION`, has settled nothing is a successful
 /// no-op that changes no ref: its notice is informational, so quiet suppresses it. An unknown
 /// explicit branch still refuses under quiet.
 #[test]
@@ -912,7 +912,7 @@ fn successful_push_noop_is_informational_and_quiet_suppresses_it() {
     let before = repo.git(&["show-ref"]).unwrap();
     let push = |args: &[&str]| {
         lab.command(args)
-            .env("AGIT_SESSION", "me/quiet@empty")
+            .env("SQLN_SESSION", "me/quiet@empty")
             .output()
             .unwrap()
     };
@@ -1308,7 +1308,7 @@ fn quiet_memory_sync_commit_and_distill_preserve_their_landings() {
         );
         assert!(repo.show("refs/heads/main", "memory/mine.md").is_none());
         assert_eq!(
-            std::fs::read(memory.join("agit/me/quiet/work/team.md")).unwrap(),
+            std::fs::read(memory.join("sqln/me/quiet/work/team.md")).unwrap(),
             b"SYNTHETIC-SHARED\n"
         );
         std::fs::write(memory.join("mine.md"), "SYNTHETIC-EDITED\n").unwrap();
@@ -1486,7 +1486,7 @@ fn quiet_init_preserves_binding_visibility_and_existing_file_refusals() {
             let lab = Lab::new();
             lab.signed_in();
             if empty {
-                agit::domain::repo::Repo::init(&lab.store.join("repos/me/quiet")).unwrap();
+                sqln::domain::repo::Repo::init(&lab.store.join("repos/me/quiet")).unwrap();
             }
             let output = success(
                 lab.quiet_command(&["init", "quiet", "--private"], mode)
@@ -1505,7 +1505,7 @@ fn quiet_init_preserves_binding_visibility_and_existing_file_refusals() {
             assert_eq!(repo.visibility_preference().as_deref(), Some("private"));
             let head = repo.git(&["rev-parse", "refs/heads/main"]).unwrap();
             assert!(
-                agit::domain::meta::read_at_ref(&repo, head.trim())
+                sqln::domain::meta::read_at_ref(&repo, head.trim())
                     .unwrap()
                     .is_file_line()
             );
@@ -1540,7 +1540,7 @@ fn quiet_init_preserves_binding_visibility_and_existing_file_refusals() {
         }
         let lab = Lab::new();
         lab.signed_in();
-        let repo = agit::domain::repo::Repo::init(&lab.store.join("repos/me/quiet")).unwrap();
+        let repo = sqln::domain::repo::Repo::init(&lab.store.join("repos/me/quiet")).unwrap();
         std::fs::write(repo.root().join("AGENTS.md"), "SYNTHETIC-EXISTING\n").unwrap();
         let refused = lab
             .quiet_command(&["init", "quiet", "--no-bind"], mode)
@@ -1576,7 +1576,7 @@ fn quiet_seed_adopts_nothing_personal_without_a_choice_and_names_what_it_found()
             .unwrap();
             let mut command = lab.quiet_command(&["init", "quiet", "--seed", "--no-bind"], mode);
             if yes {
-                command.arg("--yes").env("AGIT_YES", "1");
+                command.arg("--yes").env("SQLN_YES", "1");
             }
             let output = success(command.output().unwrap());
             let adopted = lab
@@ -1630,7 +1630,7 @@ fn quiet_branch_governance_keeps_history_and_explicit_delete_authority() {
         }
         assert!(!repo.has_ref("refs/heads/copy"));
         assert!(
-            repo.show("refs/heads/renamed", agit::commands::branch::SEAL_FILE)
+            repo.show("refs/heads/renamed", sqln::commands::branch::SEAL_FILE)
                 .is_some()
         );
         assert_eq!(

@@ -11,7 +11,7 @@ pub(super) struct Request {
     pub project: Option<(String, PathBuf)>,
     pub prior_entry: Option<roster::Entry>,
     pub prior_capture: Option<crate::rc::capture::RepositoryKind>,
-    pub wire: Option<crate::rc::lineage::AgitSession>,
+    pub wire: Option<crate::rc::lineage::SqlnSession>,
     pub authority: crate::rc::authority::Guard,
     pub settlement: tokio::sync::watch::Receiver<SettlementState>,
 }
@@ -48,13 +48,13 @@ fn busy(message: &str) -> Failure {
 }
 
 impl Request {
-    pub async fn resolve(self) -> Result<Option<crate::rc::lineage::AgitSession>, RpcError> {
+    pub async fn resolve(self) -> Result<Option<crate::rc::lineage::SqlnSession>, RpcError> {
         self.resolve_for_launch().await.map_err(Failure::into_error)
     }
 
     pub(super) async fn resolve_for_launch(
         self,
-    ) -> Result<Option<crate::rc::lineage::AgitSession>, Failure> {
+    ) -> Result<Option<crate::rc::lineage::SqlnSession>, Failure> {
         let native = self.native.clone();
         let native = self
             .native_source
@@ -69,11 +69,11 @@ impl Request {
         let mut lineage = tokio::task::spawn_blocking(move || -> crate::Result<_> {
             let prior = match entry.as_ref() {
                 Some(entry)
-                    if entry.agit_session.is_some() || entry.expected_agent_id.is_some() =>
+                    if entry.sqln_session.is_some() || entry.expected_agent_id.is_some() =>
                 {
-                    Some(crate::rc::lineage::AgitSession::parse(
+                    Some(crate::rc::lineage::SqlnSession::parse(
                         entry
-                            .agit_session
+                            .sqln_session
                             .as_deref()
                             .ok_or_else(|| anyhow::anyhow!("incomplete capture route"))?,
                         entry
@@ -136,14 +136,14 @@ impl Request {
                 );
                 let repository =
                     crate::rc::local_repository::ensure_repository(&project_id, &project)?;
-                let mut proposal = crate::rc::lineage::AgitSession::new(
+                let mut proposal = crate::rc::lineage::SqlnSession::new(
                     &repository.slug,
                     &repository.agent_id,
-                    &format!("desktop-{}", logical.trim_start_matches("agit-")),
+                    &format!("desktop-{}", logical.trim_start_matches("sqln-")),
                 )?;
                 // Its uploads are judged by this project's own destination.
                 crate::rc::local_repository::note_session_project(
-                    &crate::rc::local_repository::require(&crate::rc::lineage::AgitSession::new(
+                    &crate::rc::local_repository::require(&crate::rc::lineage::SqlnSession::new(
                         &repository.slug,
                         &repository.agent_id,
                         "main",
@@ -211,8 +211,8 @@ impl Request {
                     )
                     .expect("capture kind serializes"),
                 )
-                .env_remove("AGIT_SESSION")
-                .env_remove("AGIT_MERGE_TX")
+                .env_remove("SQLN_SESSION")
+                .env_remove("SQLN_MERGE_TX")
                 .env_remove(crate::hub::identity::EXPECTED_AGENT_ID_ENV)
                 .env_remove(crate::rc::harness::SUPERVISED_HOOK_ENV)
                 .env_remove(crate::commands::commit::archive::NATIVE_ENV)

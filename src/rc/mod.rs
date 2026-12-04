@@ -1,8 +1,8 @@
-//! `agit rc` — the resident daemon (`agitd`) and everything it needs.
+//! `sqln rc` — the resident daemon (`sqlnd`) and everything it needs.
 //!
 //! # What this is
 //!
-//! Today a session lives in the terminal that launched it. `agitd` moves the
+//! Today a session lives in the terminal that launched it. `sqlnd` moves the
 //! session's *body* to a resident process on the machine and turns every
 //! terminal, web page and phone into a *view* of it. Close the laptop lid, the
 //! session keeps running; open the web page, you see it where it is.
@@ -11,7 +11,7 @@
 //! view back into the body is out** — most obviously "ship the TUI's byte
 //! stream to the browser". Byte streams lose structure (which part is a tool
 //! call, which is prose), can't render an approval as two buttons on a phone,
-//! and — fatal for agit — cannot be committed losslessly. agit's whole value is
+//! and — fatal for sqln — cannot be committed losslessly. sqln's whole value is
 //! "structured events → turns → commits", so the daemon speaks structured
 //! events end to end.
 //!
@@ -33,9 +33,9 @@
 //! No Hub-paired execution transport is selected for an unassigned workspace.
 //!
 //! * The harness's **own transcript file** is the source of truth for completed
-//!   items. `agitd` tails it and runs each new line through the same
-//!   `adapter::parse` that `agit show` uses, so the live stream is
-//!   line-identical to what `agit commit` will snapshot. stdout is used only for
+//!   items. `sqlnd` tails it and runs each new line through the same
+//!   `adapter::parse` that `sqln show` uses, so the live stream is
+//!   line-identical to what `sqln commit` will snapshot. stdout is used only for
 //!   what the file doesn't have: token deltas, approvals, turn results.
 //!
 //! # Module map
@@ -50,13 +50,13 @@
 //! | [`harness`]   | drivers: `claude_code` (stream-json), `codex` (app-server JSON-RPC) |
 //! | [`supervisor`]| session registry; turns harness events + tailed lines into protocol frames |
 //! | [`cloud`]     | owner enrollment, admission and independent tunnel retries |
-//! | [`control`]   | local unix socket for `agit rc status` / `stop` |
-//! | [`daemon`]    | wires it all up; the thing `agit rc start` runs |
+//! | [`control`]   | local unix socket for `sqln rc status` / `stop` |
+//! | [`daemon`]    | wires it all up; the thing `sqln rc start` runs |
 //!
 //! # Why the seq is allocated here and not at the hub
 //!
 //! Resume-after-disconnect needs a monotonic, gap-free number per stream. Three
-//! candidates: the hub, Redis `XADD`, or `agitd`. `agitd` wins because (1) it is
+//! candidates: the hub, Redis `XADD`, or `sqlnd`. `sqlnd` wins because (1) it is
 //! the only party that sees the true event order; (2) it keeps numbering while
 //! the hub is unreachable, so on reconnect it can say "I'm at 5000, you have
 //! 4200, here's the gap"; (3) producer-side numbering gives every consumer an
@@ -81,7 +81,7 @@ pub mod daemon;
 mod daemon_guard;
 pub(crate) mod diagnostics;
 mod endpoint;
-/// The conversations a folder held when `agit rc start --here` bound it.
+/// The conversations a folder held when `sqln rc start --here` bound it.
 pub(crate) mod folder_cutoff;
 pub(crate) mod folder_destination;
 pub mod grants;
@@ -174,11 +174,11 @@ pub(crate) fn local_rc_dir() -> crate::Result<PathBuf> {
 
 pub(crate) fn state_dir(namespace: &str) -> crate::Result<PathBuf> {
     #[cfg(test)]
-    let home = test_agit_home_override()
+    let home = test_sqln_home_override()
         .map(Ok)
-        .unwrap_or_else(crate::infra::config::agit_home)?;
+        .unwrap_or_else(crate::infra::config::sqln_home)?;
     #[cfg(not(test))]
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     #[cfg(windows)]
     windows_security::validate_path(&home, true, false)?;
     let d = home.join(namespace);
@@ -193,11 +193,11 @@ pub(crate) fn state_dir(namespace: &str) -> crate::Result<PathBuf> {
 /// state behind, where [`state_dir`] would create it.
 pub(crate) fn namespace_dir(namespace: &str) -> crate::Result<PathBuf> {
     #[cfg(test)]
-    let home = test_agit_home_override()
+    let home = test_sqln_home_override()
         .map(Ok)
-        .unwrap_or_else(crate::infra::config::agit_home)?;
+        .unwrap_or_else(crate::infra::config::sqln_home)?;
     #[cfg(not(test))]
-    let home = crate::infra::config::agit_home()?;
+    let home = crate::infra::config::sqln_home()?;
     #[cfg(windows)]
     windows_security::validate_path(&home, true, false)?;
     Ok(home.join(namespace))
@@ -226,7 +226,7 @@ pub struct Confinement {
     pub operator_heads: std::collections::BTreeSet<String>,
 }
 
-/// Read one of `~/.agit/rc/*.json` back, falling back to empty.
+/// Read one of `~/.sqln/rc/*.json` back, falling back to empty.
 ///
 /// A missing file, broken JSON and an unreadable read all count as empty — these are **caches**,
 /// not ledgers; refusing to come up because of one half-written file costs more than losing that
@@ -273,7 +273,7 @@ pub fn load_ledger<T: serde::de::DeserializeOwned>(name: &str) -> Ledger<T> {
         // Permissions, an I/O error, the directory taken by something else — **not** "it never
         // happened".
         Err(e) => {
-            eprintln!("agitd: could not read {} ({e})", path.display());
+            eprintln!("sqlnd: could not read {} ({e})", path.display());
             return Ledger::Unusable;
         }
     };
@@ -283,7 +283,7 @@ pub fn load_ledger<T: serde::de::DeserializeOwned>(name: &str) -> Ledger<T> {
             let salvage = path.with_extension("json.corrupt");
             let _ = std::fs::rename(&path, &salvage);
             eprintln!(
-                "agitd: {} is unreadable ({e}); moved it to {}.\n  \u{2192} every session will be treated as owner-only until it is restored — that file is the only record of which ones ran without permission checks",
+                "sqlnd: {} is unreadable ({e}); moved it to {}.\n  \u{2192} every session will be treated as owner-only until it is restored — that file is the only record of which ones ran without permission checks",
                 path.display(),
                 salvage.display()
             );
@@ -305,7 +305,7 @@ pub fn read_ledger<T: serde::de::DeserializeOwned>(name: &str) -> Ledger<T> {
     }
 }
 
-/// Write one of `~/.agit/rc/*.json` atomically (write-temp-then-rename), so a
+/// Write one of `~/.sqln/rc/*.json` atomically (write-temp-then-rename), so a
 /// crash mid-write can't leave a truncated file behind. The file and, on Unix,
 /// the containing directory are synced before success: start idempotency uses
 /// this return as the hard boundary before launching an external process.
@@ -382,26 +382,26 @@ pub fn platform() -> String {
 
 #[cfg(test)]
 thread_local! {
-    /// Every caller of `with_agit_home` runs in a synchronous test or on a current-thread Tokio
+    /// Every caller of `with_sqln_home` runs in a synchronous test or on a current-thread Tokio
     /// runtime. A thread-local stack rather than a process environment variable keeps a test that
     /// never opted in from writing into someone else's temporary ledger.
-    static TEST_AGIT_HOME_STACK: std::cell::RefCell<Vec<PathBuf>> =
+    static TEST_SQLN_HOME_STACK: std::cell::RefCell<Vec<PathBuf>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[cfg(test)]
-fn test_agit_home_override() -> Option<PathBuf> {
-    TEST_AGIT_HOME_STACK.with(|stack| stack.borrow().last().cloned())
+fn test_sqln_home_override() -> Option<PathBuf> {
+    TEST_SQLN_HOME_STACK.with(|stack| stack.borrow().last().cloned())
 }
 
 #[cfg(test)]
-fn test_agit_home_lock() -> std::sync::MutexGuard<'static, ()> {
+fn test_sqln_home_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(|error| error.into_inner())
 }
 
 #[cfg(test)]
-struct TestAgitHomeGuard {
+struct TestSqlnHomeGuard {
     depth: usize,
     /// Keep the helper's historical outer-scope serialization: one scope's
     /// synchronous fault injection and ledger assertions cannot interleave with
@@ -410,16 +410,16 @@ struct TestAgitHomeGuard {
 }
 
 #[cfg(test)]
-impl Drop for TestAgitHomeGuard {
+impl Drop for TestSqlnHomeGuard {
     fn drop(&mut self) {
-        TEST_AGIT_HOME_STACK.with(|stack| stack.borrow_mut().truncate(self.depth));
+        TEST_SQLN_HOME_STACK.with(|stack| stack.borrow_mut().truncate(self.depth));
     }
 }
 
 /// Subprocess isolation keeps namespace selection and filesystem fixtures independent.
 #[cfg(test)]
 pub(crate) fn in_isolated_test(name: &str) -> bool {
-    const CHILD_CASE: &str = "AGIT_TEST_ISOLATED_RC_CASE";
+    const CHILD_CASE: &str = "SQLN_TEST_ISOLATED_RC_CASE";
     if std::env::var(CHILD_CASE).as_deref() == Ok(name) {
         return false;
     }
@@ -444,15 +444,15 @@ pub(crate) fn in_isolated_test(name: &str) -> bool {
 /// must use a current-thread runtime; work that depends on this override cannot move to another
 /// thread.
 #[cfg(test)]
-pub(crate) fn with_agit_home<T>(home: &std::path::Path, f: impl FnOnce() -> T) -> T {
-    let depth = TEST_AGIT_HOME_STACK.with(|stack| stack.borrow().len());
-    let serial = (depth == 0).then(test_agit_home_lock);
-    TEST_AGIT_HOME_STACK.with(|stack| {
+pub(crate) fn with_sqln_home<T>(home: &std::path::Path, f: impl FnOnce() -> T) -> T {
+    let depth = TEST_SQLN_HOME_STACK.with(|stack| stack.borrow().len());
+    let serial = (depth == 0).then(test_sqln_home_lock);
+    TEST_SQLN_HOME_STACK.with(|stack| {
         let mut stack = stack.borrow_mut();
         debug_assert_eq!(stack.len(), depth);
         stack.push(home.to_owned());
     });
-    let _guard = TestAgitHomeGuard {
+    let _guard = TestSqlnHomeGuard {
         depth,
         _serial: serial,
     };
@@ -466,20 +466,20 @@ mod ledger_tests {
         let outer = tempfile::tempdir().unwrap();
         let inner = tempfile::tempdir().unwrap();
 
-        assert!(super::test_agit_home_override().is_none());
-        super::with_agit_home(outer.path(), || {
+        assert!(super::test_sqln_home_override().is_none());
+        super::with_sqln_home(outer.path(), || {
             assert_eq!(super::rc_dir().unwrap(), outer.path().join("rc"));
             std::thread::scope(|scope| {
                 scope.spawn(|| {
                     assert!(
-                        super::test_agit_home_override().is_none(),
+                        super::test_sqln_home_override().is_none(),
                         "an unrelated test thread must not inherit this override"
                     );
                 });
             });
 
             let unwind = std::panic::catch_unwind(|| {
-                super::with_agit_home(inner.path(), || {
+                super::with_sqln_home(inner.path(), || {
                     assert_eq!(super::rc_dir().unwrap(), inner.path().join("rc"));
                     panic!("exercise nested override cleanup");
                 });
@@ -491,7 +491,7 @@ mod ledger_tests {
                 "unwinding the nested scope restores the outer override"
             );
         });
-        assert!(super::test_agit_home_override().is_none());
+        assert!(super::test_sqln_home_override().is_none());
     }
 
     /// An unreadable ledger **says so** and leaves the evidence behind.
@@ -503,7 +503,7 @@ mod ledger_tests {
     #[test]
     fn a_corrupt_ledger_is_set_aside_rather_than_silently_overwritten() {
         let home = tempfile::tempdir().unwrap();
-        super::with_agit_home(home.path(), || {
+        super::with_sqln_home(home.path(), || {
             let dir = super::rc_dir().unwrap();
             let path = dir.join("ledger-probe.json");
             std::fs::write(&path, "{ this is not json").unwrap();

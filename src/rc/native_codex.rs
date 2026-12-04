@@ -187,17 +187,17 @@ impl Source {
         }
         // A shared executor must not inherit one conversation's settlement identity.
         for name in [
-            "AGIT_SESSION",
-            "AGIT_EXPECTED_AGENT_ID",
-            "AGIT_LOCAL_AGENT_ID",
-            "AGIT_MERGE_TX",
-            "AGIT_MERGE_GENERATION",
-            "AGIT_SETTLEMENT_NATIVE",
-            "AGIT_SETTLEMENT_ARCHIVE_ROLE",
-            "AGIT_RC_SUPERVISOR_COMMIT_RESULT",
-            "AGIT_RC_SUPERVISOR_PREPARED",
-            "AGIT_RC",
-            "AGIT_RC_SUPERVISED_HOOK",
+            "SQLN_SESSION",
+            "SQLN_EXPECTED_AGENT_ID",
+            "SQLN_LOCAL_AGENT_ID",
+            "SQLN_MERGE_TX",
+            "SQLN_MERGE_GENERATION",
+            "SQLN_SETTLEMENT_NATIVE",
+            "SQLN_SETTLEMENT_ARCHIVE_ROLE",
+            "SQLN_RC_SUPERVISOR_COMMIT_RESULT",
+            "SQLN_RC_SUPERVISOR_PREPARED",
+            "SQLN_RC",
+            "SQLN_RC_SUPERVISED_HOOK",
         ] {
             command.env_remove(name);
         }

@@ -1,9 +1,9 @@
-//! `agit mcp` — the stdio MCP server (hidden subcommand).
+//! `sqln mcp` — the stdio MCP server (hidden subcommand).
 //!
 //! Exposes search / show / view / status / commit (PRD: "the main entry point for search is MCP,
 //! not the terminal" — a stuck agent first searches for "has anyone handled this").
 //!
-//! The implementation is deliberately plain: a tool call starts an `agit <command>` subprocess
+//! The implementation is deliberately plain: a tool call starts an `sqln <command>` subprocess
 //! and wraps its stdout in the MCP response. Tool semantics and the CLI therefore always agree;
 //! there is no duplicate implementation to drift.
 
@@ -43,7 +43,7 @@ fn handle(req: &serde_json::Value) -> Option<String> {
             serde_json::json!({
                 "protocolVersion": "2025-03-26",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "agit", "version": env!("CARGO_PKG_VERSION")},
+                "serverInfo": {"name": "sqln", "version": env!("CARGO_PKG_VERSION")},
             }),
         )),
         "notifications/initialized" | "ping" => {
@@ -58,11 +58,11 @@ fn handle(req: &serde_json::Value) -> Option<String> {
             serde_json::json!({
                 "tools": [
                     {"name":"activity","description":"Read a person's submitted user and assistant conversation text by Hub username/account ID or legacy Git author and the time each message was sent. Results are contributions (one per saved commit, oldest first) holding their new messages, each with sent_at; tools and repeated cumulative history are excluded. sent_at is the time the runtime recorded, or the save time when it recorded none; encrypted projections are selected by accepted publication time. Fetch and query locally when cloned, otherwise query the Hub. Follow next_cursor while has_more, even after an empty page. incomplete covers every page so far; reasons counts what could not be read; warnings such as author_not_found do not affect completeness.","inputSchema":{"type":"object","properties":{"repo":{"type":"string"},"author":{"type":"string"},"since":{"type":"string"},"before":{"type":"string"},"session":{"type":"string"},"cursor":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":crate::domain::activity::MAX_LIMIT},"assistant":{"type":"string","enum":["all","last"],"description":"all (default) or last: only the final assistant message before each user message"}},"required":["repo","author","since","before"],"additionalProperties":false}},
-                    {"name": "search", "description": "Search readable AgentGit history. Use query for one search, or queries for an ordered batch (up to 16, four in flight). Shared filters: repo (owner/name), owner, author (saved Git author name/email), since (inclusive UTC saved time), before (exclusive UTC saved time), runtime, scopes (prompt/reply/tool/output/edit/summary), tool, path. Queries also accept quoted phrases, -exclude and qualifiers such as turns:>20. Inspect incomplete and unknown before concluding no work exists. Scope identifies the evidence; secondhand means a compact summary. Outcome/confidence are heuristics: open a hit before relying on it. Pagination includes page, per and has_more. scope restricts sessions or agents to mine (personally owned repositories), org (readable repositories in current membership organizations), public, or one owner/repo; every remote search requires login. local=true searches saved local session history without HTTP or native transcript access; it keeps the login precondition and refuses scope, here and unsupported Hub-only filters/types before scanning.", "inputSchema": {"type":"object","properties":{"local":{"type":"boolean"},"query":{"type":"string"},"queries":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":16},"type":{"type":"string","enum":["sessions","agents","prs","people"]},"sort":{"type":"string","enum":["best","recent","turns"]},"limit":{"type":"integer","minimum":1,"maximum":super::search::MAX_LIMIT},"page":{"type":"integer","minimum":1},"scope":{"type":"string","description":"mine, org, public, or owner/repo; sessions and agents only"},"here":{"type":"boolean","description":"Restrict sessions to the current code Git repository exact origin; requires a supporting Hub."},"repo":{"type":"string"},"owner":{"type":"string"},"author":{"type":"string"},"since":{"type":"string"},"before":{"type":"string"},"runtime":{"type":"string"},"scopes":{"type":"array","items":{"type":"string","enum":["prompt","reply","tool","output","edit","summary"]}},"tool":{"type":"string"},"path":{"type":"string"}},"additionalProperties":false}},
+                    {"name": "search", "description": "Search readable Sqlana history. Use query for one search, or queries for an ordered batch (up to 16, four in flight). Shared filters: repo (owner/name), owner, author (saved Git author name/email), since (inclusive UTC saved time), before (exclusive UTC saved time), runtime, scopes (prompt/reply/tool/output/edit/summary), tool, path. Queries also accept quoted phrases, -exclude and qualifiers such as turns:>20. Inspect incomplete and unknown before concluding no work exists. Scope identifies the evidence; secondhand means a compact summary. Outcome/confidence are heuristics: open a hit before relying on it. Pagination includes page, per and has_more. scope restricts sessions or agents to mine (personally owned repositories), org (readable repositories in current membership organizations), public, or one owner/repo; every remote search requires login. local=true searches saved local session history without HTTP or native transcript access; it keeps the login precondition and refuses scope, here and unsupported Hub-only filters/types before scanning.", "inputSchema": {"type":"object","properties":{"local":{"type":"boolean"},"query":{"type":"string"},"queries":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":16},"type":{"type":"string","enum":["sessions","agents","prs","people"]},"sort":{"type":"string","enum":["best","recent","turns"]},"limit":{"type":"integer","minimum":1,"maximum":super::search::MAX_LIMIT},"page":{"type":"integer","minimum":1},"scope":{"type":"string","description":"mine, org, public, or owner/repo; sessions and agents only"},"here":{"type":"boolean","description":"Restrict sessions to the current code Git repository exact origin; requires a supporting Hub."},"repo":{"type":"string"},"owner":{"type":"string"},"author":{"type":"string"},"since":{"type":"string"},"before":{"type":"string"},"runtime":{"type":"string"},"scopes":{"type":"array","items":{"type":"string","enum":["prompt","reply","tool","output","edit","summary"]}},"tool":{"type":"string"},"path":{"type":"string"}},"additionalProperties":false}},
                     {"name": "show", "description": "Search first, then read ref#n or ref#n.k. A session ref lists 16 prompt summaries per page.", "inputSchema": {"type":"object","properties":{"ref":{"type":"string"},"page":{"type":"integer","minimum":1}},"additionalProperties":false}},
                     {"name": "view", "description": "Read 32 ordered VIEW event excerpts per page. Advance page until a short page.", "inputSchema": {"type":"object","properties":{"ref":{"type":"string"},"page":{"type":"integer","minimum":1}},"additionalProperties":false}},
                     {"name": "status", "description": "who am I + sync status", "inputSchema": {"type":"object","properties":{}}},
-                    {"name": "commit", "description": "Settle a saved session's completed turns. target (owner/repo@branch) selects it; omitted, only this server's AGIT_SESSION selects it. Without either, nothing is settled and the error names the saved target of the runtime session this server's environment names, to pass as target once you have confirmed it is this conversation.", "inputSchema": {"type":"object","properties":{"target":{"type":"string","description":"owner/repo@branch"},"milestone":{"type":"string"}}}},
+                    {"name": "commit", "description": "Settle a saved session's completed turns. target (owner/repo@branch) selects it; omitted, only this server's SQLN_SESSION selects it. Without either, nothing is settled and the error names the saved target of the runtime session this server's environment names, to pass as target once you have confirmed it is this conversation.", "inputSchema": {"type":"object","properties":{"target":{"type":"string","description":"owner/repo@branch"},"milestone":{"type":"string"}}}},
                     {"name": "rc_status", "description": "Is this machine connected to a hub, and what sessions is the daemon supervising? Use it to find out whether you are being watched remotely.", "inputSchema": {"type":"object","properties":{}}},
                     {"name": "rc_list", "description": "The machines paired to this account (including offline ones)", "inputSchema": {"type":"object","properties":{}}},
                 ]
@@ -217,19 +217,19 @@ fn activity_arguments(args: &serde_json::Value) -> Result<Vec<String>, String> {
 
 /// Subprocess stdin must be closed so a CLI prompt cannot consume the MCP request stream.
 fn call_tool(name: &str, args: &serde_json::Value) -> ToolOutput {
-    let exe = std::env::current_exe().unwrap_or_else(|_| "agit".into());
+    let exe = std::env::current_exe().unwrap_or_else(|_| "sqln".into());
     let mut cmd = std::process::Command::new(exe);
     cmd.arg("--no-color").stdin(std::process::Stdio::null());
     if !matches!(name, "search" | "show") {
         cmd.arg("--json");
     }
     // A tool's stdout is its result payload, independent of human presentation.
-    cmd.env("AGIT_PROTOCOL_CHILD", "1").env_remove("AGIT_QUIET");
+    cmd.env("SQLN_PROTOCOL_CHILD", "1").env_remove("SQLN_QUIET");
     if crate::telemetry::MCP_TOOLS.contains(&name) {
-        cmd.env("AGIT_MCP_TOOL", name);
+        cmd.env("SQLN_MCP_TOOL", name);
     }
     if let Some(parent) = crate::telemetry::parent_invocation_id() {
-        cmd.env("AGIT_TELEMETRY_PARENT_ID", parent);
+        cmd.env("SQLN_TELEMETRY_PARENT_ID", parent);
     }
     match name {
         "activity" => match activity_arguments(args) {
@@ -334,21 +334,21 @@ fn explicit_commit_target(args: &serde_json::Value) -> Result<Option<String>, St
 }
 
 /// The commit tool's target: the explicit argument, else none so that the server's
-/// `AGIT_SESSION` selects it.
+/// `SQLN_SESSION` selects it.
 ///
 /// The server's environment is fixed when it starts, so after a `/clear`, or in a server shared
 /// across conversations, a runtime variable can name an earlier conversation than the caller's.
 /// Settling that conversation's target would save, and with automatic push publish, turns the
 /// caller never asked about, and no later call can undo it. So a runtime identity never selects
-/// the target here: without a target or `AGIT_SESSION` nothing runs, and the error names the
+/// the target here: without a target or `SQLN_SESSION` nothing runs, and the error names the
 /// saved target of the conversation the environment names for the caller to confirm and pass.
 /// When the environment names none with a target, it names the one conversation saved from the
-/// server's folder instead, as `agit commit` does, for the caller to confirm in the same way.
+/// server's folder instead, as `sqln commit` does, for the caller to confirm in the same way.
 fn commit_target(args: &serde_json::Value) -> Result<Option<String>, String> {
     if let Some(target) = explicit_commit_target(args)? {
         return Ok(Some(target));
     }
-    if std::env::var_os("AGIT_SESSION").is_some_and(|value| !value.is_empty()) {
+    if std::env::var_os("SQLN_SESSION").is_some_and(|value| !value.is_empty()) {
         return Ok(None);
     }
     let sessions = super::context::runtime_sessions();
@@ -372,7 +372,7 @@ fn commit_target(args: &serde_json::Value) -> Result<Option<String>, String> {
     };
     Err(match sessions.as_slice() {
         [] => format!(
-            "no session target: pass `target` as owner/repo@branch; this server's environment names no runtime session and carries no AGIT_SESSION{}",
+            "no session target: pass `target` as owner/repo@branch; this server's environment names no runtime session and carries no SQLN_SESSION{}",
             folder().unwrap_or_default()
         ),
         [one] => match &one.target {
@@ -469,7 +469,7 @@ mod workspace_tool_tests {
         );
         use clap::Parser;
         let command = super::super::Cli::try_parse_from(
-            std::iter::once("agit").chain(arguments.iter().map(String::as_str)),
+            std::iter::once("sqln").chain(arguments.iter().map(String::as_str)),
         )
         .unwrap();
         let Some(super::super::Commands::Search(args)) = command.command else {
@@ -494,7 +494,7 @@ mod workspace_tool_tests {
             }))
             .unwrap();
             let command = super::super::Cli::try_parse_from(
-                std::iter::once("agit").chain(arguments.iter().map(String::as_str)),
+                std::iter::once("sqln").chain(arguments.iter().map(String::as_str)),
             )
             .unwrap();
             let Some(super::super::Commands::Search(args)) = command.command else {

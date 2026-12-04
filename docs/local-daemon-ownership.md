@@ -1,7 +1,7 @@
 # Local daemon ownership on Unix
 
-Each selected daemon namespace (`rc` or `desktop-rc` under `AGIT_HOME`) has an
-`agitd.lock` file. The daemon takes an exclusive, nonblocking filesystem lock
+Each selected daemon namespace (`rc` or `desktop-rc` under `SQLN_HOME`) has an
+`sqlnd.lock` file. The daemon takes an exclusive, nonblocking filesystem lock
 before inspecting or binding its control socket. The control listener retains
 that descriptor throughout its lifetime and closes the socket before releasing
 the lock. Executed child programs do not inherit the descriptor. Normal process
@@ -20,7 +20,7 @@ rechecks that identity before removing the stale socket while holding the lock.
 The record lives in the selected rc directory even when the socket path falls
 back to a shorter path under `XDG_RUNTIME_DIR` or the temporary directory.
 
-`agitd.pid` remains a numeric diagnostic file for compatibility. Its contents
+`sqlnd.pid` remains a numeric diagnostic file for compatibility. Its contents
 never establish ownership or exit on their own, and never authorize a signal. A running PID comes from the
 control socket's status reply. Process exit, PID reuse, reboot and container PID
 namespaces therefore do not turn an unrelated process into the daemon owner.
@@ -34,11 +34,11 @@ namespaces therefore do not turn an unrelated process into the daemon owner.
 - A home copied or restored elsewhere keeps a valid record that no longer names
   its socket file, which gets a new identity or becomes a regular file. Under a
   released lock such a file is stale only when nothing can still hold it and the
-  process `agitd.pid` names is gone or is the caller: it is a regular file, to
+  process `sqlnd.pid` names is gone or is the caller: it is a regular file, to
   which nothing can be bound, or, on Linux, the kernel's socket diagnostics
   (sock_diag) report no socket in this network namespace bound to that file's
   inode. The kernel reports a socket as soon as `bind` returns, before a starter
-  that does not take the lock writes `agitd.pid`, which until then still names
+  that does not take the lock writes `sqlnd.pid`, which until then still names
   its predecessor. It is asked by inode because the path it keeps for a socket is
   the one it was bound under, which a renamed home no longer has.
 - Without a valid status reply, a held lock, connect timeout, unreadable ownership,
@@ -69,7 +69,7 @@ still hold a live listener. Even a nonexistent PID in the current namespace does
 not prove that such a daemon is gone.
 
 For manual recovery, first stop and independently establish the exit of every
-daemon and starter using the selected namespace in this `AGIT_HOME`, including
+daemon and starter using the selected namespace in this `SQLN_HOME`, including
 those in other containers.
 A process supervisor waiting for its child to exit can supply that confirmation;
 a refused connection or a missing PID cannot. Keep legacy starters disabled until
@@ -79,8 +79,8 @@ lifetime lock.
 For the local owner namespace, run the scoped command from the startup diagnostic:
 
 ```sh
-AGIT_HOME=/path/to/state /path/to/agit rc local recover --confirm-stopped
-AGIT_HOME=/path/to/state /path/to/agit rc local start --detach
+SQLN_HOME=/path/to/state /path/to/sqln rc local recover --confirm-stopped
+SQLN_HOME=/path/to/state /path/to/sqln rc local start --detach
 ```
 
 `--confirm-stopped` is the operator's assertion of those prerequisites. It
@@ -97,8 +97,8 @@ project bindings, credentials, and other durable state. Startup overwrites the
 ownership record after binding and replaces the residual RPC socket while holding
 ownership. `bridge --ensure` can perform that startup instead of `start --detach`.
 
-Keep `agitd.lock` in place. Do not kill the numeric PID merely because it appears
-in `agitd.pid`, and do not remove another namespace's state. If exit cannot be
+Keep `sqlnd.lock` in place. Do not kill the numeric PID merely because it appears
+in `sqlnd.pid`, and do not remove another namespace's state. If exit cannot be
 established, preserve the state and resolve that uncertainty before recovery.
 For a legacy non-local namespace, remove only the control socket named in its
 diagnostic after establishing the same prerequisites.

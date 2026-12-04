@@ -52,7 +52,7 @@ pub struct Registration {
 }
 
 fn directory() -> crate::Result<PathBuf> {
-    let directory = crate::infra::config::agit_home()?.join("native-claude");
+    let directory = crate::infra::config::sqln_home()?.join("native-claude");
     crate::infra::config::create_state_dir(&directory)?;
     let metadata = std::fs::symlink_metadata(&directory)?;
     ensure!(
@@ -180,7 +180,7 @@ impl Registration {
 /// a process outside that tree cannot speak for the session.
 pub(crate) fn ancestor_registration(session: &str) -> Option<Registration> {
     const ANCESTRY: usize = 6;
-    let directory = crate::infra::config::agit_home()
+    let directory = crate::infra::config::sqln_home()
         .ok()?
         .join("native-claude");
     let mut pid = std::process::id();
@@ -200,7 +200,7 @@ pub(crate) fn ancestor_registration(session: &str) -> Option<Registration> {
 
 /// The registering process's parent is not the one process that writes the session now: another
 /// process also names it, and is not the daemon's own writer handing it over. A definite refusal,
-/// unlike a failure to reach agit.
+/// unlike a failure to reach sqln.
 #[derive(Debug)]
 pub struct NotCurrentWriter;
 
@@ -223,7 +223,7 @@ pub fn register(session: &str, generation: &str) -> crate::Result<Registration> 
     let (parent, _) = process(parent_pid).context("cannot verify the native parent process")?;
     let registry = crate::adapter::claude_code::sessions_dir()?.canonicalize()?;
     let cwd = std::env::current_dir()?.canonicalize()?;
-    let preferred = std::env::var_os("AGIT_NATIVE_CONTROL_DESCRIPTOR");
+    let preferred = std::env::var_os("SQLN_NATIVE_CONTROL_DESCRIPTOR");
     let registration = Registration {
         version: 1,
         session: session.to_owned(),
@@ -409,7 +409,7 @@ pub(crate) fn announce_terminal(
         plugin,
         loaded,
     };
-    let Ok(home) = crate::infra::config::agit_home() else {
+    let Ok(home) = crate::infra::config::sqln_home() else {
         return Announced::Unknown;
     };
     let mut unanswered = false;
@@ -465,7 +465,7 @@ pub(crate) fn report_writer_leaf(session: &str, leaf: &str) {
         thread_id: session.to_owned(),
         leaf: leaf.to_owned(),
     };
-    let Ok(home) = crate::infra::config::agit_home() else {
+    let Ok(home) = crate::infra::config::sqln_home() else {
         return;
     };
     for namespace in ["rc", "desktop-rc"] {
@@ -536,7 +536,7 @@ mod tests {
     #[test]
     fn only_another_live_process_is_the_typed_refusal() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let registry = root.path().join("sessions");
             let session = uuid::Uuid::new_v4().to_string();
             let (mut terminal, _t) = registered(root.path(), &registry, &session, "terminal");
@@ -577,7 +577,7 @@ mod tests {
     #[test]
     fn of_two_terminals_on_a_conversation_the_first_stays_its_writer() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let registry = root.path().join("sessions");
             let session = uuid::Uuid::new_v4().to_string();
             let (mut first, _a) = registered(root.path(), &registry, &session, "first");
@@ -637,7 +637,7 @@ mod tests {
     #[test]
     fn a_terminal_registers_beside_only_the_daemons_handing_over_writer() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let registry = root.path().join("sessions");
             let session = uuid::Uuid::new_v4().to_string();
             let (mut terminal, _t) = registered(root.path(), &registry, &session, "terminal");
@@ -666,7 +666,7 @@ mod tests {
                 std::fs::write(
                     path,
                     serde_json::json!({"threads": {session.clone(): {
-                        "epoch": 1, "holder": {"kind": kind, "session_id": "agit-h"},
+                        "epoch": 1, "holder": {"kind": kind, "session_id": "sqln-h"},
                         "state": state, "reason": "terminal_opened", "since_ms": 0,
                         "writer": {"pid": writer.id(), "started_ms": started_ms, "plugin": false}}}})
                     .to_string(),

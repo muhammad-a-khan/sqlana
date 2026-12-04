@@ -33,7 +33,7 @@ pub(crate) use snapshot::PublicationSnapshot;
 pub const GEMINI_NOT_PROJECTED: &str =
     "sharing a Gemini CLI conversation, or exporting one with --redact, isn't supported yet";
 
-const PUBLIC_SESSION: &str = "agit-0000000000000000000000000000000000000001";
+const PUBLIC_SESSION: &str = "sqln-0000000000000000000000000000000000000001";
 
 /// Per-sequence source admission budget, before secret hydration and private-layer encoding.
 /// Why a projection refuses a LOG that holds one record twice, projected two ways.
@@ -611,7 +611,7 @@ fn project_frozen_local(
             // deadline while it holds the alias lock; a release build ignores the variable.
             #[cfg(debug_assertions)]
             if std::env::args().nth(1).as_deref() == Some(super::privacy::worker::WORKER)
-                && let Some(delay) = std::env::var("AGIT_TEST_PRIVACY_PROJECTION_DELAY_MS")
+                && let Some(delay) = std::env::var("SQLN_TEST_PRIVACY_PROJECTION_DELAY_MS")
                     .ok()
                     .and_then(|ms| ms.parse().ok())
             {
@@ -1352,7 +1352,7 @@ impl Projector<'_> {
                     vec![json!({"type":"attachment", "attachment":value["attachment"].clone()})],
                 )),
                 _ if value["type"] == "user"
-                    && value["agit"] == "merge_summary"
+                    && value["sqln"] == "merge_summary"
                     && value["message"]["role"] == "user"
                     && value["message"]["content"].is_string() =>
                 {
@@ -2375,7 +2375,7 @@ mod tests {
     /// message Gemini wrote again. A refusal only in export's own flag handling lets share through.
     #[test]
     fn frozen_projection_refuses_a_gemini_session() {
-        let session = format!("agit-{}", "b".repeat(40));
+        let session = format!("sqln-{}", "b".repeat(40));
         let raw = format!(
             "{}\n",
             json!({"id":"m1","timestamp":"2026-11-14T00:00:00Z","type":"user","content":[{"text":"hello"}]})
@@ -2402,7 +2402,7 @@ mod tests {
     #[test]
     fn tool_policy_defaults_open_and_scoped_overrides_control_both_halves() {
         use super::super::privacy::ToolPolicy;
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let raw = [
             json!({"type":"session_meta","payload":{"cwd":"/historical/work"}}),
             json!({"type":"response_item","payload":{"type":"function_call","call_id":"shell","name":"exec_command","arguments":"{\"cmd\":\"echo PRIVATE_MARKER\"}"}}),
@@ -2507,7 +2507,7 @@ mod tests {
         let source = temp.path().join("src/main.rs");
         std::fs::create_dir_all(source.parent().unwrap()).unwrap();
         std::fs::write(&source, "fn main() {}\n").unwrap();
-        let session_id = format!("agit-{}", "a".repeat(40));
+        let session_id = format!("sqln-{}", "a".repeat(40));
         let raw = [
             json!({"type":"user","cwd":temp.path(),"message":{"role":"user","content":"read /secret/customer.txt"}}),
             json!({"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"call-1","name":"Read","input":{"file_path":"src/main.rs"}}]}}),
@@ -2595,7 +2595,7 @@ mod tests {
         projection
             .retain_committer(source_committer.clone())
             .unwrap();
-        let public_session = format!("agit-{}", "b".repeat(40));
+        let public_session = format!("sqln-{}", "b".repeat(40));
         projection.prepare_git(&public_session).unwrap();
         let config = SessionPrivacyConfig {
             repository_id: "00000000-0000-0000-0000-000000000001".into(),
@@ -2800,7 +2800,7 @@ mod tests {
 
     #[test]
     fn projected_reasoning_is_masked_without_publishing_native_fields() {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let raw = json!({
             "type":"assistant",
             "message":{"role":"assistant","content":[
@@ -2950,7 +2950,7 @@ mod tests {
     }
 
     fn projected(runtime: &str, records: &[Value]) -> Vec<Envelope> {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let raw = records
             .iter()
             .map(|value| format!("{value}\n"))
@@ -3004,7 +3004,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let file = temp.path().join("src/main.rs");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let raw = [
             json!({"id":"msg_1","kind":"message","session_id":"ses","time_created":1,"data":{"role":"assistant"}}),
             json!({"id":"prt_1","kind":"part","message_id":"msg_1","data":{"type":"tool","callID":"call-1","tool":"read",
@@ -3086,7 +3086,7 @@ mod tests {
             ..Default::default()
         };
         for records in [&parts[..], &one_row[..]] {
-            let session = format!("agit-{}", "a".repeat(40));
+            let session = format!("sqln-{}", "a".repeat(40));
             let raw = records
                 .iter()
                 .map(|value| format!("{value}\n"))
@@ -3138,7 +3138,7 @@ mod tests {
     fn a_notebook_edit_follows_the_file_rules() {
         let temp = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(temp.path().join("src")).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let raw = [
             json!({"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"call-1","name":"NotebookEdit",
                 "input":{"notebook_path":temp.path().join("private.ipynb"),"new_source":"EXCLUDED_CELL"}}]}}),
@@ -3291,7 +3291,7 @@ mod tests {
     /// the person's text without its attached files.
     #[test]
     fn opencode_single_row_messages_project_replies_and_typed_user_rows() {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let raw = [
             json!({"id":"msg_v3","kind":"session_message","session_id":"ses_v2","type":"user","seq":8,"time_created":520,
                 "data":{"text":"PUBLIC_USER_ROW","metadata":{"displayText":"PRIVATE_DISPLAY","comments":["PRIVATE_COMMENT"],"agent":"build"},"agents":[],"skills":[{"name":"PRIVATE_SKILL"}],"files":[{"data":"UFJJVkFURV9UT0tFTg==","mime":"text/markdown","name":"PRIVATE_FILE.md"}]}}),
@@ -3386,7 +3386,7 @@ mod tests {
             ),
         ];
         for (runtime, values, markers) in cases {
-            let session = format!("agit-{}", "a".repeat(40));
+            let session = format!("sqln-{}", "a".repeat(40));
             let count = values.len();
             let raw = values
                 .into_iter()
@@ -3418,7 +3418,7 @@ mod tests {
 
     #[test]
     fn hermes_inactive_records_keep_public_event_kinds_and_tool_pairing() {
-        let session = format!("agit-{}", "b".repeat(40));
+        let session = format!("sqln-{}", "b".repeat(40));
         let raw = [
             json!({
                 "type":"hermes_message",
@@ -3496,7 +3496,7 @@ mod tests {
 
     #[test]
     fn projected_internal_records_do_not_open_false_turns() {
-        let session = format!("agit-{}", "d".repeat(40));
+        let session = format!("sqln-{}", "d".repeat(40));
         let raw = [
             json!({"type":"user","message":{"role":"user","content":"Run pwd"}}),
             json!({"type":"progress","data":{"message":"Working"}}),
@@ -3538,7 +3538,7 @@ mod tests {
 
     #[test]
     fn left_out_records_are_named_by_kind_and_conversation_ones_apart() {
-        let session = format!("agit-{}", "e".repeat(40));
+        let session = format!("sqln-{}", "e".repeat(40));
         let raw = [
             json!({"type":"user","message":{"role":"user","content":"Run pwd"}}),
             json!({"type":"progress","data":{"type":"hook_progress","message":"Working"}}),
@@ -3593,7 +3593,7 @@ mod tests {
 
     #[test]
     fn projected_compact_summaries_keep_their_non_prompt_classification() {
-        let session = format!("agit-{}", "f".repeat(40));
+        let session = format!("sqln-{}", "f".repeat(40));
         let raw = [
             json!({"type":"user","message":{"role":"user","content":"Continue the work"}}),
             json!({"type":"user","isCompactSummary":true,"message":{"role":"user","content":"Summary: previous context"}}),
@@ -3636,7 +3636,7 @@ mod tests {
     /// original holds it.
     #[test]
     fn projected_codex_environment_and_agent_messages_keep_only_their_place() {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let context = concat!(
             "<environment_context>\n",
             "  <cwd>/private/project</cwd>\n",
@@ -3726,7 +3726,7 @@ mod tests {
         std::fs::create_dir_all(source.parent().unwrap()).unwrap();
         std::fs::write(&source, "fn main() {}\n").unwrap();
         let secret = "PRIVATE_MARKER";
-        let session = format!("agit-{}", "e".repeat(40));
+        let session = format!("sqln-{}", "e".repeat(40));
         let prompt = format!("first prompt {secret} {}", source.display());
         let result = format!("tool result {secret} {}", source.display());
         let raw = [
@@ -3810,7 +3810,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("src/main.rs");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let raw = [
             json!({"role":"user","message":{"content":[{"type":"text","text":format!("<user_query>\nMARKER Read {}\n</user_query>", path.display())}]}}),
             json!({"role":"assistant","message":{"content":[{"type":"text","text":"Checked reply"},{"type":"tool_use","name":"Read","input":{"path":path}}]}}),
@@ -3906,7 +3906,7 @@ mod tests {
                 ));
             }
         }
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(&raw, "codex", &session);
         let policy = PrivacyPolicy {
             workspace: Some(temp.path().into()),
@@ -3974,7 +3974,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let source = temp.path().join("src/main.rs");
         std::fs::create_dir_all(source.parent().unwrap()).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let call = |name: &str| json!({"type":"response_item", "payload":{"type":"function_call", "name":name, "call_id":"reused", "arguments":json!({"file_path":source}).to_string()}});
         let raw = [
             call("Read"), call("shell"),
@@ -4006,7 +4006,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(temp.path().join("src")).unwrap();
         std::fs::write(temp.path().join("src/main.rs"), "allowed").unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let mut blocks = Vec::new();
         for name in ["Write", "Edit"] {
             for (index, id) in [Some("valid"), None, Some("")].into_iter().enumerate() {
@@ -4207,7 +4207,7 @@ mod tests {
         workspace: &Path,
         attachments: AttachmentMode,
     ) -> (SessionProjection, String) {
-        let session = format!("agit-{}", "c".repeat(40));
+        let session = format!("sqln-{}", "c".repeat(40));
         std::fs::create_dir_all(workspace.join("src")).unwrap();
         let raw = records
             .iter()
@@ -4244,7 +4244,7 @@ mod tests {
     #[test]
     fn native_control_records_remain_private_in_minimal_metadata_mode() {
         let temp = tempfile::tempdir().unwrap();
-        let session = format!("agit-{}", "b".repeat(40));
+        let session = format!("sqln-{}", "b".repeat(40));
         let private = [
             "private-planning-branch",
             "https://private.example/organization/project.git",
@@ -4309,7 +4309,7 @@ mod tests {
 
     #[test]
     fn evidence_references_and_legacy_runtime_quotes_keep_source_restrictions() {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let raw = json!({"type":"response_item","payload":{"type":"function_call_output","call_id":"missing-call","output":"PRIVATE_QUOTED_OUTPUT"}});
         let original = transcript::wrap_lines(&format!("{raw}\n"), "codex", &session);
         let record = storage::parse_envelopes(&original).unwrap().remove(0);

@@ -62,7 +62,7 @@ fn a_transcript_far_past_the_cap_is_only_scanned_from_the_cap_onwards() {
 }
 
 /// Only the tail is replayed, but the numbers reported must be **absolute** — `item.completed.line`
-/// is the physical line number in the file, sharing coordinates with `agit show`. Counting it
+/// is the physical line number in the file, sharing coordinates with `sqln show`. Counting it
 /// wrong points the web interface at a different line.
 #[test]
 fn the_window_starts_at_the_last_n_lines_and_counts_them_absolutely() {

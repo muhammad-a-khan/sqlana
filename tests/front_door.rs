@@ -1,6 +1,6 @@
 //! Contracts of the front door, pinned through the binary against a fake Hub.
 //!
-//! `agit on` uploads every future turn of a folder's sessions without asking again, so the
+//! `sqln on` uploads every future turn of a folder's sessions without asking again, so the
 //! destination it chooses on its own must never be readable by anyone. The fake Hub records every
 //! creation request:
 //!
@@ -18,7 +18,7 @@
 //!
 //! A front-door command that needs an account and finds none starts the sign-in itself: outside a
 //! terminal it records the request and answers with the link and exit code 8, so an agent hands the
-//! link to the person and reruns the same command. One that only says "run agit login" leaves
+//! link to the person and reruns the same command. One that only says "run sqln login" leaves
 //! the agent a second, different command to discover.
 
 #[path = "support/stop_requests.rs"]
@@ -231,7 +231,7 @@ fn fake_hub(created: Arc<Mutex<Vec<serde_json::Value>>>) -> String {
                     .iter()
                     .any(|request| request["name"] == "solo-sessions")
             {
-                // The private repository `agit on` creates for the `solo` folder, once created.
+                // The private repository `sqln on` creates for the `solo` folder, once created.
                 (
                     "200 OK",
                     agent(
@@ -269,7 +269,7 @@ struct Lab {
     _tmp: tempfile::TempDir,
     hub: String,
     home: std::path::PathBuf,
-    agit_home: std::path::PathBuf,
+    sqln_home: std::path::PathBuf,
     /// Holds a stand-in `claude`, so a folder can be turned on whatever this machine has.
     bin: std::path::PathBuf,
     created: Arc<Mutex<Vec<serde_json::Value>>>,
@@ -287,7 +287,7 @@ impl Lab {
         let created = Arc::new(Mutex::new(Vec::new()));
         let hub = fake_hub(Arc::clone(&created));
         Lab {
-            agit_home: tmp.path().join("agit"),
+            sqln_home: tmp.path().join("sqln"),
             _tmp: tmp,
             hub,
             home,
@@ -298,7 +298,7 @@ impl Lab {
 
     fn new() -> Lab {
         let lab = Lab::signed_out();
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -308,9 +308,9 @@ impl Lab {
             refresh_token: "fake".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(&lab.hub).unwrap();
-        agit::infra::credentials::save_at(
-            &lab.agit_home
+        let key = sqln::infra::config::hub_host_key(&lab.hub).unwrap();
+        sqln::infra::credentials::save_at(
+            &lab.sqln_home
                 .join("credentials")
                 .join(format!("{key}.json")),
             &credential,
@@ -346,7 +346,7 @@ impl Lab {
         dir.canonicalize().unwrap()
     }
 
-    fn agit(&self, dir: &std::path::Path, args: &[&str]) -> std::process::Output {
+    fn sqln(&self, dir: &std::path::Path, args: &[&str]) -> std::process::Output {
         self.command(dir, args).output().unwrap()
     }
 
@@ -380,7 +380,7 @@ impl Lab {
             .write_all(event.to_string().as_bytes())
             .unwrap();
         let out = child.wait_with_output().unwrap();
-        stop_requests::finish(&mut self.command(cwd, &[]), &self.agit_home, runtime, id);
+        stop_requests::finish(&mut self.command(cwd, &[]), &self.sqln_home, runtime, id);
         serde_json::from_slice::<serde_json::Value>(&out.stdout)
             .ok()
             .and_then(|response| response["systemMessage"].as_str().map(str::to_owned))
@@ -394,7 +394,7 @@ impl Lab {
             .home
             .join(".claude")
             .join("projects")
-            .join(agit::adapter::claude_code::slug_for(cwd))
+            .join(sqln::adapter::claude_code::slug_for(cwd))
             .join(format!("{id}.jsonl"));
         let event = serde_json::json!({"session_id": id, "cwd": cwd, "transcript_path": transcript,
             "hook_event_name": "SessionStart", "source": source});
@@ -417,7 +417,7 @@ impl Lab {
     }
 
     fn command(&self, dir: &std::path::Path, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .current_dir(dir)
@@ -430,11 +430,11 @@ impl Lab {
                 .unwrap(),
             )
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.agit_home)
-            .env("AGIT_HUB_URL", &self.hub)
-            .env("AGIT_TELEMETRY_DISABLED", "1")
-            // A lab is a computer where agit is set up; the not-set-up notice has tests of its own.
-            .env("AGIT_SKIP_SETUP", "1")
+            .env("SQLN_HOME", &self.sqln_home)
+            .env("SQLN_HUB_URL", &self.hub)
+            .env("SQLN_TELEMETRY_DISABLED", "1")
+            // A lab is a computer where sqln is set up; the not-set-up notice has tests of its own.
+            .env("SQLN_SKIP_SETUP", "1")
             .env("CLAUDE_CONFIG_DIR", self.home.join(".claude"))
             .env("CODEX_HOME", self.home.join(".codex"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -448,7 +448,7 @@ impl Lab {
             .home
             .join(".claude")
             .join("projects")
-            .join(agit::adapter::claude_code::slug_for(cwd));
+            .join(sqln::adapter::claude_code::slug_for(cwd));
         std::fs::create_dir_all(&native).unwrap();
         let records = [
             serde_json::json!({"type":"user","uuid":format!("{id}-u"),"sessionId":id,"cwd":cwd,
@@ -463,7 +463,7 @@ impl Lab {
 
     /// An OpenCode conversation of one finished turn that ran in `cwd`, in OpenCode's own
     /// database, titled with its request, with no `opencode` command on PATH: an app, an editor
-    /// or a PATH set only in new shells runs it, and its database is all agit sees. Each call adds
+    /// or a PATH set only in new shells runs it, and its database is all sqln sees. Each call adds
     /// one more conversation to the same database.
     fn opencode_conversation(&self, cwd: &std::path::Path, id: &str, prompt: &str) {
         let data = self.home.join(".local/share/opencode");
@@ -528,12 +528,12 @@ impl Lab {
         }
     }
 
-    /// Binds `dir` on its own to `repo`, as `agit bind` records it.
+    /// Binds `dir` on its own to `repo`, as `sqln bind` records it.
     fn bind(&self, dir: &std::path::Path, repo: &str) {
         use sha2::{Digest, Sha256};
         let canonical = dir.canonicalize().unwrap();
         let id = &hex::encode(Sha256::digest(canonical.to_string_lossy().as_bytes()))[..16];
-        let bindings = self.agit_home.join("workspaces");
+        let bindings = self.sqln_home.join("workspaces");
         std::fs::create_dir_all(&bindings).unwrap();
         std::fs::write(
             bindings.join(format!("{id}.json")),
@@ -542,10 +542,10 @@ impl Lab {
         .unwrap();
     }
 
-    /// Turns `dir` on for `repository` as `agit on` records it, without asking the Hub.
+    /// Turns `dir` on for `repository` as `sqln on` records it, without asking the Hub.
     fn turn_on(&self, dir: &std::path::Path, repository: &str) {
         use sha2::{Digest, Sha256};
-        let policies = self.agit_home.join("projects");
+        let policies = self.sqln_home.join("projects");
         std::fs::create_dir_all(&policies).unwrap();
         let digest = hex::encode(Sha256::digest(dir.to_string_lossy().as_bytes()));
         std::fs::write(
@@ -561,10 +561,10 @@ impl Lab {
         .unwrap();
     }
 
-    /// Runs agit at a terminal in `dir`, types `answer` once the screen shows `prompt`, and
+    /// Runs sqln at a terminal in `dir`, types `answer` once the screen shows `prompt`, and
     /// returns what the terminal showed.
     #[cfg(all(unix, feature = "rc"))]
-    fn agit_at_terminal(
+    fn sqln_at_terminal(
         &self,
         dir: &std::path::Path,
         args: &[&str],
@@ -572,7 +572,7 @@ impl Lab {
         answer: &[u8],
     ) -> String {
         use std::time::{Duration, Instant};
-        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear();
         command.env(
             "PATH",
@@ -585,15 +585,15 @@ impl Lab {
         );
         for (name, value) in [
             ("HOME", self.home.as_os_str()),
-            ("AGIT_HOME", self.agit_home.as_os_str()),
+            ("SQLN_HOME", self.sqln_home.as_os_str()),
             ("CLAUDE_CONFIG_DIR", self.home.join(".claude").as_os_str()),
             ("CODEX_HOME", self.home.join(".codex").as_os_str()),
         ] {
             command.env(name, value);
         }
-        command.env("AGIT_HUB_URL", &self.hub);
-        command.env("AGIT_TELEMETRY_DISABLED", "1");
-        command.env("AGIT_SKIP_SETUP", "1");
+        command.env("SQLN_HUB_URL", &self.hub);
+        command.env("SQLN_TELEMETRY_DISABLED", "1");
+        command.env("SQLN_SKIP_SETUP", "1");
         command.env("GIT_CONFIG_NOSYSTEM", "1");
         command.env("GIT_TERMINAL_PROMPT", "0");
         command.env("TERM", "xterm-256color");
@@ -660,7 +660,7 @@ fn an_inferred_destination_is_never_public() {
     let lab = Lab::new();
 
     let linked = lab.folder("app", true);
-    lab.agit(&linked, &["on"]);
+    lab.sqln(&linked, &["on"]);
     assert_eq!(
         lab.created(),
         [("team".to_string(), "app-sessions".to_string())],
@@ -669,7 +669,7 @@ fn an_inferred_destination_is_never_public() {
 
     lab.created.lock().unwrap().clear();
     let unlinked = lab.folder("solo", false);
-    lab.agit(&unlinked, &["on"]);
+    lab.sqln(&unlinked, &["on"]);
     assert_eq!(
         lab.created(),
         [("me".to_string(), "solo-sessions".to_string())],
@@ -678,7 +678,7 @@ fn an_inferred_destination_is_never_public() {
 
     lab.created.lock().unwrap().clear();
     let team = lab.checkout("widget", Some("git@forge.example:acme/widget.git"));
-    lab.agit(&team, &["on"]);
+    lab.sqln(&team, &["on"]);
     assert_eq!(
         lab.created(),
         [("acme".to_string(), "widget-agents".to_string())],
@@ -692,7 +692,7 @@ fn an_inferred_destination_is_never_public() {
 fn turning_a_folder_on_says_it_downloads_the_repository_first() {
     let lab = Lab::new();
     let dir = lab.folder("solo", false);
-    let out = lab.agit(&dir, &["on"]);
+    let out = lab.sqln(&dir, &["on"]);
     assert_eq!(
         lab.created(),
         [("me".to_string(), "solo-sessions".to_string())],
@@ -720,10 +720,10 @@ fn turning_a_folder_on_says_it_downloads_the_repository_first() {
     assert!(stderr.contains("Repository setup time:"), "{stderr}");
 }
 
-/// `agit status` names a runtime whose conversations this computer doesn't capture, with the one
-/// command that sets it up, and `agit on` says it as it turns a folder on; once capture is set up,
-/// neither names it, and `AGIT_SKIP_SETUP` silences the printed line as it silences the setup
-/// notice. No agit process runs when such a conversation starts or ends, so nothing else can say
+/// `sqln status` names a runtime whose conversations this computer doesn't capture, with the one
+/// command that sets it up, and `sqln on` says it as it turns a folder on; once capture is set up,
+/// neither names it, and `SQLN_SKIP_SETUP` silences the printed line as it silences the setup
+/// notice. No sqln process runs when such a conversation starts or ends, so nothing else can say
 /// it. Each runtime is judged on its own: a status that took Claude Code's Skill alone for capture
 /// would stay quiet while none of its conversations is saved, and one that asked whether the
 /// computer is set up at all would hide a Codex with nothing once Claude Code has its hooks.
@@ -733,47 +733,47 @@ fn a_runtime_this_computer_does_not_capture_is_named_until_its_capture_is_set_up
     let repo = lab.folder("app", true);
     let solo = lab.folder("solo", false);
     let setup = |what: &str| {
-        let out = lab.agit(&repo, &["setup", what, "--runtime", "claude-code", "--yes"]);
+        let out = lab.sqln(&repo, &["setup", what, "--runtime", "claude-code", "--yes"]);
         assert!(out.status.success(), "{out:?}");
     };
     let not_captured = || {
-        let out = lab.agit(&repo, &["status", "--json"]);
+        let out = lab.sqln(&repo, &["status", "--json"]);
         assert!(out.status.success(), "{out:?}");
         serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()["result"]["value"]
             ["not_captured"]
             .clone()
     };
-    let line = "Claude Code conversations on this computer aren't captured: its SessionStart and Stop hooks are not installed. `agit setup --runtime claude-code --hooks` sets that up";
+    let line = "Claude Code conversations on this computer aren't captured: its SessionStart and Stop hooks are not installed. `sqln setup --runtime claude-code --hooks` sets that up";
 
     setup("--skill");
     let gaps = not_captured();
     assert_eq!(gaps.as_array().map(Vec::len), Some(1), "{gaps}");
     assert_eq!(gaps[0]["runtime"], "claude-code", "{gaps}");
     assert_eq!(
-        gaps[0]["command"], "agit setup --runtime claude-code --hooks",
+        gaps[0]["command"], "sqln setup --runtime claude-code --hooks",
         "{gaps}"
     );
     // A lab silences the setup notice, which these lines follow; here it is a computer as set up.
     let said = |dir: &std::path::Path, args: &[&str]| {
         let out = lab
             .command(dir, args)
-            .env_remove("AGIT_SKIP_SETUP")
+            .env_remove("SQLN_SKIP_SETUP")
             .output()
             .unwrap();
         assert!(out.status.success(), "{out:?}");
         String::from_utf8_lossy(&out.stderr).into_owned()
     };
     assert!(said(&repo, &["status"]).contains(line));
-    let silenced = lab.agit(&repo, &["status"]);
+    let silenced = lab.sqln(&repo, &["status"]);
     assert!(
         !String::from_utf8_lossy(&silenced.stderr).contains("aren't captured"),
         "{silenced:?}"
     );
-    // The folder is on already, so `agit on` confirms it without downloading from the Hub.
+    // The folder is on already, so `sqln on` confirms it without downloading from the Hub.
     lab.turn_on(&solo, "me/solo-sessions");
     let on = lab
         .command(&solo, &["on"])
-        .env_remove("AGIT_SKIP_SETUP")
+        .env_remove("SQLN_SKIP_SETUP")
         .output()
         .unwrap();
     assert!(
@@ -785,14 +785,14 @@ fn a_runtime_this_computer_does_not_capture_is_named_until_its_capture_is_set_up
     assert_eq!(not_captured(), serde_json::json!([]));
     assert!(!said(&repo, &["status"]).contains("aren't captured"));
 
-    // Codex has run here and has nothing of agit's, while Claude Code is fully set up.
+    // Codex has run here and has nothing of sqln's, while Claude Code is fully set up.
     std::fs::create_dir_all(lab.home.join(".codex")).unwrap();
     let gaps = not_captured();
     assert_eq!(gaps.as_array().map(Vec::len), Some(1), "{gaps}");
     assert_eq!(gaps[0]["runtime"], "codex", "{gaps}");
-    assert_eq!(gaps[0]["command"], "agit setup --runtime codex", "{gaps}");
+    assert_eq!(gaps[0]["command"], "sqln setup --runtime codex", "{gaps}");
     assert!(said(&repo, &["status"]).contains(
-        "Codex conversations on this computer aren't captured: agit isn't set up for it. `agit setup --runtime codex` sets that up"
+        "Codex conversations on this computer aren't captured: sqln isn't set up for it. `sqln setup --runtime codex` sets that up"
     ));
 }
 
@@ -800,12 +800,12 @@ fn a_runtime_this_computer_does_not_capture_is_named_until_its_capture_is_set_up
 fn a_folder_set_up_for_a_public_repository_is_refused_before_anything_changes() {
     let lab = Lab::new();
     let dir = lab.folder("app", false);
-    let binding = agit::domain::workspace::Workspace {
+    let binding = sqln::domain::workspace::Workspace {
         dir: dir.to_string_lossy().into_owned(),
         repo: "me/app".into(),
     };
-    let path = lab.agit_home.join("workspaces").join(
-        agit::domain::workspace::path_for(&dir)
+    let path = lab.sqln_home.join("workspaces").join(
+        sqln::domain::workspace::path_for(&dir)
             .unwrap()
             .file_name()
             .unwrap(),
@@ -813,15 +813,15 @@ fn a_folder_set_up_for_a_public_repository_is_refused_before_anything_changes() 
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, serde_json::to_string(&binding).unwrap()).unwrap();
 
-    let out = lab.agit(&dir, &["on"]);
+    let out = lab.sqln(&dir, &["on"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(4), "{stderr}");
     assert!(
-        stderr.contains("agit on --repo me/app --public"),
+        stderr.contains("sqln on --repo me/app --public"),
         "the refusal names how to upload there knowingly: {stderr}"
     );
     assert!(lab.created().is_empty(), "nothing is created or linked");
-    let policies = std::fs::read_dir(lab.agit_home.join("projects"))
+    let policies = std::fs::read_dir(lab.sqln_home.join("projects"))
         .into_iter()
         .flatten()
         .flatten()
@@ -842,31 +842,31 @@ fn a_teams_project_goes_to_the_team_or_says_why_not() {
     let lab = Lab::new();
 
     let blocked = lab.checkout("gizmo", Some("git@forge.example:beta/gizmo.git"));
-    let out = lab.agit(&blocked, &["on"]);
+    let out = lab.sqln(&blocked, &["on"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(4), "{stderr}");
     assert!(
         stderr.contains("beta/gizmo-agents holds this project's sessions")
             && stderr.contains(&format!("{}/@beta/gizmo-agents/settings", lab.hub))
-            && stderr.contains("agit on --repo me/gizmo"),
+            && stderr.contains("sqln on --repo me/gizmo"),
         "{stderr}"
     );
     assert!(lab.created().is_empty(), "nothing is created");
 
     let owned = lab.checkout("thing", Some("git@forge.example:delta/thing.git"));
-    let out = lab.agit(&owned, &["on"]);
+    let out = lab.sqln(&owned, &["on"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(8), "{stderr}");
     assert!(
-        stderr.contains("agit on --repo delta/thing-agents")
-            && stderr.contains("agit on --repo me/thing")
+        stderr.contains("sqln on --repo delta/thing-agents")
+            && stderr.contains("sqln on --repo me/thing")
             && stderr.contains("private to delta: its owners and granted teams can read it"),
         "{stderr}"
     );
     assert!(lab.created().is_empty(), "nothing is created");
 
     let both = lab.checkout("gear", Some("git@forge.example:epsilon/gear.git"));
-    lab.agit(&both, &["on"]);
+    lab.sqln(&both, &["on"]);
     assert_eq!(
         lab.created(),
         [("epsilon".to_string(), "gear-agents".to_string())],
@@ -875,7 +875,7 @@ fn a_teams_project_goes_to_the_team_or_says_why_not() {
     lab.created.lock().unwrap().clear();
 
     let member = lab.checkout("doohickey", Some("git@forge.example:gamma/doohickey.git"));
-    lab.agit(&member, &["on"]);
+    lab.sqln(&member, &["on"]);
     assert_eq!(
         lab.created(),
         [("me".to_string(), "doohickey".to_string())],
@@ -890,16 +890,16 @@ fn a_teams_project_goes_to_the_team_or_says_why_not() {
 fn nothing_is_created_for_a_folder_no_agent_here_uploads_from() {
     let lab = Lab::new();
     let dir = lab.folder("solo", false);
-    let out = Command::new(env!("CARGO_BIN_EXE_agit"))
+    let out = Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(["on"])
         .current_dir(&dir)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
         .env("HOME", &lab.home)
-        .env("AGIT_HOME", &lab.agit_home)
-        .env("AGIT_HUB_URL", &lab.hub)
-        .env("AGIT_TELEMETRY_DISABLED", "1")
-        .env("AGIT_SKIP_SETUP", "1")
+        .env("SQLN_HOME", &lab.sqln_home)
+        .env("SQLN_HUB_URL", &lab.hub)
+        .env("SQLN_TELEMETRY_DISABLED", "1")
+        .env("SQLN_SKIP_SETUP", "1")
         .env("CLAUDE_CONFIG_DIR", lab.home.join(".claude"))
         .env("CODEX_HOME", lab.home.join(".codex"))
         .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -915,7 +915,7 @@ fn nothing_is_created_for_a_folder_no_agent_here_uploads_from() {
 fn a_command_that_needs_an_account_starts_the_sign_in() {
     let lab = Lab::signed_out();
     let dir = lab.folder("app", false);
-    let out = lab.agit(&dir, &["--json", "on"]);
+    let out = lab.sqln(&dir, &["--json", "on"]);
     assert_eq!(out.status.code(), Some(8));
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let value = &document["result"]["value"];
@@ -924,14 +924,14 @@ fn a_command_that_needs_an_account_starts_the_sign_in() {
         format!("{}/auth/cli?state=state-1", lab.hub),
         "{document}"
     );
-    assert_eq!(value["next"]["then"], "agit on", "{document}");
+    assert_eq!(value["next"]["then"], "sqln on", "{document}");
     assert!(lab.created().is_empty());
 }
 
 /// Saving a folder for the first time uploads the sessions already in it, so without a person to
 /// ask and without a conversation to name, nothing is uploaded or set up: the refusal names one
 /// session or `--all`. An implementation that uploaded every session there on an agent's bare
-/// `agit save` fails here.
+/// `sqln save` fails here.
 #[test]
 fn an_unattended_save_does_not_upload_a_folders_earlier_sessions() {
     let lab = Lab::new();
@@ -947,14 +947,14 @@ fn an_unattended_save_does_not_upload_a_folders_earlier_sessions() {
         "Add a dark mode",
     );
 
-    let out = lab.agit(&dir, &["--json", "save"]);
+    let out = lab.sqln(&dir, &["--json", "save"]);
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(out.status.code(), Some(8), "{document}");
     let text = document.to_string();
     assert!(text.contains("all 2 sessions"), "{document}");
-    assert!(text.contains("agit save --all"), "{document}");
+    assert!(text.contains("sqln save --all"), "{document}");
     assert!(lab.created().is_empty(), "no repository is created");
-    let policies = std::fs::read_dir(lab.agit_home.join("projects"))
+    let policies = std::fs::read_dir(lab.sqln_home.join("projects"))
         .into_iter()
         .flatten()
         .flatten()
@@ -987,14 +987,14 @@ fn a_directory_bound_on_its_own_keeps_its_sessions() {
         "Add a lint script",
     );
 
-    let out = lab.agit(&dir, &["--json", "save"]);
+    let out = lab.sqln(&dir, &["--json", "save"]);
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(out.status.code(), Some(8), "{document}");
     let text = document.to_string();
     assert!(text.contains("the 1 session in"), "{document}");
     assert!(!text.contains("tools"), "{document}");
 
-    let out = lab.agit(&tools, &["--json", "save"]);
+    let out = lab.sqln(&tools, &["--json", "save"]);
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(out.status.code(), Some(8), "{document}");
     let text = document.to_string();
@@ -1003,8 +1003,8 @@ fn a_directory_bound_on_its_own_keeps_its_sessions() {
     assert!(lab.created().is_empty(), "no repository is created");
 }
 
-/// A conversation the person stopped uploading (`agit project drop`) stays on this computer when
-/// an agent asks for a folder's earlier sessions or for the whole day: `agit save --all` and
+/// A conversation the person stopped uploading (`sqln project drop`) stays on this computer when
+/// an agent asks for a folder's earlier sessions or for the whole day: `sqln save --all` and
 /// `--today`, with no terminal, leave it out without asking anyone, say how many they left out,
 /// and leave the drop in place. An implementation that let every left-out session of the folder
 /// in for `--all` or `--today` would upload it.
@@ -1016,7 +1016,7 @@ fn a_dropped_conversation_is_left_out_of_all_and_today() {
     let id = "44444444-4444-4444-8444-444444444444";
     lab.conversation(&dir, id, "Draft the salary review");
     let session = format!("claude-code:{id}");
-    let policies = lab.agit_home.join("projects");
+    let policies = lab.sqln_home.join("projects");
     std::fs::create_dir_all(&policies).unwrap();
     let digest = hex::encode(Sha256::digest(dir.to_string_lossy().as_bytes()));
     let policy = policies.join(format!("{}.json", &digest[..24]));
@@ -1033,7 +1033,7 @@ fn a_dropped_conversation_is_left_out_of_all_and_today() {
     .unwrap();
 
     for flag in ["--all", "--today"] {
-        let out = lab.agit(&dir, &["--json", "save", flag]);
+        let out = lab.sqln(&dir, &["--json", "save", flag]);
         let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(out.status.code(), Some(0), "{flag}: {document}");
         let value = &document["result"]["value"];
@@ -1051,33 +1051,33 @@ fn a_dropped_conversation_is_left_out_of_all_and_today() {
 
 /// A command that stopped part-way leaves a recovery note that read-only commands refuse on. The
 /// step they name finishes it without uploading anything, so status answers again. A step that
-/// named `agit save` would steer a person, or an agent reading the hint, into an upload, and in a
+/// named `sqln save` would steer a person, or an agent reading the hint, into an upload, and in a
 /// folder that was never on, into turning it on.
 #[test]
 fn the_named_step_finishes_what_a_stopped_command_left_without_uploading() {
     let lab = Lab::new();
     let dir = lab.folder("notes", false);
-    let recovery = lab.agit_home.join("layout-v1-recovery");
+    let recovery = lab.sqln_home.join("layout-v1-recovery");
     std::fs::create_dir_all(&recovery).unwrap();
     std::fs::write(recovery.join("pending-clone-history-1-0"), b"me/notes\n").unwrap();
 
-    let out = lab.agit(&dir, &["status"]);
+    let out = lab.sqln(&dir, &["status"]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(4), "{stderr}");
     assert!(
-        stderr.contains("`agit config --list` finishes it"),
+        stderr.contains("`sqln config --list` finishes it"),
         "{stderr}"
     );
-    assert!(!stderr.contains("agit save"), "{stderr}");
+    assert!(!stderr.contains("sqln save"), "{stderr}");
 
-    let out = lab.agit(&dir, &["config", "--list"]);
+    let out = lab.sqln(&dir, &["config", "--list"]);
     assert!(
         out.status.success(),
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
     assert_eq!(std::fs::read_dir(&recovery).unwrap().count(), 0);
-    let out = lab.agit(&dir, &["status"]);
+    let out = lab.sqln(&dir, &["status"]);
     assert!(
         out.status.success(),
         "{}",
@@ -1090,14 +1090,14 @@ fn the_named_step_finishes_what_a_stopped_command_left_without_uploading() {
 fn a_save_leaves_a_running_commands_recovery_alone() {
     let lab = Lab::new();
     let dir = lab.folder("notes", false);
-    let recovery = lab.agit_home.join("layout-v1-recovery");
+    let recovery = lab.sqln_home.join("layout-v1-recovery");
     std::fs::create_dir_all(&recovery).unwrap();
     let pending = recovery.join("pending-clone-history-1-0");
     std::fs::write(&pending, b"me/notes\n").unwrap();
-    let lock = std::fs::File::create(lab.agit_home.join("layout-v1.lock")).unwrap();
+    let lock = std::fs::File::create(lab.sqln_home.join("layout-v1.lock")).unwrap();
     lock.lock_shared().unwrap();
 
-    let out = lab.agit(&dir, &["save"]);
+    let out = lab.sqln(&dir, &["save"]);
     assert!(
         out.status.success(),
         "{}",
@@ -1106,7 +1106,7 @@ fn a_save_leaves_a_running_commands_recovery_alone() {
     assert!(pending.exists());
 }
 
-/// `agit branch rename` takes the conversation saving to the branch along: its next turn, settled
+/// `sqln branch rename` takes the conversation saving to the branch along: its next turn, settled
 /// by the hook at the turn's end, lands on the new name right after the history it already has,
 /// and a commit by the conversation's id, the path a save takes, doesn't create the old name
 /// again. A rename that moved only the git branch leaves the conversation claiming a name that no
@@ -1121,7 +1121,7 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
     let dir = lab.folder("renamed", false);
     let id = "25252525-2525-4252-8252-252525252525";
     lab.conversation(&dir, id, "Draft the plan");
-    let imported = lab.agit(
+    let imported = lab.sqln(
         &dir,
         &[
             "import",
@@ -1136,7 +1136,7 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
         ],
     );
     assert!(imported.status.success(), "{imported:?}");
-    let checkout = lab.agit_home.join("repos/me/renamed");
+    let checkout = lab.sqln_home.join("repos/me/renamed");
     let rev = |name: &str| {
         let out = Command::new("git")
             .args(["rev-parse", "--verify", "--quiet", name])
@@ -1151,7 +1151,7 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
     };
     let before = rev("refs/heads/first").expect("the import made the branch");
 
-    let renamed = lab.agit(
+    let renamed = lab.sqln(
         &dir,
         &[
             "branch",
@@ -1168,7 +1168,7 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
         "{renamed:?}"
     );
     // Renaming a branch to its own name changes nothing and ends at once.
-    let same = lab.agit(
+    let same = lab.sqln(
         &dir,
         &[
             "branch",
@@ -1187,7 +1187,7 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
         .home
         .join(".claude")
         .join("projects")
-        .join(agit::adapter::claude_code::slug_for(&dir))
+        .join(sqln::adapter::claude_code::slug_for(&dir))
         .join(format!("{id}.jsonl"));
     let next = [
         serde_json::json!({"type":"user","uuid":format!("{id}-u2"),"parentUuid":format!("{id}-a"),
@@ -1205,10 +1205,10 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
 
     let after = rev("refs/heads/me-first").expect("the renamed branch");
     assert_ne!(after, before, "the hook saved nothing after the rename");
-    // The settlement that landed the turn records when, which `agit status` orders by.
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    // The settlement that landed the turn records when, which `sqln status` orders by.
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     assert!(
-        agit::domain::link::get(&store, "claude-code", id)
+        sqln::domain::link::get(&store, "claude-code", id)
             .is_some_and(|claim| claim.settled_at.is_some()),
         "the settlement recorded no time"
     );
@@ -1218,7 +1218,7 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
     );
     assert_eq!(rev("refs/heads/first"), None);
 
-    let committed = lab.agit(&dir, &["commit", id]);
+    let committed = lab.sqln(&dir, &["commit", id]);
     assert!(committed.status.success(), "{committed:?}");
     assert_eq!(rev("refs/heads/first"), None, "{committed:?}");
     assert_eq!(rev("refs/heads/me-first").as_deref(), Some(after.as_str()));
@@ -1226,7 +1226,7 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
     // A conversation whose claim can't be moved: the rename says so and how to finish it.
     let other = "26262626-2626-4262-8262-262626262626";
     lab.conversation(&dir, other, "Sketch the docs");
-    let imported = lab.agit(
+    let imported = lab.sqln(
         &dir,
         &[
             "import",
@@ -1241,9 +1241,9 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
         ],
     );
     assert!(imported.status.success(), "{imported:?}");
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let claimed =
-        || agit::domain::link::get(&store, "claude-code", other).and_then(|link| link.branch);
+        || sqln::domain::link::get(&store, "claude-code", other).and_then(|link| link.branch);
     let rename = [
         "branch",
         "rename",
@@ -1254,46 +1254,46 @@ fn a_renamed_branch_keeps_its_conversation_saving_to_it() {
     ];
     let stuck = lab
         .command(&dir, &rename)
-        .env("AGIT_TEST_FAIL_CLAIM_MOVE", other)
+        .env("SQLN_TEST_FAIL_CLAIM_MOVE", other)
         .output()
         .unwrap();
     let said = String::from_utf8_lossy(&stuck.stderr);
     assert!(
         !stuck.status.success()
             && said.contains(&format!("{other} still saves to second"))
-            && said.contains("`agit branch rename second me-second --repo me/renamed`"),
+            && said.contains("`sqln branch rename second me-second --repo me/renamed`"),
         "{stuck:?}"
     );
     assert!(rev("refs/heads/me-second").is_some());
     assert_eq!(claimed().as_deref(), Some("second"));
-    let finished = lab.agit(&dir, &rename);
+    let finished = lab.sqln(&dir, &rename);
     assert!(finished.status.success(), "{finished:?}");
     assert_eq!(claimed().as_deref(), Some("me-second"), "{finished:?}");
     assert_eq!(rev("refs/heads/second"), None);
 }
 
 /// What a folder does with a conversation is said the same way by a conversation's start, the
-/// overview and `agit on`. A folder that is on while its repository's automatic upload is off on
+/// overview and `sqln on`. A folder that is on while its repository's automatic upload is off on
 /// this computer saves turns here and uploads nothing, so its start says the conversation stays on
-/// this computer, the overview names the hold, and `agit on --yes` switches the repository back
+/// this computer, the overview names the hold, and `sqln on --yes` switches the repository back
 /// on, the off recorded for it before its checkout existed included, after which the start says
-/// it is uploaded; without a terminal or `--yes`, `agit on` names the hold and promises no upload.
+/// it is uploaded; without a terminal or `--yes`, `sqln on` names the hold and promises no upload.
 /// A folder set up for a repository without saving by itself says at a conversation's start, once
 /// per folder, that it isn't being saved there. A folder turned off says nothing at a
 /// conversation's start. A folder that uploads by itself says, once OpenCode is installed, that
 /// OpenCode's conversations go up only when its agent commits or the person saves, not at each
-/// turn's end, and what makes it tell agit: `agit on`, which installs agit's plugin there unless a
-/// file agit did not write is in its place, or a restart once the plugin is in; the overview,
-/// `agit status`, `agit doctor` and `agit on` say it only there, never in a folder that is held,
+/// turn's end, and what makes it tell sqln: `sqln on`, which installs sqln's plugin there unless a
+/// file sqln did not write is in its place, or a restart once the plugin is in; the overview,
+/// `sqln status`, `sqln doctor` and `sqln on` say it only there, never in a folder that is held,
 /// only set up for a repository, or off. A surface that read only the
-/// folder's own switch would promise uploads that never happen; an `agit on` that moved only the
+/// folder's own switch would promise uploads that never happen; an `sqln on` that moved only the
 /// checkout's setting would leave the recorded off in force while saying it is back on; one that
 /// repeated itself at every start, or spoke in a folder the person turned off, would be noise.
 #[test]
 fn every_surface_says_what_a_folder_does_with_its_conversations() {
     let lab = Lab::new();
     let value = |at: &std::path::Path, args: &[&str]| {
-        let out = lab.agit(at, args);
+        let out = lab.sqln(at, args);
         let document: serde_json::Value =
             serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{args:?}: {out:?}"));
         document["result"]["value"].clone()
@@ -1316,7 +1316,7 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
             }
         }
     };
-    // Whether the overview, `agit status` and `agit doctor` in `at` say that OpenCode's
+    // Whether the overview, `sqln status` and `sqln doctor` in `at` say that OpenCode's
     // conversations don't go up at each turn's end.
     let says_opencode = |at: &std::path::Path| {
         let tail = "not at the end of each turn";
@@ -1324,23 +1324,23 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
             value(at, &["--json"])["opencode_not_captured"]
                 .as_str()
                 .is_some_and(|said| said.contains(tail)),
-            String::from_utf8_lossy(&lab.agit(at, &["status"]).stdout).contains(tail),
-            String::from_utf8_lossy(&lab.agit(at, &["doctor"]).stdout).contains(tail),
+            String::from_utf8_lossy(&lab.sqln(at, &["status"]).stdout).contains(tail),
+            String::from_utf8_lossy(&lab.sqln(at, &["doctor"]).stdout).contains(tail),
         ]
     };
 
     // On, with the repository's automatic upload off on this computer.
     let dir = lab.folder("solo", false);
-    // `agit on` records the folder's binding and its project.
+    // `sqln on` records the folder's binding and its project.
     lab.bind(&dir, "me/solo");
     lab.turn_on(&dir, "me/solo");
     // Turned off for the repository before its checkout existed, which outranks the checkout's
     // own setting, and off in the checkout as well.
-    let recorded = lab.agit(&dir, &["config", "--repo", "me/solo", "push.auto", "false"]);
+    let recorded = lab.sqln(&dir, &["config", "--repo", "me/solo", "push.auto", "false"]);
     assert!(recorded.status.success(), "{recorded:?}");
-    let checkout = lab.agit_home.join("repos/me/solo");
+    let checkout = lab.sqln_home.join("repos/me/solo");
     std::fs::create_dir_all(&checkout).unwrap();
-    for args in [&["init", "-q"][..], &["config", "agit.autoPush", "false"]] {
+    for args in [&["init", "-q"][..], &["config", "sqln.autoPush", "false"]] {
         let out = Command::new("git")
             .args(args)
             .current_dir(&checkout)
@@ -1367,8 +1367,8 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
     // A held folder uploads nothing when OpenCode's agent commits, so nothing says it does.
     opencode(true);
     assert_eq!(says_opencode(&dir), [false; 3]);
-    // Without a terminal or --yes, `agit on` names the hold and promises no upload.
-    let unattended = lab.agit(&dir, &["on"]);
+    // Without a terminal or --yes, `sqln on` names the hold and promises no upload.
+    let unattended = lab.sqln(&dir, &["on"]);
     let said = format!(
         "{}{}",
         String::from_utf8_lossy(&unattended.stdout),
@@ -1390,7 +1390,7 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
     );
     assert_eq!(on["held"], serde_json::Value::Null, "{on}");
     // A folder being on does not prove the plugin is installed; returning early loses capture.
-    let plugin = lab.home.join(".config/opencode/plugin/agit.js");
+    let plugin = lab.home.join(".config/opencode/plugin/sqln.js");
     let ours = |plugin: &std::path::Path| {
         std::fs::read_to_string(plugin)
             .is_ok_and(|text| text.starts_with("// agentgit-opencode-plugin "))
@@ -1399,33 +1399,33 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
     assert_eq!(value(&dir, &["--json"])["held"], serde_json::Value::Null);
     let said = said_at_start(&dir, "21212121-2121-4212-8212-212121212121");
     assert!(said.contains("is uploaded to me/solo "), "{said}");
-    // An installed OpenCode tells agit nothing when a turn ends, so a folder that uploads by
+    // An installed OpenCode tells sqln nothing when a turn ends, so a folder that uploads by
     // itself says that OpenCode's conversations aren't, where the person looks at the folder.
     let overview = value(&dir, &["--json"]);
     let said = overview["opencode_not_captured"]
         .as_str()
         .unwrap_or_default();
     assert!(
-        said.contains("its agent runs `agit commit`")
-            && said.contains("`agit save`")
+        said.contains("its agent runs `sqln commit`")
+            && said.contains("`sqln save`")
             && said.contains("not at the end of each turn")
             && said.contains("restarting OpenCode loads it"),
         "{overview}"
     );
     assert_eq!(says_opencode(&dir), [true; 3]);
-    // Without agit's plugin, the line names the command that installs it, as the user's to run.
+    // Without sqln's plugin, the line names the command that installs it, as the user's to run.
     std::fs::remove_file(&plugin).unwrap();
     let said = value(&dir, &["--json"])["opencode_not_captured"]
         .as_str()
         .unwrap_or_default()
         .to_owned();
     assert!(
-        said.contains("the user installs agit's plugin with `agit on` here"),
+        said.contains("the user installs sqln's plugin with `sqln on` here"),
         "{said}"
     );
-    // A file agit did not write where its plugin goes stays as it is, and `agit on` says so.
+    // A file sqln did not write where its plugin goes stays as it is, and `sqln on` says so.
     std::fs::write(&plugin, "// another plugin\n").unwrap();
-    let on = lab.agit(&dir, &["--yes", "on"]);
+    let on = lab.sqln(&dir, &["--yes", "on"]);
     let said = format!(
         "{}{}",
         String::from_utf8_lossy(&on.stdout),
@@ -1433,7 +1433,7 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
     );
     assert!(on.status.success(), "{said}");
     assert!(
-        said.contains("is a file agit did not write, so it was left as it is"),
+        said.contains("is a file sqln did not write, so it was left as it is"),
         "{said}"
     );
     assert_eq!(
@@ -1441,7 +1441,7 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
         "// another plugin\n"
     );
     std::fs::remove_file(&plugin).unwrap();
-    lab.agit(&dir, &["--yes", "on"]);
+    lab.sqln(&dir, &["--yes", "on"]);
     assert!(ours(&plugin));
     opencode(false);
     assert_eq!(says_opencode(&dir), [false; 3]);
@@ -1459,8 +1459,8 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
     let said = said_at_start(&bound, "22222222-2222-4222-8222-222222222222");
     assert!(
         said.contains("this conversation isn't being saved to me/bound")
-            && said.contains("`agit save`")
-            && said.contains("`agit on` saves this folder's conversations from then on"),
+            && said.contains("`sqln save`")
+            && said.contains("`sqln on` saves this folder's conversations from then on"),
         "{said}"
     );
     let again = said_at_start(&bound, "24242424-2424-4242-8242-242424242424");
@@ -1468,7 +1468,7 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
     assert_eq!(says_opencode(&bound), [false; 3]);
 
     // Turned off.
-    let off = lab.agit(&dir, &["off"]);
+    let off = lab.sqln(&dir, &["off"]);
     assert!(off.status.success(), "{off:?}");
     assert_eq!(says_opencode(&dir), [false; 3]);
     lab.conversation(
@@ -1484,40 +1484,40 @@ fn every_surface_says_what_a_folder_does_with_its_conversations() {
 
 /// A folder that is on covers the git worktrees of its checkout (#162), from when it covers each
 /// one. Its overview names each worktree with the sessions there from before; in a worktree, the
-/// overview and `agit status` name the folder whose setting it follows and count those sessions
-/// with `agit save --all`, and a resume of one of those sessions tells the person it is not
-/// uploaded and hands them a save that takes it alone; at a terminal `agit save --today` counts a worktree's sessions on a line of its own
-/// before it asks; `agit off` there stops only the worktree. An implementation that
+/// overview and `sqln status` name the folder whose setting it follows and count those sessions
+/// with `sqln save --all`, and a resume of one of those sessions tells the person it is not
+/// uploaded and hands them a save that takes it alone; at a terminal `sqln save --today` counts a worktree's sessions on a line of its own
+/// before it asks; `sqln off` there stops only the worktree. An implementation that
 /// judged by the folder's path alone says nothing in the worktree and saves nothing there; one
-/// that took the worktree's earlier sessions along uploads them unasked; one whose `agit off`
+/// that took the worktree's earlier sessions along uploads them unasked; one whose `sqln off`
 /// reached the folder turns the folder off too.
 /// A conversation another session continues says so at its turn's end, and never also that
-/// nothing saves its folder, though no agit setting covers that folder: its claim still holds a
+/// nothing saves its folder, though no sqln setting covers that folder: its claim still holds a
 /// branch, and only a conversation nothing claims is told about the folder. A conversation nothing
 /// claims, in another such folder, is told, so the first folder's silence isn't silence for any
 /// folder. Telling a superseded conversation both would turn its one true line into two.
 #[test]
 fn a_superseded_conversation_names_where_it_continues_never_its_unsaved_folder() {
-    const UNSAVED: &str = "agit isn't saving this folder's conversations";
+    const UNSAVED: &str = "sqln isn't saving this folder's conversations";
     let lab = Lab::new();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let old = lab.folder("old-window", false);
     let id = "21212121-2121-4212-8212-212121212121";
     lab.conversation(&old, id, "Plan the move");
-    let mut claim = agit::domain::link::Link::new("claude-code", id, Some(&old));
+    let mut claim = sqln::domain::link::Link::new("claude-code", id, Some(&old));
     claim.owner = Some("me".into());
     claim.agent = Some("notes".into());
     claim.branch = Some("work".into());
     claim.superseded_by = Some("claude-code/31313131-3131-4313-8313-313131313131".into());
-    agit::domain::link::write(&store, &claim).unwrap();
+    sqln::domain::link::write(&store, &claim).unwrap();
     let transcript = lab
         .home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&old))
+        .join(sqln::adapter::claude_code::slug_for(&old))
         .join(format!("{id}.jsonl"));
     let said = lab.stop(&old, id, "claude-code", &transcript);
     assert!(
-        said.contains("agit: this conversation continues as another session (31313131)"),
+        said.contains("sqln: this conversation continues as another session (31313131)"),
         "{said}"
     );
     assert!(!said.contains(UNSAVED), "{said}");
@@ -1528,7 +1528,7 @@ fn a_superseded_conversation_names_where_it_continues_never_its_unsaved_folder()
     let transcript = lab
         .home
         .join(".claude/projects")
-        .join(agit::adapter::claude_code::slug_for(&plain))
+        .join(sqln::adapter::claude_code::slug_for(&plain))
         .join(format!("{fresh}.jsonl"));
     let said = lab.stop(&plain, fresh, "claude-code", &transcript);
     assert!(said.contains(UNSAVED), "{said}");
@@ -1540,37 +1540,37 @@ fn a_superseded_conversation_names_where_it_continues_never_its_unsaved_folder()
 #[test]
 fn a_superseded_codex_turn_end_says_where_it_continues_and_what_was_refused() {
     let lab = Lab::new();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let dir = lab.folder("codex-window", false);
     let id = "51515151-5151-4515-8515-515151515151";
-    let mut claim = agit::domain::link::Link::new("codex", id, Some(&dir));
+    let mut claim = sqln::domain::link::Link::new("codex", id, Some(&dir));
     claim.owner = Some("me".into());
     claim.agent = Some("notes".into());
     claim.branch = Some("work".into());
     claim.superseded_by = Some("codex/61616161-6161-4616-8616-616161616161".into());
-    agit::domain::link::write(&store, &claim).unwrap();
+    sqln::domain::link::write(&store, &claim).unwrap();
     let said = lab.stop(&dir, id, "codex", &dir.join("rollout.jsonl"));
     let lines: Vec<&str> = said.lines().collect();
     assert!(
-        lines.contains(&"agit: this conversation continues as another session (61616161), so its turns here stay on this computer and aren't uploaded. To continue me/notes@work: `agit resume me/notes@work`."),
+        lines.contains(&"sqln: this conversation continues as another session (61616161), so its turns here stay on this computer and aren't uploaded. To continue me/notes@work: `sqln resume me/notes@work`."),
         "{said}"
     );
     assert!(
         lines.iter().any(
-            |line| line.starts_with("agit: ") && !line.contains("continues as another session")
+            |line| line.starts_with("sqln: ") && !line.contains("continues as another session")
         ),
         "the refused settlement is told too: {said}"
     );
 }
 
-/// A conversation starting in a folder nothing saves tells the person once that agit isn't
+/// A conversation starting in a folder nothing saves tells the person once that sqln isn't
 /// saving it, and the command that turns it on; the agent's context never carries it. The next
-/// start there says nothing, nor does one inside agit's own home, nor any once `notice.unsaved` is
+/// start there says nothing, nor does one inside sqln's own home, nor any once `notice.unsaved` is
 /// false. A line that repeated every session would be noise; one in the agent's context would get
 /// uploads turned on by the agent.
 #[test]
 fn a_conversation_in_a_folder_nothing_saves_tells_the_person_once() {
-    const LINE: &str = "agit isn't saving this folder's conversations; `agit on` here saves them from now on. Said once per folder; `agit config notice.unsaved false` stops it everywhere.";
+    const LINE: &str = "sqln isn't saving this folder's conversations; `sqln on` here saves them from now on. Said once per folder; `sqln config notice.unsaved false` stops it everywhere.";
     let lab = Lab::new();
     let plain = lab.folder("plain", false);
     let first = lab.session_start(&plain, "17171717-1717-4171-8171-171717171717", "startup");
@@ -1589,21 +1589,21 @@ fn a_conversation_in_a_folder_nothing_saves_tells_the_person_once() {
     let again = lab.session_start(&plain, "18181818-1818-4181-8181-181818181818", "startup");
     assert!(!again.to_string().contains("isn't saving"), "{again}");
 
-    let own = lab.agit_home.join("repos/me/notes");
+    let own = lab.sqln_home.join("repos/me/notes");
     std::fs::create_dir_all(&own).unwrap();
     let own = lab.session_start(&own, "19191919-1919-4191-8191-191919191919", "startup");
     assert!(!own.to_string().contains("isn't saving"), "{own}");
 
     let other = lab.folder("other", false);
-    let set = lab.agit(&other, &["config", "notice.unsaved", "false"]);
+    let set = lab.sqln(&other, &["config", "notice.unsaved", "false"]);
     assert!(set.status.success(), "{set:?}");
     let quiet = lab.session_start(&other, "20202020-2020-4202-8202-202020202020", "startup");
     assert!(!quiet.to_string().contains("isn't saving"), "{quiet}");
 }
 
 /// Sessions from before a folder covered them are the person's to upload. Without a terminal,
-/// where an agent reads the output, no line and no JSON field offers `agit save --all` as a step
-/// to take: each says to ask the person, in `agit on`, `agit save`, the overview and status. A
+/// where an agent reads the output, no line and no JSON field offers `sqln save --all` as a step
+/// to take: each says to ask the person, in `sqln on`, `sqln save`, the overview and status. A
 /// hint that handed an agent the command would publish sessions nobody chose.
 #[test]
 fn without_a_terminal_no_output_hands_an_agent_save_all_for_earlier_sessions() {
@@ -1662,7 +1662,7 @@ fn without_a_terminal_no_output_hands_an_agent_save_all_for_earlier_sessions() {
         (&tree, &["status", "--json"]),
         (&dir, &[]),
     ] {
-        let out = lab.agit(at, args);
+        let out = lab.sqln(at, args);
         let said = format!(
             "{}{}",
             String::from_utf8_lossy(&out.stdout),
@@ -1673,7 +1673,7 @@ fn without_a_terminal_no_output_hands_an_agent_save_all_for_earlier_sessions() {
         if let Some(document) = &document {
             strings(document, &mut texts);
         }
-        for text in texts.iter().filter(|text| text.contains("agit save --all")) {
+        for text in texts.iter().filter(|text| text.contains("sqln save --all")) {
             assert!(text.contains("ask the person"), "{args:?}: {text}");
             asked += 1;
         }
@@ -1689,24 +1689,24 @@ fn a_command_without_a_target_names_the_folders_one_saved_conversation() {
     let lab = Lab::new();
     let dir = lab.folder("parley", false);
     lab.bind(&dir, "me/parley");
-    let repo = agit::domain::repo::Repo::init(&lab.agit_home.join("repos/me/parley")).unwrap();
+    let repo = sqln::domain::repo::Repo::init(&lab.sqln_home.join("repos/me/parley")).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-    agit::domain::meta::write(repo.root(), &agit::domain::meta::Meta::new_file_line()).unwrap();
+    sqln::domain::meta::write(repo.root(), &sqln::domain::meta::Meta::new_file_line()).unwrap();
     repo.add_all().unwrap();
     repo.commit("synthetic shared history").unwrap();
     repo.git(&["branch", "talk"]).unwrap();
     repo.git(&["branch", "other"]).unwrap();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let saved = |id: &str, branch: &str| {
-        let mut link = agit::domain::link::Link::new("claude-code", id, Some(&dir));
+        let mut link = sqln::domain::link::Link::new("claude-code", id, Some(&dir));
         link.owner = Some("me".into());
         link.agent = Some("parley".into());
         link.branch = Some(branch.into());
-        agit::domain::link::write(&store, &link).unwrap();
+        sqln::domain::link::write(&store, &link).unwrap();
     };
     saved("17171717-1717-4171-8171-171717171717", "talk");
     let said = |args: &[&str]| {
-        let out = lab.agit(&dir, args);
+        let out = lab.sqln(&dir, args);
         assert_ne!(out.status.code(), Some(0), "{out:?}");
         String::from_utf8_lossy(&out.stderr).into_owned()
     };
@@ -1714,12 +1714,12 @@ fn a_command_without_a_target_names_the_folders_one_saved_conversation() {
     assert!(
         push.contains("no explicit publish branch")
             && push
-                .contains("the conversation saved from this folder: agit push me/parley -b talk"),
+                .contains("the conversation saved from this folder: sqln push me/parley -b talk"),
         "{push}"
     );
     let commit = said(&["commit"]);
     assert!(
-        commit.contains("the conversation saved from this folder: `agit commit me/parley@talk`"),
+        commit.contains("the conversation saved from this folder: `sqln commit me/parley@talk`"),
         "{commit}"
     );
 
@@ -1748,20 +1748,20 @@ fn a_refusal_without_a_target_names_the_folders_saved_conversations_and_picks_no
     let lab = Lab::new();
     let dir = lab.folder("parley", false);
     lab.bind(&dir, "me/parley");
-    let repo = agit::domain::repo::Repo::init(&lab.agit_home.join("repos/me/parley")).unwrap();
+    let repo = sqln::domain::repo::Repo::init(&lab.sqln_home.join("repos/me/parley")).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-    agit::domain::meta::write(repo.root(), &agit::domain::meta::Meta::new_file_line()).unwrap();
+    sqln::domain::meta::write(repo.root(), &sqln::domain::meta::Meta::new_file_line()).unwrap();
     repo.add_all().unwrap();
     repo.commit("synthetic shared history").unwrap();
     repo.git(&["branch", "talk"]).unwrap();
     repo.git(&["branch", "other"]).unwrap();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let saved = |id: &str, agent: &str, branch: &str| {
-        let mut link = agit::domain::link::Link::new("claude-code", id, Some(&dir));
+        let mut link = sqln::domain::link::Link::new("claude-code", id, Some(&dir));
         link.owner = Some("me".into());
         link.agent = Some(agent.into());
         link.branch = Some(branch.into());
-        agit::domain::link::write(&store, &link).unwrap();
+        sqln::domain::link::write(&store, &link).unwrap();
     };
     let tips = || repo.git(&["for-each-ref", "refs/heads"]).unwrap();
     let mcp_commit = || {
@@ -1796,7 +1796,7 @@ fn a_refusal_without_a_target_names_the_folders_saved_conversations_and_picks_no
             .to_owned()
     };
     let refused = |args: &[&str]| {
-        let out = lab.agit(&dir, args);
+        let out = lab.sqln(&dir, args);
         assert_ne!(out.status.code(), Some(0), "{args:?}: {out:?}");
         String::from_utf8_lossy(&out.stderr).into_owned()
     };
@@ -1804,7 +1804,7 @@ fn a_refusal_without_a_target_names_the_folders_saved_conversations_and_picks_no
     let several = "2 conversations were saved from this folder; name the one you mean: me/parley@other, me/parley@talk";
     // A conversation saved from this folder to another repository (the folder was bound there
     // before) is counted, never named: the refusal is tool output a plain publication keeps.
-    let beside = "3 conversations were saved from this folder; name the one you mean: me/parley@other, me/parley@talk; 1 more was saved to other repositories (`agit project list` in a terminal names it)";
+    let beside = "3 conversations were saved from this folder; name the one you mean: me/parley@other, me/parley@talk; 1 more was saved to other repositories (`sqln project list` in a terminal names it)";
     // Before any conversation is saved, then with one, with two, and with one elsewhere too.
     type Case<'a> = (Option<(&'a str, &'a str, &'a str)>, [Option<String>; 4]);
     let cases: [Case; 4] = [
@@ -1812,9 +1812,9 @@ fn a_refusal_without_a_target_names_the_folders_saved_conversations_and_picks_no
         (
             Some(("17171717-1717-4171-8171-171717171717", "parley", "talk")),
             [
-                Some("the conversation saved from this folder: agit push me/parley -b talk".into()),
-                Some("the conversation saved from this folder: agit push me/parley -b talk".into()),
-                Some("the conversation saved from this folder: `agit commit me/parley@talk`".into()),
+                Some("the conversation saved from this folder: sqln push me/parley -b talk".into()),
+                Some("the conversation saved from this folder: sqln push me/parley -b talk".into()),
+                Some("the conversation saved from this folder: `sqln commit me/parley@talk`".into()),
                 Some("The one conversation saved from this folder is me/parley@talk; if it is this conversation, call commit again with target \"me/parley@talk\"".into()),
             ],
         ),
@@ -1862,9 +1862,9 @@ fn a_refusal_without_a_target_names_the_folders_saved_conversations_and_picks_no
     }
 
     // A folder bound to no repository names none of them, and only counts.
-    std::fs::remove_dir_all(lab.agit_home.join("workspaces")).unwrap();
+    std::fs::remove_dir_all(lab.sqln_home.join("workspaces")).unwrap();
     let unbound =
-        "3 conversations were saved from this folder; `agit project list` in a terminal names them";
+        "3 conversations were saved from this folder; `sqln project list` in a terminal names them";
     for said in [refused(&["push"]), refused(&["commit"]), mcp_commit()] {
         assert!(said.contains(unbound), "{unbound}: {said}");
         assert!(
@@ -1883,14 +1883,14 @@ fn a_folder_with_an_unreadable_saved_conversation_names_no_one() {
     let lab = Lab::new();
     let dir = lab.folder("parley", false);
     lab.bind(&dir, "me/parley");
-    let repo = agit::domain::repo::Repo::init(&lab.agit_home.join("repos/me/parley")).unwrap();
+    let repo = sqln::domain::repo::Repo::init(&lab.sqln_home.join("repos/me/parley")).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-    agit::domain::meta::write(repo.root(), &agit::domain::meta::Meta::new_file_line()).unwrap();
+    sqln::domain::meta::write(repo.root(), &sqln::domain::meta::Meta::new_file_line()).unwrap();
     repo.add_all().unwrap();
     repo.commit("synthetic shared history").unwrap();
     repo.git(&["branch", "talk"]).unwrap();
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let mut link = agit::domain::link::Link::new(
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let mut link = sqln::domain::link::Link::new(
         "claude-code",
         "17171717-1717-4171-8171-171717171717",
         Some(&dir),
@@ -1898,18 +1898,18 @@ fn a_folder_with_an_unreadable_saved_conversation_names_no_one() {
     link.owner = Some("me".into());
     link.agent = Some("parley".into());
     link.branch = Some("talk".into());
-    agit::domain::link::write(&store, &link).unwrap();
+    sqln::domain::link::write(&store, &link).unwrap();
     let said = |args: &[&str]| {
-        let out = lab.agit(&dir, args);
+        let out = lab.sqln(&dir, args);
         assert_ne!(out.status.code(), Some(0), "{out:?}");
         String::from_utf8_lossy(&out.stderr).into_owned()
     };
     assert!(
         said(&["commit"])
-            .contains("the conversation saved from this folder: `agit commit me/parley@talk`")
+            .contains("the conversation saved from this folder: `sqln commit me/parley@talk`")
     );
 
-    let unreadable = agit::domain::link::link_path(
+    let unreadable = sqln::domain::link::link_path(
         &store,
         "claude-code",
         "18181818-1818-4181-8181-181818181818",
@@ -1923,9 +1923,9 @@ fn a_folder_with_an_unreadable_saved_conversation_names_no_one() {
     assert!(!said(&["commit"]).contains("saved from this folder"));
 }
 
-/// In a git worktree of a folder that saves into a repository, `agit log --branches` reads that
-/// repository, as `agit status` names it there, and lists the worktree's saved conversation; a
-/// bare `agit log` names that conversation. `agit status` says the same thing about uploads in
+/// In a git worktree of a folder that saves into a repository, `sqln log --branches` reads that
+/// repository, as `sqln status` names it there, and lists the worktree's saved conversation; a
+/// bare `sqln log` names that conversation. `sqln status` says the same thing about uploads in
 /// both its lines: with automatic upload off for the repository, the worktree line says sessions
 /// are saved there and a push publishes them, beside the automatic-upload-off line; with it on,
 /// it says they upload and nothing lists the repository as off.
@@ -1961,38 +1961,38 @@ fn a_worktree_reads_and_describes_the_repository_its_folder_saves_to() {
         .canonicalize()
         .unwrap();
     lab.turn_on(&dir, "me/parley");
-    let repo = agit::domain::repo::Repo::init(&lab.agit_home.join("repos/me/parley")).unwrap();
+    let repo = sqln::domain::repo::Repo::init(&lab.sqln_home.join("repos/me/parley")).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
-    agit::domain::meta::write(repo.root(), &agit::domain::meta::Meta::new_file_line()).unwrap();
+    sqln::domain::meta::write(repo.root(), &sqln::domain::meta::Meta::new_file_line()).unwrap();
     repo.add_all().unwrap();
     repo.commit("synthetic shared history").unwrap();
     repo.git(&["branch", "retries-ec36"]).unwrap();
     let mut link =
-        agit::domain::link::Link::new("codex", "01a1c6f8-e3b9-7850-8618-98fe760aa219", Some(&tree));
+        sqln::domain::link::Link::new("codex", "01a1c6f8-e3b9-7850-8618-98fe760aa219", Some(&tree));
     link.owner = Some("me".into());
     link.agent = Some("parley".into());
     link.branch = Some("retries-ec36".into());
-    agit::domain::link::write(
-        &agit::domain::store::Store::at(lab.agit_home.join("store")),
+    sqln::domain::link::write(
+        &sqln::domain::store::Store::at(lab.sqln_home.join("store")),
         &link,
     )
     .unwrap();
 
-    let branches = lab.agit(&tree, &["log", "--branches"]);
+    let branches = lab.sqln(&tree, &["log", "--branches"]);
     assert_eq!(branches.status.code(), Some(0), "{branches:?}");
     assert!(
         String::from_utf8_lossy(&branches.stdout).contains("retries-ec36"),
         "{branches:?}"
     );
-    let bare = lab.agit(&tree, &["log"]);
+    let bare = lab.sqln(&tree, &["log"]);
     assert!(
         String::from_utf8_lossy(&bare.stderr)
-            .contains("the conversation saved from this folder: `agit log me/parley@retries-ec36`"),
+            .contains("the conversation saved from this folder: `sqln log me/parley@retries-ec36`"),
         "{bare:?}"
     );
 
     let status = |at: &std::path::Path| {
-        let out = lab.agit(at, &["status", "--json"]);
+        let out = lab.sqln(at, &["status", "--json"]);
         let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         document["result"]["value"].clone()
     };
@@ -2007,7 +2007,7 @@ fn a_worktree_reads_and_describes_the_repository_its_folder_saves_to() {
     assert!(
         said.contains("which saves new sessions to me/parley")
             && said
-                .contains("automatic upload is off for it: `agit push me/parley` publishes them")
+                .contains("automatic upload is off for it: `sqln push me/parley` publishes them")
             && !said.contains("uploads new sessions"),
         "{said}"
     );
@@ -2056,7 +2056,7 @@ fn a_worktree_with_no_earlier_session_has_nothing_to_ask() {
         .canonicalize()
         .unwrap();
     lab.turn_on(&dir, "me/ideas");
-    let out = lab.agit(&tree, &["status", "--json"]);
+    let out = lab.sqln(&tree, &["status", "--json"]);
     let status: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let status = &status["result"]["value"];
     assert!(
@@ -2104,7 +2104,7 @@ fn a_folder_covers_its_git_worktrees_from_now_on() {
         "Try the adapter idea",
     );
     let value = |at: &std::path::Path, args: &[&str]| {
-        let out = lab.agit(at, args);
+        let out = lab.sqln(at, args);
         let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         document["result"]["value"].clone()
     };
@@ -2129,14 +2129,14 @@ fn a_folder_covers_its_git_worktrees_from_now_on() {
                 .is_some_and(|ask| ask.contains("ask the person")),
         "{here}"
     );
-    // `agit remote` lists the remotes of the repository the folder saves to, from the worktree
+    // `sqln remote` lists the remotes of the repository the folder saves to, from the worktree
     // too; this lab has no checkout of it, so it names the repository and how to get it. One that
-    // fell back to AGIT_SESSION alone could not tell which repository a folder means.
-    let remote = lab.agit(&tree, &["remote"]);
+    // fell back to SQLN_SESSION alone could not tell which repository a folder means.
+    let remote = lab.sqln(&tree, &["remote"]);
     assert_eq!(remote.status.code(), Some(4), "{remote:?}");
     let said = String::from_utf8_lossy(&remote.stderr);
     assert!(
-        said.contains("me/notes") && said.contains("agit clone me/notes"),
+        said.contains("me/notes") && said.contains("sqln clone me/notes"),
         "{said}"
     );
     let status = value(&tree, &["status", "--json"]);
@@ -2148,7 +2148,7 @@ fn a_folder_covers_its_git_worktrees_from_now_on() {
     );
     assert_eq!(
         status["earlier_sessions_not_uploaded"],
-        serde_json::json!({"count": 1, "ask_user": "1 session that ran here before isn't uploaded; ask the person whether to upload it (`agit save --all`)"}),
+        serde_json::json!({"count": 1, "ask_user": "1 session that ran here before isn't uploaded; ask the person whether to upload it (`sqln save --all`)"}),
         "{status}"
     );
     // Resumed, that conversation tells the person, and only the person, that it is not uploaded
@@ -2164,17 +2164,17 @@ fn a_folder_covers_its_git_worktrees_from_now_on() {
     );
     let said = resumed["systemMessage"].as_str().unwrap_or_default();
     assert!(
-        said.contains("before agit covered it as a git worktree of")
+        said.contains("before sqln covered it as a git worktree of")
             && said.contains("so it is not uploaded. To upload it to me/notes")
-            && said.contains("`agit save 14141414` in"),
+            && said.contains("`sqln save 14141414` in"),
         "{said}"
     );
 
-    // At a terminal `agit save --today` names the worktree and how many of its sessions would go
+    // At a terminal `sqln save --today` names the worktree and how many of its sessions would go
     // before it asks once; no uploads nothing.
     #[cfg(all(unix, feature = "rc"))]
     {
-        let screen = lab.agit_at_terminal(&dir, &["save", "--today"], "Upload these", b"n\r");
+        let screen = lab.sqln_at_terminal(&dir, &["save", "--today"], "Upload these", b"n\r");
         assert!(
             screen
                 .lines()
@@ -2194,7 +2194,7 @@ fn a_folder_covers_its_git_worktrees_from_now_on() {
         "15151515-1515-4151-8151-151515151515",
         "Sketch another idea",
     );
-    let out = lab.agit(&dir, &["--json", "save", "14141414"]);
+    let out = lab.sqln(&dir, &["--json", "save", "14141414"]);
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_ne!(out.status.code(), Some(8), "{document}");
     let taken: Vec<&str> = document["result"]["value"]["sessions"]
@@ -2215,7 +2215,7 @@ fn a_folder_covers_its_git_worktrees_from_now_on() {
     assert_eq!(value(&dir, &["--json"])["state"], "on");
 
     // Turned off, as after the person says no once a save turned it on, the folder stops its
-    // worktrees with it: one that followed it reads as off, and even `agit save --all` there
+    // worktrees with it: one that followed it reads as off, and even `sqln save --all` there
     // uploads nothing and says which folder is off.
     git(&dir, &["worktree", "add", "-q", "../notes-second"]);
     let second = dir
@@ -2233,7 +2233,7 @@ fn a_folder_covers_its_git_worktrees_from_now_on() {
     let off = value(&dir, &["--json", "off"]);
     assert_eq!(off["on"], false, "{off}");
     assert_eq!(value(&second, &["--json"])["state"], "off");
-    let out = lab.agit(&second, &["--json", "save", "--all"]);
+    let out = lab.sqln(&second, &["--json", "save", "--all"]);
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(out.status.code(), Some(4), "{document}");
     assert!(
@@ -2243,7 +2243,7 @@ fn a_folder_covers_its_git_worktrees_from_now_on() {
     assert!(lab.created().is_empty(), "nothing is created on the Hub");
 }
 
-/// A branch name git can't take is refused before anything is set up: `agit save --branch` with
+/// A branch name git can't take is refused before anything is set up: `sqln save --branch` with
 /// `--repo` in a folder that isn't on yet creates no repository, turns nothing on and claims no
 /// conversation. Checked only at the import, the same mistake would leave the folder uploading by
 /// itself after a save that saved nothing.
@@ -2254,25 +2254,25 @@ fn a_branch_name_git_refuses_changes_nothing() {
     let id = "27272727-2727-4272-8272-272727272727";
     lab.conversation(&dir, id, "Plan the move");
     for bad in ["bad..name", "-topic"] {
-        let out = lab.agit(&dir, &["save", id, "--branch", bad, "--repo", "me/notes"]);
+        let out = lab.sqln(&dir, &["save", id, "--branch", bad, "--repo", "me/notes"]);
         assert_eq!(out.status.code(), Some(2), "{bad}: {out:?}");
     }
     assert!(lab.created().is_empty(), "nothing is created on the Hub");
     assert!(
-        !lab.agit_home.join("projects").exists()
-            || std::fs::read_dir(lab.agit_home.join("projects"))
+        !lab.sqln_home.join("projects").exists()
+            || std::fs::read_dir(lab.sqln_home.join("projects"))
                 .unwrap()
                 .flatten()
                 .all(|entry| entry.path().extension().is_none_or(|e| e != "json")),
         "the folder is not turned on"
     );
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    assert!(agit::domain::link::get(&store, "claude-code", id).is_none());
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    assert!(sqln::domain::link::get(&store, "claude-code", id).is_none());
 }
 
 /// A conversation already saved in another repository is said to be saved there, in a plain line,
 /// not reported as an upload that failed, and saving again isn't offered: it changes nothing. Shown
-/// as an error with a retry, it reads as agit broken, and the retry meets the same answer.
+/// as an error with a retry, it reads as sqln broken, and the retry meets the same answer.
 #[test]
 fn a_conversation_saved_elsewhere_is_said_so_and_no_retry_is_offered() {
     let lab = Lab::new();
@@ -2280,14 +2280,14 @@ fn a_conversation_saved_elsewhere_is_said_so_and_no_retry_is_offered() {
     lab.turn_on(&dir, "me/notes");
     let id = "17171717-1717-4171-8171-171717171717";
     lab.conversation(&dir, id, "Plan the move");
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
-    let mut claim = agit::domain::link::Link::new("claude-code", id, Some(&dir));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
+    let mut claim = sqln::domain::link::Link::new("claude-code", id, Some(&dir));
     claim.owner = Some("other".into());
     claim.agent = Some("place".into());
     claim.branch = Some("work".into());
-    agit::domain::link::write(&store, &claim).unwrap();
+    sqln::domain::link::write(&store, &claim).unwrap();
 
-    let out = lab.agit(&dir, &["save", id]);
+    let out = lab.sqln(&dir, &["save", id]);
     let (stdout, stderr) = (
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr),
@@ -2302,7 +2302,7 @@ fn a_conversation_saved_elsewhere_is_said_so_and_no_retry_is_offered() {
     assert!(!stderr.contains("could not upload"), "{stderr}");
     assert!(!stderr.contains("again to retry"), "{stderr}");
 
-    let out = lab.agit(&dir, &["--json", "save", id]);
+    let out = lab.sqln(&dir, &["--json", "save", id]);
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     let value = &document["result"]["value"];
     assert_eq!(value["sessions"][0]["status"], "elsewhere", "{document}");
@@ -2314,7 +2314,7 @@ fn a_conversation_saved_elsewhere_is_said_so_and_no_retry_is_offered() {
     assert!(lab.created().is_empty(), "nothing is created on the Hub");
 }
 
-/// `agit status` lists a folder's conversations newest first, by when a settlement last landed
+/// `sqln status` lists a folder's conversations newest first, by when a settlement last landed
 /// turns on each one's branch, so the newest is on the first page whatever its runtime. In the
 /// store's order, by runtime and then id, an OpenCode conversation follows every Claude Code one,
 /// and a folder with more conversations than a page hides its newest one past the first page. A
@@ -2324,14 +2324,14 @@ fn a_conversation_saved_elsewhere_is_said_so_and_no_retry_is_offered() {
 fn status_lists_a_folders_newest_conversation_first() {
     let lab = Lab::new();
     let dir = lab.folder("parley", false);
-    let store = agit::domain::store::Store::at(lab.agit_home.join("store"));
+    let store = sqln::domain::store::Store::at(lab.sqln_home.join("store"));
     let claim = |runtime: &str, id: &str, branch: &str, settled_at: Option<i64>| {
-        let mut claim = agit::domain::link::Link::new(runtime, id, Some(&dir));
+        let mut claim = sqln::domain::link::Link::new(runtime, id, Some(&dir));
         claim.owner = Some("me".into());
         claim.agent = Some("parley".into());
         claim.branch = Some(branch.into());
         claim.settled_at = settled_at;
-        agit::domain::link::write(&store, &claim).unwrap();
+        sqln::domain::link::write(&store, &claim).unwrap();
     };
     const CLAUDE: &str = "28282828-2828-4282-8282-282828282828";
     const OPENCODE: &str = "ses_newer_in_parley";
@@ -2340,7 +2340,7 @@ fn status_lists_a_folders_newest_conversation_first() {
     claim("opencode", OPENCODE, "opencode-newer", Some(1_793_000_600));
     claim("claude-code", NEVER, "never-settled", None);
     let page = |offset: &str| -> Vec<String> {
-        let out = lab.agit(
+        let out = lab.sqln(
             &dir,
             &["--json", "status", "--limit", "1", "--offset", offset],
         );
@@ -2363,7 +2363,7 @@ fn status_lists_a_folders_newest_conversation_first() {
     assert_eq!(page("0"), [CLAUDE]);
 }
 
-/// `agit save` finds an OpenCode conversation in a folder that is on, though OpenCode tells agit
+/// `sqln save` finds an OpenCode conversation in a folder that is on, though OpenCode tells sqln
 /// nothing when a turn ends and no `opencode` command is on PATH, and keeps the folder's earlier
 /// history out as it does for the other runtimes. A save that listed only runtimes whose command
 /// it can find on PATH leaves the conversation out of every save, even one that names it. The folder was bound without earlier history by a policy that never recorded OpenCode's
@@ -2379,7 +2379,7 @@ fn a_save_finds_an_opencode_conversation_and_keeps_earlier_history_out() {
     lab.turn_on(&dir, "me/notes");
     lab.opencode_conversation(&dir, "ses_save_opencode", "Plan the release");
     let save = |args: &[&str]| {
-        let out = lab.agit(&dir, args);
+        let out = lab.sqln(&dir, args);
         let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         document["result"]["value"].clone()
     };
@@ -2414,9 +2414,9 @@ fn a_save_finds_an_opencode_conversation_and_keeps_earlier_history_out() {
 }
 
 /// An OpenCode conversation in a folder that is on is one of the folder's conversations: the
-/// overview lists it, as OpenCode, with where its upload stands, and a plain `agit save` takes it
+/// overview lists it, as OpenCode, with where its upload stands, and a plain `sqln save` takes it
 /// rather than counting it among the conversations from before the folder was on. OpenCode tells
-/// agit nothing when a turn ends, so its conversation goes up later than the others'; an overview
+/// sqln nothing when a turn ends, so its conversation goes up later than the others'; an overview
 /// that listed only the runtimes that report turn ends would hide it, uploaded or not, from the
 /// person who has to name it to save it.
 #[test]
@@ -2424,8 +2424,8 @@ fn an_opencode_conversation_is_listed_and_saved_with_its_folder() {
     let lab = Lab::new();
     let dir = lab.folder("parley", false);
     lab.turn_on(&dir, "me/parley");
-    // As `agit on` records it today: OpenCode's store was read when the folder was turned on.
-    let policy = std::fs::read_dir(lab.agit_home.join("projects"))
+    // As `sqln on` records it today: OpenCode's store was read when the folder was turned on.
+    let policy = std::fs::read_dir(lab.sqln_home.join("projects"))
         .unwrap()
         .flatten()
         .map(|entry| entry.path())
@@ -2438,7 +2438,7 @@ fn an_opencode_conversation_is_listed_and_saved_with_its_folder() {
     lab.opencode_conversation(&dir, "ses_after_on", "Read the parser");
 
     let value = |args: &[&str]| {
-        let out = lab.agit(&dir, args);
+        let out = lab.sqln(&dir, args);
         let document: serde_json::Value =
             serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{args:?}: {out:?}"));
         document["result"]["value"].clone()
@@ -2453,7 +2453,7 @@ fn an_opencode_conversation_is_listed_and_saved_with_its_folder() {
         .unwrap_or_default();
     assert_eq!(row["runtime"], "opencode", "{overview}");
     assert_eq!(row["status"], "not_saved", "{overview}");
-    let text = String::from_utf8_lossy(&lab.agit(&dir, &[]).stdout).into_owned();
+    let text = String::from_utf8_lossy(&lab.sqln(&dir, &[]).stdout).into_owned();
     assert!(
         text.lines()
             .any(|line| line.contains("Read the parser") && line.contains("OpenCode")),
@@ -2473,7 +2473,7 @@ fn an_opencode_conversation_is_listed_and_saved_with_its_folder() {
 /// A runtime whose store can't be read takes only its own conversations out of the folder's
 /// list, and is named there: with OpenCode installed and its database unreadable, the overview
 /// still lists the folder's Claude Code conversation and says OpenCode's can't be listed, while
-/// `agit save` refuses rather than go on without knowing which OpenCode conversations exist. An
+/// `sqln save` refuses rather than go on without knowing which OpenCode conversations exist. An
 /// overview that failed as a whole would show the folder as empty; one that dropped OpenCode
 /// silently would take an unreadable store for one with nothing in it.
 #[test]
@@ -2492,7 +2492,7 @@ fn an_unreadable_runtime_store_hides_only_its_own_conversations() {
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(data.join("opencode.db"), b"not a database").unwrap();
 
-    let out = lab.agit(&dir, &["--json"]);
+    let out = lab.sqln(&dir, &["--json"]);
     let document: serde_json::Value =
         serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
     let value = &document["result"]["value"];
@@ -2508,17 +2508,17 @@ fn an_unreadable_runtime_store_hides_only_its_own_conversations() {
         "{document}"
     );
     assert_eq!(value["unlisted"][0]["runtime"], "opencode", "{document}");
-    let text = String::from_utf8_lossy(&lab.agit(&dir, &[]).stdout).into_owned();
+    let text = String::from_utf8_lossy(&lab.sqln(&dir, &[]).stdout).into_owned();
     assert!(
         text.contains("OpenCode's conversations here can't be listed:"),
         "{text}"
     );
-    let saved = lab.agit(&dir, &["save"]);
+    let saved = lab.sqln(&dir, &["save"]);
     assert!(!saved.status.success(), "{saved:?}");
 }
 
-/// A folder bound before agit recorded OpenCode's earlier conversations counts every OpenCode
-/// conversation there as earlier until an explicit `agit save` or `agit on` looks at OpenCode's
+/// A folder bound before sqln recorded OpenCode's earlier conversations counts every OpenCode
+/// conversation there as earlier until an explicit `sqln save` or `sqln on` looks at OpenCode's
 /// store once. The background capture leaves such a policy as it is. The save that looks keeps
 /// the two conversations from before out, the one in a git worktree it covers outside the folder
 /// included, and says how many; one started after it is the folder's own. Names match OpenCode's
@@ -2555,7 +2555,7 @@ fn an_explicit_save_brings_an_old_policy_forward_so_later_opencode_conversations
     lab.opencode_conversation(&dir, "ses_before_one", "Plan the release");
     lab.opencode_conversation(&tree, "ses_before_two", "Write the notes");
     let looked = || -> bool {
-        let policies: Vec<_> = std::fs::read_dir(lab.agit_home.join("projects"))
+        let policies: Vec<_> = std::fs::read_dir(lab.sqln_home.join("projects"))
             .unwrap()
             .flatten()
             .filter(|entry| entry.path().extension().is_some_and(|e| e == "json"))
@@ -2565,17 +2565,17 @@ fn an_explicit_save_brings_an_old_policy_forward_so_later_opencode_conversations
             serde_json::from_slice(&std::fs::read(policies[0].path()).unwrap()).unwrap();
         policy["earlier_opencode"] == true
     };
-    let background = lab.agit(
+    let background = lab.sqln(
         &dir,
         &["--quiet", "project", "capture", dir.to_str().unwrap()],
     );
     assert!(!looked(), "{background:?}");
 
-    let first = lab.agit(&dir, &["save"]);
+    let first = lab.sqln(&dir, &["save"]);
     let said = String::from_utf8_lossy(&first.stdout);
     assert!(
         said.contains(
-            "2 OpenCode conversations here from before now count as earlier; `agit save <id>` saves one"
+            "2 OpenCode conversations here from before now count as earlier; `sqln save <id>` saves one"
         ),
         "{said}{}",
         String::from_utf8_lossy(&first.stderr)
@@ -2584,7 +2584,7 @@ fn an_explicit_save_brings_an_old_policy_forward_so_later_opencode_conversations
 
     lab.opencode_conversation(&dir, "ses_after", "Ship the release");
     let save = |args: &[&str]| {
-        let out = lab.agit(&dir, args);
+        let out = lab.sqln(&dir, args);
         let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         document["result"]["value"].clone()
     };
@@ -2602,7 +2602,7 @@ fn an_explicit_save_brings_an_old_policy_forward_so_later_opencode_conversations
     assert_eq!(taken(&named), ["ses_before_two"], "{named}");
 }
 
-/// `agit on` in a folder inside one the person turned off takes that inner folder (here its own Git
+/// `sqln on` in a folder inside one the person turned off takes that inner folder (here its own Git
 /// checkout), not the enclosing one: the refusal for a public destination, which stops before
 /// anything changes, names the inner folder, and the enclosing folder stays off. An `on` that took
 /// the enclosing folder, as the inner folder belongs to it while it has a record, would turn back
@@ -2612,7 +2612,7 @@ fn on_inside_a_folder_that_is_off_takes_only_the_inner_folder() {
     let lab = Lab::new();
     let parent = lab.folder("einsia", false);
     lab.turn_on(&parent, "me/app");
-    let off = lab.agit(&parent, &["off"]);
+    let off = lab.sqln(&parent, &["off"]);
     assert!(off.status.success(), "{off:?}");
     let child = parent.join("quant-work");
     std::fs::create_dir_all(&child).unwrap();
@@ -2626,12 +2626,12 @@ fn on_inside_a_folder_that_is_off_takes_only_the_inner_folder() {
     assert!(init.status.success(), "{init:?}");
     let child = child.canonicalize().unwrap();
     let state = |at: &std::path::Path| {
-        let out = lab.agit(at, &["--json"]);
+        let out = lab.sqln(at, &["--json"]);
         let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         document["result"]["value"]["state"].clone()
     };
 
-    let on = lab.agit(&child, &["on"]);
+    let on = lab.sqln(&child, &["on"]);
     let said = format!(
         "{}{}",
         String::from_utf8_lossy(&on.stdout),

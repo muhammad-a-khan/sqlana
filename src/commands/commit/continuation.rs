@@ -568,7 +568,7 @@ fn title_index(value: &serde_json::Value) -> Option<usize> {
     match value["type"].as_str()? {
         "custom-title"
             if !value["customTitle"].as_str().is_some_and(|title| {
-                crate::adapter::native_title::agit_placeholder(title.trim())
+                crate::adapter::native_title::sqln_placeholder(title.trim())
             }) =>
         {
             Some(0)

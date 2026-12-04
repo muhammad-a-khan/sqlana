@@ -1,8 +1,8 @@
-//! `agit run` — start from a saved source.
+//! `sqln run` — start from a saved source.
 //!
 //! One command covers the whole path: fetch (the owner-qualified form = explicitly networked) →
 //! locate → branch arbitration → materialize → launch. Arbitration has a single rule (the PRD's
-//! `agit run` section):
+//! `sqln run` section):
 //!
 //! * the ref is a **branch head** of a session line you can **write**, with no live instance →
 //!   equivalent to resume (continue). "Writable" is answered by the hub's write-permission gate:
@@ -126,7 +126,7 @@ pub fn run(args: Args) -> CmdResult {
             Ok(c) => (c.repo, false),
             Err(e) => {
                 ui::error(&format!("{e:#}"));
-                ui::hint("or fetch explicitly: agit run <owner/repo>@<ref>");
+                ui::hint("or fetch explicitly: sqln run <owner/repo>@<ref>");
                 return Ok(ExitCode::Ref);
             }
         },
@@ -155,12 +155,12 @@ pub fn run(args: Args) -> CmdResult {
         refs::Base::Default => {
             ui::error("run needs a ref to aim at (branch / tag / commit / #n).");
             ui::hint(&format!(
-                "e.g. `agit run {slug}@main` or `agit run {slug}@v2`"
+                "e.g. `sqln run {slug}@main` or `sqln run {slug}@v2`"
             ));
             return Ok(ExitCode::Usage);
         }
         refs::Base::At => {
-            ui::error("run doesn’t take `@` (your own line belongs to `agit resume`).");
+            ui::error("run doesn’t take `@` (your own line belongs to `sqln resume`).");
             return Ok(ExitCode::Usage);
         }
     };
@@ -179,7 +179,7 @@ pub fn run(args: Args) -> CmdResult {
         return Ok(super::terminal_error_code(&error, ExitCode::Ref));
     }
 
-    // The `agit-...` id the web interface shows (session declaration / version) folds back to
+    // The `sqln-...` id the web interface shows (session declaration / version) folds back to
     // a branch name first: both id forms and the branch-name entry point land in one arbitration,
     // instead of forking a live line as if it were a historic point.
     let web_id = base_name.clone();
@@ -247,7 +247,7 @@ pub fn run(args: Args) -> CmdResult {
                         "local `{base_name}` and the published tip have diverged — neither side can absorb the other"
                     ));
                     ui::hint(&format!(
-                        "fork the exact published version instead: agit fork {slug}@{web_id} -b <new>"
+                        "fork the exact published version instead: sqln fork {slug}@{web_id} -b <new>"
                     ));
                     return Ok(ExitCode::Policy);
                 }
@@ -442,14 +442,14 @@ pub fn run(args: Args) -> CmdResult {
                 Ok(Some(true)) => suggestion,
                 Ok(Some(false)) => {
                     println!(
-                        "cancelled. to name it yourself: `agit run {} -b <name>`",
+                        "cancelled. to name it yourself: `sqln run {} -b <name>`",
                         args.source
                     );
                     return Ok(ExitCode::Ok);
                 }
                 _ => {
                     ui::error("non-interactive runs must pass -b <new-branch>.");
-                    ui::hint(&format!("e.g. `agit run {} -b {suggestion}`", args.source));
+                    ui::hint(&format!("e.g. `sqln run {} -b {suggestion}`", args.source));
                     return Ok(ExitCode::Interactive);
                 }
             }
@@ -589,7 +589,7 @@ fn turn_display(n: u32) -> String {
 fn ensure_mine(slug: &str) -> crate::Result<()> {
     let (o, n) = super::parse_slug(slug)?;
     let me = crate::infra::credentials::current_user()
-        .ok_or_else(|| anyhow::anyhow!("--mine needs `agit login` first"))?;
+        .ok_or_else(|| anyhow::anyhow!("--mine needs `sqln login` first"))?;
     if o == me {
         return Ok(());
     }

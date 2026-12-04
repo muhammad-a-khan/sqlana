@@ -25,7 +25,7 @@
    "mode": "build",
    "agent": "build",
    "path": {
-    "cwd": "/cluster/home/nana/projects/AgentGit",
+    "cwd": "/cluster/home/nana/projects/Sqlana",
     "root": "/"
    },
    "cost": 0,

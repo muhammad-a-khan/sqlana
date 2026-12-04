@@ -1,4 +1,4 @@
-//! Ordinary command targets come only from explicit arguments or `AGIT_SESSION`.
+//! Ordinary command targets come only from explicit arguments or `SQLN_SESSION`.
 //!
 //! A runtime identity may reject a stale environment target, but never supplies a replacement.
 //! Workspace bindings and discovered transcripts are descriptive state, not session selectors.
@@ -25,15 +25,15 @@ impl Context {
     }
 }
 
-// `AGIT_SESSION` is encoded and decoded in exactly one place, [`crate::infra::runtime_session`]:
+// `SQLN_SESSION` is encoded and decoded in exactly one place, [`crate::infra::runtime_session`]:
 // `rc` writes this variable too, and it does not depend on the `cli` feature, so it cannot reach
 // this layer. The two below are thin wrappers for `commands`.
-/// The form of `AGIT_SESSION`: `<owner>/<name>@<branch>`.
+/// The form of `SQLN_SESSION`: `<owner>/<name>@<branch>`.
 pub fn encode_session_env(repo: &str, branch: &str) -> String {
     crate::infra::runtime_session::encode_env(repo, branch)
 }
 
-/// Decode `AGIT_SESSION` back.
+/// Decode `SQLN_SESSION` back.
 pub fn decode_session_env(v: &str) -> Option<(String, String)> {
     crate::infra::runtime_session::decode_env(v)
 }
@@ -41,11 +41,11 @@ pub fn decode_session_env(v: &str) -> Option<(String, String)> {
 /// The explicitly injected identity, without runtime discovery.
 /// Hooks use this only when deciding whether a startup event may claim its requested branch.
 pub fn from_session_env() -> Option<(String, String)> {
-    let v = std::env::var("AGIT_SESSION").ok()?;
+    let v = std::env::var("SQLN_SESSION").ok()?;
     match decode_session_env(&v) {
         Some(pair) => Some(pair),
         None => {
-            crate::warn("AGIT_SESSION is malformed (expected <owner>/<name>@<branch>) — ignored");
+            crate::warn("SQLN_SESSION is malformed (expected <owner>/<name>@<branch>) — ignored");
             None
         }
     }
@@ -115,7 +115,7 @@ fn pick_env_context(
         && !same_line(&repo, &branch, &live, owner_pinned)
     {
         crate::warn(&format!(
-            "AGIT_SESSION says {repo}@{branch}, but this runtime session is adopted onto {}@{}; refusing the stale target. Name owner/repo@branch explicitly or update AGIT_SESSION",
+            "SQLN_SESSION says {repo}@{branch}, but this runtime session is adopted onto {}@{}; refusing the stale target. Name owner/repo@branch explicitly or update SQLN_SESSION",
             live.repo, live.branch
         ));
         return None;
@@ -123,18 +123,18 @@ fn pick_env_context(
     Some(Context {
         repo,
         branch,
-        via: "AGIT_SESSION",
+        via: "SQLN_SESSION",
     })
 }
 
-/// Whether `AGIT_SESSION` and the harness link name the same line.
+/// Whether `SQLN_SESSION` and the harness link name the same line.
 ///
 /// `owner_pinned` is whether the link records a namespace of its own. One that does is compared by
 /// full slug: the same name and the same branch under a different namespace are two lines (personal
-/// `me/qa@work` and organization `einsia/qa@work`), and a stale `AGIT_SESSION` must not pull
+/// `me/qa@work` and organization `einsia/qa@work`), and a stale `SQLN_SESSION` must not pull
 /// settlement back into the personal repo. One that does not (a legacy link) is compared by agent
 /// name and branch alone: the owner of such a link is filled in from the signed-in account and
-/// cannot be filled in at all with nobody signed in, while the owner in `AGIT_SESSION` may be
+/// cannot be filled in at all with nobody signed in, while the owner in `SQLN_SESSION` may be
 /// someone else's repo — comparing by owner would judge one line to be two.
 fn same_line(repo: &str, branch: &str, live: &Context, owner_pinned: bool) -> bool {
     if owner_pinned {
@@ -144,7 +144,7 @@ fn same_line(repo: &str, branch: &str, live: &Context, owner_pinned: bool) -> bo
     name(repo) == name(&live.repo) && branch == live.branch
 }
 
-/// Read a registered runtime claim solely to detect stale `AGIT_SESSION` values.
+/// Read a registered runtime claim solely to detect stale `SQLN_SESSION` values.
 /// The flag records whether its namespace is authoritative rather than a legacy account fallback.
 fn from_harness_env() -> Option<(Context, bool)> {
     let Ok(Some(store)) = crate::domain::store::Store::open() else {
@@ -188,7 +188,7 @@ pub struct RuntimeSession {
     /// The store holds ownership evidence for this conversation (an agent, branch, baseline or
     /// archive role), complete or not; a hook placeholder or `--link-only` link is not managed.
     pub managed: bool,
-    /// `<owner>/<repo>@<branch>` of an active complete claim; `agit commit` accepts it verbatim.
+    /// `<owner>/<repo>@<branch>` of an active complete claim; `sqln commit` accepts it verbatim.
     pub target: Option<String>,
     /// The repository the folder's project saves this unclaimed conversation into by itself at
     /// the end of each turn, what the sign-in lets it do, and whether the turns then upload.
@@ -279,14 +279,14 @@ pub fn runtime_session_note(sessions: &[RuntimeSession]) -> Option<String> {
         [] => None,
         [one] => Some(match (&one.target, &one.project) {
             (Some(target), _) => format!(
-                "this conversation ({} {}, from {}) is already saved at {target}; when the user asks, save its new turns with `agit commit {quoted}`, and publish them with `agit push {quoted}` only when the user asks to — do not import another session in its place",
+                "this conversation ({} {}, from {}) is already saved at {target}; when the user asks, save its new turns with `sqln commit {quoted}`, and publish them with `sqln push {quoted}` only when the user asks to — do not import another session in its place",
                 one.runtime,
                 one.session_id,
                 one.variable,
                 quoted = shell_arg(target)
             ),
             (None, _) if one.managed => format!(
-                "this conversation ({} {}, from {}) has an incomplete or superseded claim; inspect it in `agit status` before importing anything",
+                "this conversation ({} {}, from {}) has an incomplete or superseded claim; inspect it in `sqln status` before importing anything",
                 one.runtime, one.session_id, one.variable
             ),
             // The project saves it when a turn ends, so during its first turn it has no claim yet.
@@ -301,17 +301,17 @@ pub fn runtime_session_note(sessions: &[RuntimeSession]) -> Option<String> {
                         if save.upload_off =>
                     {
                         format!(
-                            "is saved automatically for {repository} at the end of each turn by this folder's project and stays on this computer: automatic upload is off for it here, so publish it with `agit push {repository}` only when the user asks to"
+                            "is saved automatically for {repository} at the end of each turn by this folder's project and stays on this computer: automatic upload is off for it here, so publish it with `sqln push {repository}` only when the user asks to"
                         )
                     }
                     super::project::SignIn::Current => format!(
                         "is saved automatically into {repository} at the end of each turn by this folder's project"
                     ),
                     super::project::SignIn::Expired => format!(
-                        "is saved automatically for {repository} at the end of each turn by this folder's project, and uploads after `agit login`"
+                        "is saved automatically for {repository} at the end of each turn by this folder's project, and uploads after `sqln login`"
                     ),
                     super::project::SignIn::Absent => format!(
-                        "is saved into {repository} by this folder's project once agit is signed in (`agit login`)"
+                        "is saved into {repository} by this folder's project once sqln is signed in (`sqln login`)"
                     ),
                 };
                 format!(
@@ -320,7 +320,7 @@ pub fn runtime_session_note(sessions: &[RuntimeSession]) -> Option<String> {
                 )
             }
             (None, None) => format!(
-                "this conversation is {} {} (from {}) and is not saved yet; save it with `agit import {} --from {} --into <owner>/<repo>@<branch>`",
+                "this conversation is {} {} (from {}) and is not saved yet; save it with `sqln import {} --from {} --into <owner>/<repo>@<branch>`",
                 one.runtime,
                 one.session_id,
                 one.variable,
@@ -341,7 +341,7 @@ pub fn runtime_session_note(sessions: &[RuntimeSession]) -> Option<String> {
     }
 }
 
-/// Replace `@` with the branch explicitly supplied through `AGIT_SESSION`.
+/// Replace `@` with the branch explicitly supplied through `SQLN_SESSION`.
 ///
 /// The resolution layer ([`crate::domain::refs::resolve`]) does not read the environment, so a
 /// `Base::At` reaching it is a bug; every command that hands it a ref the user typed passes through
@@ -361,7 +361,7 @@ pub fn substitute_at(spec: RefSpec) -> Result<RefSpec> {
 pub fn at_context() -> Result<Context> {
     from_env().ok_or_else(|| {
         anyhow::anyhow!(
-            "`@` requires a valid AGIT_SESSION=<owner>/<repo>@<branch>; name owner/repo@branch explicitly otherwise"
+            "`@` requires a valid SQLN_SESSION=<owner>/<repo>@<branch>; name owner/repo@branch explicitly otherwise"
         )
     })
 }
@@ -369,7 +369,7 @@ pub fn at_context() -> Result<Context> {
 /// Resolve an omitted target without using directory or runtime identity as a fallback.
 pub fn resolve(_cwd: &std::path::Path) -> Result<Context> {
     from_env().ok_or_else(|| anyhow::anyhow!(
-        "no explicit session target; name <owner>/<repo>@<branch> or set AGIT_SESSION=<owner>/<repo>@<branch>"
+        "no explicit session target; name <owner>/<repo>@<branch> or set SQLN_SESSION=<owner>/<repo>@<branch>"
     ))
 }
 
@@ -391,8 +391,8 @@ pub fn slug_of_link(lk: &crate::domain::link::Link) -> Option<String> {
 
 /// The pure test behind [`slug_of_link`]: the recorded namespace > the signed-in account > `local`.
 ///
-/// The last rung is the owner `agit init` gives a repo when nobody is signed in; giving the same
-/// name here is what lets a link still resolve to `~/.agit/repos/local/<agent>` on a machine with
+/// The last rung is the owner `sqln init` gives a repo when nobody is signed in; giving the same
+/// name here is what lets a link still resolve to `~/.sqln/repos/local/<agent>` on a machine with
 /// no credentials, instead of a bare name that cannot get through `parse_slug`.
 fn slug_for(agent: &str, owner: Option<&str>, me: Option<&str>) -> String {
     match (owner, me) {
@@ -473,7 +473,7 @@ mod tests {
             (matched.repo.as_str(), matched.branch.as_str()),
             ("me/qa", "s2")
         );
-        assert_eq!(matched.via, "AGIT_SESSION");
+        assert_eq!(matched.via, "SQLN_SESSION");
         assert!(pick_env_context(None, None).is_none());
     }
 
@@ -516,7 +516,7 @@ mod tests {
     }
 
     /// A link that records a namespace is compared by full slug: the same name and the same branch
-    /// under a different namespace are two lines, and a stale `AGIT_SESSION=me/qa@work` must not
+    /// under a different namespace are two lines, and a stale `SQLN_SESSION=me/qa@work` must not
     /// pull the organization session in front of you back into the personal repo. An implementation
     /// that compares bare names alone judges the two to be one line and picks `me/qa` back.
     #[test]
@@ -540,7 +540,7 @@ mod tests {
     }
 
     /// The three rungs from link to slug: the recorded namespace, the signed-in account, and
-    /// `local` when nobody is signed in — the last rung is the same name `agit init` gives a repo
+    /// `local` when nobody is signed in — the last rung is the same name `sqln init` gives a repo
     /// with nobody signed in, and must not degrade to a bare name that cannot get through
     /// `parse_slug`.
     #[test]
@@ -554,7 +554,7 @@ mod tests {
     /// A conversation the folder's project saves has no claim until its first turn ends, and an
     /// agent asked about it then must be told the project saves it, never to import it: an import
     /// claims it elsewhere, and the project stops uploading it. Signed out, the note still says
-    /// what `agit login` does. With automatic upload off, it says the turns stay on this computer
+    /// what `sqln login` does. With automatic upload off, it says the turns stay on this computer
     /// and leaves their push to the user. A conversation no project saves keeps the import advice.
     #[test]
     fn a_conversation_the_project_saves_is_never_sent_to_import() {
@@ -581,9 +581,9 @@ mod tests {
                 note.contains("acme/widget") && note.ends_with("do not import it"),
                 "{note}"
             );
-            assert!(!note.contains("agit import"), "{note}");
+            assert!(!note.contains("sqln import"), "{note}");
             assert_eq!(
-                note.contains("agit login"),
+                note.contains("sqln login"),
                 sign_in != SignIn::Current,
                 "{note}"
             );
@@ -594,14 +594,14 @@ mod tests {
         for sign_in in [SignIn::Current, SignIn::Expired] {
             assert_eq!(
                 saves(sign_in, true),
-                "this conversation (claude-code S1, from CLAUDE_CODE_SESSION_ID) is saved automatically for acme/widget at the end of each turn by this folder's project and stays on this computer: automatic upload is off for it here, so publish it with `agit push acme/widget` only when the user asks to; do not import it"
+                "this conversation (claude-code S1, from CLAUDE_CODE_SESSION_ID) is saved automatically for acme/widget at the end of each turn by this folder's project and stays on this computer: automatic upload is off for it here, so publish it with `sqln push acme/widget` only when the user asks to; do not import it"
             );
         }
         assert_eq!(saves(SignIn::Absent, true), saves(SignIn::Absent, false));
         assert!(
             runtime_session_note(&[session(None)])
                 .unwrap()
-                .contains("agit import")
+                .contains("sqln import")
         );
     }
 }

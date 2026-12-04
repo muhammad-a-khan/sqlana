@@ -119,7 +119,7 @@ impl Daemon {
             }
         }
         if recorded && let Err(error) = self.roster.save() {
-            eprintln!("agitd: the paused conversations could not be recorded: {error:#}");
+            eprintln!("sqlnd: the paused conversations could not be recorded: {error:#}");
         }
     }
 
@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn an_idle_writer_nobody_names_is_paused_and_a_followed_or_busy_one_keeps_running() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -400,12 +400,12 @@ mod tests {
                     let mut sessions = HashMap::new();
                     let mut commands = HashMap::new();
                     for (id, status) in [
-                        ("agit-left", SessionStatus::Idle),
-                        ("agit-named", SessionStatus::Idle),
-                        ("agit-asking", SessionStatus::AwaitingApproval),
-                        ("agit-queued", SessionStatus::Idle),
-                        ("agit-replying", SessionStatus::Idle),
-                        ("agit-turning", SessionStatus::Idle),
+                        ("sqln-left", SessionStatus::Idle),
+                        ("sqln-named", SessionStatus::Idle),
+                        ("sqln-asking", SessionStatus::AwaitingApproval),
+                        ("sqln-queued", SessionStatus::Idle),
+                        ("sqln-replying", SessionStatus::Idle),
+                        ("sqln-turning", SessionStatus::Idle),
                     ] {
                         roster.sessions.insert(
                             id.into(),
@@ -421,21 +421,21 @@ mod tests {
                         sessions.insert(id.to_string(), live);
                     }
                     roster.open_turns.insert(
-                        "agit-turning".into(),
+                        "sqln-turning".into(),
                         crate::rc::roster::OpenTurn {
                             turn_id: "turn-1".into(),
                             runtime: "codex".into(),
-                            thread_id: "thread-agit-turning".into(),
+                            thread_id: "thread-sqln-turning".into(),
                             cwd: "/w".into(),
                             writer: None,
                             stopped_by_person: false,
                         },
                     );
-                    sessions["agit-queued"]
+                    sessions["sqln-queued"]
                         .tx
                         .try_send(Command::Shutdown)
                         .unwrap();
-                    let _held = sessions["agit-replying"]
+                    let _held = sessions["sqln-replying"]
                         .rpc_gate
                         .clone()
                         .lock_owned()
@@ -444,14 +444,14 @@ mod tests {
                     let mut state = daemon.lock().await;
                     let named = Frame::request(
                         method::SESSION_SUBSCRIBE,
-                        serde_json::json!({"session_id": "agit-named"}),
+                        serde_json::json!({"session_id": "sqln-named"}),
                     );
                     state.note_named(&named, now);
 
                     state.reap_idle_writers(now);
                     // The supervisor takes the stop at once; the writer stays listed until it ends.
                     assert!(matches!(
-                        commands.get_mut("agit-left").unwrap().try_recv(),
+                        commands.get_mut("sqln-left").unwrap().try_recv(),
                         Ok(Command::ShutdownUnattended)
                     ));
                     assert!(
@@ -464,41 +464,41 @@ mod tests {
                         "a writer not stopped again changes no list"
                     );
                     assert!(
-                        commands.get_mut("agit-left").unwrap().try_recv().is_err(),
+                        commands.get_mut("sqln-left").unwrap().try_recv().is_err(),
                         "a writer already told to stop is not told again"
                     );
-                    for id in ["agit-named", "agit-asking", "agit-replying", "agit-turning"] {
+                    for id in ["sqln-named", "sqln-asking", "sqln-replying", "sqln-turning"] {
                         assert!(
                             commands.get_mut(id).unwrap().try_recv().is_err(),
                             "{id} keeps running"
                         );
                     }
                     assert!(matches!(
-                        commands.get_mut("agit-queued").unwrap().try_recv(),
+                        commands.get_mut("sqln-queued").unwrap().try_recv(),
                         Ok(Command::Shutdown)
                     ));
                     assert!(
-                        commands.get_mut("agit-queued").unwrap().try_recv().is_err(),
+                        commands.get_mut("sqln-queued").unwrap().try_recv().is_err(),
                         "a writer with work queued keeps running"
                     );
                     let saved = Roster::load();
-                    assert_eq!(saved.paused.keys().collect::<Vec<_>>(), ["agit-left"]);
+                    assert_eq!(saved.paused.keys().collect::<Vec<_>>(), ["sqln-left"]);
                     assert!(
-                        saved.sessions.contains_key("agit-left"),
+                        saved.sessions.contains_key("sqln-left"),
                         "its next message resumes it from the roster"
                     );
                     assert_eq!(
                         saved.open_turns.keys().collect::<Vec<_>>(),
-                        ["agit-turning"],
+                        ["sqln-turning"],
                         "an open turn is neither closed nor added by the reaper"
                     );
 
                     // Its stop completed: the next subscriber hears it was paused.
-                    state.sessions.remove("agit-left");
+                    state.sessions.remove("sqln-left");
                     let (frames, _) = mpsc::channel(1);
                     let mut subscribe = Frame::request(
                         method::SESSION_SUBSCRIBE,
-                        serde_json::json!({"session_id": "agit-left"}),
+                        serde_json::json!({"session_id": "sqln-left"}),
                     );
                     subscribe.caller = Some(super::super::tests::claim("viewer", "ws-a"));
                     let data = state
@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn an_upgrade_ends_only_long_idle_conversations_and_says_they_were_paused() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -537,13 +537,13 @@ mod tests {
                     let mut sessions = HashMap::new();
                     let mut receivers = vec![];
                     for (id, status, since) in [
-                        ("agit-left", SessionStatus::Idle, long_ago),
+                        ("sqln-left", SessionStatus::Idle, long_ago),
                         (
-                            "agit-reading",
+                            "sqln-reading",
                             SessionStatus::Idle,
                             std::time::Instant::now(),
                         ),
-                        ("agit-asking", SessionStatus::AwaitingApproval, long_ago),
+                        ("sqln-asking", SessionStatus::AwaitingApproval, long_ago),
                     ] {
                         roster.sessions.insert(
                             id.into(),
@@ -573,16 +573,16 @@ mod tests {
                     match state.prepare_safe_stop(&request, &admission, false, || false) {
                         Err(RestartRefusal::Busy(blockers)) => {
                             let held = blockers.join("; ");
-                            assert!(held.contains("agit-reading"), "{held}");
-                            assert!(held.contains("agit-asking"), "{held}");
-                            assert!(!held.contains("agit-left"), "{held}");
+                            assert!(held.contains("sqln-reading"), "{held}");
+                            assert!(held.contains("sqln-asking"), "{held}");
+                            assert!(!held.contains("sqln-left"), "{held}");
                         }
                         Err(other) => panic!("{other:?}"),
                         Ok(_) => {
                             panic!("an idle conversation under the bound let the upgrade through")
                         }
                     }
-                    state.sessions.retain(|id, _| id == "agit-left");
+                    state.sessions.retain(|id, _| id == "sqln-left");
                     let frozen = state
                         .prepare_safe_stop(&request, &admission, false, || false)
                         .unwrap_or_else(|reply| panic!("{reply:?}"));
@@ -599,14 +599,14 @@ mod tests {
                         "the session hears the daemon is going, then the stop"
                     );
                     let saved = Roster::load();
-                    assert_eq!(saved.paused.keys().collect::<Vec<_>>(), ["agit-left"]);
+                    assert_eq!(saved.paused.keys().collect::<Vec<_>>(), ["sqln-left"]);
                     assert!(saved.interrupted.is_empty(), "nothing was cut");
-                    assert_eq!(saved.sessions["agit-left"].thread_id, "thread-agit-left");
+                    assert_eq!(saved.sessions["sqln-left"].thread_id, "thread-sqln-left");
 
                     let (frames, _) = mpsc::channel(1);
                     let mut subscribe = Frame::request(
                         method::SESSION_SUBSCRIBE,
-                        serde_json::json!({"session_id": "agit-left"}),
+                        serde_json::json!({"session_id": "sqln-left"}),
                     );
                     subscribe.caller = Some(super::super::tests::claim("viewer", "ws-a"));
                     let data = state

@@ -670,7 +670,7 @@ mod tests {
         report["findings"][0]["end_byte"] = json!(33);
         assert!(validate(&report, &items()).is_err());
         report["findings"][0]["end_byte"] = json!(8);
-        report["findings"][0]["command"] = json!("agit push");
+        report["findings"][0]["command"] = json!("sqln push");
         assert!(validate(&report, &items()).is_err());
         let mut report = wire();
         report["publication_approved"] = json!(true);

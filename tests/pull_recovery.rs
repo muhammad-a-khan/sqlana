@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::meta;
+use sqln::domain::meta;
 use lab_env::LabEnv;
 use std::fs;
 use std::io::{Read, Write};
@@ -98,7 +98,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         let work = root.path().join("work");
         let source = root.path().join("source");
         fs::create_dir_all(&work).unwrap();
@@ -131,8 +131,8 @@ impl Lab {
             .current_dir(&self.work)
             .env("HOME", self.root.path())
             .env("USERPROFILE", self.root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.hub.url)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.hub.url)
             .env("GIT_CONFIG_GLOBAL", self.root.path().join("empty-config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_AUTHOR_NAME", "Recovery fixture")
@@ -141,10 +141,10 @@ impl Lab {
             .env("GIT_COMMITTER_EMAIL", "recovery@example.invalid")
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .stdin(Stdio::null());
         if let Some(session) = session {
-            command.env("AGIT_SESSION", session);
+            command.env("SQLN_SESSION", session);
         }
         command
     }
@@ -180,7 +180,7 @@ impl Lab {
             command
         };
         let mut paths = vec![
-            Path::new(env!("CARGO_BIN_EXE_agit"))
+            Path::new(env!("CARGO_BIN_EXE_sqln"))
                 .parent()
                 .unwrap()
                 .to_path_buf(),
@@ -218,8 +218,8 @@ impl Lab {
         selected
     }
 
-    fn agit(&self, args: &[&str]) -> Output {
-        self.command(env!("CARGO_BIN_EXE_agit"), None)
+    fn sqln(&self, args: &[&str]) -> Output {
+        self.command(env!("CARGO_BIN_EXE_sqln"), None)
             .args(args)
             .output()
             .unwrap()
@@ -245,7 +245,7 @@ fn file_pull_reconciles_disjoint_changes_and_can_publish_the_result() {
     lab.git(&lab.source, &["add", "-A"]);
     lab.git(&lab.source, &["commit", "-qm", "Remote changes"]);
     let right = lab.git(&lab.source, &["rev-parse", "HEAD"]);
-    let output = lab.agit(&["pull", "alice/notes@main"]);
+    let output = lab.sqln(&["pull", "alice/notes@main"]);
     assert!(output.status.success(), "{output:?}");
     assert!(
         !String::from_utf8_lossy(&output.stdout).contains("after the next resume"),
@@ -261,7 +261,7 @@ fn file_pull_reconciles_disjoint_changes_and_can_publish_the_result() {
         assert!(local.join(name).is_file());
     }
     assert!(meta::read(&local).unwrap().is_file_line());
-    assert!(!local.join(".git/AGIT_MERGE_TX").exists());
+    assert!(!local.join(".git/SQLN_MERGE_TX").exists());
     assert!(!lab.home.join("store/codex").exists());
     lab.git(&local, &["push", "origin", "main"]);
     assert_eq!(
@@ -301,17 +301,17 @@ fn file_pull_preserves_dirty_input_and_conflicts_can_be_completed_or_aborted() {
     fs::write(local.join("draft.md"), "Uncommitted draft\n").unwrap();
     lab.git(&local, &["add", "draft.md"]);
     let index = fs::read(local.join(".git/index")).unwrap();
-    let refused = lab.agit(&["pull", "alice/notes@main"]);
+    let refused = lab.sqln(&["pull", "alice/notes@main"]);
     assert!(!refused.status.success(), "{refused:?}");
     assert!(
         String::from_utf8_lossy(&refused.stderr).contains("uncommitted or staged"),
         "{refused:?}"
     );
     assert_eq!(fs::read(local.join(".git/index")).unwrap(), index);
-    assert!(!local.join(".git/AGIT_MERGE_TX").exists());
+    assert!(!local.join(".git/SQLN_MERGE_TX").exists());
     lab.git(&local, &["reset", "--", "draft.md"]);
     fs::remove_file(local.join("draft.md")).unwrap();
-    let conflicted = lab.agit(&["pull", "alice/notes@main"]);
+    let conflicted = lab.sqln(&["pull", "alice/notes@main"]);
     assert!(!conflicted.status.success(), "{conflicted:?}");
     let text = String::from_utf8_lossy(&conflicted.stderr);
     for way_out in [
@@ -327,22 +327,22 @@ fn file_pull_preserves_dirty_input_and_conflicts_can_be_completed_or_aborted() {
         "{conflicted:?}"
     );
     assert_eq!(lab.git(&local, &["rev-parse", "HEAD"]), left);
-    let tx = agit::domain::mergetx::read(&local).unwrap().unwrap();
-    assert_eq!(tx.mode, Some(agit::domain::mergetx::Mode::Manual));
+    let tx = sqln::domain::mergetx::read(&local).unwrap().unwrap();
+    assert_eq!(tx.mode, Some(sqln::domain::mergetx::Mode::Manual));
     assert_eq!(tx.exploration, None);
-    let aborted = lab.agit(&["merge", "--into", "alice/notes@main", "--abort"]);
+    let aborted = lab.sqln(&["merge", "--into", "alice/notes@main", "--abort"]);
     assert!(aborted.status.success(), "{aborted:?}");
     assert_eq!(lab.git(&local, &["rev-parse", "HEAD"]), left);
     assert_eq!(
         fs::read_to_string(local.join("page.md")).unwrap(),
         "Local text\n"
     );
-    let conflicted = lab.agit(&["pull", "alice/notes@main"]);
+    let conflicted = lab.sqln(&["pull", "alice/notes@main"]);
     assert!(!conflicted.status.success(), "{conflicted:?}");
     let continue_with = |choices: &[&str]| {
         let mut args = vec!["merge", "--into", "alice/notes@main", "--continue"];
         args.extend_from_slice(choices);
-        lab.agit(&args)
+        lab.sqln(&args)
     };
     let partial = continue_with(&["--keep-mine", "notes.md"]);
     assert!(!partial.status.success(), "{partial:?}");
@@ -350,7 +350,7 @@ fn file_pull_preserves_dirty_input_and_conflicts_can_be_completed_or_aborted() {
         String::from_utf8_lossy(&partial.stderr).contains("page.md"),
         "the file still without a side is named: {partial:?}"
     );
-    assert!(agit::domain::mergetx::read(&local).unwrap().is_some());
+    assert!(sqln::domain::mergetx::read(&local).unwrap().is_some());
     // A link planted where the chosen file goes.
     #[cfg(unix)]
     let outside = {
@@ -397,7 +397,7 @@ fn file_pull_preserves_dirty_input_and_conflicts_can_be_completed_or_aborted() {
         "and the merge records it so"
     );
     assert_ne!(lab.git(&local, &["rev-parse", "HEAD"]), left);
-    assert!(agit::domain::mergetx::read(&local).unwrap().is_none());
+    assert!(sqln::domain::mergetx::read(&local).unwrap().is_none());
 }
 
 #[test]
@@ -408,7 +408,7 @@ fn divergence_hints_keep_the_explicit_repo_without_or_with_foreign_process_ident
             fs::create_dir_all(&lab.source).unwrap();
             lab.git(&lab.source, &["init", "--quiet", "--initial-branch=main"]);
             let snapshot = meta::Meta::new(
-                "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+                "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
                 "codex".into(),
                 lab.work.to_string_lossy().into_owned(),
             );
@@ -449,7 +449,7 @@ fn divergence_hints_keep_the_explicit_repo_without_or_with_foreign_process_ident
             lab.git(&foreign, &["commit", "-qm", "foreign base"]);
             let foreign_refs = lab.git(&foreign, &["show-ref"]);
             let output = lab
-                .command(env!("CARGO_BIN_EXE_agit"), session)
+                .command(env!("CARGO_BIN_EXE_sqln"), session)
                 .args(["pull", "alice/notes", "-b", branch])
                 .output()
                 .unwrap();
@@ -519,12 +519,12 @@ fn damaged_objects_are_named_refused_and_restored_from_the_hub() {
         empty_object(&local, object);
     }
 
-    let doctor = lab.agit(&["doctor"]);
+    let doctor = lab.sqln(&["doctor"]);
     let report = String::from_utf8_lossy(&doctor.stdout);
     assert!(
         report.contains("2 damaged Git objects")
             && report.contains("branches that reach them: draft, main")
-            && report.contains("agit doctor --repair-objects alice/notes"),
+            && report.contains("sqln doctor --repair-objects alice/notes"),
         "{doctor:?}"
     );
 
@@ -532,16 +532,16 @@ fn damaged_objects_are_named_refused_and_restored_from_the_hub() {
     lab.git(&lab.source, &["add", "remote.md"]);
     lab.git(&lab.source, &["commit", "-qm", "Remote page"]);
     let before = lab.git(&local, &["rev-parse", "main"]);
-    let pull = lab.agit(&["pull", "alice/notes@main"]);
+    let pull = lab.sqln(&["pull", "alice/notes@main"]);
     assert!(!pull.status.success(), "{pull:?}");
     assert!(
-        String::from_utf8_lossy(&pull.stderr).contains("agit doctor --repair-objects alice/notes"),
+        String::from_utf8_lossy(&pull.stderr).contains("sqln doctor --repair-objects alice/notes"),
         "{pull:?}"
     );
     assert_eq!(lab.git(&local, &["rev-parse", "main"]), before);
 
     let draft_tip = lab.git(&local, &["rev-parse", "draft"]);
-    let declined = lab.agit(&["doctor", "--repair-objects", "alice/notes"]);
+    let declined = lab.sqln(&["doctor", "--repair-objects", "alice/notes"]);
     assert!(!declined.status.success(), "{declined:?}");
     assert!(
         String::from_utf8_lossy(&declined.stdout).contains("Draft only on this machine"),
@@ -551,16 +551,16 @@ fn damaged_objects_are_named_refused_and_restored_from_the_hub() {
         lab.git(&local, &["cat-file", "-p", &published]),
         "On the Hub"
     );
-    let doctor = lab.agit(&["doctor"]);
+    let doctor = lab.sqln(&["doctor"]);
     assert!(
         String::from_utf8_lossy(&doctor.stdout).contains("branches that reach them: draft;"),
         "{doctor:?}"
     );
 
-    let colliding = format!("refs/agit/damaged/draft-{}", &draft_tip[..12]);
+    let colliding = format!("refs/sqln/damaged/draft-{}", &draft_tip[..12]);
     let main_tip = lab.git(&local, &["rev-parse", "main"]);
     lab.git(&local, &["update-ref", &colliding, &main_tip]);
-    let blocked = lab.agit(&["--yes", "doctor", "--repair-objects", "alice/notes"]);
+    let blocked = lab.sqln(&["--yes", "doctor", "--repair-objects", "alice/notes"]);
     assert!(!blocked.status.success(), "{blocked:?}");
     assert_eq!(
         lab.git(&local, &["rev-parse", "refs/heads/draft"]),
@@ -569,7 +569,7 @@ fn damaged_objects_are_named_refused_and_restored_from_the_hub() {
     lab.git(&local, &["update-ref", "-d", &colliding]);
 
     lab.git(&local, &["tag", "keep-draft", &draft_tip]);
-    let held = lab.agit(&["--yes", "doctor", "--repair-objects", "alice/notes"]);
+    let held = lab.sqln(&["--yes", "doctor", "--repair-objects", "alice/notes"]);
     assert!(!held.status.success(), "{held:?}");
     assert!(
         String::from_utf8_lossy(&held.stderr).contains("refs/tags/keep-draft"),
@@ -581,25 +581,25 @@ fn damaged_objects_are_named_refused_and_restored_from_the_hub() {
             &[
                 "for-each-ref",
                 "--format=%(refname) %(objectname)",
-                "refs/agit/damaged/"
+                "refs/sqln/damaged/"
             ]
         ),
-        format!("refs/agit/damaged/draft-{} {draft_tip}", &draft_tip[..12])
+        format!("refs/sqln/damaged/draft-{} {draft_tip}", &draft_tip[..12])
     );
-    let doctor = lab.agit(&["doctor"]);
+    let doctor = lab.sqln(&["doctor"]);
     assert!(
         String::from_utf8_lossy(&doctor.stdout).contains("damaged Git object"),
         "{doctor:?}"
     );
     lab.git(&local, &["tag", "-d", "keep-draft"]);
-    let repair = lab.agit(&["--yes", "doctor", "--repair-objects", "alice/notes"]);
+    let repair = lab.sqln(&["--yes", "doctor", "--repair-objects", "alice/notes"]);
     assert!(repair.status.success(), "{repair:?}");
-    let doctor = lab.agit(&["doctor"]);
+    let doctor = lab.sqln(&["doctor"]);
     assert!(
         !String::from_utf8_lossy(&doctor.stdout).contains("damaged Git object"),
         "{doctor:?}"
     );
-    let pull = lab.agit(&["pull", "alice/notes@main"]);
+    let pull = lab.sqln(&["pull", "alice/notes@main"]);
     assert!(pull.status.success(), "{pull:?}");
 }
 

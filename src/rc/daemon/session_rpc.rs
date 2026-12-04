@@ -1040,7 +1040,7 @@ impl PendingSessionRpc {
                         project_approval_outcome(outcome, approval_id, session_mode, danger)
                     else {
                         eprintln!(
-                            "agitd: a late approval result contradicted its trusted mode; retaining its RPC gate until hard-stop persistence"
+                            "sqlnd: a late approval result contradicted its trusted mode; retaining its RPC gate until hard-stop persistence"
                         );
                         return std::future::pending::<()>().await;
                     };
@@ -1048,7 +1048,7 @@ impl PendingSessionRpc {
                 }
                 Ok(Err(_)) if session_mode.is_some() => {
                     eprintln!(
-                        "agitd: a taken session approval returned no typed outcome; retaining its RPC gate until hard-stop persistence"
+                        "sqlnd: a taken session approval returned no typed outcome; retaining its RPC gate until hard-stop persistence"
                     );
                     return std::future::pending::<()>().await;
                 }
@@ -1062,7 +1062,7 @@ impl PendingSessionRpc {
                 },
                 Err(_) if session_mode.is_some() => {
                     eprintln!(
-                        "agitd: a taken session approval lost its typed supervisor outcome; retaining its RPC gate until hard-stop persistence"
+                        "sqlnd: a taken session approval lost its typed supervisor outcome; retaining its RPC gate until hard-stop persistence"
                     );
                     std::future::pending::<SessionRpcCompletion>().await
                 }
@@ -1306,7 +1306,7 @@ async fn taken_turn_outcome(
         },
         Err(_) => {
             eprintln!(
-                "agitd: a taken turn/start receipt closed without termination proof; retaining its RPC gate until hard-stop persistence"
+                "sqlnd: a taken turn/start receipt closed without termination proof; retaining its RPC gate until hard-stop persistence"
             );
             std::future::pending::<TurnStartOutcome>().await
         }
@@ -1413,7 +1413,7 @@ impl PreparedSessionRpc {
                                 }
                                 crate::rc::ticket::Abandon::AlreadyTaken => {
                                     eprintln!(
-                                        "agitd: a taken turn/start lost its typed supervisor outcome; retaining its RPC gate until hard-stop persistence"
+                                        "sqlnd: a taken turn/start lost its typed supervisor outcome; retaining its RPC gate until hard-stop persistence"
                                     );
                                     turn(
                                         "turn.start_parked",
@@ -1494,7 +1494,7 @@ impl PreparedSessionRpc {
                             },
                             Err(_) => {
                                 eprintln!(
-                                    "agitd: a taken turn/start receipt closed without termination proof; retaining its RPC gate until hard-stop persistence"
+                                    "sqlnd: a taken turn/start receipt closed without termination proof; retaining its RPC gate until hard-stop persistence"
                                 );
                                 turn(
                                     "turn.start_parked",
@@ -1667,7 +1667,7 @@ impl PreparedSessionRpc {
                         }
                         crate::rc::ticket::Abandon::AlreadyTaken => {
                             eprintln!(
-                                "agitd: a taken permission-mode command lost its typed supervisor outcome; retaining its RPC gate until hard-stop persistence"
+                                "sqlnd: a taken permission-mode command lost its typed supervisor outcome; retaining its RPC gate until hard-stop persistence"
                             );
                             std::future::pending::<PermissionModeOutcome>().await
                         }
@@ -1676,13 +1676,13 @@ impl PreparedSessionRpc {
                         Ok(Ok(outcome)) => outcome,
                         Ok(Err(error)) => {
                             eprintln!(
-                                "agitd: a late permission-mode command returned no typed outcome ({error:#}); retaining its RPC gate until hard-stop persistence"
+                                "sqlnd: a late permission-mode command returned no typed outcome ({error:#}); retaining its RPC gate until hard-stop persistence"
                             );
                             std::future::pending::<PermissionModeOutcome>().await
                         }
                         Err(_) => {
                             eprintln!(
-                                "agitd: a taken permission-mode receipt closed without termination proof; retaining its RPC gate until hard-stop persistence"
+                                "sqlnd: a taken permission-mode receipt closed without termination proof; retaining its RPC gate until hard-stop persistence"
                             );
                             std::future::pending::<PermissionModeOutcome>().await
                         }
@@ -1878,7 +1878,7 @@ impl PreparedSessionRpc {
                                     danger,
                                 ) else {
                                     eprintln!(
-                                        "agitd: an approval result contradicted its trusted mode; retaining its RPC gate until hard-stop persistence"
+                                        "sqlnd: an approval result contradicted its trusted mode; retaining its RPC gate until hard-stop persistence"
                                     );
                                     return std::future::pending::<ExecutedSessionRpc>().await;
                                 };
@@ -1900,7 +1900,7 @@ impl PreparedSessionRpc {
                                     if session_mode.is_some() =>
                                 {
                                     eprintln!(
-                                        "agitd: a taken session approval lost its typed supervisor outcome; retaining its RPC gate until hard-stop persistence"
+                                        "sqlnd: a taken session approval lost its typed supervisor outcome; retaining its RPC gate until hard-stop persistence"
                                     );
                                     return std::future::pending::<ExecutedSessionRpc>().await;
                                 }
@@ -1924,7 +1924,7 @@ impl PreparedSessionRpc {
                             Ok(Ok(outcome)) => outcome,
                             Ok(Err(_)) | Err(_) => {
                                 eprintln!(
-                                    "agitd: a taken session approval closed without a typed outcome; retaining its RPC gate until hard-stop persistence"
+                                    "sqlnd: a taken session approval closed without a typed outcome; retaining its RPC gate until hard-stop persistence"
                                 );
                                 return std::future::pending::<ExecutedSessionRpc>().await;
                             }
@@ -1933,7 +1933,7 @@ impl PreparedSessionRpc {
                             project_approval_outcome(outcome, approval_id, session_mode, danger)
                         else {
                             eprintln!(
-                                "agitd: a delayed approval result contradicted its trusted mode; retaining its RPC gate until hard-stop persistence"
+                                "sqlnd: a delayed approval result contradicted its trusted mode; retaining its RPC gate until hard-stop persistence"
                             );
                             return std::future::pending::<ExecutedSessionRpc>().await;
                         };

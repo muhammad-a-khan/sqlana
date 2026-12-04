@@ -1,4 +1,4 @@
-//! `agit save`: upload now. Inside an agent it saves that conversation; in a terminal it saves
+//! `sqln save`: upload now. Inside an agent it saves that conversation; in a terminal it saves
 //! what the folder still owes the Hub; `--all` adds the sessions that ran there before the folder
 //! was on, and `--today` saves the day's sessions from every folder.
 
@@ -21,7 +21,7 @@ pub struct SaveArgs {
     #[arg(long, conflicts_with = "session")]
     pub today: bool,
     /// Use this repository for the folder's future saving and uploads. To publish an already
-    /// saved ordinary session elsewhere once, use `agit push SOURCE@BRANCH --to OWNER/NAME`.
+    /// saved ordinary session elsewhere once, use `sqln push SOURCE@BRANCH --to OWNER/NAME`.
     #[arg(long, value_name = "OWNER/NAME", conflicts_with = "today")]
     pub repo: Option<String>,
     /// Allow the repository named with --repo to be public.
@@ -46,14 +46,14 @@ struct Plan {
     this_conversation: bool,
     /// Sessions from before the folder was on, which only `--all` uploads.
     left_out: usize,
-    /// Sessions the person stopped uploading (`agit project drop`), which only naming uploads.
+    /// Sessions the person stopped uploading (`sqln project drop`), which only naming uploads.
     dropped: usize,
     /// What this save's look at OpenCode's store recorded for a policy that had never looked.
     opencode_look: Option<crate::commands::project::OpencodeLook>,
 }
 
 fn again(args: &SaveArgs) -> String {
-    let mut command = String::from("agit save");
+    let mut command = String::from("sqln save");
     if let Some(session) = &args.session {
         command.push_str(&format!(" {}", ui::quote_posix_argument(session)));
     }
@@ -116,7 +116,7 @@ fn plan(args: &SaveArgs) -> Result<Plan> {
     {
         return Err(Refusal::new(
             "this command runs inside more than one agent conversation",
-            "name the one to save: `agit save SESSION-ID`",
+            "name the one to save: `sqln save SESSION-ID`",
             ExitCode::Interactive,
         )
         .into());
@@ -129,7 +129,7 @@ fn plan(args: &SaveArgs) -> Result<Plan> {
         let Some(session) = session else {
             return Err(Refusal::new(
                 "cannot find this conversation's transcript",
-                "name the conversation to save: `agit save SESSION-ID`",
+                "name the conversation to save: `sqln save SESSION-ID`",
                 ExitCode::Ref,
             )
             .into());
@@ -187,7 +187,7 @@ fn plan(args: &SaveArgs) -> Result<Plan> {
         };
         return Err(Refusal::new(
             format!("this would upload {count} in {}", ui::tilde(&root)),
-            "ask the person whether to upload one (`agit save SESSION-ID`, `agit` shows them) or all of them (`agit save --all`)",
+            "ask the person whether to upload one (`sqln save SESSION-ID`, `sqln` shows them) or all of them (`sqln save --all`)",
             ExitCode::Interactive,
         )
         .into());
@@ -214,7 +214,7 @@ struct Row {
     folder: PathBuf,
     repository: String,
     outcome: Saved,
-    /// The person had stopped uploading it (`agit project drop`), and naming it let it back in.
+    /// The person had stopped uploading it (`sqln project drop`), and naming it let it back in.
     was_dropped: bool,
 }
 
@@ -259,7 +259,7 @@ fn save(args: SaveArgs) -> CmdResult {
         && let Some((policy, _)) = crate::commands::project::own_policy(&root)
         && policy != repository
     {
-        let client = super::sign_in(&format!("agit on --repo {repository}"))?;
+        let client = super::sign_in(&format!("sqln on --repo {repository}"))?;
         super::on::enable(&client, &root, Some(&repository), false, |_| Ok(true))?;
     }
     let plan = plan(&args)?;
@@ -268,7 +268,7 @@ fn save(args: SaveArgs) -> CmdResult {
     if args.branch.is_some() && count > 1 {
         return Err(Refusal::new(
             format!("--branch names one conversation's branch, and this save covers {count}"),
-            "name the one to save: `agit save SESSION-ID --branch NAME`",
+            "name the one to save: `sqln save SESSION-ID --branch NAME`",
             ExitCode::Usage,
         )
         .into());
@@ -292,7 +292,7 @@ fn save(args: SaveArgs) -> CmdResult {
         return Ok(ExitCode::Ok);
     }
     let client = super::sign_in(&again(&args))?;
-    if args.today && std::env::var_os("AGIT_YES").is_none() && ui::prompt::may_prompt() {
+    if args.today && std::env::var_os("SQLN_YES").is_none() && ui::prompt::may_prompt() {
         let count: usize = plan.folders.values().map(Vec::len).sum();
         println!("Sessions from today:");
         for (root, sessions) in &plan.folders {
@@ -307,7 +307,7 @@ fn save(args: SaveArgs) -> CmdResult {
         {
             return Err(Refusal::new(
                 "nothing was uploaded",
-                "run `agit save` inside one folder to save only its sessions",
+                "run `sqln save` inside one folder to save only its sessions",
                 ExitCode::Ok,
             )
             .into());
@@ -330,12 +330,12 @@ fn save(args: SaveArgs) -> CmdResult {
                 None => format!("{} is off", ui::tilde(&root)),
             };
             if args.today {
-                skipped.push((root, format!("{why}; `agit on` there turns it back on")));
+                skipped.push((root, format!("{why}; `sqln on` there turns it back on")));
                 continue;
             }
             return Err(Refusal::new(
                 why,
-                "turn it back on first: `agit on`",
+                "turn it back on first: `sqln on`",
                 ExitCode::Precondition,
             )
             .into());
@@ -348,7 +348,7 @@ fn save(args: SaveArgs) -> CmdResult {
             args.public,
             |slug| {
                 // Saving names its destination; only a person at a terminal is asked once more.
-                if args.today || std::env::var_os("AGIT_YES").is_some() || !ui::prompt::may_prompt()
+                if args.today || std::env::var_os("SQLN_YES").is_some() || !ui::prompt::may_prompt()
                 {
                     return Ok(true);
                 }
@@ -443,10 +443,10 @@ fn opencode_earlier(look: Option<&crate::commands::project::OpencodeLook>) -> se
 fn report_dropped(dropped: usize) {
     if dropped > 0 {
         println!(
-            "{dropped} session{} you stopped uploading (`agit project drop`) {} left out; to upload one anyway, name it: {} (it saves into a new branch)",
+            "{dropped} session{} you stopped uploading (`sqln project drop`) {} left out; to upload one anyway, name it: {} (it saves into a new branch)",
             if dropped == 1 { "" } else { "s" },
             if dropped == 1 { "is" } else { "are" },
-            ui::accent("agit save SESSION-ID")
+            ui::accent("sqln save SESSION-ID")
         );
     }
 }
@@ -458,7 +458,7 @@ fn off_command(folder: &Path) -> String {
     let folder = ui::quote_powershell_argument(&folder);
     #[cfg(not(windows))]
     let folder = ui::quote_posix_argument(&folder);
-    format!("agit off --json {folder}")
+    format!("sqln off --json {folder}")
 }
 
 fn report_left_out(left_out: usize) {
@@ -611,14 +611,14 @@ fn report(
                     }))
                 } else if retry {
                     Some(serde_json::json!({
-                        "command": "agit save",
+                        "command": "sqln save",
                         "why": "retry what did not upload; what is already on the Hub is not sent again",
                     }))
                 } else if failed > 0 || rows.iter().any(|row| matches!(row.outcome, Saved::Queued { .. })) {
                     None
                 } else {
                     this_conversation.then(|| serde_json::json!({
-                        "command": "agit share",
+                        "command": "sqln share",
                         "why": "get a link to send to someone",
                     }))
                 },
@@ -644,7 +644,7 @@ fn report(
                         "accepted locally: \"{}\"; {}",
                         ui::truncate(&row.title, 60),
                         if *worker_started {
-                            "waiting for the folder's uploader; `agit status` shows progress"
+                            "waiting for the folder's uploader; `sqln status` shows progress"
                         } else {
                             "worker not started; the next command in this folder will try again"
                         }
@@ -655,7 +655,7 @@ fn report(
                         "saved \"{}\" on this computer; automatic upload to {} is off, so run {} again once this reply finishes to upload it",
                         ui::truncate(&row.title, 60),
                         row.repository,
-                        ui::accent("agit save")
+                        ui::accent("sqln save")
                     ));
                 }
                 Saved::Pending(_) if this_conversation => {
@@ -704,7 +704,7 @@ fn report(
         }
         for (folder, repository) in turned_on {
             println!(
-                "{} is on: new sessions there upload to {repository} by themselves (to stop: `agit off`)",
+                "{} is on: new sessions there upload to {repository} by themselves (to stop: `sqln off`)",
                 ui::tilde(folder)
             );
         }
@@ -713,14 +713,14 @@ fn report(
         }
         report_dropped(dropped);
         if retry {
-            ui::hint("run `agit save` again to retry; `agit` shows what is still waiting");
+            ui::hint("run `sqln save` again to retry; `sqln` shows what is still waiting");
         } else if this_conversation
             && failed == 0
             && !rows
                 .iter()
                 .any(|row| matches!(row.outcome, Saved::Queued { .. }))
         {
-            println!("To send it to someone: {}", ui::accent("agit share"));
+            println!("To send it to someone: {}", ui::accent("sqln share"));
         }
     }
     Ok(if failed > 0 {
@@ -739,7 +739,7 @@ fn uploaded_lines(row: &Row, branch: &str, once: Option<&str>) -> Vec<String> {
         lines.push(format!(
             "published once to {} ({audience}); automatic upload stays off; {} switches it back on",
             row.repository,
-            ui::accent("agit on")
+            ui::accent("sqln on")
         ));
     }
     if row.was_dropped {
@@ -809,7 +809,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         crate::rc::select_local_authority();
         let folder = root.path().join("parley");
@@ -822,7 +822,7 @@ mod tests {
             "\"Run the checks\" is saved by remote control on this computer, which hasn't been given a Hub repository to publish it to, so it isn't uploaded here"
         );
         let repo = crate::rc::local_repository::require(
-            &crate::rc::lineage::AgitSession::new(&repository.slug, &repository.agent_id, "main")
+            &crate::rc::lineage::SqlnSession::new(&repository.slug, &repository.agent_id, "main")
                 .unwrap(),
         )
         .unwrap();

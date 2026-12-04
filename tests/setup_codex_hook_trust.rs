@@ -1,5 +1,5 @@
 //! Codex runs a user hook only after the person has approved that exact command, and an
-//! unapproved AgentGit hook saves nothing without any sign of it. Setup must therefore leave an
+//! unapproved Sqlana hook saves nothing without any sign of it. Setup must therefore leave an
 //! approved hook's command alone, and setup and doctor must repeat what Codex says about the hooks
 //! it will not run.
 #![cfg(unix)]
@@ -50,18 +50,18 @@ fn hook(event: &str, command: &str, enabled: bool, trust: &str) -> serde_json::V
     })
 }
 
-fn agit(home: &Path, path: &str, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_agit"))
+fn sqln(home: &Path, path: &str, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_sqln"))
         .args(args)
         .env_clear_local()
         .env("PATH", path)
         .env("HOME", home)
         .env("CODEX_HOME", home.join(".codex"))
         .env("CLAUDE_CONFIG_DIR", home.join(".claude"))
-        .env("AGIT_HOME", home.join(".agit"))
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-        .env("AGIT_TELEMETRY_DISABLED", "1")
-        .env("AGIT_SECRETS_KEYSTORE", "file")
+        .env("SQLN_HOME", home.join(".sqln"))
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_TELEMETRY_DISABLED", "1")
+        .env("SQLN_SECRETS_KEYSTORE", "file")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("CI", "1")
         .env("NO_COLOR", "1")
@@ -70,28 +70,28 @@ fn agit(home: &Path, path: &str, args: &[&str]) -> Output {
         .unwrap()
 }
 
-/// Hooks naming the `agit` a shell runs by name stay byte for byte when setup runs from another
-/// copy of agit, so Codex keeps its approval of them; an implementation that points them at the
+/// Hooks naming the `sqln` a shell runs by name stay byte for byte when setup runs from another
+/// copy of sqln, so Codex keeps its approval of them; an implementation that points them at the
 /// copy running setup changes the command Codex approved, and one that takes npx's cached copy
-/// ahead of it on PATH for the person's `agit` does the same during an `npx` install. Codex's verdict on the AgentGit hooks
+/// ahead of it on PATH for the person's `sqln` does the same during an `npx` install. Codex's verdict on the Sqlana hooks
 /// (one changed since approval, one disabled) reaches the person through setup and doctor, while
-/// another tool's hook that Codex also lists is not reported as AgentGit's. The hooks feature is
+/// another tool's hook that Codex also lists is not reported as Sqlana's. The hooks feature is
 /// on only in the folder setup runs in, by that folder's own configuration; asked from anywhere
 /// else, Codex would call it off and setup would report nothing of the hooks.
 #[test]
 fn approved_codex_hooks_survive_setup_and_unapproved_ones_are_reported() {
-    // Outside the system temporary directory: an `agit` there is one a cleanup removes, and setup
+    // Outside the system temporary directory: an `sqln` there is one a cleanup removes, and setup
     // never treats it as the person's own.
     let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = root.path();
     let local_bin = home.join(".local/bin");
-    let person_agit = local_bin.join("agit");
-    executable(&person_agit, "#!/bin/sh\nexit 0\n");
+    let person_sqln = local_bin.join("sqln");
+    executable(&person_sqln, "#!/bin/sh\nexit 0\n");
     let tools = home.join("tools");
     executable(&tools.join("codex"), FAKE_CODEX);
     // An installer run by `npx` puts the copy in npx's cache first on PATH.
     let npx_bin = home.join(".npm/_npx/0/node_modules/.bin");
-    executable(&npx_bin.join("agit"), "#!/bin/sh\nexit 0\n");
+    executable(&npx_bin.join("sqln"), "#!/bin/sh\nexit 0\n");
     let path = format!(
         "{}:{}:{}:/usr/bin:/bin",
         npx_bin.display(),
@@ -99,8 +99,8 @@ fn approved_codex_hooks_survive_setup_and_unapproved_ones_are_reported() {
         tools.display()
     );
 
-    let ingest = format!("{} hooks ingest --runtime codex", person_agit.display());
-    let settle = format!("{} hooks settle --runtime codex", person_agit.display());
+    let ingest = format!("{} hooks ingest --runtime codex", person_sqln.display());
+    let settle = format!("{} hooks settle --runtime codex", person_sqln.display());
     let hooks_file = home.join(".codex/hooks.json");
     let approved = serde_json::to_string_pretty(&serde_json::json!({
         "hooks": {
@@ -133,7 +133,7 @@ fn approved_codex_hooks_survive_setup_and_unapproved_ones_are_reported() {
     )
     .unwrap();
 
-    let setup = agit(home, &path, &["setup", "--hooks", "--runtime", "codex"]);
+    let setup = sqln(home, &path, &["setup", "--hooks", "--runtime", "codex"]);
     assert!(setup.status.success(), "{setup:?}");
     assert_eq!(std::fs::read_to_string(&hooks_file).unwrap(), approved);
     let said = String::from_utf8_lossy(&setup.stderr).into_owned()
@@ -151,7 +151,7 @@ fn approved_codex_hooks_survive_setup_and_unapproved_ones_are_reported() {
     assert!(!said.contains("hooks relay"), "{said}");
     assert!(!said.contains("Updating Codex"), "{said}");
 
-    let doctor = agit(home, &path, &["doctor"]);
+    let doctor = sqln(home, &path, &["doctor"]);
     let said = String::from_utf8_lossy(&doctor.stdout).into_owned()
         + &String::from_utf8_lossy(&doctor.stderr);
     let row = said
@@ -163,23 +163,23 @@ fn approved_codex_hooks_survive_setup_and_unapproved_ones_are_reported() {
     }
 }
 
-/// A person who deleted AgentGit's Stop hook keeps the approved SessionStart one, so every hook
+/// A person who deleted Sqlana's Stop hook keeps the approved SessionStart one, so every hook
 /// Codex lists runs while no turn is saved. Doctor names the missing hook and the setup command
 /// that adds it back; one that judged only the hooks Codex lists would report them approved.
 #[test]
 fn doctor_reports_a_deleted_stop_hook() {
     let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = root.path();
-    let person_agit = home.join(".local/bin/agit");
-    executable(&person_agit, "#!/bin/sh\nexit 0\n");
+    let person_sqln = home.join(".local/bin/sqln");
+    executable(&person_sqln, "#!/bin/sh\nexit 0\n");
     let tools = home.join("tools");
     executable(&tools.join("codex"), FAKE_CODEX);
     let path = format!(
         "{}:{}:/usr/bin:/bin",
-        person_agit.parent().unwrap().display(),
+        person_sqln.parent().unwrap().display(),
         tools.display()
     );
-    let ingest = format!("{} hooks ingest --runtime codex", person_agit.display());
+    let ingest = format!("{} hooks ingest --runtime codex", person_sqln.display());
     let hooks_file = home.join(".codex/hooks.json");
     std::fs::create_dir_all(hooks_file.parent().unwrap()).unwrap();
     std::fs::write(
@@ -202,14 +202,14 @@ fn doctor_reports_a_deleted_stop_hook() {
     )
     .unwrap();
 
-    let doctor = agit(home, &path, &["doctor"]);
+    let doctor = sqln(home, &path, &["doctor"]);
     let said = String::from_utf8_lossy(&doctor.stdout).into_owned()
         + &String::from_utf8_lossy(&doctor.stderr);
     let row = said
         .lines()
         .find(|line| line.contains("codex hooks"))
         .unwrap_or_else(|| panic!("{said}"));
-    assert!(row.contains("no AgentGit Stop hook"), "{row}");
-    assert!(row.contains("agit setup --runtime codex --hooks"), "{row}");
+    assert!(row.contains("no Sqlana Stop hook"), "{row}");
+    assert!(row.contains("sqln setup --runtime codex --hooks"), "{row}");
     assert!(!row.contains("approved and enabled"), "{row}");
 }

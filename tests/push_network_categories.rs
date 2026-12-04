@@ -14,8 +14,8 @@ mod publication_process;
 #[path = "../src/rc/windows_job.rs"]
 mod publication_windows_job;
 
-use agit::domain::{meta, repo::Repo};
-use agit::hub::identity::{self, RemoteIdentity};
+use sqln::domain::{meta, repo::Repo};
+use sqln::hub::identity::{self, RemoteIdentity};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -44,7 +44,7 @@ struct Lab {
 impl Lab {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let home = root.path().join("agit");
+        let home = root.path().join("sqln");
         startup_cache::seed(&home);
         for name in ["work", "tmp", "templates"] {
             fs::create_dir(root.path().join(name)).unwrap();
@@ -59,12 +59,12 @@ impl Lab {
             base,
         };
         let output = lab
-            .command(env!("CARGO_BIN_EXE_agit"))
+            .command(env!("CARGO_BIN_EXE_sqln"))
             .args(["config", "hub.url"])
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");
-        let credential = agit::infra::credentials::HubCredential {
+        let credential = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "alice".into(),
             email: None,
@@ -74,10 +74,10 @@ impl Lab {
             refresh_token: "synthetic-publication-refresh".into(),
             refresh_expires_at: "2000-01-01T00:00:00Z".into(),
         };
-        agit::infra::credentials::save_at(
+        sqln::infra::credentials::save_at(
             &lab.home.join("credentials").join(format!(
                 "{}.json",
-                agit::infra::config::hub_host_key(&lab.base).unwrap()
+                sqln::infra::config::hub_host_key(&lab.base).unwrap()
             )),
             &credential,
         )
@@ -96,8 +96,8 @@ impl Lab {
         command
             .env("HOME", self.root.path())
             .env("USERPROFILE", self.root.path())
-            .env("AGIT_HOME", &self.home)
-            .env("AGIT_HUB_URL", &self.base)
+            .env("SQLN_HOME", &self.home)
+            .env("SQLN_HUB_URL", &self.base)
             .env("TMP", self.root.path().join("tmp"))
             .env("TEMP", self.root.path().join("tmp"))
             .env("TMPDIR", self.root.path().join("tmp"))
@@ -109,12 +109,12 @@ impl Lab {
             .env("GIT_COMMITTER_NAME", "Publication category fixture")
             .env("GIT_COMMITTER_EMAIL", "publication@example.invalid")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(unix) { "file" } else { "os" },
             )
             .env("CI", "1")
             .env("NO_COLOR", "1")
-            .env("AGIT_TUI", "0")
+            .env("SQLN_TUI", "0")
             .current_dir(self.root.path().join("work"))
             .stdin(Stdio::null());
         command
@@ -150,7 +150,7 @@ impl Lab {
         if metadata {
             // With no remote configured, scanning initializes only local scan state.
             let scan = self
-                .command(env!("CARGO_BIN_EXE_agit"))
+                .command(env!("CARGO_BIN_EXE_sqln"))
                 .args(["scan", "--secrets", &format!("{owner}/{name}@main")])
                 .output()
                 .unwrap();
@@ -183,7 +183,7 @@ impl Lab {
         dry_run: bool,
         visibility: Option<&str>,
     ) -> Command {
-        let mut command = self.command(env!("CARGO_BIN_EXE_agit"));
+        let mut command = self.command(env!("CARGO_BIN_EXE_sqln"));
         if mode == "quiet" {
             command.arg("--quiet");
         }
@@ -208,7 +208,7 @@ impl Lab {
                     entry
                         .path()
                         .strip_prefix(self.root.path())
-                        .is_ok_and(|path| path.starts_with("agit/privacy"))
+                        .is_ok_and(|path| path.starts_with("sqln/privacy"))
                 })
             })
             .map(|entry| {
@@ -268,12 +268,12 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         if let Ok(bytes) = fs::read(self.home.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -385,7 +385,7 @@ impl Server {
                     Some("Bearer synthetic-publication-token")
                 );
                 assert_eq!(
-                    field("X-AgentGit-Accept-Secret-Findings"),
+                    field("X-Sqlana-Accept-Secret-Findings"),
                     step.acceptance.then_some("true")
                 );
                 if first.contains("service=git-receive-pack")
@@ -422,7 +422,7 @@ impl Server {
                     Reply::Status(status) => (
                         *status,
                         json!({
-                            "error":"HTTP 401: agit login (synthetic spoof body)",
+                            "error":"HTTP 401: sqln login (synthetic spoof body)",
                             "kind":"unauthorized"
                         })
                         .to_string(),
@@ -623,7 +623,7 @@ fn push_http_boundaries_preserve_auth_without_creating_fallback_repositories() {
 }
 
 /// A first push creates an organization repository for a member exactly when the organization's
-/// answer says it may (`can_create_private_repositories`), the same rule `agit repo create` and
+/// answer says it may (`can_create_private_repositories`), the same rule `sqln repo create` and
 /// import follow; a member the organization does not let create is refused before any creation
 /// request. A push path that kept an owner-only check, or ignored the answer, fails here.
 #[test]
@@ -829,7 +829,7 @@ fn identity_constraints_and_invalid_remote_ids_refuse_without_writes() {
             let server = Server::start(&lab, steps);
             let mut command = lab.push_command("alice/qa", mode, false, Some("--private"));
             if case != "invalid-id" {
-                command.env("AGIT_EXPECTED_AGENT_ID", AGENT_ID);
+                command.env("SQLN_EXPECTED_AGENT_ID", AGENT_ID);
             }
             let output = command.output().unwrap();
             server.finish();
@@ -849,10 +849,10 @@ fn noncanonical_lfs_history_blocks_publication_before_any_payload_leaves() {
     let lab = Lab::new();
     let path = lab.seed("alice", "qa", true);
     if let Err(error) =
-        agit::domain::lfs::local::require_client(&agit::domain::repo::Repo::at(&path))
+        sqln::domain::lfs::local::require_client(&sqln::domain::repo::Repo::at(&path))
     {
         assert!(
-            std::env::var_os("AGIT_TEST_REQUIRE_LFS").is_none(),
+            std::env::var_os("SQLN_TEST_REQUIRE_LFS").is_none(),
             "{error:#}"
         );
         return;
@@ -860,7 +860,7 @@ fn noncanonical_lfs_history_blocks_publication_before_any_payload_leaves() {
     let mut encoded = Vec::new();
     for payload in [
         "a safe artifact\n",
-        "access_token = agit_at_9f3ca71e04b8d25f6e103a4c7b9d82f051ae6cb37d40928ef15b6a3c8d072e94\n",
+        "access_token = sqln_at_9f3ca71e04b8d25f6e103a4c7b9d82f051ae6cb37d40928ef15b6a3c8d072e94\n",
     ] {
         let oid = hex::encode(Sha256::digest(payload.as_bytes()));
         let cache = path
@@ -872,7 +872,7 @@ fn noncanonical_lfs_history_blocks_publication_before_any_payload_leaves() {
         fs::write(cache, payload).unwrap();
         encoded.push(format!(
             "version {}\noid sha256:{oid}\nsize {}\n",
-            agit::domain::lfs::VERSION,
+            sqln::domain::lfs::VERSION,
             payload.len()
         ));
     }
@@ -917,14 +917,14 @@ fn noncanonical_lfs_history_blocks_publication_before_any_payload_leaves() {
 }
 
 fn rc_land(lab: &Lab, mode: &str, stage: &str) -> Output {
-    let mut command = lab.command(env!("CARGO_BIN_EXE_agit"));
+    let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"));
     if mode == "quiet" {
         command.arg("--quiet");
     }
     if let Some(version) = mode.strip_prefix("json") {
         command.args(["--json", "--json-version", version]);
     }
-    command.args(agit::commands::rc::land_argv(
+    command.args(sqln::commands::rc::land_argv(
         "alice/qa",
         AGENT_ID,
         "rc-http",
@@ -1007,7 +1007,7 @@ fn rc_land_local_recovery_and_reused_identity_fail_before_history_mutation() {
             assert_eq!(lab.state(), before, "{mode}/{case}");
             assert!(!lab.home.join("repos").exists());
             assert!(!lab.home.join("store").exists());
-            assert!(!lab.home.join("rc/agitd.pid").exists());
+            assert!(!lab.home.join("rc/sqlnd.pid").exists());
             lab.no_publication_requests();
         }
     }
@@ -1062,7 +1062,7 @@ fn assert_rc_clone_recovery(
     assert_eq!(lab.state(), expected);
     assert!(!lab.home.join("repos/alice/qa/.git").exists());
     assert!(!lab.home.join("store").exists());
-    assert!(!lab.home.join("rc/agitd.pid").exists());
+    assert!(!lab.home.join("rc/sqlnd.pid").exists());
 }
 
 #[test]

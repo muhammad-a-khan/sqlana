@@ -3,7 +3,7 @@
 #[path = "support/terminal_screen.rs"]
 mod terminal_screen;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
@@ -19,13 +19,13 @@ struct Terminal {
 }
 
 impl Terminal {
-    /// A terminal on a computer where agit is set up; the not-set-up notice has tests of its own.
+    /// A terminal on a computer where sqln is set up; the not-set-up notice has tests of its own.
     fn start(home: &std::path::Path, cwd: &std::path::Path, command: &str, columns: u16) -> Self {
-        Self::spawn(home, cwd, command, columns, &[("AGIT_SKIP_SETUP", "1")])
+        Self::spawn(home, cwd, command, columns, &[("SQLN_SKIP_SETUP", "1")])
     }
 
-    /// The same terminal on a computer where agit was never set up, with `environment` added:
-    /// the runtime folder the test makes holds no agit Skill.
+    /// The same terminal on a computer where sqln was never set up, with `environment` added:
+    /// the runtime folder the test makes holds no sqln Skill.
     fn start_not_set_up(
         home: &std::path::Path,
         cwd: &std::path::Path,
@@ -51,7 +51,7 @@ impl Terminal {
                 pixel_height: 0,
             })
             .unwrap();
-        let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut builder = CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         for arg in command.split_whitespace() {
             builder.arg(arg);
         }
@@ -70,8 +70,8 @@ impl Terminal {
         );
         builder.env("HOME", &runtime_home);
         builder.env("CODEX_HOME", runtime_home.join(".codex"));
-        builder.env("AGIT_HOME", home);
-        builder.env("AGIT_HUB_URL", "http://127.0.0.1:1");
+        builder.env("SQLN_HOME", home);
+        builder.env("SQLN_HUB_URL", "http://127.0.0.1:1");
         for (name, value) in environment {
             builder.env(name, value);
         }
@@ -209,7 +209,7 @@ fn fixture(home: &std::path::Path) -> Repo {
     repo.commit("fixture shared files").unwrap();
     repo.git(&["branch", "-m", "main"]).unwrap();
     repo.git(&["switch", "-c", "work"]).unwrap();
-    let id = format!("agit-{}", "a".repeat(40));
+    let id = format!("sqln-{}", "a".repeat(40));
     let raw = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fixture turn\"}}\n";
     let envelope = transcript::wrap_lines(raw, "claude-code", &id);
     storage::write_snapshot(repo.root(), &envelope, &envelope).unwrap();
@@ -228,7 +228,7 @@ const NATIVE_ID: &str = "abababab-0000-4000-8000-000000000001";
 fn native_fixture(home: &std::path::Path, cwd: &std::path::Path, adopted: bool) {
     let project = home
         .join("test-runtime-home/.claude/projects")
-        .join(agit::adapter::claude_code::slug_for(cwd));
+        .join(sqln::adapter::claude_code::slug_for(cwd));
     std::fs::create_dir_all(&project).unwrap();
     let path = project.join(format!("{NATIVE_ID}.jsonl"));
     std::fs::write(
@@ -246,11 +246,11 @@ fn native_fixture(home: &std::path::Path, cwd: &std::path::Path, adopted: bool) 
         .set_modified(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000))
         .unwrap();
     if adopted {
-        let mut link = agit::domain::link::Link::new("claude-code", NATIVE_ID, Some(cwd));
+        let mut link = sqln::domain::link::Link::new("claude-code", NATIVE_ID, Some(cwd));
         link.owner = Some("me".into());
         link.agent = Some("fixture".into());
         link.branch = Some("work".into());
-        agit::domain::link::write(&agit::domain::store::Store::at(home.join("store")), &link)
+        sqln::domain::link::write(&sqln::domain::store::Store::at(home.join("store")), &link)
             .unwrap();
     }
 }
@@ -258,7 +258,7 @@ fn native_fixture(home: &std::path::Path, cwd: &std::path::Path, adopted: bool) 
 #[test]
 fn bare_config_edits_and_unsets_the_persisted_value() {
     let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     let mut terminal = Terminal::start(&home, tmp.path(), "config", 60);
     terminal.wait_for("configuration");
     terminal.type_keys("j\rcodex\r");
@@ -280,9 +280,9 @@ fn bare_config_edits_and_unsets_the_persisted_value() {
 #[test]
 fn bare_init_creates_only_the_named_repo_with_binding_disabled() {
     let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     let mut terminal = Terminal::start(&home, tmp.path(), "init", 60);
-    terminal.wait_for("agit init");
+    terminal.wait_for("sqln init");
     terminal.type_keys("\rtui-created\r \t\t\t\r");
     terminal.wait_for("local/tui-created");
     assert!(terminal.child.wait().unwrap().success());
@@ -291,12 +291,12 @@ fn bare_init_creates_only_the_named_repo_with_binding_disabled() {
     assert!(!home.join("workspaces").exists());
 }
 
-/// Bare `agit` is the overview; `agit --tui` keeps the picker that bare `agit resume` opens.
+/// Bare `sqln` is the overview; `sqln --tui` keeps the picker that bare `sqln resume` opens.
 #[test]
-fn bare_resume_and_agit_tui_show_the_same_adopted_session() {
+fn bare_resume_and_sqln_tui_show_the_same_adopted_session() {
     let tmp = tempfile::tempdir().unwrap();
     let cwd = tmp.path().canonicalize().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     fixture(&home);
     native_fixture(&home, &cwd, true);
     for command in ["resume", "--tui"] {
@@ -309,9 +309,9 @@ fn bare_resume_and_agit_tui_show_the_same_adopted_session() {
     }
 }
 
-/// Where agit was never set up, the question waits for a command that is ready to act. Bare
-/// `agit` (the TUI) never asks and writes no notice record; an `agit resume` refused on its
-/// argument says nothing and writes no record either, so the next `agit resume` still asks,
+/// Where sqln was never set up, the question waits for a command that is ready to act. Bare
+/// `sqln` (the TUI) never asks and writes no notice record; an `sqln resume` refused on its
+/// argument says nothing and writes no record either, so the next `sqln resume` still asks,
 /// before its picker takes the terminal, and Enter declines. A notice run for the TUI would put
 /// its question under a drawn screen, one asked once the picker had the terminal would never be
 /// seen, and one asked ahead of the argument check holds the refusal behind a question about a
@@ -320,7 +320,7 @@ fn bare_resume_and_agit_tui_show_the_same_adopted_session() {
 fn a_computer_without_setup_is_asked_once_a_command_is_ready_and_never_under_the_tui() {
     let tmp = tempfile::tempdir().unwrap();
     let cwd = tmp.path().canonicalize().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     fixture(&home);
     native_fixture(&home, &cwd, true);
     let record = home.join("setup-notice.json");
@@ -350,12 +350,12 @@ fn a_computer_without_setup_is_asked_once_a_command_is_ready_and_never_under_the
 
 /// Under CI nobody answering a terminal is a person agreeing to capture hooks, so a command that
 /// is ready to act gives the unattended line there and asks nothing. A notice that asked whenever
-/// a terminal is attached would hold `agit new` at a question that no one answers.
+/// a terminal is attached would hold `sqln new` at a question that no one answers.
 #[test]
 fn under_ci_a_terminal_gets_the_unattended_line_and_no_question() {
     let tmp = tempfile::tempdir().unwrap();
     let cwd = tmp.path().canonicalize().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     fixture(&home);
     std::fs::create_dir_all(home.join("test-runtime-home/.claude")).unwrap();
     let mut terminal = Terminal::start_not_set_up(
@@ -374,15 +374,15 @@ fn under_ci_a_terminal_gets_the_unattended_line_and_no_question() {
 fn bare_import_selects_a_native_session_and_can_register_it_without_login() {
     let tmp = tempfile::tempdir().unwrap();
     let cwd = tmp.path().canonicalize().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     native_fixture(&home, &cwd, false);
     let mut terminal = Terminal::start(&home, &cwd, "import", 60);
-    terminal.wait_for("agit import");
+    terminal.wait_for("sqln import");
     terminal.type_keys("l");
     terminal.wait_for("A native conversation");
     terminal.type_keys("\r\r");
     assert!(terminal.child.wait().unwrap().success());
-    let link = agit::domain::link::read(
+    let link = sqln::domain::link::read(
         &home
             .join("store/claude-code")
             .join(format!("{NATIVE_ID}.json")),
@@ -398,10 +398,10 @@ fn import_pages_the_filtered_candidates_without_adopting_an_implicit_identity() 
     for scenario in ["forward", "back", "filtered"] {
         let tmp = tempfile::tempdir().unwrap();
         let cwd = tmp.path().canonicalize().unwrap();
-        let home = tmp.path().join("agit");
+        let home = tmp.path().join("sqln");
         let project = home
             .join("test-runtime-home/.claude/projects")
-            .join(agit::adapter::claude_code::slug_for(&cwd));
+            .join(sqln::adapter::claude_code::slug_for(&cwd));
         std::fs::create_dir_all(&project).unwrap();
         let mut sources = Vec::new();
         for index in 0..30 {
@@ -424,7 +424,7 @@ fn import_pages_the_filtered_candidates_without_adopting_an_implicit_identity() 
             sources.push((id, path, bytes));
         }
         let mut terminal = Terminal::start(&home, &cwd, "import", 60);
-        terminal.wait_for("agit import");
+        terminal.wait_for("sqln import");
         terminal.type_keys("l");
         terminal.wait_for("Page candidate 00");
         match scenario {
@@ -442,7 +442,7 @@ fn import_pages_the_filtered_candidates_without_adopting_an_implicit_identity() 
                 path.extension()
                     .is_some_and(|extension| extension == "json")
             })
-            .map(|path| agit::domain::link::read(&path).unwrap())
+            .map(|path| sqln::domain::link::read(&path).unwrap())
             .collect();
         assert_eq!(links.len(), 1);
         let selected = sources
@@ -472,7 +472,7 @@ fn runtime_and_project_choices_keep_import_identity_explicit_and_tab_stages_inta
         let cwd = tmp.path().canonicalize().unwrap();
         let other = cwd.join("another-project");
         std::fs::create_dir_all(&other).unwrap();
-        let home = tmp.path().join("agit");
+        let home = tmp.path().join("sqln");
         let runtime_home = home.join("test-runtime-home");
         let mut sources = Vec::new();
         for (runtime, id, project, prompt) in [
@@ -499,7 +499,7 @@ fn runtime_and_project_choices_keep_import_identity_explicit_and_tab_stages_inta
                 (
                     runtime_home
                         .join(".claude/projects")
-                        .join(agit::adapter::claude_code::slug_for(project))
+                        .join(sqln::adapter::claude_code::slug_for(project))
                         .join(format!("{id}.jsonl")),
                     format!(
                         "{}\n",
@@ -559,8 +559,8 @@ fn runtime_and_project_choices_keep_import_identity_explicit_and_tab_stages_inta
             } else {
                 "claude-code"
             };
-            let store = agit::domain::store::Store::at(home.join("store"));
-            let links = agit::domain::link::list(&store);
+            let store = sqln::domain::store::Store::at(home.join("store"));
+            let links = sqln::domain::link::list(&store);
             assert_eq!(links.len(), 1);
             assert_eq!(links[0].source, runtime);
             assert_eq!(links[0].session_id, expected);
@@ -570,7 +570,7 @@ fn runtime_and_project_choices_keep_import_identity_explicit_and_tab_stages_inta
         if scenario == "cancel" {
             assert!(terminal.child.wait().unwrap().success());
             assert!(
-                agit::domain::link::list(&agit::domain::store::Store::at(home.join("store")))
+                sqln::domain::link::list(&sqln::domain::store::Store::at(home.join("store")))
                     .is_empty()
             );
         }
@@ -586,11 +586,11 @@ fn runtime_and_project_choices_keep_import_identity_explicit_and_tab_stages_inta
 fn resume_runtime_tabs_and_project_toggle_preserve_claims_without_launching() {
     let tmp = tempfile::tempdir().unwrap();
     let cwd = tmp.path().canonicalize().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     fixture(&home);
     native_fixture(&home, &cwd, true);
     let other = cwd.join("other-project");
-    let mut external = agit::domain::link::Link::new(
+    let mut external = sqln::domain::link::Link::new(
         "codex",
         "bcbcbcbc-0000-4000-8000-000000000001",
         Some(&other),
@@ -598,8 +598,8 @@ fn resume_runtime_tabs_and_project_toggle_preserve_claims_without_launching() {
     external.owner = Some("me".into());
     external.agent = Some("fixture".into());
     external.branch = Some("elsewhere".into());
-    let store = agit::domain::store::Store::at(home.join("store"));
-    agit::domain::link::write(&store, &external).unwrap();
+    let store = sqln::domain::store::Store::at(home.join("store"));
+    sqln::domain::link::write(&store, &external).unwrap();
     let before: Vec<_> = walkdir::WalkDir::new(&home)
         .into_iter()
         .map(Result::unwrap)
@@ -631,18 +631,18 @@ fn resume_runtime_tabs_and_project_toggle_preserve_claims_without_launching() {
     for (path, bytes) in before {
         assert_eq!(std::fs::read(path).unwrap(), bytes);
     }
-    assert_eq!(agit::domain::link::list(&store).len(), 2);
+    assert_eq!(sqln::domain::link::list(&store).len(), 2);
 }
 
 #[test]
 fn native_unnamed_sessions_offer_skip_then_reopen_the_naming_inbox() {
     let tmp = tempfile::tempdir().unwrap();
     let cwd = tmp.path().canonicalize().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     fixture(&home);
     native_fixture(&home, &cwd, false);
     let mut terminal = Terminal::start(&home, &cwd, "resume", 60);
-    terminal.wait_for("agit name");
+    terminal.wait_for("sqln name");
     terminal.wait_for("me/fixture");
     terminal.type_keys("\rnarrow-name");
     terminal.wait_for("esc stop editing");
@@ -654,7 +654,7 @@ fn native_unnamed_sessions_offer_skip_then_reopen_the_naming_inbox() {
     terminal.wait_for("enter continue");
     terminal.checkpoint();
     terminal.type_keys("\r");
-    terminal.wait_for("agit name");
+    terminal.wait_for("sqln name");
     terminal.type_keys("q");
     assert!(terminal.child.wait().unwrap().success());
     assert!(
@@ -669,13 +669,13 @@ fn native_unnamed_sessions_offer_skip_then_reopen_the_naming_inbox() {
 fn bare_new_retries_invalid_names_and_hands_the_named_branch_to_the_runtime() {
     use std::os::unix::fs::PermissionsExt;
     let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     let repo = fixture(&home);
     let runtime = home.join("test-runtime-home/bin/claude");
     std::fs::create_dir_all(runtime.parent().unwrap()).unwrap();
     std::fs::write(
         &runtime,
-        "#!/bin/sh\nprintf 'stub runtime: %s\\n' \"$AGIT_SESSION\"\n",
+        "#!/bin/sh\nprintf 'stub runtime: %s\\n' \"$SQLN_SESSION\"\n",
     )
     .unwrap();
     std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -700,7 +700,7 @@ fn bare_new_retries_invalid_names_and_hands_the_named_branch_to_the_runtime() {
 #[test]
 fn bare_share_can_select_and_cancel_without_a_workspace_binding() {
     let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     let repo = fixture(&home);
     let before = repo.git(&["rev-parse", "HEAD"]).unwrap();
     for columns in [60, 100] {
@@ -728,7 +728,7 @@ fn bare_share_can_select_and_cancel_without_a_workspace_binding() {
 #[test]
 fn bare_log_selects_a_session_before_resolving_directory_context() {
     let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     fixture(&home);
     let mut terminal = Terminal::start(&home, tmp.path(), "log", 100);
     terminal.wait_for("me/fixture@work");
@@ -742,7 +742,7 @@ fn bare_log_selects_a_session_before_resolving_directory_context() {
 #[test]
 fn bare_push_requires_a_transient_selection_in_a_terminal() {
     let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().join("agit");
+    let home = tmp.path().join("sqln");
     fixture(&home);
     let mut terminal = Terminal::start(&home, tmp.path(), "push", 100);
     terminal.wait_for("me/fixture@work");

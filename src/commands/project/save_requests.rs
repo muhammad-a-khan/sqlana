@@ -820,8 +820,8 @@ mod tests {
         let child = root.join("child");
         fs::create_dir_all(&child).unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", temp.path().join("agit"));
-            std::env::set_var("AGIT_HUB_URL", "https://example.test");
+            std::env::set_var("SQLN_HOME", temp.path().join("sqln"));
+            std::env::set_var("SQLN_HUB_URL", "https://example.test");
         }
         let parent = super::super::tests::project(&root);
         let mut nested = super::super::tests::project(&child);
@@ -935,7 +935,7 @@ mod tests {
             assert_eq!(selected.omitted, 7);
         }
         unsafe {
-            std::env::set_var("AGIT_HUB_URL", "https://other.example.test");
+            std::env::set_var("SQLN_HUB_URL", "https://other.example.test");
         }
         let all = save_request_status(&child, None).unwrap();
         assert!(all.items.is_empty());
@@ -953,7 +953,7 @@ mod tests {
         }
         let temp = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", temp.path().join("agit"));
+            std::env::set_var("SQLN_HOME", temp.path().join("sqln"));
         }
         let root = temp.path().canonicalize().unwrap();
         let mut project = super::super::tests::project(&root);
@@ -1028,7 +1028,7 @@ mod tests {
         }
         let temp = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", temp.path().join("agit"));
+            std::env::set_var("SQLN_HOME", temp.path().join("sqln"));
         }
         let root = temp.path().canonicalize().unwrap();
         let project = super::super::tests::project(&root);
@@ -1071,7 +1071,7 @@ mod tests {
         }
         let temp = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", temp.path().join("agit"));
+            std::env::set_var("SQLN_HOME", temp.path().join("sqln"));
         }
         let root = temp.path().canonicalize().unwrap();
         let project = super::super::tests::project(&root);
@@ -1209,7 +1209,7 @@ mod tests {
         }
         let temp = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", temp.path().join("agit"));
+            std::env::set_var("SQLN_HOME", temp.path().join("sqln"));
         }
         let base = temp.path().canonicalize().unwrap();
         let root = base.join("source");

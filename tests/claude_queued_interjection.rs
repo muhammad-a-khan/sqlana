@@ -17,7 +17,7 @@ const HUB: &str = "http://127.0.0.1:1";
 struct Lab {
     _tmp: tempfile::TempDir,
     home: std::path::PathBuf,
-    agit_home: std::path::PathBuf,
+    sqln_home: std::path::PathBuf,
     work: std::path::PathBuf,
 }
 
@@ -25,13 +25,13 @@ impl Lab {
     fn new() -> Lab {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
-        let agit_home = tmp.path().join("agit");
+        let sqln_home = tmp.path().join("sqln");
         let work = tmp.path().join("work");
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&work).unwrap();
         // The author field comes from the credentials; the hub points at an unreachable address,
         // so import/log/show never go to the network.
-        let cred = agit::infra::credentials::HubCredential {
+        let cred = sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -41,37 +41,37 @@ impl Lab {
             refresh_token: "fake".into(),
             refresh_expires_at: "2099-01-01T00:00:00Z".into(),
         };
-        let key = agit::infra::config::hub_host_key(HUB).unwrap();
-        agit::infra::credentials::save_at(
-            &agit_home.join("credentials").join(format!("{key}.json")),
+        let key = sqln::infra::config::hub_host_key(HUB).unwrap();
+        sqln::infra::credentials::save_at(
+            &sqln_home.join("credentials").join(format!("{key}.json")),
             &cred,
         )
         .unwrap();
         Lab {
             _tmp: tmp,
             home,
-            agit_home,
+            sqln_home,
             work,
         }
     }
 
     fn run(&self, args: &[&str]) -> String {
-        let out = Command::new(env!("CARGO_BIN_EXE_agit"))
+        let out = Command::new(env!("CARGO_BIN_EXE_sqln"))
             .args(args)
             .current_dir(&self.work)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.agit_home)
-            .env("AGIT_HUB_URL", HUB)
-            .env("AGIT_YES", "1")
+            .env("SQLN_HOME", &self.sqln_home)
+            .env("SQLN_HUB_URL", HUB)
+            .env("SQLN_YES", "1")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
             .output()
             .unwrap();
         assert!(
             out.status.success(),
-            "`agit {}` failed:\n{}{}",
+            "`sqln {}` failed:\n{}{}",
             args.join(" "),
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
@@ -80,7 +80,7 @@ impl Lab {
     }
 
     fn write_transcript(&self, lines: &[serde_json::Value]) {
-        let slug = agit::adapter::claude_code::slug_for(&self.work);
+        let slug = sqln::adapter::claude_code::slug_for(&self.work);
         let p = self
             .home
             .join(".claude")

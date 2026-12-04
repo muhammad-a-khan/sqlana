@@ -1,0 +1,33 @@
+[package]
+name = "sqln-controller"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = []
+cloud = ["dep:sqln-peer"]
+host = ["cloud", "sqln-tunnel/worker", "tokio/io-std", "tokio/rt-multi-thread"]
+
+[[bin]]
+name = "sqlnd-controller"
+path = "src/bin/sqlnd-controller.rs"
+required-features = ["host"]
+
+[dependencies]
+sqln-peer = { path = "../sqln-peer", features = ["cloud-client"], optional = true }
+sqln-tunnel = { path = "../sqln-tunnel" }
+anyhow = "1"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
+futures-util = { version = "0.3", features = ["sink"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+sqln-tunnel = { path = "../sqln-tunnel", features = ["test-support"] }
+tokio = { version = "1", features = ["test-util"] }
+tokio-tungstenite = "0.26"
+
+[[example]]
+name = "cloud_probe"
+required-features = ["host"]

@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::infra::credentials::{HubCredential, save_at};
+use sqln::infra::credentials::{HubCredential, save_at};
 use lab_env::LabEnv;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -158,7 +158,7 @@ impl Lab {
         };
         let lab = Self {
             home: path.join("home"),
-            store: path.join("agit"),
+            store: path.join("sqln"),
             work: path.join("work"),
             root,
         };
@@ -168,7 +168,7 @@ impl Lab {
             save_at(
                 &lab.store.join("credentials").join(format!(
                     "{}.json",
-                    agit::infra::config::hub_host_key(base).unwrap()
+                    sqln::infra::config::hub_host_key(base).unwrap()
                 )),
                 &HubCredential {
                     account_id: None,
@@ -195,14 +195,14 @@ impl Lab {
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_SESSION", "unselected/agent@branch")
-            .env("AGIT_HUB_URL", base)
-            .env("AGIT_TELEMETRY_DISABLED", "1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_SESSION", "unselected/agent@branch")
+            .env("SQLN_HUB_URL", base)
+            .env("SQLN_TELEMETRY_DISABLED", "1")
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -218,7 +218,7 @@ impl Lab {
     }
 
     fn run(&self, base: &str, args: &[&str]) -> Output {
-        let mut command = self.command(env!("CARGO_BIN_EXE_agit"), base);
+        let mut command = self.command(env!("CARGO_BIN_EXE_sqln"), base);
         command.args(args);
         run_bounded(command)
     }
@@ -248,12 +248,12 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
         if let Ok(bytes) = fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -291,8 +291,8 @@ fn run_bounded(mut command: Command) -> Output {
 
 #[cfg(all(unix, feature = "rc"))]
 fn run_tty(lab: &Lab, base: &str, args: &[&str]) -> (u32, String) {
-    let template = lab.command(env!("CARGO_BIN_EXE_agit"), base);
-    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+    let template = lab.command(env!("CARGO_BIN_EXE_sqln"), base);
+    let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
     command.env_clear_local();
     for (name, value) in template.get_envs() {
         if name != "CI"
@@ -422,7 +422,7 @@ fn page(kind: &str, applied: Option<Value>) -> Value {
     let hit = if kind == "agents" {
         json!({"owner":"acme", "name":HIT, "slug":format!("acme/{HIT}"), "visibility":"private", "category":"general", "fork":false, "size_bytes":1, "updated_at":"2026-09-01T00:00:00Z", "url":"https://example.test/selected"})
     } else {
-        json!({"agent":format!("acme/{HIT}"), "session_id":"agit-1111111111111111111111111111111111111111", "excerpt":HIT, "url":"https://example.test/selected"})
+        json!({"agent":format!("acme/{HIT}"), "session_id":"sqln-1111111111111111111111111111111111111111", "excerpt":HIT, "url":"https://example.test/selected"})
     };
     let mut page = json!({"type":kind,"total":4,"page":2,"per":1,"items":[hit],"incomplete":true,"unknown":["synthetic-unknown"]});
     if let Some(applied) = applied {
@@ -545,10 +545,10 @@ fn here_preserves_exact_origin_and_intersects_org_in_every_output_mode() {
 
 #[test]
 fn here_code_metadata_producer_probe() {
-    let Some(destination) = std::env::var_os("AGIT_TEST_HERE_CODE_METADATA") else {
+    let Some(destination) = std::env::var_os("SQLN_TEST_HERE_CODE_METADATA") else {
         return;
     };
-    let code = agit::domain::meta::code_of(&std::env::current_dir().unwrap()).unwrap();
+    let code = sqln::domain::meta::code_of(&std::env::current_dir().unwrap()).unwrap();
     fs::write(
         destination,
         serde_json::to_vec(&json!({"code": code})).unwrap(),
@@ -603,7 +603,7 @@ fn here_safe_rewrites_match_recorded_code_provenance_in_every_output_mode() {
         let destination = lab.root.path().join("recorded-meta.json");
         let mut producer = lab.command(std::env::current_exe().unwrap(), &hub.base);
         producer
-            .env("AGIT_TEST_HERE_CODE_METADATA", &destination)
+            .env("SQLN_TEST_HERE_CODE_METADATA", &destination)
             .args([
                 "--exact",
                 "here_code_metadata_producer_probe",
@@ -726,7 +726,7 @@ fn here_ignores_system_rewrites_to_match_recorded_code_provenance() {
         producer
             .env_remove("GIT_CONFIG_NOSYSTEM")
             .env("GIT_CONFIG_SYSTEM", &system)
-            .env("AGIT_TEST_HERE_CODE_METADATA", &destination)
+            .env("SQLN_TEST_HERE_CODE_METADATA", &destination)
             .args([
                 "--exact",
                 "here_code_metadata_producer_probe",
@@ -747,7 +747,7 @@ fn here_ignores_system_rewrites_to_match_recorded_code_provenance() {
         let before = lab.state();
         for (mode, mut args) in modes() {
             args.extend(["search", "needle", "--here", "--mcp"]);
-            let mut command = lab.command(env!("CARGO_BIN_EXE_agit"), &hub.base);
+            let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"), &hub.base);
             command
                 .env_remove("GIT_CONFIG_NOSYSTEM")
                 .env("GIT_CONFIG_SYSTEM", &system)
@@ -1013,8 +1013,8 @@ fn here_batch_preserves_saved_filters_and_withholds_each_unconfirmed_page() {
 fn here_requires_the_requested_kind_even_when_origin_is_acknowledged() {
     let mut response = page("agents", None);
     response["applied_filters"] = json!({"code_origin":ORIGIN});
-    assert!(serde_json::from_value::<agit::hub::AgentHit>(response["items"][0].clone()).is_ok());
-    assert!(serde_json::from_value::<agit::hub::SearchHit>(response["items"][0].clone()).is_err());
+    assert!(serde_json::from_value::<sqln::hub::AgentHit>(response["items"][0].clone()).is_ok());
+    assert!(serde_json::from_value::<sqln::hub::SearchHit>(response["items"][0].clone()).is_err());
     let hub = Hub::new(200, response);
     let lab = Lab::new(&hub.base, true);
     seed(&lab, ORIGIN);
@@ -1105,7 +1105,7 @@ fn mcp_here_filter_only_uses_the_same_validated_origin() {
     )
     .unwrap();
     let before = lab.state();
-    let mut command = lab.command(env!("CARGO_BIN_EXE_agit"), &hub.base);
+    let mut command = lab.command(env!("CARGO_BIN_EXE_sqln"), &hub.base);
     command.arg("mcp").stdin(fs::File::open(input).unwrap());
     let output = run_bounded(command);
     assert!(output.status.success(), "{output:?}");

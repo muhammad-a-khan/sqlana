@@ -6,7 +6,7 @@ use std::{io::Write, path::Path};
 
 const MANIFEST: &str = include_str!("../harness/claude_native/plugin/.claude-plugin/plugin.json");
 const CONTROL: &str = include_str!("../harness/claude_native/plugin/hooks/control.js");
-const DEFAULT_CLI: &str = "const DEFAULT_AGIT_CLI = \"agit\";";
+const DEFAULT_CLI: &str = "const DEFAULT_SQLN_CLI = \"sqln\";";
 
 pub fn install_plugin() -> crate::Result<()> {
     let projects = crate::adapter::claude_code::projects_dir()?;
@@ -21,9 +21,9 @@ fn install_at(profile: &Path, executable: &Path) -> crate::Result<()> {
         .create(true)
         .truncate(false)
         .write(true)
-        .open(skills.join(".agit-native-control.lock"))?;
+        .open(skills.join(".sqln-native-control.lock"))?;
     lock.lock_exclusive()?;
-    let destination = skills.join("agit-native-control");
+    let destination = skills.join("sqln-native-control");
     let staging;
     let directory = if destination.try_exists()? {
         ensure!(
@@ -36,22 +36,22 @@ fn install_at(profile: &Path, executable: &Path) -> crate::Result<()> {
             destination.join(".claude-plugin/plugin.json"),
         )?)?;
         ensure!(
-            manifest["name"] == "agit-native-control" && manifest["author"]["name"] == "AgentGit",
+            manifest["name"] == "sqln-native-control" && manifest["author"]["name"] == "Sqlana",
             "another plugin owns the native Claude integration directory"
         );
         destination.as_path()
     } else {
         staging = tempfile::Builder::new()
-            .prefix(".agit-native-control-")
+            .prefix(".sqln-native-control-")
             .tempdir_in(&skills)?;
         staging.path()
     };
     let command = serde_json::to_string(
         executable
             .to_str()
-            .context("Agit executable path is not Unicode")?,
+            .context("Sqln executable path is not Unicode")?,
     )?;
-    let control = CONTROL.replace(DEFAULT_CLI, &format!("const DEFAULT_AGIT_CLI = {command};"));
+    let control = CONTROL.replace(DEFAULT_CLI, &format!("const DEFAULT_SQLN_CLI = {command};"));
     for (name, body) in [
         (".claude-plugin/plugin.json", MANIFEST),
         ("hooks/control.js", control.as_str()),
@@ -95,15 +95,15 @@ mod tests {
     #[test]
     fn installation_uses_the_selected_profile_and_preserves_unowned_files() {
         let profile = tempfile::tempdir().unwrap();
-        let executable = Path::new("/a path/agit\"custom");
+        let executable = Path::new("/a path/sqln\"custom");
         install_at(profile.path(), executable).unwrap();
-        let directory = profile.path().join("skills/agit-native-control");
+        let directory = profile.path().join("skills/sqln-native-control");
         let control = directory.join("hooks/control.js");
         assert!(
             std::fs::read_to_string(&control)
                 .unwrap()
                 .contains(&format!(
-                    "const DEFAULT_AGIT_CLI = {};",
+                    "const DEFAULT_SQLN_CLI = {};",
                     serde_json::to_string(executable.to_str().unwrap()).unwrap()
                 ))
         );
@@ -117,7 +117,7 @@ mod tests {
             "{\"name\":\"other\"}",
         )
         .unwrap();
-        assert!(install_at(profile.path(), Path::new("/another/agit")).is_err());
+        assert!(install_at(profile.path(), Path::new("/another/sqln")).is_err());
         assert_eq!(std::fs::read(control).unwrap(), before);
     }
 }

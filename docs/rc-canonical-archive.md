@@ -17,7 +17,7 @@ Each admitted device project directory maps to one immutable private Hub reposit
 Workspace membership controls access to that mapping; a second workspace binding
 the same device directory does not create another conversation identity.
 
-The native recording, standard Agit session, and live RC stream have distinct
+The native recording, standard Sqln session, and live RC stream have distinct
 coordinates. A persisted capture receipt binds them explicitly:
 
 - Device identity and credential epoch.
@@ -25,7 +25,7 @@ coordinates. A persisted capture receipt binds them explicitly:
   canonical project directory.
 - Logical RC session identity and executor incarnation.
 - Local repository identity, capture kind, and branch.
-- Hub origin, immutable repository identity, projected Agit session identity,
+- Hub origin, immutable repository identity, projected Sqln session identity,
   and remote branch.
 
 Display names and directory aliases cannot replace these coordinates. A receipt
@@ -46,7 +46,7 @@ snapshot and rechecks current key access and complete ciphertext before returnin
 the page. Concurrent dictionary changes require a bounded retry; unavailable
 policy withholds content rather than repeatedly inspecting individual records.
 
-Existing reversible mappings retain their standard Agit placeholders. A newly
+Existing reversible mappings retain their standard Sqln placeholders. A newly
 discovered sensitive value receives a display-only "[redacted:secret]" marker.
 These markers are not capture input, repository records, or a separate cache.
 Standard settlement still registers durable reversible mappings before archive
@@ -97,13 +97,13 @@ Existing capture or publication bindings are reconciled rather than overwritten.
 
 Automatic publication uses the standard protected push pipeline and durable
 publication receipts. The receiver maps the logical RC alias to the projected
-standard Agit session. It must not report a private source commit as the public
+standard Sqln session. It must not report a private source commit as the public
 destination commit.
 
 ## Web reads and live reconciliation
 
 Opening a conversation starts an authenticated latest-page read from its standard
-Agit session and a fresh device history request concurrently. Loading feedback is
+Sqln session and a fresh device history request concurrently. Loading feedback is
 immediate. The archive page carries its immutable commit and pagination cursor;
 device history carries its native snapshot and replay boundary.
 
@@ -135,10 +135,10 @@ its revocation, refresh, and live reconciliation contract is tested.
    recording. Preserve the branch identity and prior Git history. Stop if the
    native recording is unavailable or conflicts with that history; do not invent
    native records from display projections.
-4. Switch the workspace latest-page endpoint to standard Agit session reads and
+4. Switch the workspace latest-page endpoint to standard Sqln session reads and
    reconcile archive and live identities. Keep old checkpoints readable during
    migration, without writing new independent checkpoints after activation.
-5. Verify every migrated branch with both standard Agit readers and web readers,
+5. Verify every migrated branch with both standard Sqln readers and web readers,
    including tool calls, results, compactions, interrupted turns, and unknown
    native record types.
 6. Roll out compatible CLI and backend candidates through staging, then deploy

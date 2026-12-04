@@ -221,7 +221,7 @@ pub(super) fn settle_target(slug: &str, branch: &str) -> String {
 }
 
 impl Session {
-    /// The saving step couldn't start: the turns wait, `agit status` says so, and the daemon may
+    /// The saving step couldn't start: the turns wait, `sqln status` says so, and the daemon may
     /// restart into the installed build once this turn is over.
     pub(super) async fn settlement_unstartable(&mut self, slug: &str, branch: &str) {
         let note = self.note_settlement_unstartable(slug, branch);

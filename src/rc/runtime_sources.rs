@@ -190,11 +190,11 @@ pub struct Registry {
 impl Registry {
     pub fn open() -> crate::Result<Self> {
         #[cfg(test)]
-        let home = super::test_agit_home_override()
+        let home = super::test_sqln_home_override()
             .map(Ok)
-            .unwrap_or_else(crate::infra::config::agit_home)?;
+            .unwrap_or_else(crate::infra::config::sqln_home)?;
         #[cfg(not(test))]
-        let home = crate::infra::config::agit_home()?;
+        let home = crate::infra::config::sqln_home()?;
         Self::at(home.join("runtime-sources"))
     }
 
@@ -308,7 +308,7 @@ impl Registry {
             .sources
             .into_iter()
             .find(|source| source.source_id == source_id)
-            .context("unknown runtime source; run agit rc sources list")?;
+            .context("unknown runtime source; run sqln rc sources list")?;
         source.validate()?;
         Ok(source)
     }

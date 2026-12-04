@@ -67,7 +67,7 @@ async fn prepared_session_rpc_uses_the_central_role_gate() {
 #[test]
 fn stopping_with_a_queued_dangerous_rpc_rolls_back_its_durable_arm() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -156,7 +156,7 @@ fn stopping_with_a_queued_dangerous_rpc_rolls_back_its_durable_arm() {
 #[test]
 fn hard_deadline_drains_guard_projections_from_a_ready_worker() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -325,7 +325,7 @@ fn hard_deadline_drains_guard_projections_from_a_ready_worker() {
 #[test]
 fn a_primary_save_failure_restarts_from_the_durable_plan_fallback() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -395,7 +395,7 @@ fn a_primary_save_failure_restarts_from_the_durable_plan_fallback() {
 #[test]
 fn hard_stop_floor_survives_both_active_fallback_failure_points() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -635,7 +635,7 @@ fn hard_stop_keeps_the_gate_until_a_persistence_retry_succeeds() {
     }
 
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -736,7 +736,7 @@ fn hard_stop_keeps_the_gate_until_a_persistence_retry_succeeds() {
 #[test]
 fn hard_stop_freezes_token_and_danger_even_if_the_gate_later_releases() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -794,7 +794,7 @@ fn hard_stop_freezes_token_and_danger_even_if_the_gate_later_releases() {
 #[test]
 fn stopping_waits_for_a_taken_tightening_to_reach_the_roster() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -905,7 +905,7 @@ fn stopping_waits_for_a_taken_tightening_to_reach_the_roster() {
 #[test]
 fn a_turn_that_can_consume_pending_mode_is_guard_sensitive() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1001,7 +1001,7 @@ fn a_turn_that_can_consume_pending_mode_is_guard_sensitive() {
 #[test]
 fn hard_stop_fail_closed_is_limited_to_guard_mutations() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1168,7 +1168,7 @@ fn params_cannot_name_a_workspace_the_caller_was_not_stamped_for() {
     assert!(
         caller_scope(&frame_with(
             Some(claim("operator", "ws-a")),
-            serde_json::json!({ "session_id": "agit-x" })
+            serde_json::json!({ "session_id": "sqln-x" })
         ))
         .is_ok()
     );
@@ -1327,23 +1327,23 @@ fn two_workspaces_watching_the_same_local_session_do_not_share_one_stream() {
         watch_stream_id("ws-a", "thread-1"),
         watch_stream_id("ws-b", "thread-1")
     );
-    assert!(watch_stream_id("ws-a", "thread-1").starts_with("agit-watch-"));
+    assert!(watch_stream_id("ws-a", "thread-1").starts_with("sqln-watch-"));
 }
 
 /// When a session is adopted from the terminal, only the hub can supply the lineage — the
 /// machine side knows nothing about that session. It has to make the whole round trip: packed
-/// into `AGIT_SESSION`, and unpacked again at settlement.
+/// into `SQLN_SESSION`, and unpacked again at settlement.
 #[test]
-fn a_lineage_handed_over_by_the_hub_round_trips_through_agit_session() {
+fn a_lineage_handed_over_by_the_hub_round_trips_through_sqln_session() {
     const ID: &str = "00000000-0000-0000-0000-000000000001";
     let l = lineage_from_params(true, Some("acme/api"), Some(ID), Some("s/2f1a"))
         .unwrap()
         .expect("all three parts given yields a lineage");
     assert_eq!(l.to_string(), "acme/api@s/2f1a");
     assert_eq!(l.agent_id(), ID);
-    // The three parts must come back exactly as they went in — one byte off in `AGIT_SESSION`
+    // The three parts must come back exactly as they went in — one byte off in `SQLN_SESSION`
     // and the child process settles into a different agent repo.
-    let back = crate::rc::lineage::AgitSession::parse(&l.to_string(), ID).unwrap();
+    let back = crate::rc::lineage::SqlnSession::parse(&l.to_string(), ID).unwrap();
     assert_eq!(back.slug(), "acme/api");
     assert_eq!(back.agent_id(), ID);
     assert_eq!(back.branch(), "s/2f1a");
@@ -1381,7 +1381,7 @@ fn a_legacy_roster_lineage_never_adopts_the_current_slug_identity() {
         cwd: "/tmp/project".into(),
         workspace_id: "ws-1".into(),
         project_id: Some("project-1".into()),
-        agit_session: Some("acme/api@s/1".into()),
+        sqln_session: Some("acme/api@s/1".into()),
         expected_agent_id: None,
         permission_mode: None,
         guard_attempts: Default::default(),
@@ -1419,7 +1419,7 @@ fn a_legacy_roster_lineage_never_adopts_the_current_slug_identity() {
     );
 
     let unclaimed = roster::Entry {
-        agit_session: None,
+        sqln_session: None,
         expected_agent_id: None,
         ..fenced
     };
@@ -1442,7 +1442,7 @@ fn a_legacy_roster_lineage_never_adopts_the_current_slug_identity() {
 /// as usual with no lineage".
 ///
 /// Degrading lets the session run all the way to the Stop hook, where the same string builds
-/// `~/.agit/repos/<owner>/<name>` — by then it is another process, and this side can no longer
+/// `~/.sqln/repos/<owner>/<name>` — by then it is another process, and this side can no longer
 /// stop it.
 #[test]
 fn a_lineage_that_cannot_become_a_path_is_refused_at_the_wire_not_downgraded() {
@@ -1587,7 +1587,7 @@ fn rfc3339_is_sortable_lexicographically() {
 #[test]
 fn only_the_owner_closes_a_live_session_and_closing_releases_its_capture() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1650,7 +1650,7 @@ fn only_the_owner_closes_a_live_session_and_closing_releases_its_capture() {
 #[test]
 fn closing_a_session_that_is_not_running_here_changes_nothing() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1697,7 +1697,7 @@ fn closing_a_session_that_is_not_running_here_changes_nothing() {
 #[test]
 fn close_answers_alike_for_a_live_and_an_unknown_id_when_the_caller_may_not_close_it() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1744,7 +1744,7 @@ fn close_answers_alike_for_a_live_and_an_unknown_id_when_the_caller_may_not_clos
 fn a_close_that_cannot_save_leaves_the_session_running_and_answers_what_the_disk_says() {
     use crate::rc::roster::{fail_next_saves, pending_injected_saves};
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1782,7 +1782,7 @@ fn a_close_that_cannot_save_leaves_the_session_running_and_answers_what_the_disk
                     (
                         2,
                         2,
-                        "the session was not closed or stopped; whether this computer keeps collecting it after agit restarts is uncertain",
+                        "the session was not closed or stopped; whether this computer keeps collecting it after sqln restarts is uncertain",
                     ),
                     (1, 1, not_changed),
                 ] {
@@ -1813,7 +1813,7 @@ fn a_close_that_cannot_save_leaves_the_session_running_and_answers_what_the_disk
 #[test]
 fn a_stop_records_the_turns_it_cuts_and_subscribe_reports_them() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1823,9 +1823,9 @@ fn a_stop_records_the_turns_it_cuts_and_subscribe_reports_them() {
                 let mut roster = Roster::default();
                 let mut sessions = HashMap::new();
                 for (id, status, shared) in [
-                    ("agit-cut", SessionStatus::Running, false),
-                    ("agit-idle", SessionStatus::Idle, false),
-                    ("agit-shared", SessionStatus::Running, true),
+                    ("sqln-cut", SessionStatus::Running, false),
+                    ("sqln-idle", SessionStatus::Idle, false),
+                    ("sqln-shared", SessionStatus::Running, true),
                 ] {
                     roster.sessions.insert(
                         id.into(),
@@ -1841,12 +1841,12 @@ fn a_stop_records_the_turns_it_cuts_and_subscribe_reports_them() {
                 let mut state = daemon.lock().await;
                 state.shutdown().await;
                 let recorded: Vec<_> = Roster::load().interrupted.into_keys().collect();
-                assert_eq!(recorded, ["agit-cut"]);
+                assert_eq!(recorded, ["sqln-cut"]);
 
                 let (frames, _) = mpsc::channel(1);
                 let mut subscribe = Frame::request(
                     method::SESSION_SUBSCRIBE,
-                    serde_json::json!({"session_id": "agit-cut"}),
+                    serde_json::json!({"session_id": "sqln-cut"}),
                 );
                 subscribe.caller = Some(claim("viewer", "ws-a"));
                 let data = state

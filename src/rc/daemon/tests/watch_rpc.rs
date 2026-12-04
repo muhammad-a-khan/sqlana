@@ -172,7 +172,7 @@ async fn watch_settings_follow_index_then_live_context() {
                 let params = frame.params.as_ref().unwrap();
                 assert_eq!(params["settings"]["model"], "next-model");
                 assert_eq!(params["settings"]["effort"], "high");
-                assert_eq!(params["session_id"], "agit-watch-ws-native");
+                assert_eq!(params["session_id"], "sqln-watch-ws-native");
                 model_seen = true;
             }
             if frame.method() == "session.permissionMode" {
@@ -222,15 +222,15 @@ async fn watch_settings_follow_index_then_live_context() {
 #[cfg(unix)]
 #[tokio::test]
 async fn unbound_claude_pages_keep_watch_identity_and_cross_page_tool_pairing() {
-    const CHILD: &str = "AGIT_TEST_CLAUDE_HISTORY_IDENTITY";
+    const CHILD: &str = "SQLN_TEST_CLAUDE_HISTORY_IDENTITY";
     let Some(root) = std::env::var_os(CHILD).map(PathBuf::from) else {
         let directory = tempfile::tempdir().unwrap();
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "rc::daemon::watch_rpc::tests::unbound_claude_pages_keep_watch_identity_and_cross_page_tool_pairing", "--nocapture"])
             .env(CHILD, directory.path())
-            .env("AGIT_HOME", directory.path().join("agit"))
+            .env("SQLN_HOME", directory.path().join("sqln"))
             .env("CLAUDE_CONFIG_DIR", directory.path().join("claude"))
-            .env("AGIT_SECRETS_KEYSTORE", "file")
+            .env("SQLN_SECRETS_KEYSTORE", "file")
             .output().unwrap();
         assert!(
             output.status.success(),
@@ -402,7 +402,7 @@ async fn unbound_claude_pages_keep_watch_identity_and_cross_page_tool_pairing() 
             .count(),
         65
     );
-    if let Some(output) = std::env::var_os("AGIT_RC_HISTORY_FIXTURE") {
+    if let Some(output) = std::env::var_os("SQLN_RC_HISTORY_FIXTURE") {
         std::fs::write(
             output,
             serde_json::to_vec(&serde_json::json!({"pages":pages,"watch":watched})).unwrap(),
@@ -726,7 +726,7 @@ async fn controller_watch_retries_share_a_lease_without_consuming_personal_viewe
 
 #[test]
 fn native_watch_reuses_readonly_snapshot_without_materializing_exports() {
-    const CHILD: &str = "AGIT_RC_WATCH_SNAPSHOT_TEST_CHILD";
+    const CHILD: &str = "SQLN_RC_WATCH_SNAPSHOT_TEST_CHILD";
     let Some(root) = std::env::var_os(CHILD).map(PathBuf::from) else {
         let directory = tempfile::tempdir().unwrap();
         let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -736,7 +736,7 @@ fn native_watch_reuses_readonly_snapshot_without_materializing_exports() {
                 "--nocapture",
             ])
             .env(CHILD, directory.path())
-            .env("AGIT_HOME", directory.path().join("agit"))
+            .env("SQLN_HOME", directory.path().join("sqln"))
             .env("XDG_DATA_HOME", directory.path().join("data"))
             .output().unwrap();
         assert!(output.status.success(), "{output:?}");

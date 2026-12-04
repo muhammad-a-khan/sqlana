@@ -148,7 +148,7 @@ impl Prepared {
 /// written once rather than once per request.
 fn log_cause(what: &str, error: &dyn std::fmt::Display) {
     static LAST: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-    let line = format!("agitd: {what}: {error:#}");
+    let line = format!("sqlnd: {what}: {error:#}");
     let mut last = LAST
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -160,7 +160,7 @@ fn log_cause(what: &str, error: &dyn std::fmt::Display) {
 
 /// The catalog of this device's own conversations cannot be opened, and a rebuild in this run
 /// failed too or was already spent, so nothing in it can be listed or resolved. Restarting
-/// `agit rc` allows one more rebuild; one that keeps failing points at the device's disk.
+/// `sqln rc` allows one more rebuild; one that keeps failing points at the device's disk.
 fn unreadable(error: &anyhow::Error) -> RpcError {
     log_cause("the runtime catalog cannot be opened", error);
     classified(
@@ -169,7 +169,7 @@ fn unreadable(error: &anyhow::Error) -> RpcError {
             "this device's conversation catalog cannot be opened",
         )
         .with_hint(
-            "restart `agit rc` on this device, which rebuilds the catalog from the runtimes' own records; if it keeps failing, check the device's disk",
+            "restart `sqln rc` on this device, which rebuilds the catalog from the runtimes' own records; if it keeps failing, check the device's disk",
         ),
         false,
         "catalog_unreadable",
@@ -298,7 +298,7 @@ mod tests {
         assert!(
             data["hint"]
                 .as_str()
-                .is_some_and(|hint| hint.contains("agit rc"))
+                .is_some_and(|hint| hint.contains("sqln rc"))
         );
         assert!(known(&anyhow::anyhow!("unexplained"), false).is_none());
     }

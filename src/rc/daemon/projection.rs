@@ -85,7 +85,7 @@ impl Daemon {
         {
             live.observe_permission_mode(&p);
             if let Err(e) = self.persist_session_state(&stream) {
-                eprintln!("agitd: could not persist the session guard: {e:#}");
+                eprintln!("sqlnd: could not persist the session guard: {e:#}");
             }
         }
         // Capture the native session effect before this card is visible to the
@@ -424,7 +424,7 @@ impl Daemon {
                 generation,
                 runtime_thread_id,
                 cwd,
-                agit_session,
+                sqln_session,
                 expected_agent_id,
                 writer,
             } => {
@@ -485,8 +485,8 @@ impl Daemon {
                 // So: write what is there, and keep what is on disk when there
                 // is not. The one path that really changes identity is starting
                 // a new session, which is another logical id and another row.
-                let agit_session =
-                    agit_session.or_else(|| prior.and_then(|e| e.agit_session.clone()));
+                let sqln_session =
+                    sqln_session.or_else(|| prior.and_then(|e| e.sqln_session.clone()));
                 let expected_agent_id =
                     expected_agent_id.or_else(|| prior.and_then(|e| e.expected_agent_id.clone()));
                 let permission_mode =
@@ -504,7 +504,7 @@ impl Daemon {
                         cwd,
                         workspace_id: info.workspace_id.clone(),
                         project_id: info.project_id.clone(),
-                        agit_session,
+                        sqln_session,
                         expected_agent_id,
                         permission_mode,
                         guard_attempts,
@@ -514,7 +514,7 @@ impl Daemon {
                         prior_threads: vec![],
                     },
                 ) {
-                    eprintln!("agitd: could not bind the session's native source: {error:#}");
+                    eprintln!("sqlnd: could not bind the session's native source: {error:#}");
                     return;
                 }
                 // Only now is the current thread binding on the record, and the
@@ -534,7 +534,7 @@ impl Daemon {
                     if confirmed {
                         self.roster.arm_unconfirmed_binding(&session_id);
                     }
-                    eprintln!("agitd: could not persist the session roster: {e:#}");
+                    eprintln!("sqlnd: could not persist the session roster: {e:#}");
                 }
             }
         }
@@ -819,7 +819,7 @@ impl Daemon {
                 // receiver**, and it **writes no new value** then. Once this
                 // workspace's last session ends every receiver is gone while
                 // the sender stays in the table: every refresh after that
-                // (`agit rc grant`, unbinding a directory) spins for nothing
+                // (`sqln rc grant`, unbinding a directory) spins for nothing
                 // and the value stays at the old one. The next session to come
                 // up and `subscribe()` gets exactly that **stale** confinement —
                 // a directory that was just unbound is still inside it, or a
@@ -934,7 +934,7 @@ mod bound_lineage_tests {
             cwd: "/tmp".into(),
             workspace_id: "ws1".into(),
             project_id: Some("project-1".into()),
-            agit_session: Some("acme/api@s/1".into()),
+            sqln_session: Some("acme/api@s/1".into()),
             expected_agent_id: Some(A1.into()),
             permission_mode: Some(crate::protocol::PermissionMode::Default),
             guard_attempts: Default::default(),
@@ -953,7 +953,7 @@ mod bound_lineage_tests {
     /// `resume_lineage` returns `None`, and the session runs as usual, it just
     /// does not settle. This handler **rebuilds the whole row**, and
     /// `Roster::record` keeps only `prior_threads` / `ever_dangerous` /
-    /// `guard_attempts` — so the row on disk loses `agit_session` and
+    /// `guard_attempts` — so the row on disk loses `sqln_session` and
     /// `expected_agent_id` together, reading as "never claimed any identity".
     ///
     /// And that is exactly the row `resume_lineage` runs `lineage_from_params`
@@ -965,7 +965,7 @@ mod bound_lineage_tests {
     #[test]
     fn a_bound_note_without_lineage_never_erases_a_rows_repository_identity() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -978,7 +978,7 @@ mod bound_lineage_tests {
                         paused: None,
                         lease: None,
                         publication: None,
-                        session_id: "agit-S".into(),
+                        session_id: "sqln-S".into(),
                         native_source: None,
                         runtime_session_id: None,
                         workspace_id: "ws1".into(),
@@ -997,7 +997,7 @@ mod bound_lineage_tests {
                         updated_at: "now".into(),
                     };
                     let mut roster = Roster::default();
-                    roster.sessions.insert("agit-S".into(), claimed_row());
+                    roster.sessions.insert("sqln-S".into(), claimed_row());
                     let live = Live {
                         generation: 3,
                         info,
@@ -1044,7 +1044,7 @@ mod bound_lineage_tests {
                         journal: Journal::new(),
                         mirror: Mirror::default(),
                         roster,
-                        sessions: [("agit-S".to_string(), live)].into_iter().collect(),
+                        sessions: [("sqln-S".to_string(), live)].into_iter().collect(),
                         latest_session_generations: HashMap::new(),
                         opening_sessions: HashMap::new(),
                         mode_restarts: HashMap::new(),
@@ -1073,14 +1073,14 @@ mod bound_lineage_tests {
 
                     // Resume over a socket that never ACKed the identity
                     // feature: the supervisor comes up carrying
-                    // `agit_session: None`, and **resends this note before every
+                    // `sqln_session: None`, and **resends this note before every
                     // turn's settlement**.
                     daemon.on_session_note(SessionNote::Bound {
-                        session_id: "agit-S".into(),
+                        session_id: "sqln-S".into(),
                         generation: 3,
                         runtime_thread_id: "native-2".into(),
                         cwd: "/tmp".into(),
-                        agit_session: None,
+                        sqln_session: None,
                         expected_agent_id: None,
                         writer: None,
                     });
@@ -1089,11 +1089,11 @@ mod bound_lineage_tests {
                     // identity — a restart reads back exactly this.
                     let on_disk = Roster::load();
                     let entry = on_disk
-                        .get("agit-S")
+                        .get("sqln-S")
                         .expect("the row is still there")
                         .clone();
                     assert_eq!(entry.thread_id, "native-2", "thread id updates as usual");
-                    assert_eq!(entry.agit_session.as_deref(), Some("acme/api@s/1"));
+                    assert_eq!(entry.sqln_session.as_deref(), Some("acme/api@s/1"));
                     assert_eq!(entry.expected_agent_id.as_deref(), Some(A1));
 
                     // The consequence this really blocks: `acme/api` is deleted

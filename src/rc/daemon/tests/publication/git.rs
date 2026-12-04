@@ -30,7 +30,7 @@ pub(super) fn publication(
             "internal_chat_message_metadata_passthrough":{"content_item_kinds":["user.text"]}
         }})
     );
-    let session = format!("agit-{}", "a".repeat(40));
+    let session = format!("sqln-{}", "a".repeat(40));
     let log = transcript::wrap_lines(&raw, "codex", &session);
     storage::write_snapshot(repo.root(), &log, &log).unwrap();
     let mut metadata = Meta::new(session.clone(), "codex".into(), String::new());

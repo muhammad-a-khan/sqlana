@@ -1,32 +1,28 @@
 {
-  "name": "@einsia/agent-git",
+  "name": "sqlana",
   "version": "0.2.74",
-  "description": "Version control for agent sessions — the agit CLI plus skills/hooks/MCP wiring for Claude Code, Codex, OpenCode and Cursor. The AgentGit hub deploys separately.",
+  "description": "Post-quantum failover network for Solana: validator, state replication and account migration.",
   "keywords": [
-    "agit",
-    "agent",
-    "git",
-    "llm",
-    "claude",
-    "claude-code",
-    "codex",
-    "opencode",
-    "cursor",
-    "session",
-    "mcp",
-    "cli"
+    "solana",
+    "post-quantum",
+    "quantum-resistant",
+    "validator",
+    "blockchain",
+    "cryptography",
+    "failover",
+    "rust"
   ],
   "license": "MIT",
-  "homepage": "https://agent-git.com",
+  "homepage": "https://github.com/muhammad-a-khan/sqlana",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Einsia/agent-git.git"
+    "url": "git+https://github.com/muhammad-a-khan/sqlana.git"
   },
   "bugs": {
-    "url": "https://github.com/Einsia/agent-git/issues"
+    "url": "https://github.com/muhammad-a-khan/sqlana/issues"
   },
   "bin": {
-    "agit": "npm/shim.js"
+    "sqln": "npm/shim.js"
   },
   "files": [
     "npm/shim.js",
@@ -49,10 +45,10 @@
     "access": "public"
   },
   "optionalDependencies": {
-    "@einsia/agent-git-linux-x64": "0.2.74",
-    "@einsia/agent-git-linux-arm64": "0.2.74",
-    "@einsia/agent-git-darwin-x64": "0.2.74",
-    "@einsia/agent-git-darwin-arm64": "0.2.74",
-    "@einsia/agent-git-win32-x64": "0.2.74"
+    "sqlana-linux-x64": "0.2.74",
+    "sqlana-linux-arm64": "0.2.74",
+    "sqlana-darwin-x64": "0.2.74",
+    "sqlana-darwin-arm64": "0.2.74",
+    "sqlana-win32-x64": "0.2.74"
   }
 }

@@ -24,10 +24,10 @@ pub struct Current {
 /// Environment variables the harness uses to hand a child process the current transcript's id,
 /// in lookup order.
 ///
-/// Claude Code exports `CLAUDE_CODE_SESSION_ID`; `CLAUDE_SESSION_ID` is agit's own name for it,
-/// carried only by child processes agit starts itself. Both support unmanaged-session safety
-/// checks and stale AGIT_SESSION rejection; they select no ordinary command target, except that a
-/// bare `agit share` without AGIT_SESSION shares the one conversation they name. The front door's
+/// Claude Code exports `CLAUDE_CODE_SESSION_ID`; `CLAUDE_SESSION_ID` is sqln's own name for it,
+/// carried only by child processes sqln starts itself. Both support unmanaged-session safety
+/// checks and stale SQLN_SESSION rejection; they select no ordinary command target, except that a
+/// bare `sqln share` without SQLN_SESSION shares the one conversation they name. The front door's
 /// "this conversation" prefers [`FRONT_DOOR_SESSION`], and takes one of these only when it is the
 /// single session they name.
 pub const ENV_SESSIONS: &[(&str, &str)] = &[
@@ -44,7 +44,7 @@ pub const ENV_SESSIONS: &[(&str, &str)] = &[
 
 /// `<runtime>:<native id>` of the conversation a Claude Code session environment file belongs
 /// to, written by the SessionStart hook only into the file of that exact session.
-pub const FRONT_DOOR_SESSION: &str = "AGIT_RUNTIME_SESSION";
+pub const FRONT_DOOR_SESSION: &str = "SQLN_RUNTIME_SESSION";
 
 /// The conversation the front door acts on when none is named: the one the SessionStart hook
 /// recorded for this session, else the single one the runtime variables name. A runtime started
@@ -68,12 +68,12 @@ pub fn this_conversation() -> Option<(&'static str, String)> {
     }
 }
 
-/// The form of `AGIT_SESSION`: `<owner>/<name>@<branch>`.
+/// The form of `SQLN_SESSION`: `<owner>/<name>@<branch>`.
 pub fn encode_env(repo: &str, branch: &str) -> String {
     format!("{repo}@{branch}")
 }
 
-/// Decode `AGIT_SESSION`.
+/// Decode `SQLN_SESSION`.
 pub fn decode_env(value: &str) -> Option<(String, String)> {
     let (repo, branch) = value.split_once('@')?;
     if repo.is_empty() || branch.is_empty() || !repo.contains('/') {
@@ -82,9 +82,9 @@ pub fn decode_env(value: &str) -> Option<(String, String)> {
     Some((repo.to_string(), branch.to_string()))
 }
 
-/// Whether the environment carries a valid AgentGit session identity.
+/// Whether the environment carries a valid Sqlana session identity.
 pub fn has_managed_env() -> bool {
-    std::env::var("AGIT_SESSION")
+    std::env::var("SQLN_SESSION")
         .ok()
         .and_then(|value| decode_env(&value))
         .is_some()
@@ -142,7 +142,7 @@ pub fn named() -> Vec<Named> {
 /// The runtime session in the current process environment that resolves to a real transcript.
 ///
 /// A stale environment variable with no transcript is not a live session. The store is read
-/// through the read-only `open`, so a protective check never creates `~/.agit`.
+/// through the read-only `open`, so a protective check never creates `~/.sqln`.
 pub fn current() -> Option<Current> {
     let store = Store::open().ok().flatten();
 
@@ -189,9 +189,9 @@ pub fn current() -> Option<Current> {
     None
 }
 
-/// The current runtime session when it has not been adopted into AgentGit.
+/// The current runtime session when it has not been adopted into Sqlana.
 pub fn unmanaged() -> Option<Current> {
-    // `AGIT_SESSION` is the identity AgentGit injects itself; even before the runtime's native
+    // `SQLN_SESSION` is the identity Sqlana injects itself; even before the runtime's native
     // session id has a complete link written, a managed session started by `run`/`resume`/`new`
     // must not be treated as one that "needs import".
     if has_managed_env() {
@@ -204,7 +204,7 @@ pub fn unmanaged() -> Option<Current> {
 mod tests {
     use super::*;
 
-    /// Claude Code exports `CLAUDE_CODE_SESSION_ID`; child processes agit starts itself carry
+    /// Claude Code exports `CLAUDE_CODE_SESSION_ID`; child processes sqln starts itself carry
     /// `CLAUDE_SESSION_ID`. This pins that both are recognized — otherwise `@` does not resolve
     /// inside a real Claude Code session.
     #[test]
@@ -220,7 +220,7 @@ mod tests {
     /// runs in a child process so the variables of the test's own environment take no part.
     #[test]
     fn this_conversation_follows_the_codex_thread_and_the_session_record() {
-        const CHILD: &str = "AGIT_RUNTIME_SESSION_TEST_CHILD";
+        const CHILD: &str = "SQLN_RUNTIME_SESSION_TEST_CHILD";
         if std::env::var_os(CHILD).is_some() {
             println!("ANSWER={:?}", this_conversation());
             return;

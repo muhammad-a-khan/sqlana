@@ -1,13 +1,13 @@
 # Local daemon upgrades
 
-The local owner daemon lives in the selected `AGIT_HOME/desktop-rc` namespace.
+The local owner daemon lives in the selected `SQLN_HOME/desktop-rc` namespace.
 Replacing an executable does not replace the image already running in that
 daemon. CLI upgrades and bridge attachment use the same local reconciliation
-policy; neither searches other `AGIT_HOME` directories.
+policy; neither searches other `SQLN_HOME` directories.
 
 ## Identity and compatibility
 
-`agit rc local status` includes an optional `identity` object with `instance_id`,
+`sqln rc local status` includes an optional `identity` object with `instance_id`,
 `build_id`, `executable`, and `rpc_features`. An absent identity denotes a daemon
 that cannot negotiate this contract. `machine.describe` exposes the same
 `instance_id`, `build_id`, and `rpc_features`, without the installation path.
@@ -21,8 +21,8 @@ time. The instance ID changes whenever a daemon starts.
 the daemon. A client can add requirements without changing the raw RPC stream:
 
 ```sh
-agit rc local bridge --ensure --require-feature safe-restart-v1
-agit rc local bridge --ensure --require-current-build
+sqln rc local bridge --ensure --require-feature safe-restart-v1
+sqln rc local bridge --ensure --require-current-build
 ```
 
 The second command requires the bridge's exact build, including builds with the
@@ -52,7 +52,7 @@ Timeouts and uncertain process state do not authorize force-kill or socket remov
 To request a safe restart explicitly:
 
 ```sh
-AGIT_HOME=/path/to/state /path/to/agit rc local restart --if-idle
+SQLN_HOME=/path/to/state /path/to/sqln rc local restart --if-idle
 ```
 
 The result is JSON: `absent`, `unchanged`, `restarted`, or `deferred`. A deferred
@@ -62,7 +62,7 @@ its explicit behavior of stopping supervised work.
 
 ## Upgrade and legacy behavior
 
-Before executable replacement, `agit upgrade` captures the running local
+Before executable replacement, `sqln upgrade` captures the running local
 instance associated with that installation. After replacement, the installed
 CLI performs reconciliation. A daemon owned by another executable is left
 alone. A changed instance is rechecked rather than stopped using an obsolete
@@ -85,8 +85,8 @@ local namespace has exited, including in containers, use the scoped command in
 the diagnostic:
 
 ```sh
-AGIT_HOME=/path/to/state /path/to/agit rc local recover --confirm-stopped
-AGIT_HOME=/path/to/state /path/to/agit rc local start --detach
+SQLN_HOME=/path/to/state /path/to/sqln rc local recover --confirm-stopped
+SQLN_HOME=/path/to/state /path/to/sqln rc local start --detach
 ```
 
 Recovery does not stop or start a daemon. It removes only the control socket and
@@ -106,7 +106,7 @@ exercise actual executable replacement with a synthetic release server, pass a
 different build supporting safe restart and a build without that feature:
 
 ```sh
-python3 tests/desktop/upgrade_rpc.py /path/to/new-agit /path/to/old-safe-agit /path/to/legacy-agit
+python3 tests/desktop/upgrade_rpc.py /path/to/new-sqln /path/to/old-safe-sqln /path/to/legacy-sqln
 ```
 
 The new and old-safe fixtures must report the same package version. The test

@@ -5,23 +5,23 @@ const path = require('path');
 const platform = require('./platform');
 
 // Where the real binary is. Distribution is a platform subpackage
-// (@einsia/agent-git-<key>; npm installs only the one matching os/cpu), so the
+// (sqlana-<key>; npm installs only the one matching os/cpu), so the
 // default meaning is "find that package in the dependency tree". The resolution
 // order is deliberately fixed:
 //
-//   1. An explicit AGIT_BINARY override — the user is pointing the way and gets
+//   1. An explicit SQLN_BINARY override — the user is pointing the way and gets
 //      the last word.
-//   2. This package's bin/<agit> — placed by hand outside the publish flow (a
+//   2. This package's bin/<sqln> — placed by hand outside the publish flow (a
 //      build a volunteer is testing, for example).
-//   3. The platform subpackage's package/bin/<agit> — the normal path.
+//   3. The platform subpackage's package/bin/<sqln> — the normal path.
 //
 // A require that resolves nothing means npm skipped the optional dep for this
 // platform (an unsupported system).
 function resolveBinary(pkgRoot) {
-  const override = process.env.AGIT_BINARY;
+  const override = process.env.SQLN_BINARY;
   if (override) {
     if (!fs.existsSync(override)) {
-      throw new Error(`AGIT_BINARY points at "${override}", but there is no file there.`);
+      throw new Error(`SQLN_BINARY points at "${override}", but there is no file there.`);
     }
     return override;
   }

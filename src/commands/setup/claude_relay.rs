@@ -12,7 +12,7 @@ use std::{
 
 /// Ordinary CLI startup refreshes only an already-enabled local remote-control integration.
 pub(super) fn refresh() {
-    if std::env::var_os("AGIT_SKIP_SETUP").is_some()
+    if std::env::var_os("SQLN_SKIP_SETUP").is_some()
         || !crate::rc::claude_inbox::remote_control_configured()
     {
         return;
@@ -28,7 +28,7 @@ pub(super) fn refresh() {
             settings == profile.join("settings.json") && fs::symlink_metadata(&profile)?.is_dir(),
             "only the standard user profile is migrated automatically"
         );
-        migrate(&settings, &crate::infra::config::agit_home()?, &exe_str())
+        migrate(&settings, &crate::infra::config::sqln_home()?, &exe_str())
     })();
     match result {
         Ok(true) => crate::ui::info(format_args!(
@@ -36,7 +36,7 @@ pub(super) fn refresh() {
         )),
         Ok(false) => {}
         Err(_) => crate::ui::warning(
-            "Claude inbox hooks could not be updated. Run `agit setup --runtime claude-code --hooks`, then restart Claude Code; Workspace messages may wait for local review until then.",
+            "Claude inbox hooks could not be updated. Run `sqln setup --runtime claude-code --hooks`, then restart Claude Code; Workspace messages may wait for local review until then.",
         ),
     }
 }
@@ -82,7 +82,7 @@ fn migrate(settings: &Path, home: &Path, exe: &str) -> crate::Result<bool> {
         })
         .context("the hook file cannot be extended without rewriting it")?;
         // The migration keeps its own before-image even when setup's original backup predates it.
-        super::keep_copy(settings, &original, ".agit-inbox-backup", false)?;
+        super::keep_copy(settings, &original, ".sqln-inbox-backup", false)?;
         let parent = settings.parent().context("the hook file has no parent")?;
         let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
         temporary
@@ -136,12 +136,12 @@ mod tests {
     fn relay_migration_preserves_user_hooks_and_respects_later_removal() {
         let root = tempfile::tempdir().unwrap();
         let settings = root.path().join("settings.json");
-        let original = "{\n  \"model\": \"opus\",\n  \"hooks\": {\"SessionStart\": [{\"matcher\": \"startup\", \"hooks\": [\n    {\"type\": \"command\", \"command\": \"/old/agit hooks ingest\", \"timeout\": 5},\n    {\"type\": \"command\", \"command\": \"echo user-hook\"}\n  ]}], \"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"/old/agit commit --from-hook\"}]}]},\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]}\n}\n";
+        let original = "{\n  \"model\": \"opus\",\n  \"hooks\": {\"SessionStart\": [{\"matcher\": \"startup\", \"hooks\": [\n    {\"type\": \"command\", \"command\": \"/old/sqln hooks ingest\", \"timeout\": 5},\n    {\"type\": \"command\", \"command\": \"echo user-hook\"}\n  ]}], \"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"/old/sqln commit --from-hook\"}]}]},\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]}\n}\n";
         fs::write(&settings, original).unwrap();
-        let home = root.path().join("agit");
-        assert!(migrate(&settings, &home, "/new/agit").unwrap());
+        let home = root.path().join("sqln");
+        assert!(migrate(&settings, &home, "/new/sqln").unwrap());
         assert_eq!(
-            fs::read_to_string(root.path().join("settings.json.agit-inbox-backup")).unwrap(),
+            fs::read_to_string(root.path().join("settings.json.sqln-inbox-backup")).unwrap(),
             original
         );
         let after = fs::read_to_string(&settings).unwrap();
@@ -160,26 +160,26 @@ mod tests {
             serde_json::from_str::<serde_json::Value>(original).unwrap()
         );
         assert!(after.contains("\"permissions\": {\"allow\": [\"Bash(ls:*)\"]}"));
-        assert!(!migrate(&settings, &home, "/newer/agit").unwrap());
+        assert!(!migrate(&settings, &home, "/newer/sqln").unwrap());
         assert_eq!(fs::read_to_string(&settings).unwrap(), after);
         fs::write(&settings, original).unwrap();
-        assert!(!migrate(&settings, &home, "/newer/agit").unwrap());
+        assert!(!migrate(&settings, &home, "/newer/sqln").unwrap());
         assert_eq!(fs::read_to_string(&settings).unwrap(), original);
 
         let blocked = root.path().join("blocked.json");
         fs::write(&blocked, original).unwrap();
         fs::write(
-            root.path().join("blocked.json.agit-inbox-backup"),
+            root.path().join("blocked.json.sqln-inbox-backup"),
             "an earlier backup",
         )
         .unwrap();
-        assert!(migrate(&blocked, &home, "/new/agit").is_err());
+        assert!(migrate(&blocked, &home, "/new/sqln").is_err());
         assert_eq!(fs::read_to_string(&blocked).unwrap(), original);
 
         for (name, text) in [
             (
                 "disabled",
-                "{\"disableAllHooks\":true,\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"agit hooks settle\"}]}]}}",
+                "{\"disableAllHooks\":true,\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sqln hooks settle\"}]}]}}",
             ),
             (
                 "unconfigured",
@@ -189,12 +189,12 @@ mod tests {
         ] {
             let settings = root.path().join(format!("{name}.json"));
             fs::write(&settings, text).unwrap();
-            assert!(!migrate(&settings, &home, "/new/agit").unwrap_or(false));
+            assert!(!migrate(&settings, &home, "/new/sqln").unwrap_or(false));
             assert_eq!(fs::read_to_string(&settings).unwrap(), text);
             assert!(
                 !root
                     .path()
-                    .join(format!("{name}.json.agit-inbox-backup"))
+                    .join(format!("{name}.json.sqln-inbox-backup"))
                     .exists()
             );
         }

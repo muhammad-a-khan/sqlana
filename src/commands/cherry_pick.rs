@@ -1,4 +1,4 @@
-//! `agit cherry-pick` — lightweight picking with no agent.
+//! `sqln cherry-pick` — lightweight picking with no agent.
 //!
 //! Picks specific turns or events from another branch into the target branch's **VIEW** and
 //! lands one view commit. Objects travel along (into the target branch's log), and the source
@@ -6,7 +6,7 @@
 //! stretch, and a picked event keeps its original envelope — `_session_id` is the source
 //! marking).
 //!
-//! Refused while a merge transaction is open (`agit merge pick` is the way there).
+//! Refused while a merge transaction is open (`sqln merge pick` is the way there).
 
 use super::CmdResult;
 use super::echo::{Selection, Source};
@@ -32,7 +32,7 @@ pub struct Args {
 pub fn run(args: Args) -> CmdResult {
     if args.picks.is_empty() {
         ui::error("nothing to pick was given.");
-        ui::hint("e.g.: agit cherry-pick try-b#3..#5 try-b#8.2");
+        ui::hint("e.g.: sqln cherry-pick try-b#3..#5 try-b#8.2");
         return Ok(ExitCode::Usage);
     }
     let cwd = std::env::current_dir()?;
@@ -90,10 +90,10 @@ pub fn run(args: Args) -> CmdResult {
     if let Some(tx) = crate::domain::mergetx::locking(repo.root(), &target) {
         ui::error(&format!(
             "`{}` is inside an open merge transaction — cherry-pick is disabled on it; \
-             use `agit merge pick` within the transaction.",
+             use `sqln merge pick` within the transaction.",
             tx.target
         ));
-        ui::hint("`agit merge --status` shows progress");
+        ui::hint("`sqln merge --status` shows progress");
         return Ok(ExitCode::Precondition);
     }
     if super::branch::is_sealed(&repo, &target) {
@@ -148,7 +148,7 @@ pub fn run(args: Args) -> CmdResult {
     let snap_text = meta::to_text(&s)?;
     let tree = super::plumbing::session_snapshot_tree(&repo, &head, &log, &view, &snap_text)?;
     let msg = format!(
-        "agit: cherry-pick {}\n\n{}",
+        "sqln: cherry-pick {}\n\n{}",
         what,
         args.message.clone().unwrap_or_default()
     );
@@ -193,7 +193,7 @@ fn expand_one(
                 }
                 None => {
                     ui::error(&format!("{o}/{n} doesn’t exist locally."));
-                    ui::hint(&format!("fetch it first: `agit fetch {o}/{n}`"));
+                    ui::hint(&format!("fetch it first: `sqln fetch {o}/{n}`"));
                     return Ok(None);
                 }
             }
@@ -309,7 +309,7 @@ fn context_source() -> crate::Result<(Repo, String, String)> {
     let repo_dir = crate::infra::config::repo_dir(&owner, &name)?;
     let repo = Repo::open(&repo_dir).ok_or_else(|| {
         anyhow::anyhow!(
-            "{} doesn’t exist locally; fetch it first: `agit clone {}`",
+            "{} doesn’t exist locally; fetch it first: `sqln clone {}`",
             ctx.repo,
             ctx.repo
         )
@@ -487,7 +487,7 @@ mod tests {
     ///
     /// v0 lets the two coexist. Once a same-named entry steals the logical read,
     /// `materialize_optional` hands back plain text whose every line then has to parse as an
-    /// Envelope — and `agit cherry-pick` fails on a completely healthy history.
+    /// Envelope — and `sqln cherry-pick` fails on a completely healthy history.
     #[test]
     fn optional_materialization_never_takes_a_same_named_user_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -515,21 +515,21 @@ mod tests {
         let source = Repo::init(&source_path).unwrap();
 
         let _env = crate::infra::config::env_lock();
-        let old_home = std::env::var_os("AGIT_HOME");
-        let old_session = std::env::var_os("AGIT_SESSION");
+        let old_home = std::env::var_os("SQLN_HOME");
+        let old_session = std::env::var_os("SQLN_SESSION");
         unsafe {
-            std::env::set_var("AGIT_HOME", home.path());
-            std::env::set_var("AGIT_SESSION", "bob/notes@main");
+            std::env::set_var("SQLN_HOME", home.path());
+            std::env::set_var("SQLN_SESSION", "bob/notes@main");
         }
         let selected = context_source().unwrap();
         unsafe {
             match old_home {
-                Some(value) => std::env::set_var("AGIT_HOME", value),
-                None => std::env::remove_var("AGIT_HOME"),
+                Some(value) => std::env::set_var("SQLN_HOME", value),
+                None => std::env::remove_var("SQLN_HOME"),
             }
             match old_session {
-                Some(value) => std::env::set_var("AGIT_SESSION", value),
-                None => std::env::remove_var("AGIT_SESSION"),
+                Some(value) => std::env::set_var("SQLN_SESSION", value),
+                None => std::env::remove_var("SQLN_SESSION"),
             }
         }
 

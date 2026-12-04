@@ -1143,7 +1143,7 @@ mod tests {
     use super::*;
     use crate::domain::transcript;
 
-    const SESSION: &str = "agit-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const SESSION: &str = "sqln-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     struct Fixture {
         _directory: tempfile::TempDir,
@@ -1397,7 +1397,7 @@ mod tests {
                 }
                 "session" => {
                     let mut metadata = meta::read(fixture.repo.root()).unwrap();
-                    metadata.session = format!("agit-{}", "e".repeat(40));
+                    metadata.session = format!("sqln-{}", "e".repeat(40));
                     meta::write(fixture.repo.root(), &metadata).unwrap();
                 }
                 _ => unreachable!(),

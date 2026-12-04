@@ -15,18 +15,18 @@ assert.ok(pe <= bytes.length - 6, 'PE header is outside the executable')
 assert.equal(bytes.readUInt32LE(pe), 0x00004550, 'Windows executable needs a PE signature')
 assert.equal(bytes.readUInt16LE(pe + 4), 0x8664, 'Windows artifact must target x64')
 assert.equal(process.platform, 'win32', 'Windows smoke tests require a native Windows host')
-const home = mkdtempSync(join(tmpdir(), 'agit-windows-smoke-'))
+const home = mkdtempSync(join(tmpdir(), 'sqln-windows-smoke-'))
 try {
   protectWindowsSmokeHome(home)
   // Setup writes for the runtimes installed here; Claude Code has run in this home.
   mkdirSync(join(home, '.claude'), { recursive: true })
   const env = { ...process.env, USERPROFILE: home, CI: '1' }
   for (const key of Object.keys(env)) {
-    if (['HOME', 'AGIT_HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME'].includes(key.toUpperCase())) delete env[key]
+    if (['HOME', 'SQLN_HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME'].includes(key.toUpperCase())) delete env[key]
   }
   // A stand-in `codex` comes first on PATH. Setup asks an installed Codex about its features and
-  // hooks, and a real one can leave its shared background runtime working in this home after agit
-  // returns, which the cleanup below then can't remove. The stand-in answers and exits, so agit's
+  // hooks, and a real one can leave its shared background runtime working in this home after sqln
+  // returns, which the cleanup below then can't remove. The stand-in answers and exits, so sqln's
   // own Codex path still runs.
   const fixtureBin = join(home, 'fixture-bin')
   mkdirSync(fixtureBin, { recursive: true })
@@ -45,15 +45,15 @@ try {
   }
   // The stand-in only keeps the host's runtime out if setup reaches it rather than another codex.
   assert.match(readFileSync(join(fixtureBin, 'codex-calls.txt'), 'utf8'), /^features list\r?$/m, 'setup must query the stand-in Codex')
-  assert.ok(existsSync(join(home, '.agit')), 'startup must create the store under USERPROFILE')
-  assert.ok(existsSync(join(home, '.claude', 'skills', 'agit', 'SKILL.md')), 'setup must install the skill under USERPROFILE')
-  const initialized = spawnSync('git', ['-C', join(home, '.agit', 'repos', 'local', 'windows-smoke'), 'show-ref', '--verify', 'refs/heads/main'], { encoding: 'utf8', env })
+  assert.ok(existsSync(join(home, '.sqln')), 'startup must create the store under USERPROFILE')
+  assert.ok(existsSync(join(home, '.claude', 'skills', 'sqln', 'SKILL.md')), 'setup must install the skill under USERPROFILE')
+  const initialized = spawnSync('git', ['-C', join(home, '.sqln', 'repos', 'local', 'windows-smoke'), 'show-ref', '--verify', 'refs/heads/main'], { encoding: 'utf8', env })
   assert.equal(initialized.status, 0, `init must create a real main branch: ${initialized.stderr}`)
   const status = spawnSync(binary, ['rc', 'status'], { encoding: 'utf8', env, cwd: home, timeout: 5000 })
   assert.equal(status.error, undefined, 'RC status without a daemon must return promptly')
   assert.notEqual(status.status, 0, 'an absent daemon must not report success')
   assert.match(status.stderr, /no daemon is running/, 'native RC must distinguish absence from unsupported operation')
-  assert.ok(!existsSync(join(home, '.agit', 'rc', 'identity.json')), 'status must not pair or create an identity')
+  assert.ok(!existsSync(join(home, '.sqln', 'rc', 'identity.json')), 'status must not pair or create an identity')
 } finally {
   rmSync(home, { recursive: true, force: true })
 }

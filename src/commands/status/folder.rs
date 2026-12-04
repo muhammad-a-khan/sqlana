@@ -1,4 +1,4 @@
-//! What `agit status` answers first in a folder bound to a repository: whether the folder's
+//! What `sqln status` answers first in a folder bound to a repository: whether the folder's
 //! conversations there are all uploaded, and for each one that isn't, why and what to run (#498,
 //! the first step of the status design 246). Its verdict is the session rows' upload cell, so the
 //! answer and the rows never disagree.
@@ -127,7 +127,7 @@ impl FolderAnswer {
             .filter(|conversation| conversation.upload != "uploaded")
     }
 
-    /// The answer as text, first in `agit status`.
+    /// The answer as text, first in `sqln status`.
     pub(super) fn print(&self) {
         let total = self.conversations.len();
         let missing: Vec<_> = self.not_uploaded().collect();
@@ -174,7 +174,7 @@ impl FolderAnswer {
             }
             if missing.len() > NAMED {
                 println!(
-                    "  and {} more: `agit status --repo {}` lists them",
+                    "  and {} more: `sqln status --repo {}` lists them",
                     missing.len() - NAMED,
                     self.repository
                 );

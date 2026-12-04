@@ -5,8 +5,8 @@
 //!
 //! # One file per hub
 //!
-//! Its home is a bounded authority digest under `~/.agit/credentials/` (see
-//! [`crate::infra::config::credentials_path`]). "Switching `AGIT_HUB_URL` switches identity
+//! Its home is a bounded authority digest under `~/.sqln/credentials/` (see
+//! [`crate::infra::config::credentials_path`]). "Switching `SQLN_HUB_URL` switches identity
 //! without signing in again" holds either way; only the shape on disk differs: one shared file
 //! forces every read and write to pull every hub's tokens into the same memory, and leaves
 //! "hand over / delete just one hub's credentials" with no way to express it.
@@ -128,7 +128,7 @@ pub fn account_key(hub: &str) -> Option<String> {
         .map(|credential| credential.account_id.unwrap_or(credential.username))
 }
 
-/// When the sign-in for `hub` was last written: by `agit login`, or by a renewal. `None` when
+/// When the sign-in for `hub` was last written: by `sqln login`, or by a renewal. `None` when
 /// there is no canonical record for it.
 pub fn saved_at(hub: &str) -> Option<std::time::SystemTime> {
     let authority = HubAuthority::parse(hub).ok()?;
@@ -855,7 +855,7 @@ mod tests {
     #[test]
     fn first_state_writers_create_private_home() {
         use std::os::unix::{fs::PermissionsExt, process::CommandExt};
-        const CHILD: &str = "AGIT_TEST_PRIVATE_STATE_CHILD";
+        const CHILD: &str = "SQLN_TEST_PRIVATE_STATE_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let mut child = std::process::Command::new(std::env::current_exe().unwrap());
             child
@@ -897,9 +897,9 @@ mod tests {
             username: "alice".into(),
             email: Some("alice@example.com".into()),
             hub: None,
-            access_token: "agit_at_x".into(),
+            access_token: "sqln_at_x".into(),
             access_expires_at: access_exp.into(),
-            refresh_token: "agit_rt_x".into(),
+            refresh_token: "sqln_rt_x".into(),
             refresh_expires_at: refresh_exp.into(),
         }
     }

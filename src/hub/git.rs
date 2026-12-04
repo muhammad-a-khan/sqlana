@@ -156,24 +156,24 @@ fn quote_git_parameter(value: &str) -> String {
     quoted
 }
 
-/// The top-level agit command behind a Hub transport request. The Hub counts a download only
+/// The top-level sqln command behind a Hub transport request. The Hub counts a download only
 /// for commands that fetch repository content on the user's behalf.
-const COMMAND_HEADER: &str = "X-AgentGit-Command";
+const COMMAND_HEADER: &str = "X-Sqlana-Command";
 
-/// One random identifier per agit process. The Hub collapses every request that carries the
+/// One random identifier per sqln process. The Hub collapses every request that carries the
 /// same value for one repository into one download, so credential retries and negotiation
 /// rounds are not counted again.
-const OPERATION_HEADER: &str = "X-AgentGit-Operation";
+const OPERATION_HEADER: &str = "X-Sqlana-Operation";
 
 /// Answered by the Hub with a push advertisement when the account writes the repository only
 /// through its organization's base permission.
-pub(crate) const PUSH_ROUTE_HEADER: &str = "X-AgentGit-Push-Route";
+pub(crate) const PUSH_ROUTE_HEADER: &str = "X-Sqlana-Push-Route";
 pub(crate) const PUSH_ROUTE_BASE: &str = "base";
 
 /// Sent with this process's transport requests once the person at the terminal confirmed
 /// publishing to a public repository written only through the base permission. The Hub refuses
 /// such a push without it, so an automatic upload, which never asks, publishes nothing there.
-const PERSON_CONFIRMED_HEADER: &str = "X-AgentGit-Person-Confirmed";
+const PERSON_CONFIRMED_HEADER: &str = "X-Sqlana-Person-Confirmed";
 
 static PERSON_CONFIRMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -195,9 +195,9 @@ pub(crate) fn operation_id() -> &'static str {
 /// omitted, so the Hub treats the request as unattributed instead of guessing.
 ///
 /// A REST call names a session only when naming it is the call's purpose: the reuse receipt
-/// `agit run` sends ([`super::Client::record_session_reuse`]) names the repository, the source
+/// `sqln run` sends ([`super::Client::record_session_reuse`]) names the repository, the source
 /// session and commit, whether the run forks or continues, and this operation id; an invitation
-/// minted by `agit repo invite owner/name@branch` names the session its link opens
+/// minted by `sqln repo invite owner/name@branch` names the session its link opens
 /// ([`super::Client::create_invitation`]).
 fn invocation_headers() -> Vec<(&'static str, &'static str)> {
     let mut headers = Vec::new();
@@ -243,7 +243,7 @@ fn transport_env_after(
             settings.push((key.clone(), format!("{name}: {value}")));
         }
         if accept_secret_findings {
-            settings.push((key, "X-AgentGit-Accept-Secret-Findings: true".into()));
+            settings.push((key, "X-Sqlana-Accept-Secret-Findings: true".into()));
         }
         settings.push((format!("http.{url}.followRedirects"), "false".into()));
     }
@@ -859,7 +859,7 @@ impl Outcome {
     }
 
     /// Whether the Hub would refuse the same push again: it judged the push and turned it down
-    /// for what it carries or for this agit, not because the repository moved meanwhile or its
+    /// for what it carries or for this sqln, not because the repository moved meanwhile or its
     /// receipt no longer held, which a new push previews again.
     pub fn refused_for_good(&self) -> bool {
         self.refused_before_refs_moved()
@@ -1076,9 +1076,9 @@ fn run_for_identity(
 
 /// Whether `args` fetch into a repository: after a fetch or a pull Git runs its own maintenance,
 /// which past its thresholds rewrites the whole store at once, needs its size free again on the
-/// disk, and leaves a temporary pack that large when the disk fills. For every fetch agit runs,
+/// disk, and leaves a temporary pack that large when the disk fills. For every fetch sqln runs,
 /// through [`run`], [`run_for_identity`] or [`capture_for_remote`], it stays off for that one
-/// invocation only ([`without_maintenance`]), and after a fetch that went through agit rolls up
+/// invocation only ([`without_maintenance`]), and after a fetch that went through sqln rolls up
 /// the checkout's small packs itself ([`crate::domain::privacy_git::schedule_compaction`]). A
 /// fetch path that skips this gets Git's whole-store repack back.
 fn fetches(args: &[&str]) -> bool {
@@ -1303,7 +1303,7 @@ fn parse_remote_refs(out: &str) -> Option<RemoteRefs> {
 /// This cap is required, not a tuning knob. `GIT_TERMINAL_PROMPT=0` blocks an **interactive**
 /// hang; it does not block a network one: when an address is blackholed, TCP connect waits for
 /// the kernel's connection timeout, observed at **75 seconds**. And what calls this is
-/// `agit scan` / `agit push --dry-run` — a local operation in the user's eyes, and a standalone
+/// `sqln scan` / `sqln push --dry-run` — a local operation in the user's eyes, and a standalone
 /// entry point in CI. Letting one local scan stall that long because the hub is unreachable is the
 /// cost most easily overlooked when introducing this network round trip.
 ///
@@ -1914,39 +1914,39 @@ mod tests {
     #[test]
     fn explicit_transport_urls_preserve_the_pinned_hub_route() {
         let identity = super::super::identity::RemoteIdentity::new(
-            "https://hub.example.test:8177/AgentGit",
+            "https://hub.example.test:8177/Sqlana",
             "00000000-0000-0000-0000-000000000001",
         )
         .unwrap();
         assert!(
             require_transport_url(
-                "HTTPS://HUB.EXAMPLE.TEST:8177/AgentGit/alice/notes.git",
+                "HTTPS://HUB.EXAMPLE.TEST:8177/Sqlana/alice/notes.git",
                 &identity
             )
             .is_ok()
         );
         for url in [
-            "https://other.example.test:8177/AgentGit/alice/notes.git",
-            "https://hub.example.test:8178/AgentGit/alice/notes.git",
-            "https://hub.example.test/AgentGit/alice/notes.git",
-            "http://hub.example.test:8177/AgentGit/alice/notes.git",
+            "https://other.example.test:8177/Sqlana/alice/notes.git",
+            "https://hub.example.test:8178/Sqlana/alice/notes.git",
+            "https://hub.example.test/Sqlana/alice/notes.git",
+            "http://hub.example.test:8177/Sqlana/alice/notes.git",
             "https://hub.example.test:8177/agentgit/alice/notes.git",
-            "https://hub.example.test:8177/AgentGitElsewhere/alice/notes.git",
+            "https://hub.example.test:8177/SqlanaElsewhere/alice/notes.git",
             "https://hub.example.test:8177/alice/notes.git",
-            "https://user:secret@hub.example.test:8177/AgentGit/alice/notes.git",
-            "https://hub.example.test:8177/AgentGit/alice/notes.git?private",
-            "https://hub.example.test:8177/AgentGit/alice/notes.git#private",
-            "https://hub.example.test:8177/AgentGit/../alice/notes.git",
-            "https://hub.example.test:8177/AgentGit/./alice/notes.git",
-            "https://hub.example.test:8177/AgentGit/%2e%2E/alice/notes.git",
-            "https://hub.example.test:8177/AgentGit/.%2e/alice/notes.git",
-            "https://hub.example.test:8177/AgentGit/%2e./alice/notes.git",
-            "https://hub.example.test:8177/AgentGit/%2e%2e%2falice/notes.git",
-            "https://hub.example.test:8177/AgentGit/alice%2fnotes.git",
-            "https://hub.example.test:8177/AgentGit/%2f..%2falice/notes.git",
-            "https://hub.example.test:8177/AgentGit/%5c..%5calice/notes.git",
-            "https://hub.example.test:8177/AgentGit/%00/alice/notes.git",
-            "https://hub.example.test:8177/AgentGit/%invalid/alice/notes.git",
+            "https://user:secret@hub.example.test:8177/Sqlana/alice/notes.git",
+            "https://hub.example.test:8177/Sqlana/alice/notes.git?private",
+            "https://hub.example.test:8177/Sqlana/alice/notes.git#private",
+            "https://hub.example.test:8177/Sqlana/../alice/notes.git",
+            "https://hub.example.test:8177/Sqlana/./alice/notes.git",
+            "https://hub.example.test:8177/Sqlana/%2e%2E/alice/notes.git",
+            "https://hub.example.test:8177/Sqlana/.%2e/alice/notes.git",
+            "https://hub.example.test:8177/Sqlana/%2e./alice/notes.git",
+            "https://hub.example.test:8177/Sqlana/%2e%2e%2falice/notes.git",
+            "https://hub.example.test:8177/Sqlana/alice%2fnotes.git",
+            "https://hub.example.test:8177/Sqlana/%2f..%2falice/notes.git",
+            "https://hub.example.test:8177/Sqlana/%5c..%5calice/notes.git",
+            "https://hub.example.test:8177/Sqlana/%00/alice/notes.git",
+            "https://hub.example.test:8177/Sqlana/%invalid/alice/notes.git",
         ] {
             assert!(require_transport_url(url, &identity).is_err());
         }
@@ -2043,7 +2043,7 @@ mod tests {
     /// from git's own words.
     #[test]
     fn http_status_is_recovered_from_git_stderr() {
-        // This is the line `agit push` actually runs into.
+        // This is the line `sqln push` actually runs into.
         assert_eq!(
             outcome("error: RPC failed; HTTP 422 curl 22 The requested URL returned error: 422")
                 .http_status(),
@@ -2070,7 +2070,7 @@ mod tests {
     }
 
     /// The Hub's refusal kind is read from the line git prints for a framed refusal, as the Hub
-    /// sends it (AgentGit-backend gitsync `printable_refusal`); a bare status names no kind. A
+    /// sends it (Sqlana-backend gitsync `printable_refusal`); a bare status names no kind. A
     /// reader that matched the message text, or took curl's words after a bare status for a kind,
     /// would retry on refusals that no new preview cures.
     #[test]
@@ -2187,7 +2187,7 @@ mod probe_timeout_tests {
     ///
     /// `GIT_TERMINAL_PROMPT=0` blocks an interactive hang, not a network one: when an address is
     /// blackholed, TCP connect waits for the kernel's connection timeout, observed at
-    /// **75 seconds**. And what calls this is `agit scan` / `agit push --dry-run` — a local
+    /// **75 seconds**. And what calls this is `sqln scan` / `sqln push --dry-run` — a local
     /// operation in the user's eyes.
     ///
     /// This pins "bounded", not a particular number of seconds: the assertion sits far below the
@@ -2423,9 +2423,9 @@ mod git_credential_lifecycle_tests {
             let home = tempfile::tempdir().unwrap();
             let empty_config = persistent_git_configuration();
             let mut settings: Vec<(String, Option<OsString>)> = [
-                "AGIT_HUB_URL",
-                "AGIT_EXPECTED_AGENT_ID",
-                "AGIT_QUIET",
+                "SQLN_HUB_URL",
+                "SQLN_EXPECTED_AGENT_ID",
+                "SQLN_QUIET",
                 "GIT_CONFIG",
                 "GIT_CONFIG_COUNT",
                 "GIT_CONFIG_PARAMETERS",
@@ -2458,7 +2458,7 @@ mod git_credential_lifecycle_tests {
                     "USERPROFILE".into(),
                     Some(empty_config.parent().unwrap().as_os_str().into()),
                 ),
-                ("AGIT_HOME".into(), Some(home.path().as_os_str().into())),
+                ("SQLN_HOME".into(), Some(home.path().as_os_str().into())),
                 ("GIT_CONFIG_NOSYSTEM".into(), Some("1".into())),
                 (
                     "GIT_CONFIG_GLOBAL".into(),
@@ -2474,7 +2474,7 @@ mod git_credential_lifecycle_tests {
                 ("no_proxy".into(), Some("*".into())),
             ]);
             #[cfg(unix)]
-            settings.push(("AGIT_SECRETS_KEYSTORE".into(), Some("file".into())));
+            settings.push(("SQLN_SECRETS_KEYSTORE".into(), Some("file".into())));
             settings.extend(std::env::vars_os().filter_map(|(name, _)| {
                 name.to_str()
                     .filter(|name| name.starts_with("GIT_TRACE"))
@@ -2819,7 +2819,7 @@ mod git_credential_lifecycle_tests {
         let repo = crate::domain::repo::Repo::init(&home.workspace().join("lfs-read")).unwrap();
         if let Err(error) = crate::domain::lfs::local::require_client(&repo) {
             assert!(
-                std::env::var_os("AGIT_TEST_REQUIRE_LFS").is_none(),
+                std::env::var_os("SQLN_TEST_REQUIRE_LFS").is_none(),
                 "{error:#}"
             );
             eprintln!("Git LFS integration requires a current client: {error:#}");
@@ -2841,7 +2841,7 @@ mod git_credential_lifecycle_tests {
                         Some("Bearer fake-alice-access")
                     );
                     assert_eq!(
-                        request.header("X-AgentGit-Expected-Agent-Id"),
+                        request.header("X-Sqlana-Expected-Agent-Id"),
                         Some(AGENT_ID)
                     );
                     assert_eq!(request.method, "POST");
@@ -2855,15 +2855,15 @@ mod git_credential_lifecycle_tests {
                         status: 200, content_type: "application/vnd.git-lfs+json", headers: vec![],
                         body: serde_json::to_vec(&serde_json::json!({"transfer":"basic", "objects":[{
                             "oid":expected_oid, "size":payload.len(), "authenticated":true,
-                            "actions":{"download":{"href":href, "header":{"X-Agit-Lfs-Grant":"synthetic-file-grant"}}}
+                            "actions":{"download":{"href":href, "header":{"X-Sqln-Lfs-Grant":"synthetic-file-grant"}}}
                         }]})).unwrap(),
                     }
                 } else {
                     assert_eq!(request.method, "GET");
                     assert_eq!(request.header("Authorization"), None);
-                    assert_eq!(request.header("X-AgentGit-Expected-Agent-Id"), None);
+                    assert_eq!(request.header("X-Sqlana-Expected-Agent-Id"), None);
                     assert_eq!(
-                        request.header("X-Agit-Lfs-Grant"),
+                        request.header("X-Sqln-Lfs-Grant"),
                         Some("synthetic-file-grant")
                     );
                     Reply {
@@ -2934,7 +2934,7 @@ mod git_credential_lifecycle_tests {
         let repo = Repo::init(&home.workspace().join("lfs-push")).unwrap();
         if let Err(error) = local::require_client(&repo) {
             assert!(
-                std::env::var_os("AGIT_TEST_REQUIRE_LFS").is_none(),
+                std::env::var_os("SQLN_TEST_REQUIRE_LFS").is_none(),
                 "{error:#}"
             );
             eprintln!("Git LFS integration requires a current client: {error:#}");
@@ -2969,13 +2969,13 @@ mod git_credential_lifecycle_tests {
         let expected = oid.clone();
         let expected_payload = payload.clone();
         let hub = FakeHub::new(move |request| {
-            assert_eq!(request.header("X-AgentGit-Accept-Secret-Findings"), None);
+            assert_eq!(request.header("X-Sqlana-Accept-Secret-Findings"), None);
             assert_eq!(
                 request.header("Authorization"),
                 Some("Bearer fake-alice-access")
             );
             assert_eq!(
-                request.header("X-AgentGit-Expected-Agent-Id"),
+                request.header("X-Sqlana-Expected-Agent-Id"),
                 Some(AGENT_ID)
             );
             let base = format!(
@@ -2998,7 +2998,7 @@ mod git_credential_lifecycle_tests {
                 assert_eq!(batch["operation"], "upload");
                 assert_eq!(batch["objects"].as_array().unwrap().len(), 1);
                 assert_eq!(batch["objects"][0]["oid"], expected);
-                let action_headers = serde_json::json!({"Authorization":"Bearer fake-alice-access", "X-AgentGit-Expected-Agent-Id":AGENT_ID});
+                let action_headers = serde_json::json!({"Authorization":"Bearer fake-alice-access", "X-Sqlana-Expected-Agent-Id":AGENT_ID});
                 serde_json::to_vec(&serde_json::json!({"transfer":"basic", "objects":[{
                         "oid":expected,"size":expected_payload.len(),"authenticated":true,
                         "actions":{"upload":{"href":base,"header":action_headers},"verify":{"href":format!("{base}/verify"),"header":action_headers}}
@@ -3052,7 +3052,7 @@ mod git_credential_lifecycle_tests {
         let source = Repo::init(&home.workspace().join("lfs-cold-source")).unwrap();
         if let Err(error) = local::require_client(&source) {
             assert!(
-                std::env::var_os("AGIT_TEST_REQUIRE_LFS").is_none(),
+                std::env::var_os("SQLN_TEST_REQUIRE_LFS").is_none(),
                 "{error:#}"
             );
             return;
@@ -3096,7 +3096,7 @@ mod git_credential_lifecycle_tests {
                     Some("Bearer fake-alice-access")
                 );
                 assert_eq!(
-                    request.header("X-AgentGit-Expected-Agent-Id"),
+                    request.header("X-Sqlana-Expected-Agent-Id"),
                     Some(AGENT_ID)
                 );
                 let batch: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
@@ -3145,7 +3145,7 @@ mod git_credential_lifecycle_tests {
         let repo = Repo::init(&home.workspace().join("lfs-source")).unwrap();
         if let Err(error) = local::require_client(&repo) {
             assert!(
-                std::env::var_os("AGIT_TEST_REQUIRE_LFS").is_none(),
+                std::env::var_os("SQLN_TEST_REQUIRE_LFS").is_none(),
                 "{error:#}"
             );
             return;
@@ -3234,16 +3234,16 @@ mod git_credential_lifecycle_tests {
             token.map(|token| format!("Bearer {token}")).as_deref()
         );
         assert_eq!(
-            request.header("X-AgentGit-Expected-Agent-Id"),
+            request.header("X-Sqlana-Expected-Agent-Id"),
             identity.then_some(AGENT_ID)
         );
-        assert_eq!(request.header("X-AgentGit-Accept-Secret-Findings"), None);
+        assert_eq!(request.header("X-Sqlana-Accept-Secret-Findings"), None);
         assert_eq!(request.header(super::COMMAND_HEADER), None);
         assert!(request.body.is_empty());
     }
 
     /// Pins the download attribution contract: every Hub request of a Git fetch and clone, the
-    /// pack request after the advertisement included, names the dispatched agit command and
+    /// pack request after the advertisement included, names the dispatched sqln command and
     /// carries one version-4 UUID shared by the whole process. The dispatched names differ from
     /// the Git verbs, so a command taken from the verb fails the grouping below; an identifier
     /// minted per Git call or per request, or a pack request without the headers, fails the
@@ -3273,7 +3273,7 @@ mod git_credential_lifecycle_tests {
         let dispatched = [("pull", "fetch"), ("new", "clone")];
         for (command, verb) in dispatched {
             let cli =
-                <crate::commands::Cli as clap::Parser>::try_parse_from(["agit", command]).unwrap();
+                <crate::commands::Cli as clap::Parser>::try_parse_from(["sqln", command]).unwrap();
             let _dispatch =
                 crate::commands::echo::Invocation::enter(cli.command.as_ref().unwrap(), false);
             let outcome = if verb == "fetch" {
@@ -3328,7 +3328,7 @@ mod git_credential_lifecycle_tests {
                     )
                     .unwrap()
                 };
-                repo.git(&["config", "--local", "agit.remoteIdentity", &pin])
+                repo.git(&["config", "--local", "sqln.remoteIdentity", &pin])
                     .unwrap();
             }
             let url = format!("{}/alice/example.git", hub.base);
@@ -3347,8 +3347,8 @@ mod git_credential_lifecycle_tests {
             // The fixture owns the environment lock until its Git children have exited.
             unsafe {
                 match quiet {
-                    Some(value) => std::env::set_var("AGIT_QUIET", value),
-                    None => std::env::remove_var("AGIT_QUIET"),
+                    Some(value) => std::env::set_var("SQLN_QUIET", value),
+                    None => std::env::remove_var("SQLN_QUIET"),
                 }
             }
             let hub = FakeHub::new(|request| {
@@ -3415,8 +3415,8 @@ mod git_credential_lifecycle_tests {
             // Child transfer settings remain inside the fixture's shared environment lock.
             unsafe {
                 match quiet {
-                    Some(value) => std::env::set_var("AGIT_QUIET", value),
-                    None => std::env::remove_var("AGIT_QUIET"),
+                    Some(value) => std::env::set_var("SQLN_QUIET", value),
+                    None => std::env::remove_var("SQLN_QUIET"),
                 }
             }
             let source = crate::domain::repo::Repo::init(&home.workspace().join("source")).unwrap();
@@ -3765,7 +3765,7 @@ mod git_credential_lifecycle_tests {
             assert_eq!(refresh.method, "POST");
             assert_eq!(refresh.path, "/api/auth/refresh");
             assert_eq!(refresh.header("Authorization"), None);
-            assert_eq!(refresh.header("X-AgentGit-Accept-Secret-Findings"), None);
+            assert_eq!(refresh.header("X-Sqlana-Accept-Secret-Findings"), None);
             assert_eq!(
                 serde_json::from_slice::<serde_json::Value>(&refresh.body).unwrap(),
                 serde_json::json!({"refresh_token": "fake-alice-refresh"}),
@@ -3783,11 +3783,11 @@ mod git_credential_lifecycle_tests {
                     Some(format!("Bearer {token}").as_str())
                 );
                 assert_eq!(
-                    request.header("X-AgentGit-Expected-Agent-Id"),
+                    request.header("X-Sqlana-Expected-Agent-Id"),
                     Some(AGENT_ID)
                 );
                 assert_eq!(
-                    request.header("X-AgentGit-Accept-Secret-Findings"),
+                    request.header("X-Sqlana-Accept-Secret-Findings"),
                     accepted.then_some("true")
                 );
                 assert!(request.body.is_empty());
@@ -3821,7 +3821,7 @@ mod git_credential_lifecycle_tests {
             "config",
             "--local",
             &format!("http.{url}.extraHeader"),
-            "X-AgentGit-Accept-Secret-Findings: true",
+            "X-Sqlana-Accept-Secret-Findings: true",
         ])
         .unwrap();
         let identity = RemoteIdentity::new(&hub.base, AGENT_ID).unwrap();
@@ -3840,7 +3840,7 @@ mod git_credential_lifecycle_tests {
         assert_eq!(requests.len(), 3);
         for (request, accepted) in requests.iter().zip([false, true, false]) {
             assert_eq!(
-                request.header("X-AgentGit-Accept-Secret-Findings"),
+                request.header("X-Sqlana-Accept-Secret-Findings"),
                 accepted.then_some("true")
             );
             assert_eq!(
@@ -3852,7 +3852,7 @@ mod git_credential_lifecycle_tests {
                 Some("Bearer fake-alice-access")
             );
             assert_eq!(
-                request.header("X-AgentGit-Expected-Agent-Id"),
+                request.header("X-Sqlana-Expected-Agent-Id"),
                 Some(AGENT_ID)
             );
         }
@@ -3867,7 +3867,7 @@ mod git_credential_lifecycle_tests {
         let key = format!("http.{url}.extraHeader");
         for value in [
             "Authorization: Bearer inherited",
-            "X-AgentGit-Expected-Agent-Id: inherited",
+            "X-Sqlana-Expected-Agent-Id: inherited",
         ] {
             repo.git(&["config", "--global", "--add", &key, value])
                 .unwrap();
@@ -4032,7 +4032,7 @@ mod git_credential_lifecycle_tests {
                 "Git must parse each quoted key and value"
             );
             let expected = format!(
-                "\0Authorization: Bearer {token}\0X-AgentGit-Expected-Agent-Id: {AGENT_ID}\0X-AgentGit-Operation: {}\0",
+                "\0Authorization: Bearer {token}\0X-Sqlana-Expected-Agent-Id: {AGENT_ID}\0X-Sqlana-Operation: {}\0",
                 super::operation_id()
             );
             assert_eq!(output.stdout, expected.as_bytes());
@@ -4069,7 +4069,7 @@ mod git_credential_lifecycle_tests {
         let mut parameters = OsString::from(format!("'{redirect}=true' "));
         parameters.push(inherited_parameters(&[
             (&headers, "X-Inherited: must-not-escape"),
-            (&headers, "X-AgentGit-Expected-Agent-Id: inherited"),
+            (&headers, "X-Sqlana-Expected-Agent-Id: inherited"),
             ("http.userAgent", "preserved inherited agent"),
         ]));
         // The fixture's environment lock and restoration cover the inherited parameter value.
@@ -4122,7 +4122,7 @@ mod git_credential_lifecycle_tests {
             Some("Bearer fake-alice-access")
         );
         assert_eq!(
-            requests[0].header("X-AgentGit-Expected-Agent-Id"),
+            requests[0].header("X-Sqlana-Expected-Agent-Id"),
             Some(AGENT_ID)
         );
         assert_eq!(requests[0].header("X-Inherited"), None);

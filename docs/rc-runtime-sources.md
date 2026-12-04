@@ -4,8 +4,8 @@ A Codex runtime home contains native history and configuration. It does not need
 to be named `.codex`. Register each home used by a launcher:
 
 ```sh
-agit rc sources add ~/.codex-control2 --name control2 --executable "$(command -v codex)"
-agit rc sources list
+sqln rc sources add ~/.codex-control2 --name control2 --executable "$(command -v codex)"
+sqln rc sources list
 ```
 
 Registration prints a `source_id`. It records local coordinates without copying
@@ -20,9 +20,9 @@ standard socket under the selected home.
 Inspect conversations under a project, including nested working directories:
 
 ```sh
-agit rc sources sessions SOURCE_ID --project /absolute/project/path --limit 100
-agit rc sources sessions SOURCE_ID --project /absolute/project/path --after CURSOR
-agit rc sources settings SOURCE_ID THREAD_ID --project /absolute/project/path
+sqln rc sources sessions SOURCE_ID --project /absolute/project/path --limit 100
+sqln rc sources sessions SOURCE_ID --project /absolute/project/path --after CURSOR
+sqln rc sources settings SOURCE_ID THREAD_ID --project /absolute/project/path
 ```
 
 The list returns `rows` and `next_cursor`. Continue while a cursor is present,
@@ -38,7 +38,7 @@ source identity even when it contains identical native thread IDs.
 Print source-correct arguments for joining a shared server:
 
 ```sh
-agit rc sources connect SOURCE_ID THREAD_ID
+sqln rc sources connect SOURCE_ID THREAD_ID
 ```
 
 The result includes `environment.CODEX_HOME` and an `argv` array. The arguments
@@ -56,13 +56,13 @@ The native CLI does not guarantee starting a persistent service when none exists
 Stop discovering a source without deleting its files or stopping its tasks:
 
 ```sh
-agit rc sources remove SOURCE_ID
+sqln rc sources remove SOURCE_ID
 ```
 
 Re-registering the same directory enables the source again. Symlink aliases
 converge on its canonical identity. Replacing the directory creates a new identity;
 existing references cannot silently attach to the replacement. Source settings
-and registration state are stored privately under `AGIT_HOME/runtime-sources`.
+and registration state are stored privately under `SQLN_HOME/runtime-sources`.
 
 ## Executor catalog
 
@@ -73,7 +73,7 @@ authorized catalog and reveal them with "Show internal conversations". A parent
 name is shown only when that parent is in the authorized catalog.
 
 Executors advertising `source-catalog-v1` maintain a private discovery index under
-`AGIT_HOME/runtime-catalog`. A background worker reads enrolled sources in bounded
+`SQLN_HOME/runtime-catalog`. A background worker reads enrolled sources in bounded
 pages, independently of browser connections. It enrolls the configured default
 Codex home when that directory exists. Automatic enrollment does not re-enable a
 removed source or accept a replacement directory under the old identity.
@@ -82,12 +82,12 @@ The index holds only what the worker read from the sources: no exclusions, title
 pins or bindings that exist nowhere else. When it cannot be opened (a damaged
 database or companion file, a file not private to the OS account, or an unknown
 schema), the executor moves the directory aside to
-`AGIT_HOME/runtime-catalog.unreadable-<UTC time>`, logs a warning with the cause,
+`SQLN_HOME/runtime-catalog.unreadable-<UTC time>`, logs a warning with the cause,
 and rebuilds the index from the sources. It does this at most once per start, and
 removes moved-aside copies after seven days. A busy database or a full disk is not
 treated as damage. If the index still cannot be opened, catalog requests fail with
 code 305 and reason `catalog_unreadable`, which asks the device owner to restart
-`agit rc`.
+`sqln rc`.
 
 The worker also checks native processes every 15 seconds on Linux and macOS.
 Only processes owned by the executor's OS account are eligible. Inspection keeps
@@ -210,7 +210,7 @@ AcceptEdits; the owner's resume restores the last mode. A Codex conversation
 opened from its native source keeps the mode it is set to there, so anyone but
 the owner may resume it only while that mode is Default or Plan. A terminal session
 attached for native control reports no mode, since the terminal can change it
-without telling agit, and so only its owner may start or steer turns in it.
+without telling sqln, and so only its owner may start or steer turns in it.
 
 ## Shared session settings
 
@@ -335,7 +335,7 @@ service reports unavailability; read-only inspection never starts its replacemen
 Native goal updates are visible on the next read without acquiring control.
 
 A live watch publishes an explicit null permission when an observed native
-policy cannot be mapped to an Agit mode. Consumers must clear the previous mode
+policy cannot be mapped to an Sqln mode. Consumers must clear the previous mode
 instead of leaving a stale known value beside the newly observed model.
 
 Executors advertising `source-catalog-resolve-v1` accept `resolve_session` on

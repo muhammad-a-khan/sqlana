@@ -33,7 +33,7 @@ impl Drop for NativeParent {
 #[test]
 fn session_start_relay_delivers_silently_and_exits_with_its_native_parent() {
     let root = tempfile::tempdir().unwrap();
-    let store = root.path().join("agit");
+    let store = root.path().join("sqln");
     let config = root.path().join("claude");
     fs::create_dir_all(store.join("rc")).unwrap();
     fs::write(store.join("rc/workspaces.json"), "{}").unwrap();
@@ -48,14 +48,14 @@ fn session_start_relay_delivers_silently_and_exits_with_its_native_parent() {
             "-c",
             "exec 3<&0; \"$1\" hooks relay <&3 & relay_pid=$!; echo \"$relay_pid\"; wait \"$relay_pid\"",
             "native-parent",
-            env!("CARGO_BIN_EXE_agit"),
+            env!("CARGO_BIN_EXE_sqln"),
         ])
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("HOME", root.path())
-        .env("AGIT_HOME", &store)
-        .env("AGIT_HUB_URL", "http://127.0.0.1:1")
-        .env("AGIT_SKIP_SETUP", "1")
+        .env("SQLN_HOME", &store)
+        .env("SQLN_HUB_URL", "http://127.0.0.1:1")
+        .env("SQLN_SKIP_SETUP", "1")
         .env("CLAUDE_CONFIG_DIR", &config)
         .env("CLAUDE_CODE_MESSAGING_TOKEN", TOKEN)
         .env("CLAUDE_CODE_MESSAGING_SOCKET", &socket)

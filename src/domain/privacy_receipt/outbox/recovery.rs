@@ -89,7 +89,7 @@ mod tests {
         meta::write(
             repo.root(),
             &meta::Meta::new(
-                format!("agit-{}", "a".repeat(40)),
+                format!("sqln-{}", "a".repeat(40)),
                 "codex".into(),
                 String::new(),
             ),
@@ -157,7 +157,7 @@ mod tests {
                 .is_none()
         );
         let executor = Executor {
-            owner: agit_peer::access::Principal {
+            owner: sqln_peer::access::Principal {
                 issuer: "https://hub.example".into(),
                 account_id: "owner".into(),
             },

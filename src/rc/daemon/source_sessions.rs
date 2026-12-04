@@ -239,7 +239,7 @@ impl Daemon {
         let spec = LaunchSpec {
             cwd: thread.cwd,
             resume_from: Some(native.into()),
-            agit_session: lineage,
+            sqln_session: lineage,
             effort: None,
             model: None,
             dangerous: false,
@@ -268,7 +268,7 @@ mod tests {
     #[tokio::test]
     async fn source_resume_preserves_identity_and_checks_roles_binding_and_revocation() {
         let root = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(root.path(), || {
+        crate::rc::with_sqln_home(root.path(), || {
             let project = root.path().join("project");
             std::fs::create_dir(&project).unwrap();
             let project = project.canonicalize().unwrap();
@@ -345,7 +345,7 @@ mod tests {
                     panic!("source must attach");
                 };
                 assert_eq!(spawn.spec.resume_from.as_deref(), Some(native.as_str()));
-                assert!(spawn.spec.agit_session.is_none());
+                assert!(spawn.spec.sqln_session.is_none());
                 assert_eq!(
                     spawn.info.native_source.as_ref().unwrap().source_id,
                     source.source_id

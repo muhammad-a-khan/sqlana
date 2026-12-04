@@ -3,7 +3,7 @@
 #[path = "support/publication_identity.rs"]
 mod publication_identity;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ use std::process::Command;
 const REPO: &str = "me/context";
 
 fn fixture(root: &Path) -> PathBuf {
-    let home = root.join("agit");
+    let home = root.join("sqln");
     let repo = Repo::init(&home.join("repos").join(REPO)).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
@@ -23,7 +23,7 @@ fn fixture(root: &Path) -> PathBuf {
         ("newest", "UNSELECTED-CONTENT", 'b', "2025-01-01T00:00:00Z"),
     ] {
         repo.git(&["switch", "-q", "-c", branch, "main"]).unwrap();
-        let claim = format!("agit-{}", id.to_string().repeat(40));
+        let claim = format!("sqln-{}", id.to_string().repeat(40));
         let raw = serde_json::json!({"type":"user","message":{"role":"user","content":marker}})
             .to_string();
         let envelope = transcript::wrap_lines(&raw, "claude-code", &claim);
@@ -46,14 +46,14 @@ fn fixture(root: &Path) -> PathBuf {
     home
 }
 
-fn agit(home: &Path, work: &Path, args: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+fn sqln(home: &Path, work: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
     command
         .current_dir(work)
         .args(args)
-        .env("AGIT_HOME", home)
-        .env("AGIT_SESSION", format!("{REPO}@selected"));
-    for (key, _) in agit::infra::runtime_session::ENV_SESSIONS {
+        .env("SQLN_HOME", home)
+        .env("SQLN_SESSION", format!("{REPO}@selected"));
+    for (key, _) in sqln::infra::runtime_session::ENV_SESSIONS {
         command.env_remove(key);
     }
     command
@@ -63,7 +63,7 @@ fn agit(home: &Path, work: &Path, args: &[&str]) -> Command {
 fn show_uses_the_selected_branch_even_when_another_session_is_newer() {
     let tmp = tempfile::tempdir().unwrap();
     let home = fixture(tmp.path());
-    let out = agit(&home, tmp.path(), &["show"]).output().unwrap();
+    let out = sqln(&home, tmp.path(), &["show"]).output().unwrap();
     assert!(
         out.status.success(),
         "{}",
@@ -87,7 +87,7 @@ fn captured_session_refs_read_and_fork_the_local_branch() {
         vec!["view", "@", "--json"],
         vec!["export", "@"],
     ] {
-        let output = agit(&home, tmp.path(), &args).output().unwrap();
+        let output = sqln(&home, tmp.path(), &args).output().unwrap();
         assert!(
             output.status.success(),
             "{args:?}: {}",
@@ -97,7 +97,7 @@ fn captured_session_refs_read_and_fork_the_local_branch() {
         assert!(text.contains("SELECTED-CONTENT"), "{args:?}: {text}");
         assert!(!text.contains("UNSELECTED-CONTENT"), "{args:?}: {text}");
     }
-    let forked = agit(&home, tmp.path(), &["fork", "@", "-b", "forked"])
+    let forked = sqln(&home, tmp.path(), &["fork", "@", "-b", "forked"])
         .output()
         .unwrap();
     assert!(
@@ -131,7 +131,7 @@ fn share_completes_when_its_privacy_worker_runs_out_of_time() {
     let payload = share_payload(
         &home,
         tmp.path(),
-        &[("AGIT_TEST_PRIVACY_PROJECTION_DELAY_MS", "8000")],
+        &[("SQLN_TEST_PRIVACY_PROJECTION_DELAY_MS", "8000")],
     );
     assert!(payload.contains("SELECTED-CONTENT"), "{payload}");
 }
@@ -139,7 +139,7 @@ fn share_completes_when_its_privacy_worker_runs_out_of_time() {
 fn share_payload(home: &Path, work: &Path, environment: &[(&str, &str)]) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let hub = format!("http://{}", listener.local_addr().unwrap());
-    let credential = agit::infra::credentials::HubCredential {
+    let credential = sqln::infra::credentials::HubCredential {
         account_id: None,
         username: "me".into(),
         email: None,
@@ -149,8 +149,8 @@ fn share_payload(home: &Path, work: &Path, environment: &[(&str, &str)]) -> Stri
         refresh_token: "synthetic-test-refresh".into(),
         refresh_expires_at: "2099-01-01T00:00:00Z".into(),
     };
-    let key = agit::infra::config::hub_host_key(&hub).unwrap();
-    agit::infra::credentials::save_at(
+    let key = sqln::infra::config::hub_host_key(&hub).unwrap();
+    sqln::infra::credentials::save_at(
         &home.join("credentials").join(format!("{key}.json")),
         &credential,
     )
@@ -226,8 +226,8 @@ fn share_payload(home: &Path, work: &Path, environment: &[(&str, &str)]) -> Stri
             }
         }
     });
-    let out = agit(home, work, &["share", "--public", "-y"])
-        .env("AGIT_HUB_URL", &hub)
+    let out = sqln(home, work, &["share", "--public", "-y"])
+        .env("SQLN_HUB_URL", &hub)
         .envs(environment.iter().copied())
         .output()
         .unwrap();
@@ -251,23 +251,23 @@ fn share_renders_both_runtime_orders_and_each_runtime_on_its_own() {
             &serde_json::json!({"type":"user","message":{"role":"user","content":text}})
                 .to_string(),
             "claude-code",
-            &format!("agit-{}", "c".repeat(40)),
+            &format!("sqln-{}", "c".repeat(40)),
         )
     };
     let codex = |text: &str| {
         transcript::wrap_lines(
             &serde_json::json!({"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":text}]}}).to_string(),
-            "codex", &format!("agit-{}", "d".repeat(40)),
+            "codex", &format!("sqln-{}", "d".repeat(40)),
         )
     };
     let c1 = claude("CLAUDE-FIRST");
     let c2 = claude("CLAUDE-LAST");
     let x1 = codex("CODEX-FIRST");
     let x2 = codex("CODEX-LAST");
-    let summary = agit::commands::merge::summary_envelope(
+    let summary = sqln::commands::merge::summary_envelope(
         "MERGED-CONCLUSION",
         "codex",
-        &format!("agit-{}", "d".repeat(40)),
+        &format!("sqln-{}", "d".repeat(40)),
     );
     for (selected, runtime, expected) in [
         (
@@ -309,7 +309,7 @@ fn share_renders_both_runtime_orders_and_each_runtime_on_its_own() {
         repo.git(&["switch", "-q", "selected"]).unwrap();
         storage::write_snapshot(repo.root(), &selected, &selected).unwrap();
         let mut snapshot = meta::Meta::new(
-            format!("agit-{}", "a".repeat(40)),
+            format!("sqln-{}", "a".repeat(40)),
             runtime.into(),
             "/work".into(),
         );

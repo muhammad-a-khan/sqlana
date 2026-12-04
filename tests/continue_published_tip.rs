@@ -1,11 +1,11 @@
-//! `agit run` and `agit resume` continue a branch at its published tip: a local branch that
+//! `sqln run` and `sqln resume` continue a branch at its published tip: a local branch that
 //! `origin/<branch>` is strictly ahead of is fast-forwarded first, one that diverged from it is
 //! refused with the ways out named, and one level with it is left alone.
 
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{link, meta, repo::Repo, storage, store, transcript};
+use sqln::domain::{link, meta, repo::Repo, storage, store, transcript};
 use lab_env::LabEnv;
 use serde_json::json;
 use std::io::{Read, Write};
@@ -104,7 +104,7 @@ impl Lab {
     /// `<owner>/qa` with two settled turns of one session on `work`, and no remote yet.
     fn at(owner: &str) -> Self {
         let temporary = tempfile::tempdir().unwrap();
-        let home = temporary.path().join("agit");
+        let home = temporary.path().join("sqln");
         let work = temporary.path().join("work");
         std::fs::create_dir_all(&work).unwrap();
         let work = work.canonicalize().unwrap();
@@ -117,7 +117,7 @@ impl Lab {
             home,
             work,
             repo,
-            session: format!("agit-{}", "a".repeat(40)),
+            session: format!("sqln-{}", "a".repeat(40)),
             published: String::new(),
             hub: None,
         };
@@ -310,7 +310,7 @@ impl Lab {
         lab
     }
 
-    /// Every transcript the runtime was handed, outside agit's own store.
+    /// Every transcript the runtime was handed, outside sqln's own store.
     fn materialized(&self) -> String {
         fn walk(dir: &std::path::Path, skip: &std::path::Path, out: &mut String) {
             for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -330,16 +330,16 @@ impl Lab {
         out
     }
 
-    fn agit(&self, args: &[&str]) -> Output {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_agit"));
+    fn sqln(&self, args: &[&str]) -> Output {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sqln"));
         command
             .args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.temporary.path())
-            .env("AGIT_HOME", &self.home)
+            .env("SQLN_HOME", &self.home)
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("CI", "1")
@@ -352,7 +352,7 @@ impl Lab {
             .env("GIT_TERMINAL_PROMPT", "0")
             .current_dir(&self.work);
         if let Some(hub) = &self.hub {
-            command.env("AGIT_HUB_URL", &hub.url);
+            command.env("SQLN_HUB_URL", &hub.url);
         }
         #[cfg(windows)]
         {
@@ -370,13 +370,13 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = std::fs::read(self.home.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -393,7 +393,7 @@ const COMMANDS: [&[&str]; 2] = [
 fn a_branch_behind_its_published_tip_is_fast_forwarded_then_continued() {
     for args in COMMANDS {
         let lab = Lab::new().behind();
-        let output = lab.agit(args);
+        let output = lab.sqln(args);
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{args:?}: {stdout} {stderr}");
@@ -416,7 +416,7 @@ fn a_branch_diverged_from_its_published_tip_is_refused_with_the_ways_out() {
     for args in COMMANDS {
         let lab = Lab::new().diverged();
         let local = lab.head();
-        let output = lab.agit(args);
+        let output = lab.sqln(args);
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(4), "{args:?}: {stdout} {stderr}");
@@ -426,12 +426,12 @@ fn a_branch_diverged_from_its_published_tip_is_refused_with_the_ways_out() {
         );
         let short = &lab.published[..7];
         assert!(
-            stderr.contains(&format!("agit merge local/qa@{short}")),
+            stderr.contains(&format!("sqln merge local/qa@{short}")),
             "{stderr}"
         );
         assert!(stderr.contains("--into local/qa@work"), "{stderr}");
         assert!(
-            stderr.contains(&format!("agit fork local/qa@{short}")),
+            stderr.contains(&format!("sqln fork local/qa@{short}")),
             "{stderr}"
         );
         assert!(!stdout.contains("materialized VIEW"), "{stdout}");
@@ -444,7 +444,7 @@ fn a_branch_diverged_from_its_published_tip_is_refused_with_the_ways_out() {
 fn a_branch_level_with_its_published_tip_continues_unchanged() {
     for args in COMMANDS {
         let lab = Lab::new();
-        let output = lab.agit(args);
+        let output = lab.sqln(args);
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{args:?}: {stdout} {stderr}");
@@ -468,7 +468,7 @@ fn a_native_session_of_the_stale_head_is_not_reused_after_the_fast_forward() {
         lab.repo
             .git(&["update-ref", "refs/remotes/origin/work", &stale])
             .unwrap();
-        let level = lab.agit(&["resume", "local/qa@work", "--no-launch"]);
+        let level = lab.sqln(&["resume", "local/qa@work", "--no-launch"]);
         assert!(
             String::from_utf8_lossy(&level.stdout).contains("(zero-copy)"),
             "the native session must be reusable at the stale head: {} {}",
@@ -479,7 +479,7 @@ fn a_native_session_of_the_stale_head_is_not_reused_after_the_fast_forward() {
             .git(&["update-ref", "refs/remotes/origin/work", &lab.published])
             .unwrap();
 
-        let output = lab.agit(args);
+        let output = lab.sqln(args);
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{args:?}: {stdout} {stderr}");
@@ -497,16 +497,16 @@ fn a_native_session_of_the_stale_head_is_not_reused_after_the_fast_forward() {
 /// with that turn in the session. A resume judged against the last fetch continues the first
 /// turn alone in the first case and finds no branch in the second.
 ///
-/// That fetch, like every fetch agit runs, leaves the checkout's packs to agit: one that let Git's
-/// own maintenance run would rewrite the checkout's packs into one before it returns. `agit run`'s
-/// fetch of a checkout it already has goes through the other transport entry, the one `agit pr
+/// That fetch, like every fetch sqln runs, leaves the checkout's packs to sqln: one that let Git's
+/// own maintenance run would rewrite the checkout's packs into one before it returns. `sqln run`'s
+/// fetch of a checkout it already has goes through the other transport entry, the one `sqln pr
 /// fetch` shares, and is held to the same.
 #[test]
 fn resume_continues_a_collaborators_turn_it_fetches_from_the_hub() {
     for only_on_hub in [false, true] {
         let lab = Lab::published_by_a_collaborator(only_on_hub);
         let packs = lab.packs_due_for_maintenance();
-        let output = lab.agit(&["resume", "alice/qa@work", "--no-launch"]);
+        let output = lab.sqln(&["resume", "alice/qa@work", "--no-launch"]);
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{only_on_hub}: {stdout} {stderr}");
@@ -528,15 +528,15 @@ fn resume_continues_a_collaborators_turn_it_fetches_from_the_hub() {
             lab.packs() >= packs,
             "{only_on_hub}: Git repacked the checkout after resume's fetch"
         );
-        // `agit run` fetches a checkout it has only under the identity it was cloned with.
+        // `sqln run` fetches a checkout it has only under the identity it was cloned with.
         let hub = &lab.hub.as_ref().unwrap().url;
-        agit::hub::identity::pin(
+        sqln::hub::identity::pin(
             &lab.repo,
-            &agit::hub::identity::RemoteIdentity::new(hub, AGENT_ID).unwrap(),
+            &sqln::hub::identity::RemoteIdentity::new(hub, AGENT_ID).unwrap(),
         )
         .unwrap();
         let packs = lab.packs_due_for_maintenance();
-        let output = lab.agit(&["run", "alice/qa@work", "--no-launch"]);
+        let output = lab.sqln(&["run", "alice/qa@work", "--no-launch"]);
         assert!(
             lab.packs() >= packs,
             "{only_on_hub}: Git repacked the checkout after run's fetch: {}",

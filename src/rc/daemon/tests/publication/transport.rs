@@ -1,5 +1,5 @@
 use super::*;
-use agit_tunnel::Packet;
+use sqln_tunnel::Packet;
 use futures_util::{SinkExt, StreamExt};
 use std::time::Duration;
 
@@ -91,7 +91,7 @@ impl Endpoint {
     pub async fn connect(
         &self,
         grant: ConnectionGrant,
-        source: &agit_peer::Identity,
+        source: &sqln_peer::Identity,
     ) -> Connection {
         let target = store::load(&grant.target.owner.issuer)
             .unwrap()
@@ -103,11 +103,11 @@ impl Endpoint {
             source.connect(target.certificate(), outgoing),
             target.accept(source.certificate(), incoming),
         );
-        let (sink, source) = agit_peer::transport::framed(0, outgoing.unwrap()).split();
+        let (sink, source) = sqln_peer::transport::framed(0, outgoing.unwrap()).split();
         let (lifetime, stopped) = tokio::sync::watch::channel(());
         self.admission
             .send(crate::rc::cloud::host::Authenticated {
-                connection: agit_peer::transport::framed(0, incoming.unwrap()),
+                connection: sqln_peer::transport::framed(0, incoming.unwrap()),
                 grant,
                 stopped,
                 renewal: None,
@@ -139,8 +139,8 @@ impl Endpoint {
 }
 
 pub(super) struct Connection {
-    sink: agit_tunnel::PacketSink,
-    source: agit_tunnel::PacketSource,
+    sink: sqln_tunnel::PacketSink,
+    source: sqln_tunnel::PacketSource,
     _lifetime: tokio::sync::watch::Sender<()>,
 }
 

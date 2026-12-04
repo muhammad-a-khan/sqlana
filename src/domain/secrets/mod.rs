@@ -86,15 +86,15 @@ pub(crate) fn registered_matcher_for_repo(
     }
 }
 
-/// The allowlist file, under `$AGIT_HOME`.
+/// The allowlist file, under `$SQLN_HOME`.
 ///
 /// Not inside the repo: that repo gets pushed, and publishing the allowlist along with it is both
-/// pointless and a leak of "we know there is something secret-shaped here". Under `$AGIT_HOME` it
+/// pointless and a leak of "we know there is something secret-shaped here". Under `$SQLN_HOME` it
 /// applies per machine, and it is not swept away with a staging area once a push succeeds.
-pub const ALLOWLIST_FILE: &str = ".agit-allow-secrets";
+pub const ALLOWLIST_FILE: &str = ".sqln-allow-secrets";
 
 /// The line-level allow annotation.
-pub const INLINE_PRAGMA: &str = "agit:allow-secret";
+pub const INLINE_PRAGMA: &str = "sqln:allow-secret";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hit {
@@ -103,7 +103,7 @@ pub struct Hit {
     /// **Which kind of carrier** this hit sits in.
     ///
     /// The report's wording branches on the carrier (a working-tree file can be annotated with
-    /// `agit:allow-secret`, a commit object can only be rewritten out of history, a tag object is
+    /// `sqln:allow-secret`, a commit object can only be rewritten out of history, a tag object is
     /// simply retagged), and the test has to be this field, **not** parsing the human-readable
     /// `file` string. For a working-tree hit `file` is the user's own path — a directory actually
     /// named `commit object x/…` flips the decision, and that is input the user can create.
@@ -127,7 +127,7 @@ pub struct Hit {
     /// layer keeps looking only at `redacted`.
     pub fingerprint: u64,
     /// The exact matched value, so a local report can name the dictionary record that
-    /// `agit secrets allow` accepts. It never reaches output: its `Debug` is opaque and no report
+    /// `sqln secrets allow` accepts. It never reaches output: its `Debug` is opaque and no report
     /// serializes it.
     pub value: MatchedValue,
 }
@@ -168,14 +168,14 @@ impl Shape {
         Shape::Other,
     ];
 
-    /// The shape of one value. Hex is told by its length once an id prefix (`agit-`, `sha1-`,
+    /// The shape of one value. Hex is told by its length once an id prefix (`sqln-`, `sha1-`,
     /// `sha256-`) is set aside; a base64 run uses only the base64 or base64url alphabet, with at
     /// most two `=` of padding.
     pub fn of(value: &str) -> Shape {
         if is_uuid(value) {
             return Shape::Uuid;
         }
-        let hex = ["agit-", "sha1-", "sha256-"]
+        let hex = ["sqln-", "sha1-", "sha256-"]
             .iter()
             .find_map(|prefix| value.strip_prefix(prefix))
             .unwrap_or(value);
@@ -543,7 +543,7 @@ pub struct ScanReport {
 /// it could not reach, and saying nothing.
 ///
 /// So all three kinds of "not looked at" are booked explicitly here and said out loud by
-/// `agit push` / `agit scan`:
+/// `sqln push` / `sqln scan`:
 ///
 /// * **The whole scan surface is over budget** ([`Unscanned::over_budget`]): the cumulative byte
 ///   count exceeds [`ScanLimits::budget_bytes`], so it **stops where it stands**. Better to say
@@ -677,8 +677,8 @@ impl Default for ScanLimits {
 ///
 /// Subtracting `--not --remotes=origin` uses the local remote-tracking refs instead. Those refs
 /// describe **the remote of the last fetch/push**, not the destination of this push, and the two
-/// come apart along real paths: `AGIT_HUB_URL=… agit push` switches hub ([`crate::hub`]
-/// recommends exactly that), and `agit repo delete` defaults "delete the local copy too?" to
+/// come apart along real paths: `SQLN_HUB_URL=… sqln push` switches hub ([`crate::hub`]
+/// recommends exactly that), and `sqln repo delete` defaults "delete the local copy too?" to
 /// false, so the tracking refs stay local. The cleanest observed case: after a commit holding a
 /// secret is pushed, the remote is deleted and recreated empty, and
 /// `rev-list --objects --branches --not --remotes=origin` prints nothing (the scan surface is
@@ -690,7 +690,7 @@ impl Default for ScanLimits {
 /// direction.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Destination {
-    /// The destination was not asked (never published, offline, hub switched, `agit scan` with
+    /// The destination was not asked (never published, offline, hub switched, `sqln scan` with
     /// no remote).
     ///
     /// Scan **every** reachable object. This is not a conservative approximation but the
@@ -735,7 +735,7 @@ impl Destination {
 
     /// Whether the destination narrowed this scan surface.
     ///
-    /// `agit push` uses it to decide whether to rescan when the destination changed after the
+    /// `sqln push` uses it to decide whether to rescan when the destination changed after the
     /// scan: a pass that was never narrowed already covered everything, so switching destination
     /// misses nothing.
     pub fn narrows(&self) -> bool {
@@ -765,7 +765,7 @@ impl Destination {
 
 /// Which surface a scan covers and how much work it does.
 ///
-/// Gathering it into one type is what lets `agit push` and `agit scan` **pass the same thing**:
+/// Gathering it into one type is what lets `sqln push` and `sqln scan` **pass the same thing**:
 /// the two local gates have to reach the same verdict, and the verdict depends on these two
 /// fields. As two separate parameters, the next person changing only one of them costs "the two
 /// gates drift apart quietly".
@@ -774,7 +774,7 @@ pub struct ScanPlan {
     /// The destination of this publish.
     pub dest: Destination,
     pub limits: ScanLimits,
-    /// The branches one `agit push` would send, when the scan answers for that push; `None`
+    /// The branches one `sqln push` would send, when the scan answers for that push; `None`
     /// scans every local branch, which is what any push of this repository may send.
     pub branches: Option<Vec<String>>,
 }
@@ -876,9 +876,9 @@ impl Source {
 /// a server-side gate an inline annotation can switch off is not a gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Policy {
-    /// Honour inline `agit:allow-secret`.
+    /// Honour inline `sqln:allow-secret`.
     pub inline_pragma: bool,
-    /// Honour `$AGIT_HOME/.agit-allow-secrets`.
+    /// Honour `$SQLN_HOME/.sqln-allow-secrets`.
     pub allowlist: bool,
 }
 
@@ -928,7 +928,7 @@ pub fn scan_text(text: &str, allowlist: &HashSet<String>) -> Vec<Hit> {
 /// is enough for the caller to refuse the text, so the cap does not change the verdict.
 const TEXT_SCAN_HIT_CAP: usize = 1024;
 
-/// [`scan_text`] plus the literals the user registered through `agit secrets`.
+/// [`scan_text`] plus the literals the user registered through `sqln secrets`.
 ///
 /// A registered value can be low-entropy enough to match no heuristic rule; writing text into
 /// history that will be pushed and inherited (collecting and distilling memory) has to reach its
@@ -974,7 +974,7 @@ pub fn scan_text_with(text: &str, allowlist: &HashSet<String>, policy: Policy) -
 ///
 /// This bound is only safe while **what it counts is the hits that will finally be reported**.
 ///
-/// [`Policy::CLIENT`] honours the allowlist and inline `agit:allow-secret`. With the bound on the
+/// [`Policy::CLIENT`] honours the allowlist and inline `sqln:allow-secret`. With the bound on the
 /// **raw output** and the filter left behind it, this happens: the allowlist swallows the first
 /// `cap` hits, an empty list comes back, and **a real hit sits right behind them** — a bound
 /// added purely to save memory flipping the verdict from "dirty" to "clean". That is fail open,
@@ -1755,11 +1755,11 @@ fn is_verified_envelope(value: &serde_json::Value) -> bool {
     crate::domain::storage::parse_legacy_envelope_line(&line).is_ok()
 }
 
-/// Scan a repository file or blob while moving the envelope identity fields AgentGit generates
+/// Scan a repository file or blob while moving the envelope identity fields Sqlana generates
 /// itself out of the rules' view.
 ///
 /// The gitleaks Sourcegraph rule treats any high-entropy 40-hex string as a token, and an event
-/// envelope's `_session_id` / `_object_hash` are exactly 40-hex strings AgentGit generated. The
+/// envelope's `_session_id` / `_object_hash` are exactly 40-hex strings Sqlana generated. The
 /// scan result is then written into the next commit, closing the loop "report my own hash →
 /// produce another hash → report it again".
 ///
@@ -1768,9 +1768,9 @@ fn is_verified_envelope(value: &serde_json::Value) -> bool {
 /// id and `object_hash(content)` integrity checks of
 /// [`crate::domain::storage::parse_legacy_envelope_line`], is the `_object_hash` that content can
 /// recompute masked; and `_session_id` additionally has to match the `(session, runtime)`
-/// declared by a safely read `session/meta.json`, or by an AgentGit merge source validated
+/// declared by a safely read `session/meta.json`, or by an Sqlana merge source validated
 /// through Git parents and meta continuity. Envelope shape alone cannot earn the exemption — any
-/// file can forge this JSON and stuff a real 40-hex credential into `agit-<credential>`.
+/// file can forge this JSON and stuff a real 40-hex credential into `sqln-<credential>`.
 /// `_source`, `content` and every other raw byte are scanned as usual; one corrupt line, one
 /// extra field, or one hash that does not match sends the whole payload back to scanning the raw
 /// text (fail closed).
@@ -1958,7 +1958,7 @@ fn protocol_blob_view(
 /// A session id's format alone is not a trusted source: any file can forge an Envelope whose hash
 /// is self-consistent. Only the safe meta of the current working tree, a `session/meta.json` that
 /// passed strict validation on a local branch tip, or the second-parent meta of a reachable
-/// AgentGit merge whose LOG delta is a complete, verifiable AgentGit merge block can authorize
+/// Sqlana merge whose LOG delta is a complete, verifiable Sqlana merge block can authorize
 /// masking `_session_id`. The runtime is bound along with it, so borrowing a session id alone
 /// cannot impersonate a different producer.
 #[derive(Clone, Default)]
@@ -2268,7 +2268,7 @@ fn trusted_envelope_identities_with_limits(
         .filter_map(|(tip, meta)| meta.map(|meta| (tip, meta)))
     {
         // Missing, corrupt, oversized, or a failed git read all mean only "this identity cannot
-        // be proven to be AgentGit's": no exemption for `_session_id`, and the blob scan behind
+        // be proven to be Sqlana's": no exemption for `_session_id`, and the blob scan behind
         // it still reaches its verdict on the raw text.
         if meta.is_session_line() {
             trust_meta_identity(&mut trusted, &meta);
@@ -2357,7 +2357,7 @@ fn trust_native_content(
     }
 }
 
-/// Recover source identities from AgentGit merges still reachable from a local branch.
+/// Recover source identities from Sqlana merges still reachable from a local branch.
 ///
 /// A merge folds the source events' original envelopes into the target LOG/VIEW; even after the
 /// source branch is deleted, the source head is still the merge commit's second parent, so its
@@ -3049,7 +3049,7 @@ fn validate_merge_source_events_batch(
         .collect()
 }
 
-/// Validate that the three event ids the LOG adds really point at AgentGit's start / summary /
+/// Validate that the three event ids the LOG adds really point at Sqlana's start / summary /
 /// end.
 fn validate_merge_markers_batch(
     repo: &crate::domain::repo::Repo,
@@ -3118,7 +3118,7 @@ fn merge_marker_source(
     let content = envelope.content.as_object()?;
     if content.len() != 3
         || content.get("type")?.as_str()? != "system"
-        || content.get("subtype")?.as_str()? != format!("agit:{subtype}")
+        || content.get("subtype")?.as_str()? != format!("sqln:{subtype}")
     {
         return None;
     }
@@ -3141,7 +3141,7 @@ fn is_merge_summary(envelope: &crate::domain::transcript::Envelope) -> bool {
     };
     content.len() == 3
         && content.get("type").and_then(serde_json::Value::as_str) == Some("user")
-        && content.get("agit").and_then(serde_json::Value::as_str) == Some("merge_summary")
+        && content.get("sqln").and_then(serde_json::Value::as_str) == Some("merge_summary")
         && message.len() == 2
         && message.get("role").and_then(serde_json::Value::as_str) == Some("user")
         && message
@@ -3281,8 +3281,8 @@ fn append_masked_envelope_identity_fields(
     envelope: &crate::domain::transcript::Envelope,
     mask_session_id: bool,
 ) -> Option<()> {
-    const SESSION_SENTINEL: &str = "\"agit-internal-session-id\"";
-    const OBJECT_SENTINEL: &str = "\"agit-internal-object-hash\"";
+    const SESSION_SENTINEL: &str = "\"sqln-internal-session-id\"";
+    const OBJECT_SENTINEL: &str = "\"sqln-internal-object-hash\"";
 
     let json = line.strip_suffix('\n')?;
     let bytes = json.as_bytes();
@@ -3457,10 +3457,10 @@ pub fn in_publish_surface(rel: &str) -> bool {
 ///
 /// # This is the **only** entry point
 ///
-/// The `agit push` gate and `agit scan` call the same function with the same [`ScanPlan`]. With
+/// The `sqln push` gate and `sqln scan` call the same function with the same [`ScanPlan`]. With
 /// two entry points (one walking the working tree, one not), the two gates reach opposite
 /// verdicts on **the most common** shape of all: with a secret that has already been pushed still
-/// sitting in a working-tree file, `agit scan --secrets` says clean while `agit push` stops the
+/// sitting in a working-tree file, `sqln scan --secrets` says clean while `sqln push` stops the
 /// very same one — and the user cannot reproduce locally why they were refused.
 ///
 /// Two entry points drift as long as they both exist, and the drift is always one of them missing
@@ -3471,7 +3471,7 @@ pub fn in_publish_surface(rel: &str) -> bool {
 /// `session/VIEW`), the shared files (`memory/`, `skills/`, `AGENTS.md`, ...) and commit messages
 /// not yet pushed.
 ///
-/// The allowlist lives in `$AGIT_HOME` (it must not be published with the repo) rather than in
+/// The allowlist lives in `$SQLN_HOME` (it must not be published with the repo) rather than in
 /// the repo: folding it into one parameter makes the allowlist fail silently — a false positive
 /// could not be allowed, and a gate with no way to allow one ends up switched off entirely.
 ///
@@ -3510,7 +3510,7 @@ pub fn in_publish_surface(rel: &str) -> bool {
 /// * **Missing**: a scan of `other` alone says clean while the push of `other` also sends the
 ///   secret on `main`.
 /// * **Duplicated**: hanging the repository-level paths inside a per-ref loop makes
-///   `agit scan main other` scan and report the same hits twice, each stamped with that round's
+///   `sqln scan main other` scan and report the same hits twice, each stamped with that round's
 ///   target, pointing at a ref that has nothing to do with them.
 ///
 /// So the plan names the whole set of branches one push sends
@@ -3608,7 +3608,7 @@ fn scan_agent_repo_selected_inner(
     frozen: Option<(&[String], &[String])>,
     allowed: &HashSet<String>,
 ) -> crate::Result<AgentRepoScan> {
-    let home = crate::infra::config::agit_home().context(ScanPreparationFailure::LocalState)?;
+    let home = crate::infra::config::sqln_home().context(ScanPreparationFailure::LocalState)?;
     let mut allowlist = load_allowlist(&home);
     allowlist.extend(allowed.iter().cloned());
     // When a vault exists but cannot be unlocked or authenticated, return an error; degrading to
@@ -4092,7 +4092,7 @@ impl std::error::Error for BudgetSpent {}
 /// reports clean on such a history every time.
 ///
 /// The same hole has a second cross-section: with the scan surface branching on "the ref being
-/// scanned", `agit scan other` checks only `other` while `agit push -b other` has the publish
+/// scanned", `sqln scan other` checks only `other` while `sqln push -b other` has the publish
 /// plan carry `main` as well. So this pass is **repository-level** and takes no ref argument — no
 /// argument, no branching.
 ///
@@ -4105,7 +4105,7 @@ impl std::error::Error for BudgetSpent {}
 ///
 /// `--objects` lists the reachable commits / trees / blobs (the blob line also carries a path).
 /// `--branches` covers every local branch — sharing a source with [`tag_scan_branches`]:
-/// `agit push --all` can push any of them, so the scan surface is a superset of the publish
+/// `sqln push --all` can push any of them, so the scan surface is a superset of the publish
 /// surface. A plan of one push's branches ([`ScanPlan::of_branches`]) lists those instead.
 ///
 /// The subtracted half comes from [`Destination`] — **what the destination itself reported**, not
@@ -4438,7 +4438,7 @@ fn assert_repo_readable(repo: &crate::domain::repo::Repo) -> crate::Result<()> {
 /// / fetch — `git show v1` reads it. The commit path (`rev-list`) cannot see it: when the commit
 /// a new tag points at has already been pushed, not a byte of the commit graph changed.
 ///
-/// Without this, the server-side gate refuses (it scans tags) while the local `agit scan` says
+/// Without this, the server-side gate refuses (it scans tags) while the local `sqln scan` says
 /// clean — and the user cannot reproduce locally why they were refused. The direction is safe
 /// (the server is stricter), but "scanned, and clean" is then false, and that is the one lie a
 /// scanner must never tell.
@@ -4464,7 +4464,7 @@ fn assert_repo_readable(repo: &crate::domain::repo::Repo) -> crate::Result<()> {
 ///   annotated tag goes through the whole pass at maxRSS 610 MiB, reports `clean scan` and is
 ///   booked nowhere, while a 66 MiB blob is refused and recorded in [`Unscanned::oversized`].
 /// * **Reading it all at once is itself another unbounded allocation.** And large tag counts are
-///   **normal** in this product: agit cuts a version tag every turn, so hundreds of turns are
+///   **normal** in this product: sqln cuts a version tag every turn, so hundreds of turns are
 ///   hundreds of tags. "Each one bounded" does not fix "all of them read at once".
 ///
 /// So it is exactly the same shape as blobs and commits: streaming enumeration
@@ -4733,7 +4733,7 @@ fn tag_scan_branches(repo: &crate::domain::repo::Repo) -> crate::Result<Vec<Stri
 
 /// Every local branch name.
 ///
-/// The widest answer to "what may this repo push": `agit push --all` can push any of them.
+/// The widest answer to "what may this repo push": `sqln push --all` can push any of them.
 /// Taking this set as the scan surface makes it **a superset of the publish surface** — the
 /// direction is right, a few extra tags only mean a few extra reports, and a miss is what is
 /// unacceptable.
@@ -5366,8 +5366,8 @@ mod tests {
     #[cfg(feature = "secret-vault")]
     #[test]
     fn registered_scanner_ignores_repository_placeholder_internals() {
-        let matcher = crate::domain::secret_filter::Matcher::for_test(&[("sec_short", "AGIT")]);
-        let literal = "{{AGIT_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
+        let matcher = crate::domain::secret_filter::Matcher::for_test(&[("sec_short", "SQLN")]);
+        let literal = "{{SQLN_SECRET_V1:00000000-0000-0000-0000-000000000000:sec_00000000000000000000000000000000}}";
         let escaped = literal
             .chars()
             .map(|ch| match ch {
@@ -5455,7 +5455,7 @@ mod tests {
         Ok(out.into_hits())
     }
 
-    /// Every hit the `agit scan` path sees.
+    /// Every hit the `sqln scan` path sees.
     ///
     /// One call to [`scan_agent_repo`] — the scan surface does not split by ref (that is wrong in
     /// both directions, see its docs). The same entry point is in [`crate::commands::scan`],
@@ -5495,14 +5495,14 @@ mod tests {
     const GHP: &str = "ghp_7Kd2mQ9xR4vB1nT8sW3zY6cL5jH0gF2aE4pU";
     const NPM: &str = "npm_9fK2mQ7xR4vB1nT8sW3zY6cL5jH0gF2aE4pU";
     const HF: &str = "hf_QrsTuvWxyzAbcdEfghIjklMnopQrstUvwx";
-    const AGIT: &str = "agit_at_9f3ca71e04b8d25f6e103a4c7b9d82f051ae6cb37d40928ef15b6a3c8d072e94";
+    const SQLN: &str = "sqln_at_9f3ca71e04b8d25f6e103a4c7b9d82f051ae6cb37d40928ef15b6a3c8d072e94";
     const INTERNAL_HEX: &str = "9f3ca71e04b8d25f6e103a4c7b9d82f051ae6cb3";
     const UNTRUSTED_HEX: &str = "0123456789abcdef0123456789abcdef01234567";
 
     fn agent_envelope(content: serde_json::Value) -> crate::domain::transcript::Envelope {
         crate::domain::transcript::Envelope {
             source: "codex".into(),
-            session_id: format!("agit-{INTERNAL_HEX}"),
+            session_id: format!("sqln-{INTERNAL_HEX}"),
             object_hash: crate::domain::transcript::object_hash(&content),
             content,
         }
@@ -5517,7 +5517,7 @@ mod tests {
         trusted
     }
 
-    /// The 40-hex hash AgentGit writes into an event envelope is not a Sourcegraph token.
+    /// The 40-hex hash Sqlana writes into an event envelope is not a Sourcegraph token.
     ///
     /// `sourcegraph-access-token` has a keyword prefilter, and in the real loop the preceding
     /// report already wrote the rule name into the session, so this fixture keeps it too. That
@@ -5546,7 +5546,7 @@ mod tests {
         );
         assert!(
             scanned.hits.is_empty(),
-            "a valid envelope holds only hashes AgentGit generated, which must not block the next commit: {:?}",
+            "a valid envelope holds only hashes Sqlana generated, which must not block the next commit: {:?}",
             scanned.hits
         );
         assert!(!scanned.truncated);
@@ -5654,7 +5654,7 @@ mod tests {
 
         assert!(
             scanned.hits.iter().any(|h| h.rule == "registered-secret"),
-            "masking replaces only AgentGit's own two identity fields; the registered rules must still see content: {:?}",
+            "masking replaces only Sqlana's own two identity fields; the registered rules must still see content: {:?}",
             scanned.hits
         );
         assert!(
@@ -5667,7 +5667,7 @@ mod tests {
     }
 
     /// A self-consistent envelope shape and content hash do not make the session id an internal
-    /// AgentGit identity.
+    /// Sqlana identity.
     #[test]
     fn envelope_with_untrusted_session_id_cannot_hide_a_credential() {
         let envelope = agent_envelope(serde_json::json!({
@@ -5738,7 +5738,7 @@ mod tests {
                 .hits
                 .iter()
                 .any(|h| h.rule == "sourcegraph-access-token"),
-            "content is not an internal AgentGit field and is not globally allowed just because the value happens to match: {:?}",
+            "content is not an internal Sqlana field and is not globally allowed just because the value happens to match: {:?}",
             scanned.hits
         );
     }
@@ -5832,9 +5832,9 @@ mod tests {
         format!("npm_{i:03x}2mQ7xR4vB1nT8sW3zY6cL5jH0gF2aE4pU")
     }
 
-    /// The `i`-th distinct agit token (`agit_at_` + 64 hex characters).
-    fn agit_n(i: usize) -> String {
-        format!("agit_at_{i:04x}a71e04b8d25f6e103a4c7b9d82f051ae6cb37d40928ef15b6a3c8d072e94")
+    /// The `i`-th distinct sqln token (`sqln_at_` + 64 hex characters).
+    fn sqln_n(i: usize) -> String {
+        format!("sqln_at_{i:04x}a71e04b8d25f6e103a4c7b9d82f051ae6cb37d40928ef15b6a3c8d072e94")
     }
 
     /// `cap` counts the hits **after dedupe**, not the `Raw`s produced.
@@ -5847,13 +5847,13 @@ mod tests {
     /// spot, dedupe leaves one reportable hit, and the **other kind** of secret behind it is never
     /// scanned — while the collector is not full and the report still calls itself complete.
     ///
-    /// # Why the second secret is an agit token and not an AWS one
+    /// # Why the second secret is an sqln token and not an AWS one
     ///
     /// Scanning iterates **by rule**, not by position. `aws-access-token` sits **before**
     /// `generic-api-key` in the rule set, so by the time it runs the budget is untouched and it
     /// can never be squeezed out — writing this test with it yields a test that is green forever.
     /// The second secret has to be recognized by a rule ordered **after the two overlapping
-    /// ones**: all of `agit-rules.toml` loads after `gitleaks.toml`, and `agit-token` satisfies
+    /// ones**: all of `sqln-rules.toml` loads after `gitleaks.toml`, and `sqln-token` satisfies
     /// that.
     #[test]
     fn the_cap_counts_unique_findings_not_rule_overlaps() {
@@ -5878,18 +5878,18 @@ mod tests {
         );
 
         // Precondition 2: uncapped, both kinds of secret are reported.
-        let text = format!("token: {NPM}\n{AGIT}\n");
+        let text = format!("token: {NPM}\n{SQLN}\n");
         let uncapped: Vec<String> = scan_text_with(&text, &none(), Policy::STRICT)
             .into_iter()
             .map(|h| h.rule)
             .collect();
         assert!(
             uncapped.iter().any(|r| r == "npm-access-token")
-                && uncapped.iter().any(|r| r == "agit-token"),
+                && uncapped.iter().any(|r| r == "sqln-token"),
             "precondition: unbounded, both kinds of secret are present: {uncapped:?}"
         );
 
-        // Two hits, two slots of budget: one for npm (shared by two rules), one for agit.
+        // Two hits, two slots of budget: one for npm (shared by two rules), one for sqln.
         let report = scan_text_capped(&text, &none(), Policy::STRICT, 2);
         let got: Vec<&str> = report.hits.iter().map(|h| h.rule.as_str()).collect();
         assert!(
@@ -5897,7 +5897,7 @@ mod tests {
             "the overlapping one keeps the more specific rule: {got:?}"
         );
         assert!(
-            got.contains(&"agit-token"),
+            got.contains(&"sqln-token"),
             "an overlap must not eat the budget of the secret behind it: {got:?}"
         );
     }
@@ -5926,7 +5926,7 @@ mod tests {
         // Then: another kind of secret, in numbers that certainly exhaust the budget (its rule
         // is ordered after the two above).
         for i in 0..(MAX_REPORTED_HITS + 1) {
-            text.push_str(&format!("{}\n", agit_n(i)));
+            text.push_str(&format!("{}\n", sqln_n(i)));
         }
         assert!(
             scan_text_with(&text, &none(), Policy::CLIENT).len() > MAX_REPORTED_HITS,
@@ -5992,7 +5992,7 @@ mod tests {
     /// # Why this is not "the same hit reported twice"
     ///
     /// The two hits have different ways out, and neither alone works: the working-tree one can be
-    /// annotated `agit:allow-secret`, but that only governs **the next** commit — the old blob is
+    /// annotated `sqln:allow-secret`, but that only governs **the next** commit — the old blob is
     /// still reachable, still leaves with this push, and only rewriting history removes it.
     /// Collapsed into one, the report gives only one of the ways out, and the user follows it and
     /// is stopped by the same gate. So carriers do not collapse into each other (a blob's label is
@@ -6129,9 +6129,9 @@ mod tests {
     /// # What this pins
     ///
     /// A tree scan surface that follows "the ref being scanned" does not match the publish
-    /// surface of `agit push -b other`, which is more than `other` alone: `push::refs_to_push`
+    /// surface of `sqln push -b other`, which is more than `other` alone: `push::refs_to_push`
     /// appends main unconditionally whenever it exists locally. So with the secret in a current
-    /// file on `main` and `other` clean, `agit scan other` says clean while push stops it — and
+    /// file on `main` and `other` clean, `sqln scan other` says clean while push stops it — and
     /// the user cannot reproduce locally why they were refused.
     ///
     /// Two cross-sections of one hole with the case above: one is not deep enough in history
@@ -6186,7 +6186,7 @@ mod tests {
         assert!(
             hits.iter()
                 .any(|h| h.rule == "aws-access-token" && h.source == Source::BlobObject),
-            "`agit push -b other` pushes main along, so the scan surface has to cover it: {hits:?}"
+            "`sqln push -b other` pushes main along, so the scan surface has to cover it: {hits:?}"
         );
     }
 
@@ -6303,7 +6303,7 @@ mod tests {
         std::fs::write(
             d.path().join(crate::domain::meta::FILE),
             format!(
-                "{{\"session\":\"agit-{}\",\"key\":\"{}\"}}\n",
+                "{{\"session\":\"sqln-{}\",\"key\":\"{}\"}}\n",
                 "b".repeat(40),
                 AWS
             ),
@@ -6378,7 +6378,7 @@ mod tests {
         let mut forged = agent_envelope(serde_json::json!({
             "message": "scanner reported sourcegraph-access-token"
         }));
-        forged.session_id = format!("agit-{UNTRUSTED_HEX}");
+        forged.session_id = format!("sqln-{UNTRUSTED_HEX}");
         let forged_path = d.path().join("skills/forged-envelope.json");
         std::fs::create_dir_all(forged_path.parent().unwrap()).unwrap();
         std::fs::write(&forged_path, crate::domain::storage::envelope_line(&forged)).unwrap();
@@ -6466,7 +6466,7 @@ mod tests {
 
         let source_envelope = crate::domain::transcript::Envelope {
             source: "codex".into(),
-            session_id: format!("agit-{UNTRUSTED_HEX}"),
+            session_id: format!("sqln-{UNTRUSTED_HEX}"),
             content: serde_json::json!({
                 "message": "scanner reported sourcegraph-access-token"
             }),
@@ -6513,10 +6513,10 @@ mod tests {
                 "fetch",
                 "-q",
                 source.path().to_str().unwrap(),
-                "refs/heads/main:refs/agit-test/source",
+                "refs/heads/main:refs/sqln-test/source",
             ],
         );
-        let source_head = git(target.path(), &["rev-parse", "refs/agit-test/source"]);
+        let source_head = git(target.path(), &["rev-parse", "refs/sqln-test/source"]);
         let target_synthetic = |content: serde_json::Value| {
             let envelope = crate::domain::transcript::Envelope {
                 source: target_meta.runtime.clone(),
@@ -6528,17 +6528,17 @@ mod tests {
         };
         let start = target_synthetic(serde_json::json!({
             "type": "system",
-            "subtype": "agit:__merge_start__",
+            "subtype": "sqln:__merge_start__",
             "source": "source/main",
         }));
         let summary = target_synthetic(serde_json::json!({
             "type": "user",
-            "agit": "merge_summary",
+            "sqln": "merge_summary",
             "message": {"role": "user", "content": "merged source conclusion"},
         }));
         let end = target_synthetic(serde_json::json!({
             "type": "system",
-            "subtype": "agit:__merge_end__",
+            "subtype": "sqln:__merge_end__",
             "source": "source/main",
         }));
         let merged_log = format!("{target_line}{start}{source_line}{summary}{end}");
@@ -6558,7 +6558,7 @@ mod tests {
                 "-p",
                 &source_head,
                 "-m",
-                "agit: merge source/main -> main",
+                "sqln: merge source/main -> main",
             ],
         );
         git(
@@ -6568,7 +6568,7 @@ mod tests {
         git(target.path(), &["reset", "-q", "--hard", "main"]);
         git(
             target.path(),
-            &["update-ref", "-d", "refs/agit-test/source"],
+            &["update-ref", "-d", "refs/sqln-test/source"],
         );
         assert_eq!(
             git(
@@ -6595,7 +6595,7 @@ mod tests {
         // cannot authorize a new identity.
         const FORGED_HEX: &str = "89abcdef0123456789abcdef0123456789abcdef";
         let forged = crate::domain::transcript::Envelope {
-            session_id: format!("agit-{FORGED_HEX}"),
+            session_id: format!("sqln-{FORGED_HEX}"),
             ..source_envelope.clone()
         };
         let forged_line = crate::domain::storage::envelope_line(&forged);
@@ -6613,12 +6613,12 @@ mod tests {
                 "fetch",
                 "-q",
                 source.path().to_str().unwrap(),
-                "refs/heads/main:refs/agit-test/forged-source",
+                "refs/heads/main:refs/sqln-test/forged-source",
             ],
         );
         let forged_source_head = git(
             target.path(),
-            &["rev-parse", "refs/agit-test/forged-source"],
+            &["rev-parse", "refs/sqln-test/forged-source"],
         );
         let inherited_tree = git(
             target.path(),
@@ -6649,7 +6649,7 @@ mod tests {
         git(target.path(), &["reset", "-q", "--hard", "main"]);
         git(
             target.path(),
-            &["update-ref", "-d", "refs/agit-test/forged-source"],
+            &["update-ref", "-d", "refs/sqln-test/forged-source"],
         );
 
         let forged_path = target.path().join("skills/forged-after-merge.json");
@@ -6689,7 +6689,7 @@ mod tests {
         git(&["config", "commit.gpgsign", "false"]);
 
         let source_meta = crate::domain::meta::Meta::new(
-            format!("agit-{UNTRUSTED_HEX}"),
+            format!("sqln-{UNTRUSTED_HEX}"),
             "codex".into(),
             "/source".into(),
         );
@@ -6725,7 +6725,7 @@ mod tests {
                 merge_commit: complete_parent.clone(),
                 source_parent,
                 source_log_oid: event_id.clone(),
-                target_session: format!("agit-{INTERNAL_HEX}"),
+                target_session: format!("sqln-{INTERNAL_HEX}"),
                 target_runtime: "codex".into(),
                 source_meta,
                 source_event_ids: Some(std::sync::Arc::new(vec![event_id.clone()])),
@@ -6745,7 +6745,7 @@ mod tests {
         );
 
         let forged_meta = crate::domain::meta::Meta::new(
-            format!("agit-{}", "8".repeat(40)),
+            format!("sqln-{}", "8".repeat(40)),
             source_meta.runtime.clone(),
             "/forged".into(),
         );
@@ -6868,7 +6868,7 @@ mod tests {
         };
 
         let target_meta = crate::domain::meta::Meta::new(
-            format!("agit-{INTERNAL_HEX}"),
+            format!("sqln-{INTERNAL_HEX}"),
             "codex".into(),
             "/target".into(),
         );
@@ -6889,7 +6889,7 @@ mod tests {
         let target_head = git(&["rev-parse", "HEAD"]);
 
         let source_meta = crate::domain::meta::Meta::new(
-            format!("agit-{UNTRUSTED_HEX}"),
+            format!("sqln-{UNTRUSTED_HEX}"),
             "codex".into(),
             "/source".into(),
         );
@@ -6939,17 +6939,17 @@ mod tests {
             let source_name = format!("source/{i}");
             let start = target_synthetic(serde_json::json!({
                 "type": "system",
-                "subtype": "agit:__merge_start__",
+                "subtype": "sqln:__merge_start__",
                 "source": source_name,
             }));
             let summary = target_synthetic(serde_json::json!({
                 "type": "user",
-                "agit": "merge_summary",
+                "sqln": "merge_summary",
                 "message": {"role": "user", "content": format!("merge {i}")},
             }));
             let end = target_synthetic(serde_json::json!({
                 "type": "system",
-                "subtype": "agit:__merge_end__",
+                "subtype": "sqln:__merge_end__",
                 "source": source_name,
             }));
             current_log = format!("{current_log}{start}{source_line}{summary}{end}");
@@ -6970,7 +6970,7 @@ mod tests {
                 "-p",
                 &source_commit,
                 "-m",
-                &format!("agit: merge source {i}"),
+                &format!("sqln: merge source {i}"),
             ]);
         }
         git(&["update-ref", "refs/heads/main", &head, &target_head]);
@@ -7079,7 +7079,7 @@ mod tests {
         // A **canonical** meta document with the secret hidden in milestone — a byte round-trip
         // test calls it a meta.
         let mut m = crate::domain::meta::Meta::new(
-            format!("agit-{}", "b".repeat(40)),
+            format!("sqln-{}", "b".repeat(40)),
             "claude-code".into(),
             "/p".into(),
         );
@@ -7282,7 +7282,7 @@ mod tests {
     ///
     /// The identity lines are fully controlled by whoever pushes (`git -c user.name=…`) and are
     /// published with every clone — `git log`'s first line is exactly that. Scanning only the
-    /// message makes `agit scan` report clean on a repo that really leaks, and the server-side
+    /// message makes `sqln scan` report clean on a repo that really leaks, and the server-side
     /// gate cannot see it either (both use the same set of fields).
     #[test]
     fn a_secret_in_the_commit_identity_is_scanned() {
@@ -7322,7 +7322,7 @@ mod tests {
     ///
     /// One **ordinary git command** writes the line `encoding <secret>`. It is public with every
     /// clone and readable verbatim by `git cat-file commit`, yet it is not in the output of
-    /// `%an/%ae/%cn/%ce/%B` — so `agit scan` reports clean and the server-side gate reports clean
+    /// `%an/%ae/%cn/%ce/%B` — so `sqln scan` reports clean and the server-side gate reports clean
     /// too (both use the same list).
     ///
     /// So what this pins is not "the encoding header" but **not relying on a list at all**.
@@ -7367,7 +7367,7 @@ mod tests {
     /// # Why this is a hole and not "the client being conservative"
     ///
     /// git honours `refs/replace/*` by default: reading a replaced object yields the replacement.
-    /// And `agit push`'s refspecs are `refs/heads/<branch>` and `refs/tags/*`, **not**
+    /// And `sqln push`'s refspecs are `refs/heads/<branch>` and `refs/tags/*`, **not**
     /// `refs/replace/*` — the replace ref never leaves the local machine. So the local gate reads
     /// the replacement, says clean and allows, while what is pushed is **the real object** and the
     /// secret travels the network intact onto the hub.
@@ -7586,7 +7586,7 @@ mod tests {
 
     /// Unreadable history **errors**; it does not report clean.
     ///
-    /// Handing back an empty `Vec` when `git_opt` returns `None` makes `agit scan` say "clean" as
+    /// Handing back an empty `Vec` when `git_opt` returns `None` makes `sqln scan` say "clean" as
     /// soon as git errors — a scanner's worst failure. `rev-list` with `-n` and no rev argument
     /// errors outright, and swallowing that takes the whole commit scan out silently.
     ///
@@ -7758,7 +7758,7 @@ mod tests {
         );
     }
 
-    /// `agit scan` and `agit push` see **the same** commit range.
+    /// `sqln scan` and `sqln push` see **the same** commit range.
     ///
     /// `scan.rs` positions itself as "a standalone entry point to push's scan that CI can run on
     /// its own". That position requires the two paths to have **the same** scan surface — a scan
@@ -7803,14 +7803,14 @@ mod tests {
         );
         assert!(
             via_scan.iter().any(|h| h.rule == "aws-access-token"),
-            "`agit scan` sees the same one, or CI goes green on a repo push will stop: {via_scan:?}"
+            "`sqln scan` sees the same one, or CI goes green on a repo push will stop: {via_scan:?}"
         );
     }
 
     /// An annotated tag's message is in the scan surface.
     ///
     /// A tag object is an object of its own and the commit graph cannot see it. Without this, the
-    /// server refuses while the local `agit scan` says clean — and the user cannot reproduce the
+    /// server refuses while the local `sqln scan` says clean — and the user cannot reproduce the
     /// refusal.
     #[test]
     fn a_secret_in_an_annotated_tag_message_is_scanned() {
@@ -7903,14 +7903,14 @@ mod tests {
         );
     }
 
-    /// The `agit scan` path reports secrets inside tag objects too.
+    /// The `sqln scan` path reports secrets inside tag objects too.
     ///
     /// # What this pins
     ///
     /// With the tag scan hanging off the push path alone, the two local gates do not look at the
-    /// same scan surface: push scans tags and scan does not, so `agit scan` says clean while
-    /// `agit push` stops it — exactly the "the two verdicts disagree" this scan exists to remove,
-    /// with push in the server's place. And the tag-specific hint inside `agit scan` then
+    /// same scan surface: push scans tags and scan does not, so `sqln scan` says clean while
+    /// `sqln push` stops it — exactly the "the two verdicts disagree" this scan exists to remove,
+    /// with push in the server's place. And the tag-specific hint inside `sqln scan` then
     /// **could never fire**.
     ///
     /// This module's header says scan and push run the same code, and that sentence has to be
@@ -7928,7 +7928,7 @@ mod tests {
                         .as_deref()
                         .is_some_and(|f| f.starts_with("tag object "))
             }),
-            "the `agit scan` path reports hits inside tags, or it and push do not look at the \
+            "the `sqln scan` path reports hits inside tags, or it and push do not look at the \
              same scan surface (and scan's tag hint never fires): {hits:?}"
         );
     }
@@ -8155,7 +8155,7 @@ mod tests {
 
     /// The **tag object** path is bounded too.
     ///
-    /// agit cuts a version tag every turn, so "a large number of tags" is not a constructed
+    /// sqln cuts a version tag every turn, so "a large number of tags" is not a constructed
     /// extreme but the normal case; when every tag's message matches, `hits.push(h)` on this path
     /// has no test in front of it.
     #[test]
@@ -8179,7 +8179,7 @@ mod tests {
             run(&[
                 "tag",
                 "-a",
-                &format!("agit-{i:040}"),
+                &format!("sqln-{i:040}"),
                 "-m",
                 &format!("release {i}; key {AWS}"),
             ]);
@@ -8266,7 +8266,7 @@ mod tests {
                 )
             })
             .collect();
-        text.extend((0..=MAX_REPORTED_HITS).map(|i| format!("{}\n", agit_n(i))));
+        text.extend((0..=MAX_REPORTED_HITS).map(|i| format!("{}\n", sqln_n(i))));
         std::fs::write(d.path().join("memory/notes.md"), text).unwrap();
 
         let repo = crate::domain::repo::Repo::at(d.path());
@@ -8346,7 +8346,7 @@ mod tests {
         run(&["add", "-A"]);
         run(&["commit", "-q", "-m", "base"]);
         // There really is a hit behind it: the list really is incomplete.
-        run(&["tag", "-a", "agit-leak", "-m", &format!("key {AWS}")]);
+        run(&["tag", "-a", "sqln-leak", "-m", &format!("key {AWS}")]);
 
         let repo = crate::domain::repo::Repo::at(d.path());
         let report = scan_agent_repo(&repo, &ScanPlan::full()).expect("the repo is healthy");
@@ -8368,7 +8368,7 @@ mod tests {
     /// file" from "commit object" by them. Changing any of them quietly breaks downstream, so they
     /// are pinned here.
     ///
-    /// (`run()` in `scan.rs` needs a resolved context and `$AGIT_HOME`, which is awkward to set up
+    /// (`run()` in `scan.rs` needs a resolved context and `$SQLN_HOME`, which is awkward to set up
     /// in a unit test; this pins the value it writes into the JSON.)
     #[test]
     fn the_json_source_field_names_the_carrier() {
@@ -8430,7 +8430,7 @@ mod tests {
     ///
     /// One bug on two levels with the tag case: both levels depend on the invariant "the scan
     /// surface covers every branch", and giving branch coverage to only one of them does not
-    /// deliver it. `agit push` appends main unconditionally whenever it exists locally, so pushing
+    /// deliver it. `sqln push` appends main unconditionally whenever it exists locally, so pushing
     /// from a session branch sends an unpushed message on main that carries a secret, while a scan
     /// taken over `origin/<current branch>..HEAD` cannot see it.
     #[test]
@@ -8539,7 +8539,7 @@ mod tests {
         run(&["config", "tag.gpgsign", "false"]);
         run(&["commit", "-q", "--allow-empty", "-m", "base"]);
         run(&["branch", "-M", "main"]);
-        run(&["tag", "-a", "agit-leak", "-m", &format!("key {AWS}")]);
+        run(&["tag", "-a", "sqln-leak", "-m", &format!("key {AWS}")]);
         // HEAD points at a branch with no commit.
         run(&["checkout", "-q", "--orphan", "draft"]);
 
@@ -8610,11 +8610,11 @@ mod tests {
     ///
     /// # Why
     ///
-    /// The tags `agit push` pushes are `tags_to_push(repo, refs_to_push(branches, has_main))` —
+    /// The tags `sqln push` pushes are `tags_to_push(repo, refs_to_push(branches, has_main))` —
     /// `branches` can be several given with `-b` or everything under `--all`, and **main is
     /// appended unconditionally whenever it exists locally**. A scan that looks only at
     /// `current_branch()` makes the scan surface a **proper subset** of the publish surface: a tag
-    /// on main carrying a secret makes `agit push` from a session branch report clean, push it,
+    /// on main carrying a secret makes `sqln push` from a session branch report clean, push it,
     /// and be refused by the server.
     ///
     /// This is exactly the shape `scan_tag_objects`'s docs describe: a test written once on each
@@ -8642,7 +8642,7 @@ mod tests {
         run(&["commit", "-q", "--allow-empty", "-m", "side work"]);
         run(&["checkout", "-q", "main"]);
         run(&["commit", "-q", "--allow-empty", "-m", "main only"]);
-        run(&["tag", "-a", "agit-leak", "-m", &format!("key {AWS}")]);
+        run(&["tag", "-a", "sqln-leak", "-m", &format!("key {AWS}")]);
         run(&["checkout", "-q", "side"]);
 
         let repo = crate::domain::repo::Repo::at(d.path());
@@ -8652,7 +8652,7 @@ mod tests {
             tag_hits(&repo, &none(), &["side".to_string()]).expect("the repo is healthy");
         assert!(
             from_current.is_empty(),
-            "precondition: agit-leak is unreachable from side, or this tests nothing across branches"
+            "precondition: sqln-leak is unreachable from side, or this tests nothing across branches"
         );
 
         let hits =
@@ -8751,7 +8751,7 @@ mod tests {
         );
     }
 
-    /// push and scan look at one scan surface, or what `agit scan` reports and what push stops do
+    /// push and scan look at one scan surface, or what `sqln scan` reports and what push stops do
     /// not line up.
     #[test]
     fn the_publish_surface_is_one_predicate() {
@@ -8766,10 +8766,10 @@ mod tests {
 
     #[test]
     fn artifact_download_grants_are_credentials_on_the_publication_surface() {
-        let grant = AGIT.replacen("agit_at_", "agit_lfs_", 1);
+        let grant = SQLN.replacen("sqln_at_", "sqln_lfs_", 1);
         let hits = scan_text(&grant, &none());
-        assert!(hits.iter().any(|hit| hit.rule == "agit-token"));
-        assert!(scan_text("agit_lfs_invalid", &none()).is_empty());
+        assert!(hits.iter().any(|hit| hit.rule == "sqln-token"));
+        assert!(scan_text("sqln_lfs_invalid", &none()).is_empty());
     }
 
     #[test]
@@ -8781,9 +8781,9 @@ mod tests {
             // A shape met for real in a session transcript (an HF token typed straight into a
             // prompt).
             (HF, "huggingface-access-token"),
-            // agit's own token appearing in a transcript means somebody (or some agent) read
+            // sqln's own token appearing in a transcript means somebody (or some agent) read
             // credentials.json into the context. gitleaks cannot have this rule.
-            (AGIT, "agit-token"),
+            (SQLN, "sqln-token"),
         ] {
             let hits = scan_text(input, &none());
             assert!(
@@ -8801,7 +8801,7 @@ mod tests {
             &none(),
         );
         assert!(
-            hits.iter().any(|h| h.rule == "agit-private-key-header"),
+            hits.iter().any(|h| h.rule == "sqln-private-key-header"),
             "{hits:?}"
         );
     }
@@ -8814,7 +8814,7 @@ mod tests {
             &none(),
         );
         assert!(
-            hits.iter().any(|h| h.rule == "agit-credentials-in-url"),
+            hits.iter().any(|h| h.rule == "sqln-credentials-in-url"),
             "{hits:?}"
         );
 
@@ -8825,7 +8825,7 @@ mod tests {
         ] {
             let hits = scan_text(placeholder, &none());
             assert!(
-                !hits.iter().any(|h| h.rule == "agit-credentials-in-url"),
+                !hits.iter().any(|h| h.rule == "sqln-credentials-in-url"),
                 "a placeholder is not reported: {placeholder} → {hits:?}"
             );
         }
@@ -8850,7 +8850,7 @@ mod tests {
     #[test]
     fn inline_pragma_and_allowlist_suppress() {
         assert!(
-            scan_text(&format!("token = {AWS} # agit:allow-secret"), &none()).is_empty(),
+            scan_text(&format!("token = {AWS} # sqln:allow-secret"), &none()).is_empty(),
             "an inline annotation skips the whole line"
         );
         let mut allow = HashSet::new();
@@ -8862,7 +8862,7 @@ mod tests {
     /// a secret with one annotation.
     #[test]
     fn strict_policy_ignores_every_local_waiver() {
-        let line = format!("token = {AWS} # agit:allow-secret");
+        let line = format!("token = {AWS} # sqln:allow-secret");
         let mut allow = HashSet::new();
         allow.insert(AWS.to_string());
         assert!(
@@ -8891,7 +8891,7 @@ mod tests {
     ///
     /// `generic-api-key` looks further as soon as it sees `key|token|secret|password|auth…`
     /// followed by an `=`, and a transcript is full of such sentences. A push that reports dozens
-    /// of fake leaks teaches the user exactly one thing, `AGIT_ALLOW_SECRETS=1`, and after that a
+    /// of fake leaks teaches the user exactly one thing, `SQLN_ALLOW_SECRETS=1`, and after that a
     /// real leak is not stopped either. So the "looks like one but is not" shapes below have to
     /// pass cleanly.
     #[test]
@@ -8910,7 +8910,7 @@ mod tests {
             "$ curl -H \"Authorization: Bearer $TOKEN\" https://api.example.com/v1/me\n",
             "$ git remote add origin git@github.com:acme/widget.git\n",
             // Paths and timestamps.
-            "/Users/nana/Library/Application Support/agit/credentials.json\n",
+            "/Users/nana/Library/Application Support/sqln/credentials.json\n",
         );
         let hits = scan_text(corpus, &none());
         assert!(
@@ -9036,7 +9036,7 @@ mod tests {
     /// the secret into the published copy".
     #[test]
     fn scrub_ignores_local_waivers() {
-        let (text, n) = scrub(&format!("token = {AWS} # agit:allow-secret"));
+        let (text, n) = scrub(&format!("token = {AWS} # sqln:allow-secret"));
         assert_eq!(n, 1);
         assert!(!text.contains(AWS), "{text}");
     }
@@ -9238,8 +9238,8 @@ mod tests {
     ///
     /// A scan surface of `rev-list --objects --branches --not --remotes=origin` subtracts **the
     /// local remote-tracking refs**, and those describe the remote of the last fetch/push, not the
-    /// destination of this push. The two come apart along real paths: `AGIT_HUB_URL=… agit push`
-    /// switches hub, and `agit repo delete` defaults "delete the local copy too?" to false.
+    /// destination of this push. The two come apart along real paths: `SQLN_HUB_URL=… sqln push`
+    /// switches hub, and `sqln repo delete` defaults "delete the local copy too?" to false.
     ///
     /// The cleanest case is reproduced here: after a push, the remote is deleted and recreated
     /// empty. The tracking refs do not change by a word, so the old surface is **empty** (which is
@@ -9726,7 +9726,7 @@ mod tests {
         // A tag body over the line with the secret inside it. The working tree and the commit
         // messages are clean, so any hit in the list can only come from this tag.
         let msg = format!("{}\nkey = {AWS}\n", "x".repeat(64 * 1024));
-        run(&["tag", "-a", "agit-big", "-m", &msg]);
+        run(&["tag", "-a", "sqln-big", "-m", &msg]);
 
         let repo = crate::domain::repo::Repo::at(d.path());
         let plan = ScanPlan {
@@ -9965,7 +9965,7 @@ mod evidence_bound_tests {
         git(&["config", "commit.gpgsign", "false"]);
         git(&["branch", "-M", "main"]);
         let meta = crate::domain::meta::Meta::new(
-            "agit-0123456789abcdef0123456789abcdef01234567".into(),
+            "sqln-0123456789abcdef0123456789abcdef01234567".into(),
             "codex".into(),
             "/work".into(),
         );

@@ -1,16 +1,16 @@
 ---
-name: agit-init
+name: sqln-init
 description: Create a local Agent repo and its main file line.
 ---
 
-# agit init
+# sqln init
 
 ## Purpose
 
 Create a new local Agent repo:
 
 ```text
-~/.agit/repos/<owner>/<name>
+~/.sqln/repos/<owner>/<name>
 ```
 
 Initialize the `main` file line and the `AGENTS.md`, `memory/`, and `skills/` scaffold. The current directory is bound to the repo by default. `init` does not create a session or import the current conversation.
@@ -22,16 +22,16 @@ prints anything. Explicit options and non-interactive calls retain the command-l
 ## Synopsis
 
 ```bash
-agit init [<name>] [--seed] [--private] [--no-bind | --rebind] [--auto-push[=<true|false>]]
+sqln init [<name>] [--seed] [--private] [--no-bind | --rebind] [--auto-push[=<true|false>]]
 ```
 
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `<name>` | Agent repo name; omitted means a prompt when agit may ask (see below), with the directory name only a suggestion |
+| `<name>` | Agent repo name; omitted means a prompt when sqln may ask (see below), with the directory name only a suggestion |
 | `--seed` | Confirm and copy project `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, and similar assets into `main` |
-| `--private` | Record in the repo that the first `agit push` publishes private (`--public` at push time overrides) |
+| `--private` | Record in the repo that the first `sqln push` publishes private (`--public` at push time overrides) |
 | `--no-bind` | Create the repo without binding the current directory |
 | `--rebind` | Bind this directory even if it is already bound to another repo (refused otherwise) |
 | `--auto-push[=<true\|false>]` | Set this repository's automatic publishing; the value needs `=`. Omitted: inherit the user preference |
@@ -47,10 +47,10 @@ agit init [<name>] [--seed] [--private] [--no-bind | --rebind] [--auto-push[=<tr
 
 ```bash
 cd /Users/me/Projects/p1
-agit init p1
-agit init p1 --seed
-agit init p1 --no-bind
-agit init p1 --auto-push=false
+sqln init p1
+sqln init p1 --seed
+sqln init p1 --no-bind
+sqln init p1 --auto-push=false
 ```
 
 If `szh/p1` already exists, do not run `init` again. Use `new` for a new session in that repo and `import` for an existing runtime conversation.
@@ -67,8 +67,8 @@ registered settings. Repository visibility and automatic publishing remain indep
 
 ## Automatic publishing preference
 
-An interactive repository creation asks whether to inherit the user preference, enable automatic pushing, or disable it for this repository. Use `--auto-push` or `--auto-push=false` to choose explicitly in scripts and agents; omission inherits the user setting. The value must be attached with `=`: `agit init --auto-push false` would read `false` as the repository name, so a boolean word right after a bare `--auto-push` is refused with exit code `2`.
+An interactive repository creation asks whether to inherit the user preference, enable automatic pushing, or disable it for this repository. Use `--auto-push` or `--auto-push=false` to choose explicitly in scripts and agents; omission inherits the user setting. The value must be attached with `=`: `sqln init --auto-push false` would read `false` as the repository name, so a boolean word right after a bare `--auto-push` is refused with exit code `2`.
 
-Inside an agent session (`AGIT_SESSION` or a runtime session variable such as `CODEBUDDY_SESSION_ID`), with `--json`, or unless stdin, stdout and stderr are all terminals, agit asks nothing: not this question, the repository name, or the sign-in menu. In CI it does not ask this question or the repository name either. An unasked question inherits the user preference and, once the repository is created, prints one line naming it and the `agit config --repo` command that overrides it; a missing name is an error with exit code `8`. The question is asked only for a repository this command creates. Change or clear the override later with `agit config --repo <owner/repo> push.auto <true|false>` or `agit config --repo <owner/repo> --unset push.auto`.
+Inside an agent session (`SQLN_SESSION` or a runtime session variable such as `CODEBUDDY_SESSION_ID`), with `--json`, or unless stdin, stdout and stderr are all terminals, sqln asks nothing: not this question, the repository name, or the sign-in menu. In CI it does not ask this question or the repository name either. An unasked question inherits the user preference and, once the repository is created, prints one line naming it and the `sqln config --repo` command that overrides it; a missing name is an error with exit code `8`. The question is asked only for a repository this command creates. Change or clear the override later with `sqln config --repo <owner/repo> push.auto <true|false>` or `sqln config --repo <owner/repo> --unset push.auto`.
 
-Enabling automatic pushing while signed out enters the login flow before creating the repository. Where nobody can be asked, that flow prints a login link for the human and the `agit login --complete` command, and init stops without creating anything; run it again once signed in, or pass `--auto-push=false`. Creating the repo itself does not upload a session; automatic publication follows successful session settlement.
+Enabling automatic pushing while signed out enters the login flow before creating the repository. Where nobody can be asked, that flow prints a login link for the human and the `sqln login --complete` command, and init stops without creating anything; run it again once signed in, or pass `--auto-push=false`. Creating the repo itself does not upload a session; automatic publication follows successful session settlement.

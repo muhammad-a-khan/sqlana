@@ -1,9 +1,9 @@
 ---
-name: agit-whoami
-description: Show the current AgentGit Hub identity.
+name: sqln-whoami
+description: Show the current Sqlana Hub identity.
 ---
 
-# agit whoami
+# sqln whoami
 
 ## Purpose
 
@@ -12,7 +12,7 @@ Show the current Hub, account, email, and credential expiry offline by default. 
 ## Synopsis
 
 ```bash
-agit whoami [--check]
+sqln whoami [--check]
 ```
 
 ## Options
@@ -30,6 +30,6 @@ agit whoami [--check]
 ## Examples
 
 ```bash
-agit whoami
-agit whoami --check
+sqln whoami
+sqln whoami --check
 ```

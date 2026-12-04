@@ -8,10 +8,10 @@ use std::process::Stdio;
 /// Set on background children so a commit an automatic push started doesn't start another. It
 /// only ever holds a push back: no push reads it to decide that it is automatic. A background
 /// save or fetch reads it to ask the Hub nothing it has no reason or sign-in for.
-pub(super) const AUTOMATIC_ENV: &str = "AGIT_AUTO_PUSH";
+pub(super) const AUTOMATIC_ENV: &str = "SQLN_AUTO_PUSH";
 
 /// The internal entry point background spawners publish through; [`automatic_push`] is the only
-/// code that names it. It is not a flag of `agit push`, whose pushes are always the person's own.
+/// code that names it. It is not a flag of `sqln push`, whose pushes are always the person's own.
 pub(crate) const AUTOMATIC_ENTRY: &str = "__push-automatic";
 
 static AUTOMATIC: std::sync::OnceLock<()> = std::sync::OnceLock::new();
@@ -28,7 +28,7 @@ pub(crate) fn is_automatic() -> bool {
 
 /// Whether the person turned automatic publication off for `repository` on this computer: in its
 /// own checkout here, or for every repository when there is none. A repository that publishes to
-/// it on their behalf, such as the device-local one a Hub-enrolled folder uses, carries agit's own
+/// it on their behalf, such as the device-local one a Hub-enrolled folder uses, carries sqln's own
 /// value, so its enrolment and its pushes are judged by this instead; judged by its own value
 /// alone, it keeps uploading after the person turned the destination off.
 pub(crate) fn publication_explicitly_off(repository: &str) -> crate::Result<bool> {
@@ -108,7 +108,7 @@ pub(crate) fn refusal(repo: &Repo, repository: &str) -> crate::Result<(Off, Opti
     Ok(match checkout {
         Some(_) => (
             Off::Destination,
-            Some(format!("agit config --repo {repository} push.auto true")),
+            Some(format!("sqln config --repo {repository} push.auto true")),
         ),
         None => (Off::UserDefault, None),
     })
@@ -120,10 +120,10 @@ pub(crate) const DISABLED_FOR_REPOSITORY: &str =
 
 /// A background child may use saved consent, never a parent's interactive confirmation flag.
 pub(crate) fn configure(command: &mut std::process::Command) {
-    command.env(AUTOMATIC_ENV, "1").env_remove("AGIT_YES");
+    command.env(AUTOMATIC_ENV, "1").env_remove("SQLN_YES");
 }
 
-/// Makes `command`, an agit executable with its global options set, an automatic publication of
+/// Makes `command`, an sqln executable with its global options set, an automatic publication of
 /// `target`. Every background push is spawned through here.
 pub(crate) fn automatic_push(command: &mut std::process::Command, target: &str) {
     configure(command);
@@ -141,9 +141,9 @@ pub(crate) fn automatic_push_up_to(command: &mut std::process::Command, target: 
 #[test]
 fn unattended_children_cannot_inherit_interactive_consent() {
     let mut command = std::process::Command::new("sh");
-    command.env("AGIT_YES", "1").args([
+    command.env("SQLN_YES", "1").args([
         "-c",
-        "test \"$AGIT_AUTO_PUSH\" = 1 && test -z \"${AGIT_YES+x}\"",
+        "test \"$SQLN_AUTO_PUSH\" = 1 && test -z \"${SQLN_YES+x}\"",
     ]);
     configure(&mut command);
     assert!(command.status().unwrap().success());
@@ -207,7 +207,7 @@ pub(super) fn after_settlement(
     }
     let target = format!("{slug}@{branch}");
     // A settlement detached from the runtime has no terminal to tell the outcome on, so it is
-    // recorded for the next turn's end and `agit status` to tell.
+    // recorded for the next turn's end and `sqln status` to tell.
     let recorded = super::upload_outcome::recorded(
         super::upload_outcome::Place::of(slug, branch),
         &after,
@@ -221,12 +221,12 @@ pub(super) fn after_settlement(
                 automatic_push(&mut command, &target);
                 command
                     .current_dir(directory)
-                    .env("AGIT_SESSION", &target)
-                    .env("AGIT_TUI", "0")
+                    .env("SQLN_SESSION", &target)
+                    .env("SQLN_TUI", "0")
                     .stdin(Stdio::null());
                 // Statistics attribute the push to the settling invocation, which may be a hook.
                 if let Some(parent) = crate::telemetry::parent_invocation_id() {
-                    command.env("AGIT_TELEMETRY_PARENT_ID", parent);
+                    command.env("SQLN_TELEMETRY_PARENT_ID", parent);
                 }
                 command.output()
             })
@@ -256,7 +256,7 @@ pub(super) fn after_settlement(
                 // The next turn uploads again, so the way to stop it comes with the notice.
                 if super::project::binds(slug) {
                     ui::hint(&format!(
-                        "not this one? `agit project drop {target}` stops recording it; `agit project undrop {target}` brings it back, and a later `agit save` of the conversation saves it into a new branch instead"
+                        "not this one? `sqln project drop {target}` stops recording it; `sqln project undrop {target}` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead"
                     ));
                 }
             }
@@ -267,7 +267,7 @@ pub(super) fn after_settlement(
                     "saved locally; automatic push failed for {target}: {reason}"
                 ));
                 if hints.is_empty() {
-                    ui::hint(&format!("retry with `agit push {target}`"));
+                    ui::hint(&format!("retry with `sqln push {target}`"));
                 }
                 for hint in hints {
                     ui::hint(&hint);
@@ -281,7 +281,7 @@ pub(super) fn after_settlement(
 
 fn unexplained(target: &str) {
     ui::warning(&format!(
-        "saved locally; automatic push failed for {target}. Run `agit push {target}` to inspect the problem and retry."
+        "saved locally; automatic push failed for {target}. Run `sqln push {target}` to inspect the problem and retry."
     ));
 }
 
@@ -312,14 +312,14 @@ fn a_failed_child_relays_its_error_and_hints() {
         "diagnostics": {"stderr": [
             {"level": "info", "message": "Reading remote history and session modes…"},
             {"level": "error", "message": "remote branch work has diverged from this checkout"},
-            {"level": "hint", "message": "keep both: `agit fork alice/app@work -b work-local`"},
+            {"level": "hint", "message": "keep both: `sqln fork alice/app@work -b work-local`"},
         ]},
     });
     assert_eq!(
         failure_reason(envelope.to_string().as_bytes()),
         Some((
             "remote branch work has diverged from this checkout".into(),
-            vec!["keep both: `agit fork alice/app@work -b work-local`".into()]
+            vec!["keep both: `sqln fork alice/app@work -b work-local`".into()]
         ))
     );
     assert_eq!(failure_reason(b"not an envelope"), None);
@@ -328,7 +328,7 @@ fn a_failed_child_relays_its_error_and_hints() {
 /// Every background push is spawned through [`automatic_push`], which marks it automatic: a push
 /// spawned another way would run as the person's own and skip what an automatic one is held to.
 /// Each argument list in the source that starts with `push` is listed here with why it is not a
-/// background `agit push`; a new one fails until it is spawned through [`automatic_push`] or added
+/// background `sqln push`; a new one fails until it is spawned through [`automatic_push`] or added
 /// with its reason.
 #[cfg(test)]
 #[test]
@@ -362,7 +362,7 @@ fn every_background_push_is_spawned_as_automatic() {
         (
             "src/commands/front/on.rs",
             r#"&["push", &destination.slug(), "-b", "main", "--private"],"#,
-            "the person's own `agit on` creating their repository",
+            "the person's own `sqln on` creating their repository",
         ),
         (
             "src/hub/identity.rs",

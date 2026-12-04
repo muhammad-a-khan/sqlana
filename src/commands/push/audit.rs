@@ -57,7 +57,7 @@ pub(super) fn review(captured: &CapturedPublication, destination: &Value) -> Res
     let opening = format!(
         "Read the entire trusted workflow at this JSON-quoted path: {}. \
          Its metadata descriptors list bounded input parts; read every part in order. \
-         Use the supplied immutable agit show argv for full LOG and review the complete \
+         Use the supplied immutable sqln show argv for full LOG and review the complete \
          carrier exports as directed. Show progress and ask the user when clarification \
          is needed. Once the report file is ready, tell the user to exit this reviewer \
          normally to return to the parent publication confirmation.",

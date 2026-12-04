@@ -38,11 +38,11 @@ impl Anchor {
         let prior = target
             .entry
             .and_then(|row| {
-                row.agit_session
+                row.sqln_session
                     .as_deref()
                     .zip(row.expected_agent_id.as_deref())
             })
-            .map(|(session, identity)| super::super::lineage::AgitSession::parse(session, identity))
+            .map(|(session, identity)| super::super::lineage::SqlnSession::parse(session, identity))
             .transpose()?;
         let native = target
             .context
@@ -261,7 +261,7 @@ mod tests {
         }
         let root = tempfile::tempdir().unwrap();
         unsafe {
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
             std::env::set_var("CLAUDE_CONFIG_DIR", root.path().join("claude"));
         }
         crate::rc::select_local_authority();
@@ -272,7 +272,7 @@ mod tests {
                 repo::Repo,
             },
             hub::identity::RemoteIdentity,
-            rc::lineage::AgitSession,
+            rc::lineage::SqlnSession,
         };
         let cwd = root.path().canonicalize().unwrap();
         let native = uuid::Uuid::new_v4().to_string();
@@ -286,7 +286,7 @@ mod tests {
         let text = prefix.clone() + &record("Uncached answer");
         let adapter = crate::adapter::claude_code::ClaudeCode;
         adapter.install(&text, &native, &cwd).unwrap();
-        let route = AgitSession::new(
+        let route = SqlnSession::new(
             "alice/history",
             "00000000-0000-0000-0000-000000000001",
             "conversation",

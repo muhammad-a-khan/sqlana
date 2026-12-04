@@ -5,10 +5,10 @@ use crate::{
     domain::{privacy_receipt::outbox::Entry, repo::Repo},
     rc::{
         authority::Guard, capture::PublicationDestination as Destination, cloud::store,
-        lineage::AgitSession,
+        lineage::SqlnSession,
     },
 };
-use agit_peer::publication::{Delivery, Executor};
+use sqln_peer::publication::{Delivery, Executor};
 use anyhow::{Context, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -102,7 +102,7 @@ pub(super) struct Prepared {
     native: String,
     native_source: Option<crate::protocol::NativeSourceRef>,
     runtime: String,
-    lineage: AgitSession,
+    lineage: SqlnSession,
     /// The project the session runs in, when it was started in one.
     project: Option<String>,
     credential_dir: PathBuf,
@@ -139,8 +139,8 @@ impl Daemon {
         if request.session_id != logical && request.session_id != scope.session_id {
             return Err(forbidden());
         }
-        let mut lineage = AgitSession::parse(
-            row.agit_session.as_deref().ok_or_else(unbound)?,
+        let mut lineage = SqlnSession::parse(
+            row.sqln_session.as_deref().ok_or_else(unbound)?,
             row.expected_agent_id.as_deref().ok_or_else(unbound)?,
         )
         .map_err(|_| forbidden())?;
@@ -190,7 +190,7 @@ impl Prepared {
                 self.native_source.as_ref(),
             )
             || (row.thread_id != self.native && !row.prior_threads.contains(&self.native))
-            || row.agit_session.as_deref() != Some(self.lineage.to_string().as_str())
+            || row.sqln_session.as_deref() != Some(self.lineage.to_string().as_str())
             || row.expected_agent_id.as_deref() != Some(self.lineage.agent_id())
             || daemon.roster.captures.get(&self.logical) != self.lineage.capture.as_ref()
         {
@@ -342,7 +342,7 @@ impl Prepared {
         progress.next_after =
             (selected.len() > BATCH_SIZE).then(|| selected[BATCH_SIZE - 1].notification_id.clone());
         let api =
-            agit_peer::client::Client::new(&destination.identity.hub).map_err(|_| unavailable())?;
+            sqln_peer::client::Client::new(&destination.identity.hub).map_err(|_| unavailable())?;
         progress.started = true;
         for mut entry in selected.into_iter().take(BATCH_SIZE) {
             if deadline.saturating_duration_since(tokio::time::Instant::now()) < ENTRY_RESERVE {
@@ -443,7 +443,7 @@ impl Prepared {
                 .await
                 {
                     Ok(Ok(response)) => Ok(response),
-                    Ok(Err(error)) => Err(if agit_peer::client::is_transient(&error) {
+                    Ok(Err(error)) => Err(if sqln_peer::client::is_transient(&error) {
                         "retry"
                     } else {
                         "rejected"
@@ -592,7 +592,7 @@ fn unbound() -> RpcError {
     error
 }
 
-fn current_coverage(daemon: &Daemon, capture: &agit_peer::publication::Capture) -> Option<Value> {
+fn current_coverage(daemon: &Daemon, capture: &sqln_peer::publication::Capture) -> Option<Value> {
     let live = daemon.sessions.get(&capture.session_id)?;
     if capture.incarnation.as_deref() != Some(&daemon.identity.instance_id)
         || capture.generation != live.generation
@@ -607,7 +607,7 @@ fn current_coverage(daemon: &Daemon, capture: &agit_peer::publication::Capture) 
     )
 }
 
-fn checked_destination(repo: &Repo, lineage: &AgitSession) -> crate::Result<Destination> {
+fn checked_destination(repo: &Repo, lineage: &SqlnSession) -> crate::Result<Destination> {
     crate::rc::capture::destination(repo, lineage)?.context("publication destination is missing")
 }
 
@@ -624,7 +624,7 @@ async fn blocking<T: Send + 'static>(
 /// dropped; it never publishes anything, so it does not fail the delivery.
 fn report_reclaim(result: anyhow::Result<usize>) {
     if let Err(error) = result {
-        eprintln!("agitd: acknowledged publication records could not be reclaimed: {error:#}");
+        eprintln!("sqlnd: acknowledged publication records could not be reclaimed: {error:#}");
     }
 }
 
@@ -645,8 +645,8 @@ fn unavailable() -> RpcError {
 }
 
 pub(in crate::rc) fn same_device(
-    a: &agit_peer::cloud::Device,
-    b: &agit_peer::cloud::Device,
+    a: &sqln_peer::cloud::Device,
+    b: &sqln_peer::cloud::Device,
 ) -> bool {
     a.id == b.id
         && a.owner == b.owner
@@ -661,7 +661,7 @@ mod status_tests {
 
     #[tokio::test]
     async fn publication_binding_keeps_native_store_identity_through_delivery() {
-        let lineage = AgitSession::new(
+        let lineage = SqlnSession::new(
             "desktop-local/project",
             "00000000-0000-0000-0000-000000000001",
             "s/work",
@@ -677,7 +677,7 @@ mod status_tests {
                 "runtime":"codex", "thread_id":"copied-native", "cwd":"/project",
                 "workspace_id":"local-owner", "prior_threads":["earlier-native"],
                 "native_source":source.map(|source_id| json!({"source_id":source_id,"generation":7})),
-                "agit_session":lineage.to_string(), "expected_agent_id":lineage.agent_id()
+                "sqln_session":lineage.to_string(), "expected_agent_id":lineage.agent_id()
             })).unwrap()).unwrap();
         }
         let source = roster.get("beta").unwrap().native_source.clone().unwrap();

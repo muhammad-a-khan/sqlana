@@ -8,7 +8,7 @@
 //! # Rendering collected rows
 //!
 //! Candidates come from the Sessions screen's bounded discovery, and repositories come from the
-//! same batched scan as `agit new`. Rendering does not reopen native content. Adoption delegates
+//! same batched scan as `sqln new`. Rendering does not reopen native content. Adoption delegates
 //! the complete selected source read to `import` after explicit submission.
 
 use super::{repos, sessions};
@@ -133,7 +133,7 @@ pub fn execute_import(
 }
 
 fn wait_for_return() -> crate::Result<()> {
-    print!("\npress Enter to return to agit.");
+    print!("\npress Enter to return to sqln.");
     std::io::stdout().flush()?;
     let mut line = String::new();
     std::io::stdin().read_line(&mut line)?;
@@ -165,7 +165,7 @@ fn validate(
         );
     }
     let repo = repo.ok_or_else(|| {
-        "there is no local agit repo to adopt into. quit and run `agit init <name>` first."
+        "there is no local sqln repo to adopt into. quit and run `sqln init <name>` first."
             .to_string()
     })?;
     let branch = branch.trim();
@@ -382,7 +382,7 @@ fn draw(
         frame,
         panes.status,
         &widgets::Status {
-            title: "agit name".into(),
+            title: "sqln name".into(),
             identity: crate::infra::credentials::current_user()
                 .map(|user| format!("{user} @ {}", crate::infra::config::hub_url())),
             rc_online: None,
@@ -460,7 +460,7 @@ fn row_lines(row: &sessions::Row, area: Rect) -> Vec<Line<'static>> {
         .unwrap_or_default();
     let active = crate::ui::ago(row.last_active);
     // A native name leads; the runtime and id then move next to the project so the row a
-    // user recognizes is also the one `agit import <id>` names.
+    // user recognizes is also the one `sqln import <id>` names.
     let (lead, detail) = match &row.title {
         Some(title) => (title.clone(), format!("{}  {id} · ", row.runtime)),
         None => (format!("{}  {id}", row.runtime), String::new()),
@@ -530,7 +530,7 @@ fn detail_text(
                 out.push_str("         read-only checkout\n");
             }
         }
-        None => out.push_str("repo     no local agit repo\n"),
+        None => out.push_str("repo     no local sqln repo\n"),
     }
     let cursor = if editing { "_" } else { "" };
     out.push_str(&format!(
@@ -703,7 +703,7 @@ mod tests {
     fn adoption_blocks_active_invalid_and_existing_branches() {
         let target = repo(&["taken"]);
         assert!(validate(&session("codex", "A", true), Some(&target), "fresh").is_err());
-        assert!(validate(&session("codex", "A", false), Some(&target), "agit-version").is_err());
+        assert!(validate(&session("codex", "A", false), Some(&target), "sqln-version").is_err());
         assert!(validate(&session("codex", "A", false), Some(&target), "topic#2").is_err());
         let duplicate =
             validate(&session("codex", "A", false), Some(&target), "taken").unwrap_err();
@@ -741,7 +741,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n");
         for expected in [
-            "agit name",
+            "sqln name",
             "sessions to name",
             "nana/payments",
             "retry-fix",

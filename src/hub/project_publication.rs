@@ -1,7 +1,7 @@
 //! Publication plans use current account authority and immutable device identities.
 
 use crate::protocol::ProjectPublicationBind;
-use agit_peer::cloud::Device;
+use sqln_peer::cloud::Device;
 use serde::Deserialize;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -65,7 +65,7 @@ pub(crate) struct Current {
 /// Sent with every plan and current-entry request: this device never moves a folder's terminal
 /// policy for a binding it takes, so the Hub may tell it who made each one. A Hub that doesn't
 /// see it withholds `bound_by`, and the device then takes no binding as its own account's.
-const PLAN_HEADER: (&str, &str) = ("X-Agit-Publication-Plan", "2");
+const PLAN_HEADER: (&str, &str) = ("X-Sqln-Publication-Plan", "2");
 
 impl super::Client {
     pub(crate) fn project_publication_plan(

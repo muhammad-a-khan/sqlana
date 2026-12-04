@@ -15,7 +15,7 @@ Precisely: a branch has **two forms**, fixed the moment it is born and never con
 `line` field of `session/meta.json`). A **session line** is bound to one session for life and
 takes turn / merge / view / file / archive commits; a **file line** never claims a session, takes only commits of
 the shared files (memory, skills, AGENTS.md), cannot be resumed, and serves only as the starting
-point of a fork / new. The `main` that `agit init` creates is a file line, and sessions each sit
+point of a fork / new. The `main` that `sqln init` creates is a file line, and sessions each sit
 on their own session line — so "how many sessions an agent has" counts session branches, not
 whether HEAD carries a transcript (§6).
 
@@ -36,12 +36,12 @@ enter `session/meta.json` either.
 of the old tip, and a descendant commit can replace every file. The binding has to be at the
 content layer.
 
-A snapshot id is the SHA of the git commit (with an `agit-` prefix) — but the commit SHA of the
+A snapshot id is the SHA of the git commit (with an `sqln-` prefix) — but the commit SHA of the
 root snapshot cannot be computed before the commit (the tree it covers contains
 `session/meta.json` itself), so the root snapshot claims the branch with a **content hash**:
 
 ```text
-session = "agit-" + hex(SHA-256(cwd ‖ 0x00 ‖ transcript bytes))[..40]
+session = "sqln-" + hex(SHA-256(cwd ‖ 0x00 ‖ transcript bytes))[..40]
 ```
 
 Computable before the commit, stable across machines, and it introduces no new id space. It
@@ -66,9 +66,9 @@ Lineage itself is the business of the git commit chain and is not written into
 ## 3. Repository layout
 
 With one branch per session, a directory level split by runtime has no meaning. The main
-checkout (`~/.agit/repos/<owner>/<name>`) stays on the `main` file line; each session branch
+checkout (`~/.sqln/repos/<owner>/<name>`) stays on the `main` file line; each session branch
 gets its own linked worktree the first time it needs a checkout
-(`~/.agit/worktrees/<owner>/<name>/<branch>`, which `agit repo path <owner>/<name>@<branch>`
+(`~/.sqln/worktrees/<owner>/<name>/<branch>`, which `sqln repo path <owner>/<name>@<branch>`
 prints and creates on demand). In any checkout, the session content of that branch is these
 three files under `session/`:
 
@@ -79,7 +79,7 @@ session/VIEW        the resume VIEW, a derived file rewritten whole on every com
 ```
 
 All three names are fixed constants (`FILE` / `LOG_FILE` / `VIEW_FILE` in
-`agit::domain::meta`, and a same-named set on the server side in `gitsync::provenance`), so no
+`sqln::domain::meta`, and a same-named set on the server side in `gitsync::provenance`), so no
 path is recorded in meta — one less place that can disagree with the facts. They sit under
 `session/` rather than spread over the repo root because the root also carries the shared files
 (memory / skills / AGENTS.md): mixed together, "which bytes belong to this session" has no
@@ -95,7 +95,7 @@ rendering or installing).
 ```json
 {
   "line":     "session",
-  "session":  "agit-7f3a…",
+  "session":  "sqln-7f3a…",
   "runtime":  "claude-code",
   "cwd":      "/Users/nana/Projects/OpenPad",
   "code":     "git@github.com:nana/OpenPad.git@1839e61",
@@ -115,17 +115,17 @@ parse with it, and nothing else can supply it when it is missing.
 There is no `parent`, and no `signer`/`key`/`sig` — the commit author comes from git's own
 `user.name` / `user.email` (supplied by the sign-in credentials).
 
-Snapshot id = the commit SHA (with an `agit-` prefix); no hash of its own is computed, because
+Snapshot id = the commit SHA (with an `sqln-` prefix); no hash of its own is computed, because
 git's commit hash already covers the whole parent → tree → blobs tree.
 
 The agent name (`repo::valid_name`): non-empty, alphanumerics and `-` / `_` only — the name has
-to serve as both a directory name (`~/.agit/repos/<owner>/<name>/`) and a URL path segment. It
-**may** start with `agit-`: a repo name always sits in the `owner/<name>` position, never mixed
+to serve as both a directory name (`~/.sqln/repos/<owner>/<name>/`) and a URL path segment. It
+**may** start with `sqln-`: a repo name always sits in the `owner/<name>` position, never mixed
 in with a ref, so there is no ambiguity to resolve; the hub allows it too, and derives one from
-the directory name (binding `~/Code/agit-web` gives `alice/agit-web`).
+the directory name (binding `~/Code/sqln-web` gives `alice/sqln-web`).
 
-The branch name (`repo::valid_branch_name`): non-empty, and must not start with `agit-` — that
-prefix belongs to snapshot ids, otherwise `agit clone x/y@Z` has no way to tell whether Z is a
+The branch name (`repo::valid_branch_name`): non-empty, and must not start with `sqln-` — that
+prefix belongs to snapshot ids, otherwise `sqln clone x/y@Z` has no way to tell whether Z is a
 version or a branch. The character set is governed by git's own refname rules.
 
 ## 4. How the binding is guarded
@@ -133,18 +133,18 @@ version or a branch. The character set is governed by git's own refname rules.
 Two layers — the client blocks first, the server is the backstop — and on both sides the test is
 content, not the shape of a ref.
 
-**Client: a continuity check before anything touches the disk.** `agit commit` requires the
+**Client: a continuity check before anything touches the disk.** `sqln commit` requires the
 committed envelope hash sequence to be a prefix of the live parsable-line hash sequence (see
 `docs/02_session_store.md` §4). Anything but a prefix means another session wants to occupy this
 branch — reject, history unchanged, not one byte moved:
 
 ```
 the current branch of alice/photo is already occupied by another session.
-  this branch's session is agit-…, and 019fb2… is not its continuation
-  → record it elsewhere: agit commit 019fb2… -n <another agent name>
+  this branch's session is sqln-…, and 019fb2… is not its continuation
+  → record it elsewhere: sqln commit 019fb2… -n <another agent name>
 ```
 
-The copy `agit clone` installs into a runtime is minted with a new session id — content that is
+The copy `sqln clone` installs into a runtime is minted with a new session id — content that is
 nearly identical line by line is judged a divergence here as well. That is the cost of a
 content-level test, and it is what the test is for.
 
@@ -155,7 +155,7 @@ content-level test, and it is what the test is for.
 |---|---|---|
 | ① | Authentication | an anonymous push has no subject for the question "who pushed this" |
 | ② | Authorization | whether there is write permission on this agent |
-| ③ | ref movement rules | published history is immutable: non-fast-forward / deleting a published ref / repointing an `agit-*` tag |
+| ③ | ref movement rules | published history is immutable: non-fast-forward / deleting a published ref / repointing an `sqln-*` tag |
 | ④ | provenance | **two halves**: layout (`session/meta.json` is valid, the log is in the tree, tag name = commit sha) + VIEW self-consistency (every event the VIEW references is reachable, merge markers close in pairs) |
 | ⑤ | session binding | the one this section describes |
 | ⑥ | secret scanning | **public agents only**, see below |
@@ -186,7 +186,7 @@ All four routes pass through the same choke point, `gitsync::routes::expose()` �
 choke point is what makes the next sentence an invariant rather than a coincidence: **every byte
 is scanned in full by this rule set before it is readable by a third party.** History accumulated
 while private is scanned end to end at the moment it turns public. The scan surface is
-"everything outside the exclusion list" (`agit::domain::secrets::in_publish_surface`, plus
+"everything outside the exclusion list" (`sqln::domain::secrets::in_publish_surface`, plus
 `session/meta.json`) — that is, everything except `.git/`.
 
 The test at the session-binding gate (`check_session_binding`):
@@ -209,7 +209,7 @@ The four cases:
 4. **Both sides have an identity** → they must be equal; unequal is a rejection.
 
 Tags fall outside this gate: a tag is the name of a single snapshot, with no "previous tip" to
-compare against; that an `agit-*` tag cannot be repointed is the job of the "published history is
+compare against; that an `sqln-*` tag cannot be repointed is the job of the "published history is
 immutable" gate. **Deleting the branch and pushing again is not a way out either** — the ref
 movement rules stop the deletion of a published ref, so the "branch does not exist → claim" case
 is never reached.
@@ -222,17 +222,17 @@ open a new branch.
 
 ## 5. What branch operations look like today
 
-`agit branch` lists, renames, removes or seals existing branches. Select the repository
-explicitly or through `AGIT_SESSION`. Create a new session line with `new`, `import` or `fork`:
+`sqln branch` lists, renames, removes or seals existing branches. Select the repository
+explicitly or through `SQLN_SESSION`. Create a new session line with `new`, `import` or `fork`:
 
 ```bash
-agit branch --repo alice/photo
-agit fork alice/photo@exif -b exif-retry
-agit resume alice/photo@exif-retry
+sqln branch --repo alice/photo
+sqln fork alice/photo@exif -b exif-retry
+sqln resume alice/photo@exif-retry
 ```
 
 Every session branch has its own worktree: settlement, merge and
-`agit repo path <repo>@<branch>` all address that branch's own checkout, the main checkout
+`sqln repo path <repo>@<branch>` all address that branch's own checkout, the main checkout
 always stays on `main`, two sessions settle concurrently without touching each other, and
 deleting a branch never collides with "currently checked out". A worktree is only a cache of the
 branch ref — delete it and it is rebuilt at the next use; it never holds unsettled state.
@@ -243,13 +243,13 @@ gets a worktree; where it cannot move (uncommitted changes, an open merge transa
 the main checkout keeps serving as that branch's checkout, only without switching back and
 forth.
 
-`agit clone` installing into two runtimes produces two local sessions, but they are **two copies
-of the same work**, not two directions: `agit commit <agent>` converges on one by asking "whose
+`sqln clone` installing into two runtimes produces two local sessions, but they are **two copies
+of the same work**, not two directions: `sqln commit <agent>` converges on one by asking "whose
 transcript has moved since install" (comparing mtime, without opening the file); if both moved or
 neither did, it lists the two session ids and lets the user say. Both copies carry a freshly
 minted session id, so a commit onto the occupied original branch is rejected by the continuity
 check — to keep the continuation, record it under another agent name
-(`agit commit <session> -n <name>`), where that root snapshot claims a lineage of its own by
+(`sqln commit <session> -n <name>`), where that root snapshot claims a lineage of its own by
 content.
 
 ## 6. The backend and the web interface
@@ -258,7 +258,7 @@ content.
   branch carrying the `session` / `runtime` / `code` of its tip snapshot — one branch one
   session, so the branch list is the session list.
 - The session endpoints (`/sessions`, `/sessions/{id}` transcript, raw records) all take
-  `?ref=`: a branch name, an `agit-<sha>` version ID or a bare sha. Where `ref` lands on a tag
+  `?ref=`: a branch name, an `sqln-<sha>` version ID or a bare sha. Where `ref` lands on a tag
   or a sha the response is **content-addressed** — one version ID always points at one content,
   so it is cached `immutable` for a year; the default, which follows the branch HEAD, can only
   be `no-cache`.
@@ -282,17 +282,17 @@ as §4), but the toolchain neither reads nor writes them:
   absent, it does not parse, or `session` records something other than a branch identity (a
   legacy layout records the path of the transcript inside the repo); each of those is a
   rejection, and the rejection text gives the way out directly: "adopt it again with
-  `agit import` on the latest agit and record the first version". The read path answers 400 for
+  `sqln import` on the latest sqln and record the first version". The read path answers 400 for
   a legacy-layout repo as a whole rather than silently rendering an empty shell with "no
   sessions".
 - The client does not recognize them either: `session::list_in` counts "there is session
   content" only where `session/log.jsonl` exists and the meta both reads out and has claimed an
-  identity, so to `agit commit` / `agit resume` a legacy-layout repo has no session to choose.
-  `agit doctor` folds them into a single warning (the test is a filesystem trait: the
+  identity, so to `sqln commit` / `sqln resume` a legacy-layout repo has no session to choose.
+  `sqln doctor` folds them into a single warning (the test is a filesystem trait: the
   `sessions/` directory is still there, or the repo root carries `snapshot.json` /
   `transcript.jsonl`):
 
   ```
   ! found 2 legacy-layout repos (session files are not under session/): alice/one, bob/two
-  → no in-place migration: clear these directories, then adopt again with `agit import` and record the first version
+  → no in-place migration: clear these directories, then adopt again with `sqln import` and record the first version
   ```

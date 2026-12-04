@@ -1,6 +1,6 @@
-//! `agit fork` — fork a new session off any ref.
+//! `sqln fork` — fork a new session off any ref.
 //!
-//! This is the **only form** "checking out an old state" takes in agit, and it is the form a
+//! This is the **only form** "checking out an old state" takes in sqln, and it is the form a
 //! rollback takes as well — a rollback is a fork off an older node, and history is never
 //! rewritten (PRD, "Forking and continuing").
 //!
@@ -123,7 +123,7 @@ fn open_source_repo(
                 None => {
                     ui::error(&format!("{o}/{n} doesn’t exist locally."));
                     ui::hint(&format!(
-                        "fetch it: `agit fetch {o}/{n}` (an existing read-only checkout) or `agit clone {o}/{n}`"
+                        "fetch it: `sqln fetch {o}/{n}` (an existing read-only checkout) or `sqln clone {o}/{n}`"
                     ));
                     Ok(None)
                 }
@@ -141,7 +141,7 @@ fn open_source_repo(
                 Ok(c) => c,
                 Err(e) => {
                     ui::error(&format!("{e:#}"));
-                    ui::hint("or name the repo: `agit fork <owner/repo>@<ref> -b <new-name>`");
+                    ui::hint("or name the repo: `sqln fork <owner/repo>@<ref> -b <new-name>`");
                     return Ok(None);
                 }
             };
@@ -150,7 +150,7 @@ fn open_source_repo(
                 Some(r) => Ok(Some((r, ctx.repo))),
                 None => {
                     ui::error(&format!("{} doesn’t exist locally.", ctx.repo));
-                    ui::hint(&format!("fetch it first: `agit clone {}`", ctx.repo));
+                    ui::hint(&format!("fetch it first: `sqln clone {}`", ctx.repo));
                     Ok(None)
                 }
             }
@@ -175,12 +175,12 @@ pub fn fork_branch(
     let repo = &base.repo;
     if let Err(e) = crate::domain::repo::valid_branch_name(new_name) {
         ui::error(&format!("{e:#}"));
-        ui::hint("pick another name: `agit fork <point> -b <other>`");
+        ui::hint("pick another name: `sqln fork <point> -b <other>`");
         return Ok(None);
     }
     if repo.has_ref(&format!("refs/heads/{new_name}")) {
         ui::error(&format!("branch `{new_name}` already exists."));
-        ui::hint("pick another name: `agit fork <point> -b <other>`");
+        ui::hint("pick another name: `sqln fork <point> -b <other>`");
         return Ok(None);
     }
     let base_sha = &base.resolved.sha;
@@ -189,14 +189,14 @@ pub fn fork_branch(
             "{source_desc} carries no {} — its line was never declared.",
             meta::FILE
         ));
-        ui::hint("re-fetch this checkout: `agit fetch` (or `agit clone` again)");
+        ui::hint("re-fetch this checkout: `sqln fetch` (or `sqln clone` again)");
         return Ok(None);
     };
     if base_snap.is_file_line() {
         ui::error(&format!(
             "{source_desc} is a point on the file line (no session there)."
         ));
-        ui::hint("the file line is for memory inheritance only: `agit new -b <name> --from <ref>`");
+        ui::hint("the file line is for memory inheritance only: `sqln new -b <name> --from <ref>`");
         return Ok(None);
     }
 
@@ -295,7 +295,7 @@ pub fn fork_branch(
         ],
     )?;
     let commit =
-        super::plumbing::commit_tree(repo, &tree, &[base_sha], &format!("agit: fork {new_name}"))?;
+        super::plumbing::commit_tree(repo, &tree, &[base_sha], &format!("sqln: fork {new_name}"))?;
     // CAS: the branch must not exist (checked above; this is the real guarantee).
     super::plumbing::update_ref_cas(repo, &format!("refs/heads/{new_name}"), &commit, None)?;
     Ok(Some(commit))
@@ -335,7 +335,7 @@ pub fn run(args: Args) -> CmdResult {
         let full = format!("{}@{}", base.slug, args.branch);
         ui::info(ui::dim("  next:"));
         ui::info(format_args!(
-            "    agit resume {full:<40} bring this session up"
+            "    sqln resume {full:<40} bring this session up"
         ));
         return Ok(ExitCode::Ok);
     }
@@ -431,7 +431,7 @@ mod tests {
         assert_eq!(fork_meta.milestone.as_deref(), Some("fork"));
         assert_eq!(
             base.repo.git(&["log", "-1", "--format=%B", &fork]).unwrap(),
-            "agit: fork forked"
+            "sqln: fork forked"
         );
         assert!(
             base.repo

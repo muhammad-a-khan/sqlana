@@ -37,7 +37,7 @@ pub(crate) fn one_time_destination_hint(destination: &str) -> String {
     let destination = ui::quote_posix_argument(destination);
     format!(
         "to publish an already saved session from an ordinary checkout once on the same Hub, use \
-         `agit push SOURCE_OWNER/SOURCE_REPO@SESSION_BRANCH --to {destination}` with its actual \
+         `sqln push SOURCE_OWNER/SOURCE_REPO@SESSION_BRANCH --to {destination}` with its actual \
          saved source identity; this keeps the folder binding and future upload destination. \
          A device-local RC repository cannot replace its confirmed destination this way"
     )
@@ -88,9 +88,9 @@ pub struct Args {
     /// First publish only: only you and the authorized can read it.
     ///
     /// This is what a non-interactive run defaults to. Visibility is settled once, at
-    /// first publish: `agit push` never changes an existing agent’s visibility —
+    /// first publish: `sqln push` never changes an existing agent’s visibility —
     /// otherwise one fat-fingered push could flip what a teammate just made public.
-    /// Change it later with `agit repo visibility <owner>/<name> <public|private>`.
+    /// Change it later with `sqln repo visibility <owner>/<name> <public|private>`.
     #[arg(long, conflicts_with = "public")]
     pub private: bool,
 
@@ -140,7 +140,7 @@ impl std::fmt::Display for NotDiverged {
         let branch = self.target.split_once('@').map_or("", |(_, branch)| branch);
         write!(
             f,
-            "{branch} hasn't diverged from the Hub, so there is nothing to keep beside it; `agit push {}` pushes it",
+            "{branch} hasn't diverged from the Hub, so there is nothing to keep beside it; `sqln push {}` pushes it",
             quote_arg(&self.target)
         )
     }
@@ -164,7 +164,7 @@ fn offers_keep_both(args: &Args, automatic: bool) -> bool {
 
 /// A push refused as diverged, kept both ways: with `--keep-both`, or when the person at the
 /// terminal says yes. This checkout's line is forked as the branch the refusal named and that
-/// branch is pushed; the Hub's branch stays as it is. `-y` and `AGIT_YES` never answer the
+/// branch is pushed; the Hub's branch stays as it is. `-y` and `SQLN_YES` never answer the
 /// question: publishing a branch nobody named takes the flag or a typed yes.
 fn keep_both(
     args: Args,
@@ -180,7 +180,7 @@ fn keep_both(
         super::fix::register_terminal_error(refusal);
         ui::error(&super::terminal_error_message(refusal));
         let code = super::terminal_error_code(refusal, ExitCode::Failure);
-        if std::env::var_os("AGIT_YES").is_some() || !ui::prompt::may_prompt() {
+        if std::env::var_os("SQLN_YES").is_some() || !ui::prompt::may_prompt() {
             return Ok(code);
         }
         let asked = ui::prompt::confirm(
@@ -230,7 +230,7 @@ fn keep_both(
         #[cfg(not(windows))]
         use crate::ui::session::shell_arg as quote_arg;
         println!(
-            "published this checkout's line as {kept} ({readers}); {} stays as the Hub has it. To continue from your line: `agit resume {}`",
+            "published this checkout's line as {kept} ({readers}); {} stays as the Hub has it. To continue from your line: `sqln resume {}`",
             diverged.branch,
             quote_arg(&kept)
         );
@@ -252,7 +252,7 @@ pub fn check_audit_environment() -> crate::Result<()> {
     crate::infra::git_runtime::check_routing("cannot push")
 }
 
-/// The entry point of `agit __push-automatic`, which background spawners run through
+/// The entry point of `sqln __push-automatic`, which background spawners run through
 /// [`super::auto_push::automatic_push`]: the one place that marks a publication automatic.
 pub fn run_automatic(args: Args) -> CmdResult {
     super::auto_push::mark_automatic();
@@ -282,7 +282,7 @@ pub fn run_automatic(args: Args) -> CmdResult {
 }
 
 /// A push of `owner/repo@branch` that the privacy check holds back sends nothing and leaves a note
-/// `agit status` shows, with what ends the wait, until the Hub acknowledges that target's branch:
+/// `sqln status` shows, with what ends the wait, until the Hub acknowledges that target's branch:
 /// an automatic upload has nobody watching it. Its exit is a policy refusal, which is how an
 /// upload's failure is classed as a privacy check that did not complete.
 pub fn run(args: Args) -> CmdResult {
@@ -290,7 +290,7 @@ pub fn run(args: Args) -> CmdResult {
     // Only an automatic retry stops short of the branch's tip; a person's push publishes it whole.
     ensure!(
         args.up_to.is_none() || super::auto_push::is_automatic(),
-        "--up-to is only for agit's own retries"
+        "--up-to is only for sqln's own retries"
     );
     let target = args.agent.clone().filter(|target| target.contains('@'));
     if args.keep_both && args.branch.len() > 1 {
@@ -346,7 +346,7 @@ fn hold_records(
 ) -> Result<Option<crate::domain::store::Store>, String> {
     store.map_err(|error| {
         format!(
-            "nothing was uploaded: agit couldn't read its own records of which branches may hold \
+            "nothing was uploaded: sqln couldn't read its own records of which branches may hold \
              another conversation's turns ({error:#})"
         )
     })
@@ -365,7 +365,7 @@ fn publish(mut args: Args) -> CmdResult {
     }
     if crate::rc::harness::settlement_is_delegated() {
         ui::error(crate::rc::harness::SUPERVISED_SETTLEMENT_MESSAGE);
-        ui::hint("finish the turn and let agitd push it under the live identity lease");
+        ui::hint("finish the turn and let sqlnd push it under the live identity lease");
         return Ok(ExitCode::Precondition);
     }
     if args.to_hub.is_some()
@@ -385,7 +385,7 @@ fn publish(mut args: Args) -> CmdResult {
     if args.agent.is_none() && args.branch.is_empty() && !args.all {
         match crate::tui::should_enter() {
             crate::tui::Verdict::Enter => {
-                let Some(picked) = crate::tui::screens::history::pick(&cwd, "agit push")? else {
+                let Some(picked) = crate::tui::screens::history::pick(&cwd, "sqln push")? else {
                     return Ok(ExitCode::Ok);
                 };
                 args.agent = Some(picked.target());
@@ -400,7 +400,7 @@ fn publish(mut args: Args) -> CmdResult {
     let client = require_login()?;
     let Some(me) = credentials::current_user() else {
         ui::error("no account name in the stored credentials.");
-        ui::hint("re-run `agit login`");
+        ui::hint("re-run `sqln login`");
         return Ok(ExitCode::Auth);
     };
     let ctx = super::context::resolve(&cwd).ok();
@@ -417,22 +417,22 @@ fn publish(mut args: Args) -> CmdResult {
             }
         },
         None => match ctx.as_ref().and_then(|c| c.owner_name().ok()) {
-            // When the context speaks, follow it — the same source `agit commit` uses.
+            // When the context speaks, follow it — the same source `sqln commit` uses.
             Some((o, n)) => (Some(o), n, None),
             None => {
                 ui::error(
-                    "no explicit publish repository; provide owner/repo or set AGIT_SESSION.",
+                    "no explicit publish repository; provide owner/repo or set SQLN_SESSION.",
                 );
                 // The folder's saved conversations are named, never chosen: a push names what it
                 // publishes.
                 if let Some((slug, branch)) = super::status::folder_saved_session(&cwd) {
                     ui::hint(&format!(
-                        "the conversation saved from this folder: agit push {slug} -b {branch}"
+                        "the conversation saved from this folder: sqln push {slug} -b {branch}"
                     ));
                 } else if let Some(choice) = super::status::folder_saved_choice(&cwd) {
                     ui::hint(&choice);
                 }
-                ui::hint("agit push <owner>/<repo>@<branch>");
+                ui::hint("sqln push <owner>/<repo>@<branch>");
                 return Ok(ExitCode::Usage);
             }
         },
@@ -448,7 +448,7 @@ fn publish(mut args: Args) -> CmdResult {
     let Some(repo) = Repo::open(&checkout.path) else {
         ui::error(&format!("no local repo for {}.", checkout.slug()));
         ui::hint(&format!(
-            "record a first version: `agit import <session-id> --from <runtime> --into <owner>/{agent}@<branch>`"
+            "record a first version: `sqln import <session-id> --from <runtime> --into <owner>/{agent}@<branch>`"
         ));
         return Ok(match std::fs::symlink_metadata(&checkout.path) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => ExitCode::Ref,
@@ -473,7 +473,7 @@ fn publish(mut args: Args) -> CmdResult {
                 "no readable session metadata in {}: {e:#}",
                 checkout.slug()
             ));
-            ui::hint(&format!("record one first: `agit commit {agent}`"));
+            ui::hint(&format!("record one first: `sqln commit {agent}`"));
             return Ok(ExitCode::Precondition);
         }
     };
@@ -484,11 +484,11 @@ fn publish(mut args: Args) -> CmdResult {
     // publication can act on the selected destination.
     //
     // The context branch counts only when the context names **this** repo: running
-    // `agit push notes` from a session in `me/payments` names a branch that belongs to another
+    // `sqln push notes` from a session in `me/payments` names a branch that belongs to another
     // repo.
     if target_branch.is_some() && (!args.branch.is_empty() || args.all) {
         ui::error("a branch in `<owner>/<repo>@<branch>` cannot be combined with `-b` or `--all`.");
-        ui::hint("choose one target spelling, e.g. `agit push owner/repo@branch`");
+        ui::hint("choose one target spelling, e.g. `sqln push owner/repo@branch`");
         return Ok(ExitCode::Usage);
     }
     let explicit_branches = target_branch
@@ -547,7 +547,7 @@ fn publish(mut args: Args) -> CmdResult {
                 "`{}` has no settled turns yet — there is nothing to publish on it.",
                 unsettled.join("`, `")
             ));
-            ui::hint("`agit commit` records the conversation so far, then push");
+            ui::hint("`sqln commit` records the conversation so far, then push");
             return Ok(ExitCode::Precondition);
         }
         ui::info(format_args!(
@@ -617,18 +617,18 @@ fn publish(mut args: Args) -> CmdResult {
                 };
                 let why = match &exclusion {
                     Some(super::project::Exclusion::Earlier { folder, session }) => format!(
-                        "it ran before agit was on in {}. To upload it: `agit save {session}` in that folder",
+                        "it ran before sqln was on in {}. To upload it: `sqln save {session}` in that folder",
                         ui::tilde(folder)
                     ),
                     Some(super::project::Exclusion::Dropped { folder, session }) => format!(
-                        "you stopped uploading it from {} (`agit project drop`). To upload it anyway: `agit save {session}` in that folder; it saves into a new branch, and this one stays as it is",
+                        "you stopped uploading it from {} (`sqln project drop`). To upload it anyway: `sqln save {session}` in that folder; it saves into a new branch, and this one stays as it is",
                         ui::tilde(folder)
                     ),
                     Some(super::project::Exclusion::Delegated(_)) => {
                         "it is a delegated session, and the conversation that started it keeps those out".to_owned()
                     }
                     Some(super::project::Exclusion::Unverified) => {
-                        "agit could not verify this session's upload permissions".to_owned()
+                        "sqln could not verify this session's upload permissions".to_owned()
                     }
                     None => reason.describe().to_owned(),
                 };
@@ -647,7 +647,7 @@ fn publish(mut args: Args) -> CmdResult {
                             "if only an incomplete export remains, this version has no command to reconstruct missing source facts or override this check; use the original native conversation for import",
                         );
                         ui::hint(&format!(
-                            "after restoring those records, retry `agit push {}`; `agit import --help` describes importing an original conversation",
+                            "after restoring those records, retry `sqln push {}`; `sqln import --help` describes importing an original conversation",
                             ui::session::shell_arg(&target),
                         ));
                     }
@@ -662,11 +662,11 @@ fn publish(mut args: Args) -> CmdResult {
                     // here releases the branch; an opener whose start is lost has no such way.
                     if super::project::opener_here(&slug, &branch).unwrap_or(true) {
                         ui::hint(&format!(
-                            "to stop it from recording into this branch: `agit project drop {slug}@{branch}`; `agit project undrop {slug}@{branch}` brings it back, and a later `agit save` of the conversation saves it into a new branch instead"
+                            "to stop it from recording into this branch: `sqln project drop {slug}@{branch}`; `sqln project undrop {slug}@{branch}` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead"
                         ));
                     } else {
                         ui::hint(&format!(
-                            "to upload it, continue it in a folder that uploads to {slug}: `agit resume {slug}@{branch}`"
+                            "to upload it, continue it in a folder that uploads to {slug}: `sqln resume {slug}@{branch}`"
                         ));
                     }
                 }
@@ -742,12 +742,12 @@ fn publish(mut args: Args) -> CmdResult {
     if branches.is_empty() {
         ui::info("nothing to publish yet — no turns have been settled.");
         if !ui::quiet() {
-            ui::hint("`agit commit` records the conversation so far, then push");
+            ui::hint("`sqln commit` records the conversation so far, then push");
         }
         return Ok(ExitCode::Ok);
     }
 
-    // Files an older agit filled with placeholders publish as they are; say how to repair them.
+    // Files an older sqln filled with placeholders publish as they are; say how to repair them.
     for branch in branches
         .iter()
         .filter(|branch| crate::domain::meta::is_file_line_at(&repo, branch))
@@ -763,7 +763,7 @@ fn publish(mut args: Args) -> CmdResult {
             "--to-hub must name a different Hub"
         );
         let credential = credentials::load_checked(&hub)?.context(format!(
-            "no saved credentials for {hub}; sign in first with `AGIT_HUB_URL={hub} agit login`"
+            "no saved credentials for {hub}; sign in first with `SQLN_HUB_URL={hub} sqln login`"
         ))?;
         let account = credential.username.clone();
         (
@@ -915,7 +915,7 @@ fn say_delegation_recovery(block: &super::project::DelegationBlock, target: &str
         } => {
             let parent = ui::session::shell_arg(&format!("{repository}@{branch}"));
             ui::hint(&format!(
-                "if you want the parent conversation to record and upload again: `agit project undrop {parent}`; it refuses if the original parent branch can no longer be restored",
+                "if you want the parent conversation to record and upload again: `sqln project undrop {parent}`; it refuses if the original parent branch can no longer be restored",
             ));
         }
         DelegationBlock::Recorded {
@@ -925,26 +925,26 @@ fn say_delegation_recovery(block: &super::project::DelegationBlock, target: &str
         } => {
             let parent = ui::session::shell_arg(&format!("{repository}@{branch}"));
             ui::hint(&format!(
-                "the parent is held because {}; `agit push {parent} --dry-run` shows its own refusal and available recovery; this child stays blocked while that hold remains",
+                "the parent is held because {}; `sqln push {parent} --dry-run` shows its own refusal and available recovery; this child stays blocked while that hold remains",
                 reason.describe(),
             ));
         }
         DelegationBlock::FolderOff { folder } => {
             let folder = ui::session::shell_arg(&folder.to_string_lossy());
             ui::hint(&format!(
-                "the parent's folder is off; `agit on {folder}` enables automatic saving and uploading for that folder, so use it only if you want those conversations uploaded",
+                "the parent's folder is off; `sqln on {folder}` enables automatic saving and uploading for that folder, so use it only if you want those conversations uploaded",
             ));
         }
         DelegationBlock::History { folder, session } => {
             ui::hint(&format!(
-                "the parent's history is not included; if you want to upload that conversation too, run `agit save {}` in {}; it may save the parent into a new branch",
+                "the parent's history is not included; if you want to upload that conversation too, run `sqln save {}` in {}; it may save the parent into a new branch",
                 ui::session::shell_arg(session),
                 ui::tilde(folder),
             ));
         }
         DelegationBlock::OutsideFolder { folder } => {
             ui::hint(&format!(
-                "the parent's folder is outside the allowed capture scope; inspect it with `agit project status {}` and explicitly include it before uploading this child; there is no child-only override",
+                "the parent's folder is outside the allowed capture scope; inspect it with `sqln project status {}` and explicitly include it before uploading this child; there is no child-only override",
                 ui::session::shell_arg(&folder.to_string_lossy()),
             ));
         }
@@ -953,14 +953,14 @@ fn say_delegation_recovery(block: &super::project::DelegationBlock, target: &str
             session,
         } => {
             ui::hint(&format!(
-                "the parent belongs to {repository}; this branch cannot override that destination. On the computer holding verifiable original records, choose a new branch and inspect `agit import {} --from codex --repo {} -b <new-branch> --propose-lineage --json`; follow its actual returned choices",
+                "the parent belongs to {repository}; this branch cannot override that destination. On the computer holding verifiable original records, choose a new branch and inspect `sqln import {} --from codex --repo {} -b <new-branch> --propose-lineage --json`; follow its actual returned choices",
                 ui::session::shell_arg(session),
                 ui::session::shell_arg(repository),
             ));
         }
     }
     ui::hint(&format!(
-        "after the parent's restrictions are resolved, retry `agit push {}`; the same parent checks still apply",
+        "after the parent's restrictions are resolved, retry `sqln push {}`; the same parent checks still apply",
         ui::session::shell_arg(target),
     ));
 }
@@ -990,7 +990,7 @@ pub(crate) const PUBLIC_NOT_SWITCHED_ON: &str = "is not switched on";
 /// refusal. Project capture reads it as [`OVERSIZED`] is, and offers no retry for it.
 pub(crate) const REFUSED_AGAIN: &str = "the Hub refuses it again until that changes";
 
-/// How a refusal that a newer agit resolves says what to do first, read as [`REFUSED_AGAIN`] is.
+/// How a refusal that a newer sqln resolves says what to do first, read as [`REFUSED_AGAIN`] is.
 /// Only a production build upgrades itself; any other channel is pointed at where its builds
 /// come from, so no message names a command that cannot run in this install.
 pub(crate) fn upgrade_first() -> &'static str {
@@ -1001,8 +1001,8 @@ pub(crate) fn upgrade_first() -> &'static str {
     }
 }
 
-const UPGRADE_FIRST: &str = "run `agit upgrade`, then";
-const UPGRADE_FIRST_ELSEWHERE: &str = "install a newer agit from the GitLab pipeline that built this one (this channel does not upgrade itself), then";
+const UPGRADE_FIRST: &str = "run `sqln upgrade`, then";
+const UPGRADE_FIRST_ELSEWHERE: &str = "install a newer sqln from the GitLab pipeline that built this one (this channel does not upgrade itself), then";
 
 /// What the Hub says when an encrypted publication carries a Claude Code record its public
 /// projection does not support yet.
@@ -1010,8 +1010,8 @@ pub(crate) const UNSUPPORTED_BLOCK: &str =
     "privacy public session contains an unsupported message block";
 
 /// How a push says the Hub refused an encrypted publication for [`UNSUPPORTED_BLOCK`], in
-/// privacy's words. A newer agit publishes it; pushing again does not.
-pub(crate) const ENCRYPTED_REFUSED: &str = "This session's encrypted publication was refused by the Hub (unsupported Claude Code record); it will publish once agit is updated.";
+/// privacy's words. A newer sqln publishes it; pushing again does not.
+pub(crate) const ENCRYPTED_REFUSED: &str = "This session's encrypted publication was refused by the Hub (unsupported Claude Code record); it will publish once sqln is updated.";
 
 /// The failure of reading `repository`'s branch list from the Hub, which every publication starts
 /// with, named with its cause. One the next try may get past (a timeout, a dropped connection)
@@ -1076,7 +1076,7 @@ pub(crate) fn refused_for_good(message: &str) -> bool {
 const BRANCHES_PER_PUBLICATION: usize = 48;
 
 /// Event bytes one publication may make the Hub read. Its view check reads each event object the
-/// push carries once, within a budget of two of the largest sessions agit records (the Hub's
+/// push carries once, within a budget of two of the largest sessions sqln records (the Hub's
 /// `materialize::DEFAULT_PAIR_BUDGET_BYTES`); a group of large sessions past it is refused whole.
 const VIEW_BYTES_PER_PUBLICATION: u64 = 2 * crate::domain::storage::MAX_MATERIALIZED_BYTES as u64;
 
@@ -1209,7 +1209,7 @@ fn publish_in_groups(
                         Ok(exists) => {
                             stopped.set(true);
                             Err(crate::commands::InteractionRequired(format!(
-                            "{exists}; run `agit push` again at a terminal to decide whether to publish into it"
+                            "{exists}; run `sqln push` again at a terminal to decide whether to publish into it"
                         ))
                         .into())
                         }
@@ -1290,7 +1290,7 @@ fn split_publish_target(arg: &str) -> crate::Result<(Option<String>, String, Opt
     if parsed.tail != crate::domain::refs::Tail::None {
         anyhow::bail!("push accepts a branch target, not a historic selector: `{arg}`");
     }
-    // Legacy bare agent name (`agit push payments`) is parsed by refs as a
+    // Legacy bare agent name (`sqln push payments`) is parsed by refs as a
     // context-local base rather than a repository selector.
     if parsed.repo.is_none()
         && parsed.tail == crate::domain::refs::Tail::None
@@ -1318,7 +1318,7 @@ fn split_publish_target(arg: &str) -> crate::Result<(Option<String>, String, Opt
 }
 
 /// Where the first-publish visibility comes from. Priority: command-line flag > repo preference
-/// (`agit init --private`) > global `push.visibility` > ask at first publish. The closer a
+/// (`sqln init --private`) > global `push.visibility` > ask at first publish. The closer a
 /// statement is to this one push, the more it weighs: a one-off flag beats the preference the
 /// repo recorded, and the repo's preference beats a default set for every repo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1432,7 +1432,7 @@ pub(super) fn branch_failure_code(out: &crate::hub::git::Outcome) -> ExitCode {
 /// Pick the checkout by name. `None` means the reason has already been said.
 ///
 /// `want_owner` is the owner spelled out in the positional argument
-/// (`agit push alice/payments`) — exactly what the ambiguity hint below asks for, so once it is
+/// (`sqln push alice/payments`) — exactly what the ambiguity hint below asks for, so once it is
 /// given the question is not asked a second time.
 fn pick_checkout(
     me: &str,
@@ -1443,7 +1443,7 @@ fn pick_checkout(
     if let Some(o) = want_owner {
         found.retain(|c| c.owner == o);
         // None found still falls through: the `Repo::open` error is closer to the facts (record
-        // something with `agit import` first), and inventing one here only adds a layer of
+        // something with `sqln import` first), and inventing one here only adds a layer of
         // retelling.
         if found.is_empty() {
             return Ok(Some(super::clone::Checkout {
@@ -1470,7 +1470,7 @@ fn pick_checkout(
             for c in many {
                 println!("  {}  {}", c.slug(), ui::dim(&ui::tilde(&c.path)));
             }
-            ui::hint(&format!("name it in full: agit push <owner>/{agent}"));
+            ui::hint(&format!("name it in full: sqln push <owner>/{agent}"));
             Ok(None)
         }
     }
@@ -1506,7 +1506,7 @@ struct Refusal {
 
 /// Whether anything on this branch has been settled.
 ///
-/// The branch and its `agit: claim session line` commit are created when the session is
+/// The branch and its `sqln: claim session line` commit are created when the session is
 /// **born**, while the identity (`session`) is claimed only at the first settlement — two things
 /// that happen at different moments. So a legitimate intermediate state exists: a session
 /// interrupted before it finished a sentence (or opened and closed again) leaves a branch
@@ -1628,7 +1628,7 @@ fn plan_branches(
             msg: format!("the context branch `{b}` doesn’t exist in this repo."),
             hints: vec![
                 format!("this repo has: {}", heads.join(", ")),
-                "settle it first (`agit commit`), or name a branch with -b".into(),
+                "settle it first (`sqln commit`), or name a branch with -b".into(),
             ],
             code: ExitCode::Ref,
         });
@@ -1637,11 +1637,11 @@ fn plan_branches(
     match heads {
         [] => Err(Refusal {
             msg: "this repo has no branches yet — there is nothing to publish.".into(),
-            hints: vec!["record a first version: `agit commit`".into()],
+            hints: vec!["record a first version: `sqln commit`".into()],
             code: ExitCode::Precondition,
         }),
         _ => Err(Refusal {
-            msg: "no explicit publish branch; name a branch or set AGIT_SESSION.".into(),
+            msg: "no explicit publish branch; name a branch or set SQLN_SESSION.".into(),
             // The conversations saved from this folder are named, never chosen: a push names
             // what it publishes.
             hints: {
@@ -1652,15 +1652,15 @@ fn plan_branches(
                     .collect::<Vec<_>>();
                 match saved.as_slice() {
                     [(slug, branch)] => Some(format!(
-                        "the conversation saved from this folder: agit push {slug} -b {branch}"
+                        "the conversation saved from this folder: sqln push {slug} -b {branch}"
                     )),
                     several => super::status::choice_of(several, several.len()),
                 }
             }
             .into_iter()
             .chain([
-                "agit push <owner>/<repo> -b <branch>".into(),
-                "or publish all local branches: agit push <owner>/<repo> --all".into(),
+                "sqln push <owner>/<repo> -b <branch>".into(),
+                "or publish all local branches: sqln push <owner>/<repo> --all".into(),
             ])
             .collect(),
             code: ExitCode::Ref,
@@ -1699,7 +1699,7 @@ fn bind_publication_origin(
 }
 
 /// Write the checkout's own git configuration under the repository's exclusive guard, the lock
-/// import and settlement hold shared while they write this checkout, so agit processes do not race
+/// import and settlement hold shared while they write this checkout, so sqln processes do not race
 /// for git's lock on `.git/config`. The guard covers only the local write: held across the
 /// network transfer, it would stall every settlement of the repository for as long as the push
 /// takes.
@@ -1846,8 +1846,8 @@ fn describe_session(repo: &Repo, branch: &str) -> Option<Described> {
     }
     let (_, last) = settled.iter().next_back()?;
     let (_, (turn, opening)) = openings.iter().next()?;
-    // A turn with no words has exactly the subject `agit: turn #N`.
-    let first = (*opening != format!("agit: turn #{turn}") && !opening.trim().is_empty())
+    // A turn with no words has exactly the subject `sqln: turn #N`.
+    let first = (*opening != format!("sqln: turn #{turn}") && !opening.trim().is_empty())
         .then(|| crate::adapter::preview::shorten(opening, 60));
     let at = chrono::DateTime::from_timestamp(*last, 0)?.with_timezone(&chrono::Local);
     Some(Described {
@@ -1924,8 +1924,8 @@ mod tests {
                 .status()
                 .unwrap();
         };
-        let parent = format!("agit-{}", "a".repeat(40));
-        let fork = format!("agit-{}", "b".repeat(40));
+        let parent = format!("sqln-{}", "a".repeat(40));
+        let fork = format!("sqln-{}", "b".repeat(40));
         let (v0, v1) = (meta::LayoutVersion::V0, meta::LayoutVersion::V1);
         repo.git(&["checkout", "-q", "-b", "parent"]).unwrap();
         commit(
@@ -1945,7 +1945,7 @@ mod tests {
             day(2),
         );
         repo.git(&["checkout", "-q", "-b", "fork"]).unwrap();
-        commit(&fork, meta::Kind::Turn, None, v1, "agit: fork fork", day(3));
+        commit(&fork, meta::Kind::Turn, None, v1, "sqln: fork fork", day(3));
         commit(
             &fork,
             meta::Kind::Turn,
@@ -1963,13 +1963,13 @@ mod tests {
             "a background task finished",
             day(6),
         );
-        // A milestone is recorded as a file commit, as `agit commit --milestone` writes it.
+        // A milestone is recorded as a file commit, as `sqln commit --milestone` writes it.
         commit(
             &fork,
             meta::Kind::File,
             Some(1),
             v1,
-            "agit: milestone for turn #1",
+            "sqln: milestone for turn #1",
             day(9),
         );
         commit(
@@ -1977,7 +1977,7 @@ mod tests {
             meta::Kind::File,
             Some(1),
             v1,
-            "agit: shared notes",
+            "sqln: shared notes",
             day(10),
         );
         let named = describe_session(&repo, "fork").unwrap();
@@ -2000,8 +2000,8 @@ mod tests {
         let named = describe_session(&repo, "older").unwrap();
         assert_eq!(named.first.as_deref(), Some("an older layout's opening"));
 
-        // A person's words can start like agit's own: they still name and date the turn.
-        let worded = format!("agit-{}", "c".repeat(40));
+        // A person's words can start like sqln's own: they still name and date the turn.
+        let worded = format!("sqln-{}", "c".repeat(40));
         repo.git(&["checkout", "-q", "--orphan", "worded"]).unwrap();
         repo.git(&["rm", "-rqf", "."]).unwrap();
         commit(
@@ -2009,11 +2009,11 @@ mod tests {
             meta::Kind::Turn,
             Some(1),
             v1,
-            "agit: tidy the release notes",
+            "sqln: tidy the release notes",
             day(7),
         );
         let named = describe_session(&repo, "worded").unwrap();
-        assert_eq!(named.first.as_deref(), Some("agit: tidy the release notes"));
+        assert_eq!(named.first.as_deref(), Some("sqln: tidy the release notes"));
         let settled = chrono::DateTime::from_timestamp(day(7), 0)
             .unwrap()
             .with_timezone(&chrono::Local);
@@ -2049,7 +2049,7 @@ mod tests {
     /// Build a repo with two branches off `main`, each carrying a tag.
     fn fixture(tag: &str) -> (std::path::PathBuf, Repo) {
         let dir = std::env::temp_dir().join(format!(
-            "agit-push-{tag}-{}-{:?}",
+            "sqln-push-{tag}-{}-{:?}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -2060,20 +2060,20 @@ mod tests {
         std::fs::write(dir.join("a.txt"), "one").unwrap();
         repo.git(&["add", "-A"]).unwrap();
         repo.git(&["commit", "-m", "one"]).unwrap();
-        repo.git(&["tag", "agit-main-one"]).unwrap();
+        repo.git(&["tag", "sqln-main-one"]).unwrap();
         // Fork a session line off main; each side then takes one more step.
         repo.git(&["checkout", "--quiet", "-b", "refund-fix"])
             .unwrap();
         std::fs::write(dir.join("b.txt"), "two").unwrap();
         repo.git(&["add", "-A"]).unwrap();
         repo.git(&["commit", "-m", "two"]).unwrap();
-        repo.git(&["tag", "agit-refund-two"]).unwrap();
+        repo.git(&["tag", "sqln-refund-two"]).unwrap();
         repo.git(&["checkout", "--quiet", "-b", "ghost", "main"])
             .unwrap();
         std::fs::write(dir.join("c.txt"), "three").unwrap();
         repo.git(&["add", "-A"]).unwrap();
         repo.git(&["commit", "-m", "three"]).unwrap();
-        repo.git(&["tag", "agit-ghost-three"]).unwrap();
+        repo.git(&["tag", "sqln-ghost-three"]).unwrap();
         (dir, repo)
     }
 
@@ -2213,7 +2213,7 @@ mod tests {
             ),
             Wanted::Flag(true)
         );
-        // The preference `agit init --private` records in the repo is read by push.
+        // The preference `sqln init --private` records in the repo is read by push.
         repo.set_visibility_preference("private").unwrap();
         assert_eq!(wanted_visibility(&base(), &repo), Wanted::Repo(false));
     }
@@ -2267,14 +2267,14 @@ mod tests {
         // The owner takes the hub's lowercase spelling, so the local directory and the remote
         // path use the same one.
         assert_eq!(
-            split_publish_target("Einsia/agent-git-dev").unwrap(),
-            (Some("einsia".into()), "agent-git-dev".into(), None)
+            split_publish_target("muhammad-a-khan/sqlana-dev").unwrap(),
+            (Some("einsia".into()), "sqlana-dev".into(), None)
         );
-        // A repo name does not occupy the ref namespace: the `agit-` prefix is unambiguous in
+        // A repo name does not occupy the ref namespace: the `sqln-` prefix is unambiguous in
         // the `owner/<name>` position.
         assert_eq!(
-            split_publish_target("alice/agit-dev").unwrap(),
-            (Some("alice".into()), "agit-dev".into(), None)
+            split_publish_target("alice/sqln-dev").unwrap(),
+            (Some("alice".into()), "sqln-dev".into(), None)
         );
         assert!(split_publish_target("a/b/c").is_err());
     }
@@ -2326,7 +2326,7 @@ mod tests {
         assert_eq!(err.code, ExitCode::Ref);
         assert_eq!(
             err.hints[0],
-            "the conversation saved from this folder: agit push me/app -b talk"
+            "the conversation saved from this folder: sqln push me/app -b talk"
         );
         let err = plan_branches(&[], false, None, &heads, &saved(&["gone"])).unwrap_err();
         assert!(
@@ -2380,7 +2380,7 @@ mod tests {
     /// The test for "can this be pushed at all".
     #[test]
     fn a_checkout_is_read_only_only_when_it_is_someone_elses_and_has_no_upstream() {
-        // `agit clone alice/photo`: lands under alice's name, with no upstream.
+        // `sqln clone alice/photo`: lands under alice's name, with no upstream.
         assert!(is_read_only("me", "alice", None));
         // Your own agent is never read-only.
         assert!(!is_read_only("me", "me", None));
@@ -2392,7 +2392,7 @@ mod tests {
     /// A promoted copy is not asked about again.
     ///
     /// This is why the upstream test exists: going by "does it point at somebody else's address"
-    /// alone marks a perfectly good copy read-only, and every `agit push` then asks once more
+    /// alone marks a perfectly good copy read-only, and every `sqln push` then asks once more
     /// whether to create another one.
     #[test]
     fn an_already_promoted_copy_is_not_asked_again() {
@@ -2519,7 +2519,7 @@ mod tests {
         let log = crate::domain::transcript::wrap_lines(
             &text,
             "claude-code",
-            &format!("agit-{}", "a".repeat(40)),
+            &format!("sqln-{}", "a".repeat(40)),
         );
         crate::domain::storage::write_snapshot(repo.root(), &log, &log).unwrap();
         repo.git(&["add", "-A"]).unwrap();

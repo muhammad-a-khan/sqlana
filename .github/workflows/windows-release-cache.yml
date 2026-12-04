@@ -39,9 +39,9 @@ jobs:
       - name: Compile bundled release dependencies
         if: steps.rust-cache.outputs.cache-hit != 'true'
         env:
-          AGIT_RUNTIME_INPUTS_BASE: ${{ github.server_url }}/${{ github.repository }}/releases/download
+          SQLN_RUNTIME_INPUTS_BASE: ${{ github.server_url }}/${{ github.repository }}/releases/download
         run: |
           python scripts/prepare-git-runtime.py x86_64-pc-windows-msvc .cache/git-runtime/payload.tar.gz
           if ($LASTEXITCODE -ne 0) { throw 'Runtime preparation failed' }
-          $env:AGIT_GIT_RUNTIME_ARCHIVE = (Resolve-Path '.cache/git-runtime/payload.tar.gz').Path
-          cargo build --locked --release --features bundled-git --target x86_64-pc-windows-msvc --bin agit
+          $env:SQLN_GIT_RUNTIME_ARCHIVE = (Resolve-Path '.cache/git-runtime/payload.tar.gz').Path
+          cargo build --locked --release --features bundled-git --target x86_64-pc-windows-msvc --bin sqln

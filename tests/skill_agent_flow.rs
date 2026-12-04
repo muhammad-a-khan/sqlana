@@ -4,7 +4,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage};
+use sqln::domain::{meta, repo::Repo, storage};
 use lab_env::LabEnv;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ const TARGET: &str = "me/guide@review";
 struct Lab {
     _tmp: tempfile::TempDir,
     home: PathBuf,
-    agit_home: PathBuf,
+    sqln_home: PathBuf,
     codex_home: PathBuf,
     work: PathBuf,
     hub: String,
@@ -24,21 +24,21 @@ struct Lab {
 
 impl Lab {
     fn command(&self, args: &[&str]) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_agit"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_sqln"));
         cmd.args(args)
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.agit_home)
+            .env("SQLN_HOME", &self.sqln_home)
             .env("CODEX_HOME", &self.codex_home)
-            .env("AGIT_HUB_URL", &self.hub)
+            .env("SQLN_HUB_URL", &self.hub)
             .env("CI", "1")
             .env("NO_COLOR", "1")
             .env("GIT_CONFIG_GLOBAL", self.home.join("empty-gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .current_dir(&self.work);
@@ -84,27 +84,27 @@ fn installed_skill_supports_explicit_adopt_commit_search_and_prepare() {
     let hub = format!("http://{}", listener.local_addr().unwrap());
     let lab = Lab {
         home: tmp.path().join("home"),
-        agit_home: tmp.path().join("agit"),
+        sqln_home: tmp.path().join("sqln"),
         codex_home: tmp.path().join("codex"),
         work: tmp.path().join("work"),
         _tmp: tmp,
         hub,
     };
     std::fs::create_dir_all(&lab.home).unwrap();
-    startup_cache::seed(&lab.agit_home);
+    startup_cache::seed(&lab.sqln_home);
     std::fs::create_dir_all(&lab.work).unwrap();
     git_init(&lab.work);
-    let repo = Repo::init(&lab.agit_home.join("repos/me/guide")).unwrap();
+    let repo = Repo::init(&lab.sqln_home.join("repos/me/guide")).unwrap();
     repo.git(&["config", "commit.gpgsign", "false"]).unwrap();
     meta::write(repo.root(), &meta::Meta::new_file_line()).unwrap();
     repo.add_all().unwrap();
     repo.commit("shared file line").unwrap();
-    agit::infra::credentials::save_at(
-        &lab.agit_home.join("credentials").join(format!(
+    sqln::infra::credentials::save_at(
+        &lab.sqln_home.join("credentials").join(format!(
             "{}.json",
-            agit::infra::config::hub_host_key(&lab.hub).unwrap()
+            sqln::infra::config::hub_host_key(&lab.hub).unwrap()
         )),
-        &agit::infra::credentials::HubCredential {
+        &sqln::infra::credentials::HubCredential {
             account_id: None,
             username: "me".into(),
             email: None,
@@ -136,7 +136,7 @@ fn installed_skill_supports_explicit_adopt_commit_search_and_prepare() {
         .output()
         .unwrap(),
     );
-    let installed = lab.codex_home.join("skills/agit");
+    let installed = lab.codex_home.join("skills/sqln");
     assert_eq!(
         std::fs::read_to_string(installed.join("SKILL.md")).unwrap(),
         include_str!("../src/commands/setup_skill.md")
@@ -239,7 +239,7 @@ fn installed_skill_supports_explicit_adopt_commit_search_and_prepare() {
         repo.git(&["rev-parse", "refs/heads/review"]).unwrap(),
         settled
     );
-    assert!(lab.agit_home.join("store/codex").is_dir());
+    assert!(lab.sqln_home.join("store/codex").is_dir());
 }
 
 /// Makes `dir` a Git repository: `setup --agents-md` writes its section only at a repository's

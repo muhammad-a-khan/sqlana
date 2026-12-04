@@ -2,7 +2,7 @@
 //! import this adapter or construct outbound peer connections.
 
 use crate::protocol::{ErrorCode, Frame, RequestId, RpcError};
-use agit_controller::{Controller, Worker};
+use sqln_controller::{Controller, Worker};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
@@ -33,7 +33,7 @@ struct Connect {
 struct CloudConnect {
     peer_id: String,
     hub: String,
-    target: agit_peer::cloud::Device,
+    target: sqln_peer::cloud::Device,
     #[serde(default)]
     fingerprint: Option<String>,
 }
@@ -63,7 +63,7 @@ pub async fn dispatch(
             }
             "peer.connect" => {
                 let config: Connect = serde_json::from_value(params)?;
-                let transport = agit_tunnel::Config::Ssh {
+                let transport = sqln_tunnel::Config::Ssh {
                     host: config.host,
                     command: vec![
                         config.binary,
@@ -102,7 +102,7 @@ pub async fn dispatch(
                     .clamp(1, 120000);
                 match controller
                     .request_at(
-                        serde_json::from_value::<agit_controller::Target>(params.clone())?,
+                        serde_json::from_value::<sqln_controller::Target>(params.clone())?,
                         method.into(),
                         params.get("params").cloned().unwrap_or_else(|| json!({})),
                         Duration::from_millis(budget),
@@ -123,7 +123,7 @@ pub async fn dispatch(
             }
             _ => {
                 let mut error = RpcError::new(ErrorCode::UnknownMethod, "local controller does not support this peer method");
-                error.data = Some(json!({"origin":"local_controller", "hint":"inspect `agit rc local status` and use `agit rc local restart --if-idle` after user work finishes"}));
+                error.data = Some(json!({"origin":"local_controller", "hint":"inspect `sqln rc local status` and use `sqln rc local restart --if-idle` after user work finishes"}));
                 Ok(Frame::error_response(id.clone(), error))
             },
         }
@@ -137,13 +137,13 @@ pub async fn dispatch(
     })
 }
 
-pub fn notification(event: &agit_controller::Event) -> Frame {
+pub fn notification(event: &sqln_controller::Event) -> Frame {
     match event {
-        agit_controller::Event::State { status } => Frame::notification(
+        sqln_controller::Event::State { status } => Frame::notification(
             "peer.state",
             json!({"peer_id":status.peer_id,"status":status}),
         ),
-        agit_controller::Event::Frame {
+        sqln_controller::Event::Frame {
             peer_id,
             route_id,
             generation,

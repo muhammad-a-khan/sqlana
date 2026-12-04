@@ -1,6 +1,6 @@
 //! The team memory a conversation the daemon launches starts with: the `memory/` on `main` of the
-//! repository its turns upload to, placed in the runtime's memory directory by the step `agit new`
-//! and `agit resume` use ([`crate::commands::memory`]).
+//! repository its turns upload to, placed in the runtime's memory directory by the step `sqln new`
+//! and `sqln resume` use ([`crate::commands::memory`]).
 //!
 //! A conversation started from the Hub settles in a device-local repository with no `main` of its
 //! own, so the destination's `main` is read into a private ref of that repository. A start whose
@@ -8,7 +8,7 @@
 //! The conversation is told of what was placed on its command line
 //! ([`crate::rc::harness::LaunchSpec::memory_context`]).
 
-use crate::{commands::memory, domain::repo::Repo, rc::lineage::AgitSession};
+use crate::{commands::memory, domain::repo::Repo, rc::lineage::SqlnSession};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -37,13 +37,13 @@ fn index_lock(dir: &Path) -> Arc<tokio::sync::Mutex<()>> {
 
 /// The private ref holding the `main` last read from the Hub repository `agent_id`.
 fn copy_ref(agent_id: &str) -> String {
-    format!("refs/agit/memory-source/{agent_id}")
+    format!("refs/sqln/memory-source/{agent_id}")
 }
 
 /// What placing a conversation's team memory comes to, worked out before any index is written:
 /// the runtime's memory directory, and how the conversation gets its memory there.
 pub(crate) struct Plan {
-    lineage: AgitSession,
+    lineage: SqlnSession,
     runtime: String,
     cwd: PathBuf,
     dir: PathBuf,
@@ -68,7 +68,7 @@ enum Step {
 /// for the directory goes on without one. Nothing here stops a launch: what cannot be done is
 /// logged, and the conversation is then told nothing.
 pub(crate) async fn place_for_launch(
-    lineage: AgitSession,
+    lineage: SqlnSession,
     runtime: String,
     cwd: PathBuf,
     fresh: bool,
@@ -80,27 +80,27 @@ pub(crate) async fn place_for_launch(
         Ok(Ok(Some(plan))) => plan,
         Ok(Ok(None)) => return None,
         Ok(Err(error)) => {
-            eprintln!("agitd: team memory was not placed: {error:#}");
+            eprintln!("sqlnd: team memory was not placed: {error:#}");
             return None;
         }
         Err(error) => {
-            eprintln!("agitd: team memory was not placed: {error}");
+            eprintln!("sqlnd: team memory was not placed: {error}");
             return None;
         }
     };
     let lock = index_lock(&plan.dir);
     let Ok(_index) = tokio::time::timeout(INDEX_WAIT, lock.lock_owned()).await else {
-        eprintln!("agitd: team memory was not placed: another start kept the memory index busy");
+        eprintln!("sqlnd: team memory was not placed: another start kept the memory index busy");
         return None;
     };
     match tokio::task::spawn_blocking(move || apply(plan)).await {
         Ok(Ok(told)) => told,
         Ok(Err(error)) => {
-            eprintln!("agitd: team memory was not placed: {error:#}");
+            eprintln!("sqlnd: team memory was not placed: {error:#}");
             None
         }
         Err(error) => {
-            eprintln!("agitd: team memory was not placed: {error}");
+            eprintln!("sqlnd: team memory was not placed: {error}");
             None
         }
     }
@@ -110,7 +110,7 @@ pub(crate) async fn place_for_launch(
 /// placing.
 #[cfg(test)]
 pub(crate) fn prepare(
-    lineage: &AgitSession,
+    lineage: &SqlnSession,
     runtime: &str,
     cwd: &Path,
     fresh: bool,
@@ -119,7 +119,7 @@ pub(crate) fn prepare(
     let placed =
         plan(lineage, runtime, cwd, fresh, within).and_then(|plan| plan.map_or(Ok(None), apply));
     placed.unwrap_or_else(|error| {
-        eprintln!("agitd: team memory was not placed: {error:#}");
+        eprintln!("sqlnd: team memory was not placed: {error:#}");
         None
     })
 }
@@ -128,7 +128,7 @@ pub(crate) fn prepare(
 /// the Hub for a start on an unborn branch. Writes no index. `None` when the runtime keeps no
 /// memory directory here or the repository is gone.
 fn plan(
-    lineage: &AgitSession,
+    lineage: &SqlnSession,
     runtime: &str,
     cwd: &Path,
     fresh: bool,
@@ -157,7 +157,7 @@ fn plan(
 }
 
 /// Places `plan` in the runtime's memory directory and returns what the conversation is told of
-/// it. Every start takes the sections earlier versions of agit wrote out of the runtime's index
+/// it. Every start takes the sections earlier versions of sqln wrote out of the runtime's index
 /// and parks every other repository's mirror ([`memory::keep_to_repository`]); a conversation
 /// that comes back is told of its own mirror again.
 fn apply(plan: Plan) -> crate::Result<Option<String>> {
@@ -185,17 +185,17 @@ fn apply(plan: Plan) -> crate::Result<Option<String>> {
 /// The tree a new conversation's team memory comes from: `main` of the repository its turns
 /// upload to, read into a private ref within `within`, or the copy read last when that read
 /// fails or the folder's uploads are off. `None` with no destination or no copy.
-fn refresh_copy(repo: &Repo, lineage: &AgitSession, within: Duration) -> Option<String> {
+fn refresh_copy(repo: &Repo, lineage: &SqlnSession, within: Duration) -> Option<String> {
     let destination = match crate::rc::capture::destination(repo, lineage) {
         Ok(Some(destination)) => destination,
         Ok(None) => {
             eprintln!(
-                "agitd: team memory: this folder has no upload destination yet; nothing is placed"
+                "sqlnd: team memory: this folder has no upload destination yet; nothing is placed"
             );
             return None;
         }
         Err(error) => {
-            eprintln!("agitd: team memory: the upload destination was not read: {error:#}");
+            eprintln!("sqlnd: team memory: the upload destination was not read: {error:#}");
             return None;
         }
     };
@@ -211,12 +211,12 @@ fn refresh_copy(repo: &Repo, lineage: &AgitSession, within: Duration) -> Option<
     // copy read while they were on.
     if repo.uploads_turned_off().unwrap_or(true) {
         eprintln!(
-            "agitd: team memory: uploads are off for this folder, so main is not read from the Hub; {}",
+            "sqlnd: team memory: uploads are off for this folder, so main is not read from the Hub; {}",
             fallback()
         );
     } else if let Err(cause) = fetch_main(repo, &destination, &copy, within) {
         eprintln!(
-            "agitd: team memory: main was not read from the Hub ({cause}); {}",
+            "sqlnd: team memory: main was not read from the Hub ({cause}); {}",
             fallback()
         );
     }
@@ -253,7 +253,7 @@ fn fetch_main(
         .unwrap_or_else(|_| Err("the Hub did not answer in time".into()))
 }
 
-/// Reads `main` of `destination` into `copy` through agit's own transport, its requests and
+/// Reads `main` of `destination` into `copy` through sqln's own transport, its requests and
 /// fetch within `within`.
 fn read_main(
     repo: &Repo,
@@ -418,8 +418,8 @@ mod tests {
             team.git(&["config", "commit.gpgsign", "false"]).unwrap();
             let hub = Hub::new(team.root());
             unsafe {
-                std::env::set_var("AGIT_HOME", base.join("agit"));
-                std::env::set_var("AGIT_HUB_URL", &hub.url);
+                std::env::set_var("SQLN_HOME", base.join("sqln"));
+                std::env::set_var("SQLN_HUB_URL", &hub.url);
                 std::env::set_var("CLAUDE_CONFIG_DIR", base.join("claude"));
             }
             crate::rc::select_local_authority();
@@ -464,8 +464,8 @@ mod tests {
             folder
         }
 
-        fn lineage(&self, branch: &str) -> AgitSession {
-            AgitSession::new(&self.repository.slug, &self.repository.agent_id, branch).unwrap()
+        fn lineage(&self, branch: &str) -> SqlnSession {
+            SqlnSession::new(&self.repository.slug, &self.repository.agent_id, branch).unwrap()
         }
 
         fn repo(&self) -> Repo {
@@ -507,7 +507,7 @@ mod tests {
         fn mirror(&self, branch: &str) -> PathBuf {
             let (owner, name) = self.repository.slug.split_once('/').unwrap();
             self.memory()
-                .join("agit")
+                .join("sqln")
                 .join(owner)
                 .join(name)
                 .join(branch)
@@ -520,11 +520,11 @@ mod tests {
                 .is_some_and(|told| told.contains(&copy.display().to_string()))
         }
 
-        /// Whether the runtime's index holds a section of agit's.
+        /// Whether the runtime's index holds a section of sqln's.
         fn has_sections(&self) -> bool {
             std::fs::read_to_string(self.memory().join("MEMORY.md"))
                 .unwrap_or_default()
-                .contains("<!-- agit:memory:begin")
+                .contains("<!-- sqln:memory:begin")
         }
     }
 
@@ -546,7 +546,7 @@ mod tests {
         }
         let folder = Folder::new();
         // The process's default Hub is another one: the destination's own Hub is read.
-        unsafe { std::env::set_var("AGIT_HUB_URL", "https://elsewhere.example") };
+        unsafe { std::env::set_var("SQLN_HUB_URL", "https://elsewhere.example") };
         let told = folder.launch("desktop-a", true, FETCH_WITHIN);
         assert_eq!(
             folder.given("desktop-a").as_deref(),
@@ -588,7 +588,7 @@ mod tests {
         );
     }
 
-    /// Every start takes the sections earlier versions of agit wrote out of the runtime's index,
+    /// Every start takes the sections earlier versions of sqln wrote out of the runtime's index,
     /// another repository's and this one's alike, and writes none: each conversation is told only
     /// of its own mirror. A mirror stays as it is, an edit not collected yet included, and a
     /// conversation that comes back is told of it again. A start that kept a section would hand
@@ -603,7 +603,7 @@ mod tests {
         let folder = Folder::new();
         let mine = "# Memory Index\n\n- [notes](notes.md) — my own notes\n";
         let other = format!(
-            "{mine}\n<!-- agit:memory:begin simco/other@main -->\n- [x](agit/simco/other/main/x.md)\n<!-- agit:memory:end -->\n<!-- agit:memory:begin {}@desktop-z -->\n- [y](agit/y.md)\n<!-- agit:memory:end -->\n",
+            "{mine}\n<!-- sqln:memory:begin simco/other@main -->\n- [x](sqln/simco/other/main/x.md)\n<!-- sqln:memory:end -->\n<!-- sqln:memory:begin {}@desktop-z -->\n- [y](sqln/y.md)\n<!-- sqln:memory:end -->\n",
             folder.repository.slug
         );
         std::fs::create_dir_all(folder.memory()).unwrap();

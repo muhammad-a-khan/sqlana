@@ -3,7 +3,7 @@
 #[path = "support/lab_env.rs"]
 mod lab_env;
 
-use agit::domain::{meta, repo::Repo, storage, transcript};
+use sqln::domain::{meta, repo::Repo, storage, transcript};
 use lab_env::LabEnv;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -35,7 +35,7 @@ impl Lab {
     fn new() -> Self {
         let temporary = tempfile::tempdir().unwrap();
         let home = temporary.path().join("home");
-        let store = temporary.path().join("agit");
+        let store = temporary.path().join("sqln");
         let work = temporary.path().join("work");
         for path in [&home, &work, &temporary.path().join("empty-git-template")] {
             fs::create_dir_all(path).unwrap();
@@ -89,10 +89,10 @@ impl Lab {
             .env_clear_local()
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
-            .env("AGIT_HOME", &self.store)
-            .env("AGIT_HUB_URL", "http://127.0.0.1:1")
+            .env("SQLN_HOME", &self.store)
+            .env("SQLN_HUB_URL", "http://127.0.0.1:1")
             .env(
-                "AGIT_SECRETS_KEYSTORE",
+                "SQLN_SECRETS_KEYSTORE",
                 if cfg!(windows) { "os" } else { "file" },
             )
             .env("CI", "1")
@@ -125,10 +125,10 @@ impl Lab {
     }
 
     fn command(&self, session: Option<&str>, args: &[&str]) -> Command {
-        let mut command = self.isolated(env!("CARGO_BIN_EXE_agit"));
+        let mut command = self.isolated(env!("CARGO_BIN_EXE_sqln"));
         command.args(args);
         if let Some(session) = session {
-            command.env("AGIT_SESSION", session);
+            command.env("SQLN_SESSION", session);
         }
         command
     }
@@ -166,7 +166,7 @@ impl Lab {
         marker: &str,
         date: &str,
     ) -> String {
-        let claim = format!("agit-{}", "a".repeat(40));
+        let claim = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(raw_log, "claude-code", &claim);
         let view = transcript::wrap_lines(raw_view, "claude-code", &claim);
         storage::write_snapshot(repo.root(), &log, &view).unwrap();
@@ -246,13 +246,13 @@ impl Lab {
 #[cfg(windows)]
 impl Drop for Lab {
     fn drop(&mut self) {
-        use agit::domain::secret_filter::KeyStore;
+        use sqln::domain::secret_filter::KeyStore;
 
         if let Ok(bytes) = fs::read(self.store.join("secret-filter/vault.json"))
             && let Ok(value) = serde_json::from_slice::<Value>(&bytes)
             && let Some(id) = value["vault_id"].as_str()
         {
-            let _ = agit::domain::secret_filter::OsKeyStore.delete(id);
+            let _ = sqln::domain::secret_filter::OsKeyStore.delete(id);
         }
     }
 }
@@ -321,7 +321,7 @@ fn omitted_and_at_reads_echo_environment_over_workspace_pin_and_recency() {
             args.extend(target);
             let text = notice(
                 lab.run(Some(SELECTED), &args),
-                "target: alice/context@selected (via AGIT_SESSION)",
+                "target: alice/context@selected (via SQLN_SESSION)",
             );
             assert!(text.contains("SELECTED-SECOND"), "{args:?}: {text}");
             assert!(!text.contains("UNSELECTED-NEWEST"), "{args:?}: {text}");
@@ -335,7 +335,7 @@ fn unqualified_branch_reads_disclose_the_environment_repository_dependency() {
     for command in ["log", "show", "view"] {
         let text = notice(
             lab.run(Some(NEWEST), &[command, "selected"]),
-            "target: alice/context@selected (via explicit arguments + AGIT_SESSION)",
+            "target: alice/context@selected (via explicit arguments + SQLN_SESSION)",
         );
         assert!(text.contains("SELECTED-SECOND"), "{command}: {text}");
         assert!(!text.contains("UNSELECTED-NEWEST"), "{command}: {text}");
@@ -360,7 +360,7 @@ fn missing_malformed_and_stale_environment_never_acquire_a_fallback_target() {
                 if command == "log" && session == Some("alice/missing@selected") {
                     assert_eq!(
                         output.status.code(),
-                        Some(agit::ExitCode::Ref.as_i32()),
+                        Some(sqln::ExitCode::Ref.as_i32()),
                         "{args:?}: {output:?}"
                     );
                     assert!(output.stdout.is_empty(), "{args:?}: {output:?}");
@@ -567,8 +567,8 @@ fn local_resume_qualifiers_materialize_only_the_named_checkout() {
         ),
         "target: bob/other@topic (via explicit arguments)",
     );
-    let store = agit::domain::store::Store::at(lab.store.join("store"));
-    let installed = agit::domain::link::list(&store)
+    let store = sqln::domain::store::Store::at(lab.store.join("store"));
+    let installed = sqln::domain::link::list(&store)
         .into_iter()
         .filter(|link| link.branch.as_deref() == Some("topic"))
         .collect::<Vec<_>>();
@@ -838,11 +838,11 @@ fn quiet_flag_and_environment_remove_only_the_new_notice_from_read_output() {
         for quiet in ["", "1"] {
             let env = success(
                 lab.command(Some(NEWEST), &args)
-                    .env("AGIT_QUIET", quiet)
+                    .env("SQLN_QUIET", quiet)
                     .output()
                     .unwrap(),
             );
-            assert_eq!(env, body, "AGIT_QUIET={quiet:?}: {args:?}");
+            assert_eq!(env, body, "SQLN_QUIET={quiet:?}: {args:?}");
         }
     }
 }
@@ -911,7 +911,7 @@ fn file_diff_keeps_git_patch_bytes_at_the_explicit_historical_points() {
     assert_eq!(output.stdout, expected.trim_end().as_bytes());
 }
 
-/// A bare `agit branch` lists the repository the lab's folder is bound to and says so, while a
+/// A bare `sqln branch` lists the repository the lab's folder is bound to and says so, while a
 /// change in the same folder is refused, and a folder bound to nothing gets the agent repos named:
 /// a listing that ignored the binding, or a rename that took it, fails here. Every refusal names
 /// `--repo`, never the session-branch form the command doesn't take.
@@ -958,7 +958,7 @@ fn branch_and_tag_notices_match_the_repository_and_refs_actually_changed() {
     );
     notice(
         lab.run(Some(SELECTED), &["branch"]),
-        "target: alice/context (via AGIT_SESSION)",
+        "target: alice/context (via SQLN_SESSION)",
     );
     lab.git(&lab.repo, &["branch", "rename-me", "selected"]);
     notice(
@@ -973,7 +973,7 @@ fn branch_and_tag_notices_match_the_repository_and_refs_actually_changed() {
             Some(SELECTED),
             &["branch", "rename", "renamed", "renamed-env"],
         ),
-        "target: alice/context@renamed (via explicit arguments + AGIT_SESSION)",
+        "target: alice/context@renamed (via explicit arguments + SQLN_SESSION)",
     );
     assert_eq!(
         lab.git(&lab.repo, &["rev-parse", "refs/heads/renamed-env"])
@@ -992,7 +992,7 @@ fn branch_and_tag_notices_match_the_repository_and_refs_actually_changed() {
             "echo-mixed",
             NEWEST,
             "selected",
-            "target: alice/context@selected (via explicit arguments + AGIT_SESSION)",
+            "target: alice/context@selected (via explicit arguments + SQLN_SESSION)",
         ),
         (
             "echo-explicit",
@@ -1023,20 +1023,20 @@ fn run_selector_refusals_precede_fork_consent_in_every_presentation_mode() {
     let link_path = lab.store.join(format!("store/codex/{RUNTIME_ID}.json"));
     let link_before = fs::read(&link_path).unwrap();
     for (selector, expected, mode) in [
-        ("absent", agit::ExitCode::Ref, "human"),
-        ("absent", agit::ExitCode::Ref, "json1"),
-        ("selected~99", agit::ExitCode::Ref, "flag"),
-        ("selected#99", agit::ExitCode::Ref, "empty"),
-        ("selected#1..2", agit::ExitCode::Usage, "one"),
-        ("selected:payload.txt", agit::ExitCode::Usage, "protocol"),
-        ("selected~1", agit::ExitCode::Interactive, "human"),
-        ("selected~1", agit::ExitCode::Interactive, "json2"),
+        ("absent", sqln::ExitCode::Ref, "human"),
+        ("absent", sqln::ExitCode::Ref, "json1"),
+        ("selected~99", sqln::ExitCode::Ref, "flag"),
+        ("selected#99", sqln::ExitCode::Ref, "empty"),
+        ("selected#1..2", sqln::ExitCode::Usage, "one"),
+        ("selected:payload.txt", sqln::ExitCode::Usage, "protocol"),
+        ("selected~1", sqln::ExitCode::Interactive, "human"),
+        ("selected~1", sqln::ExitCode::Interactive, "json2"),
     ] {
         if mode.starts_with("json") && !cfg!(any(unix, all(windows, target_env = "msvc"))) {
             continue;
         }
         for name_fork in [false, true] {
-            if name_fork && expected == agit::ExitCode::Interactive {
+            if name_fork && expected == sqln::ExitCode::Interactive {
                 continue;
             }
             let mut args = Vec::new();
@@ -1053,13 +1053,13 @@ fn run_selector_refusals_precede_fork_consent_in_every_presentation_mode() {
             let mut command = lab.command(Some(SELECTED), &args);
             match mode {
                 "empty" => {
-                    command.env("AGIT_QUIET", "");
+                    command.env("SQLN_QUIET", "");
                 }
                 "one" => {
-                    command.env("AGIT_QUIET", "1");
+                    command.env("SQLN_QUIET", "1");
                 }
                 "protocol" => {
-                    command.env("AGIT_PROTOCOL_CHILD", "1");
+                    command.env("SQLN_PROTOCOL_CHILD", "1");
                 }
                 _ => {}
             }
@@ -1076,20 +1076,20 @@ fn run_selector_refusals_precede_fork_consent_in_every_presentation_mode() {
                 assert_eq!(document["exit_code"], expected.as_i32());
                 document["diagnostics"].to_string()
             } else {
-                if expected != agit::ExitCode::Interactive {
+                if expected != sqln::ExitCode::Interactive {
                     assert!(output.stdout.is_empty(), "{output:?}");
                 }
                 String::from_utf8(output.stderr).unwrap()
             };
             assert_eq!(
                 diagnostic.contains("non-interactive runs must pass -b"),
-                expected == agit::ExitCode::Interactive,
+                expected == sqln::ExitCode::Interactive,
                 "{mode}: {args:?}: {diagnostic}"
             );
             assert_eq!(lab.git(&lab.repo, &["show-ref"]), refs_before);
             assert_eq!(fs::read(&link_path).unwrap(), link_before);
             assert_eq!(
-                agit::domain::link::list(&agit::domain::store::Store::at(lab.store.join("store")))
+                sqln::domain::link::list(&sqln::domain::store::Store::at(lab.store.join("store")))
                     .len(),
                 1
             );
@@ -1114,7 +1114,7 @@ fn historical_fork_with_prepared_resume_emits_only_its_verified_source_notice() 
                 "codex",
             ],
         ),
-        &format!("target: alice/context@{} (via AGIT_SESSION)", lab.first_sha),
+        &format!("target: alice/context@{} (via SQLN_SESSION)", lab.first_sha),
     );
     assert!(text.contains("historic-fork"), "{text}");
     assert_eq!(
@@ -1132,8 +1132,8 @@ fn historical_fork_with_prepared_resume_emits_only_its_verified_source_notice() 
             .unwrap();
     assert!(view.contains("SELECTED-FIRST"), "{view}");
     assert!(!view.contains("SELECTED-SECOND"), "{view}");
-    let store = agit::domain::store::Store::at(lab.store.join("store"));
-    let installed = agit::domain::link::list(&store)
+    let store = sqln::domain::store::Store::at(lab.store.join("store"));
+    let installed = sqln::domain::link::list(&store)
         .into_iter()
         .filter(|link| link.branch.as_deref() == Some("historic-fork"))
         .collect::<Vec<_>>();
@@ -1158,7 +1158,7 @@ fn merge_recon_reports_source_and_destination_only_after_both_resolve() {
             Some(SELECTED),
             "newest",
             "selected",
-            "target: into=alice/context@selected (via explicit arguments + AGIT_SESSION); from=alice/context@newest (via explicit arguments + AGIT_SESSION)",
+            "target: into=alice/context@selected (via explicit arguments + SQLN_SESSION); from=alice/context@newest (via explicit arguments + SQLN_SESSION)",
         ),
     ] {
         let text = notice(
@@ -1213,7 +1213,7 @@ fn scan_notice_reports_its_scope_and_finds_evidence_where_that_scope_reaches() {
     );
     assert!(
         lines.next().is_some_and(|line| line.starts_with(
-            "Scanned what `agit push alice/context@selected` would send: selected and main, "
+            "Scanned what `sqln push alice/context@selected` would send: selected and main, "
         )),
         "{text}"
     );
@@ -1222,7 +1222,7 @@ fn scan_notice_reports_its_scope_and_finds_evidence_where_that_scope_reaches() {
     for (args, scope) in [
         (
             vec!["scan", NEWEST, "--secrets"],
-            "Scanned what `agit push alice/context@newest` would send: newest and main, ",
+            "Scanned what `sqln push alice/context@newest` would send: newest and main, ",
         ),
         (
             vec!["scan", REPO, "--secrets"],
@@ -1253,7 +1253,7 @@ fn scan_notice_reports_its_scope_and_finds_evidence_where_that_scope_reaches() {
 }
 
 /// With no target, a memory command that writes names the way it takes one: `--into`, or
-/// AGIT_SESSION. The session-target error every other command shares names a positional
+/// SQLN_SESSION. The session-target error every other command shares names a positional
 /// `<owner>/<repo>@<branch>`, which `memory` refuses as an unexpected argument (and which
 /// `distill` would read as a file name). What the error names must be accepted by the same
 /// command, so the test follows it. It also names the conversation this folder saved to as a
@@ -1274,7 +1274,7 @@ fn a_memory_command_without_a_target_names_the_form_it_takes() {
             said.contains("--into <owner>/<repo>@<branch>"),
             "{args:?}: {said}"
         );
-        assert!(said.contains("AGIT_SESSION="), "{args:?}: {said}");
+        assert!(said.contains("SQLN_SESSION="), "{args:?}: {said}");
         assert!(
             said.contains(
                 "this folder's conversations, newest first: `--into alice/context@newest`"
@@ -1292,7 +1292,7 @@ fn a_memory_command_without_a_target_names_the_form_it_takes() {
     named.truncate(2);
     notice(
         lab.run(Some(SELECTED), &named),
-        "target: alice/context@selected (via AGIT_SESSION)",
+        "target: alice/context@selected (via SQLN_SESSION)",
     );
 }
 
@@ -1300,7 +1300,7 @@ fn a_memory_command_without_a_target_names_the_form_it_takes() {
 /// conversation and name it on their first line. With two, and no terminal to ask at, they pick
 /// neither and list both. Taking the newest of two unasked would show another conversation's
 /// memory as this one's; refusing the folder's only one leaves the person typing its branch. An
-/// AGIT_SESSION that is refused, as malformed or as stale against the runtime's own claim, is a
+/// SQLN_SESSION that is refused, as malformed or as stale against the runtime's own claim, is a
 /// target the person gave: the folder's conversation does not stand in for it.
 #[test]
 fn memory_status_and_diff_read_the_folders_only_conversation() {
@@ -1321,7 +1321,7 @@ fn memory_status_and_diff_read_the_folders_only_conversation() {
                 "{args:?} {given:?}: {malformed:?}"
             );
         }
-        // The runtime's own claim is on `newest`; AGIT_SESSION naming `selected` is stale.
+        // The runtime's own claim is on `newest`; SQLN_SESSION naming `selected` is stale.
         let stale = lab
             .command(Some(SELECTED), &args)
             .env("CODEX_THREAD_ID", RUNTIME_ID)
@@ -1427,12 +1427,12 @@ fn every_conversation_of_a_crowded_folder_can_be_chosen() {
 
 #[cfg(all(unix, feature = "rc"))]
 impl Lab {
-    /// Runs agit at a terminal in the lab's folder with the lab's environment, presses Esc once
+    /// Runs sqln at a terminal in the lab's folder with the lab's environment, presses Esc once
     /// the screen shows `shown`, and returns everything the terminal showed.
     fn cancel_at_terminal(&self, args: &[&str], shown: &str) -> String {
         use std::io::{Read as _, Write as _};
         let template = self.command(None, args);
-        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_agit"));
+        let mut command = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_sqln"));
         command.env_clear_local();
         for (name, value) in template.get_envs() {
             if let Some(value) = value {

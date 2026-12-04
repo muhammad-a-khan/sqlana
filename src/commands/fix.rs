@@ -34,7 +34,7 @@ impl Context {
         let cwd = directory
             .map(|directory| original.join(directory))
             .unwrap_or(original);
-        let home = crate::infra::config::agit_home().ok()?;
+        let home = crate::infra::config::sqln_home().ok()?;
         let home = if home.is_absolute() {
             home
         } else {
@@ -140,9 +140,9 @@ impl FixCommand {
              if ($PSVersionTable.PSVersion -lt [version]'7.3') {{ throw 'This command requires PowerShell 7.3 or newer.' }}; \
              $ErrorActionPreference = 'Stop'; \
              $PSNativeCommandArgumentPassing = 'Standard'; \
-             $env:AGIT_HOME = {}; $env:AGIT_HUB_URL = {}; {}; exit $LASTEXITCODE }}",
-            powershell_literal(&self.env["AGIT_HOME"]),
-            powershell_literal(&self.env["AGIT_HUB_URL"]),
+             $env:SQLN_HOME = {}; $env:SQLN_HUB_URL = {}; {}; exit $LASTEXITCODE }}",
+            powershell_literal(&self.env["SQLN_HOME"]),
+            powershell_literal(&self.env["SQLN_HUB_URL"]),
             words.join(" "),
         )
     }
@@ -152,7 +152,7 @@ impl FixCommand {
         context: Context,
         requires_interaction: bool,
     ) -> Option<Self> {
-        let mut argv = vec!["agit".to_owned()];
+        let mut argv = vec!["sqln".to_owned()];
         argv.extend(
             args.into_iter()
                 .map(OsString::into_string)
@@ -183,10 +183,10 @@ impl FixCommand {
             return None;
         }
         Some(Self {
-            kind: "agit_command",
+            kind: "sqln_command",
             argv,
             cwd,
-            env: BTreeMap::from([("AGIT_HOME", home), ("AGIT_HUB_URL", context.hub)]),
+            env: BTreeMap::from([("SQLN_HOME", home), ("SQLN_HUB_URL", context.hub)]),
             requires_interaction,
         })
     }
@@ -413,8 +413,8 @@ mod tests {
     fn human_commands_keep_routing_and_reject_terminal_control_characters() {
         let command = action("literal'branch");
         let text = command.human_command().unwrap();
-        assert!(text.contains("AGIT_HOME"));
-        assert!(text.contains("AGIT_HUB_URL"));
+        assert!(text.contains("SQLN_HOME"));
+        assert!(text.contains("SQLN_HUB_URL"));
         assert!(text.contains("-C"));
         for value in ["line\nnext", "\u{1b}[31m", "\u{85}"] {
             assert!(action(value).human_command().is_none());
@@ -553,8 +553,8 @@ mod tests {
             "https://request.invalid/base@path",
         ] {
             let action = FixCommand::at_hub(&["login", "--hub", hub], hub, true).unwrap();
-            assert_eq!(action.argv, ["agit", "login", "--hub", hub]);
-            assert_eq!(action.env["AGIT_HUB_URL"], hub);
+            assert_eq!(action.argv, ["sqln", "login", "--hub", hub]);
+            assert_eq!(action.env["SQLN_HUB_URL"], hub);
         }
         assert!(
             FixCommand::at_hub(

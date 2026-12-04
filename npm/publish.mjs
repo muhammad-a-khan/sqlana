@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * agit's npm publisher, publishing the whole family:
+ * sqln's npm publisher, publishing the whole family:
  *
- *   @einsia/agent-git-{linux-x64,linux-arm64,darwin-x64,darwin-arm64,win32-x64}
- *   @einsia/agent-git          (optionalDependencies points at the platform packages)
- *   create-agit                (the one-shot `npx create-agit` install wrapper, depends on the main package)
+ *   sqlana-{linux-x64,linux-arm64,darwin-x64,darwin-arm64,win32-x64}
+ *   sqlana          (optionalDependencies points at the platform packages)
+ *   create-sqln                (the one-shot `npx create-sqln` install wrapper, depends on the main package)
  *
  * Usage:
  *
- *   gh release download agit-v<version> -p 'agit-*.tar.gz' -D <dir>
+ *   gh release download sqln-v<version> -p 'sqln-*.tar.gz' -D <dir>
  *   node npm/publish.mjs <artifacts-dir> [--dry-run] [--dist-tag <tag>] [--only platforms|entry]
  *
  * What it does (the order is deliberate — the platform versions the main package's
@@ -17,7 +17,7 @@
  *
  *   1. Unpack platform binaries into platforms/<key>/bin
  *   2. Sync version and dependency pins across every package.json (checked against Cargo.toml)
- *   3. npm publish: platform packages → main package → create-agit
+ *   3. npm publish: platform packages → main package → create-sqln
  *
  * `--only` is for the npm-publish workflow: between the platform packages and the rest it
  * inserts a "really install the main package tarball" preflight, and that preflight requires
@@ -68,7 +68,7 @@ function run(cmd, args, opts = {}) {
 }
 
 if (!artifacts || !existsSync(artifacts)) {
-  console.error('usage: node npm/publish.mjs <artifacts-dir-with-agit-tarballs> [--dry-run] [--dist-tag <tag>] [--only platforms|entry]')
+  console.error('usage: node npm/publish.mjs <artifacts-dir-with-sqln-tarballs> [--dry-run] [--dist-tag <tag>] [--only platforms|entry]')
   process.exit(1)
 }
 
@@ -105,7 +105,7 @@ function spawnSync3(cmd, args, opts) {
 for (const [key, triple] of Object.entries(TRIPLES)) {
   const dir = join(root, 'npm', 'platforms', key)
   const stagedBin = join(dir, 'bin', binaryForKey(key))
-  const tarball = join(artifacts, `agit-${version}-${triple}.tar.gz`)
+  const tarball = join(artifacts, `sqln-${version}-${triple}.tar.gz`)
   if (!existsSync(tarball)) {
     // This artifacts directory carries no tar for this platform: any stale binary sitting in
     // the staged package directory must be cleared before deciding whether to publish —
@@ -158,7 +158,7 @@ for (const [key, triple] of Object.entries(TRIPLES)) {
 }
 
 // Version and dependency pins for the main package and the install wrapper
-for (const rel of ['package.json', 'npm/create-agit/package.json']) {
+for (const rel of ['package.json', 'npm/create-sqln/package.json']) {
   const p = join(root, rel)
   const pkg = JSON.parse(readFileSync(p, 'utf8'))
   pkg.version = version
@@ -166,7 +166,7 @@ for (const rel of ['package.json', 'npm/create-agit/package.json']) {
     pkg.optionalDependencies[dep] = version
   }
   for (const dep of Object.keys(pkg.dependencies || {})) {
-    if (dep === '@einsia/agent-git') pkg.dependencies[dep] = version
+    if (dep === 'sqlana') pkg.dependencies[dep] = version
   }
   writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n')
 }
@@ -177,10 +177,10 @@ const staged = Object.keys(TRIPLES).filter((k) =>
 // optionalDependencies pointing at a platform version that is not published yet is safe: npm
 // skips an optional dep that returns 404, and users on that machine only get the "no prebuilt
 // binary" hint.
-const platformPlan = staged.map((k) => [`@einsia/agent-git-${k}`, join(root, 'npm', 'platforms', k)])
+const platformPlan = staged.map((k) => [`sqlana-${k}`, join(root, 'npm', 'platforms', k)])
 const entryPlan = [
-  ['@einsia/agent-git', root],
-  ['create-agit', join(root, 'npm', 'create-agit')],
+  ['sqlana', root],
+  ['create-sqln', join(root, 'npm', 'create-sqln')],
 ]
 const plan =
   only === 'platforms' ? platformPlan : only === 'entry' ? entryPlan : [...platformPlan, ...entryPlan]
@@ -192,4 +192,4 @@ for (const [name, dir] of plan) {
   console.log(`  ${outcome === 'published' ? 'published' : 'already on the registry — skipped'}`)
 }
 
-console.log(dry ? 'dry run complete.' : 'done. https://www.npmjs.com/package/@einsia/agent-git')
+console.log(dry ? 'dry run complete.' : 'done. https://www.npmjs.com/package/sqlana')

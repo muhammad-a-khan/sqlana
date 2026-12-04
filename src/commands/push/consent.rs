@@ -25,7 +25,7 @@ impl AutoConsent {
     }
 
     fn saved(repo: &Repo) -> Result<Option<Self>> {
-        let path = repo.common_dir()?.join("agit/privacy-auto-consent.json");
+        let path = repo.common_dir()?.join("sqln/privacy-auto-consent.json");
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -39,7 +39,7 @@ impl AutoConsent {
 
     pub fn save(&self, repo: &Repo) -> Result<()> {
         self.validate()?;
-        let parent = repo.common_dir()?.join("agit");
+        let parent = repo.common_dir()?.join("sqln");
         crate::infra::config::create_state_dir(&parent)?;
         let mut staging = tempfile::NamedTempFile::new_in(&parent)?;
         staging.write_all(&serde_json::to_vec(self)?)?;
@@ -82,22 +82,22 @@ pub(crate) fn confirms_public(repo: &Repo, destination: &RemoteIdentity) -> Resu
     }))
 }
 
-/// Set by agit's menu bar for the commands it runs after its own question.
-pub(crate) const ASKED_ENV: &str = "AGIT_MENUBAR_ASKED";
+/// Set by sqln's menu bar for the commands it runs after its own question.
+pub(crate) const ASKED_ENV: &str = "SQLN_MENUBAR_ASKED";
 
 /// Who answered a switch-on of automatic upload into a public repository.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PublicAnswer {
-    /// A person: at a terminal, or with a click in agit's own menu bar, which passes
+    /// A person: at a terminal, or with a click in sqln's own menu bar, which passes
     /// `--public-consent` naming the repository its dialog showed.
     Person,
-    /// `--yes`, `--json` or `AGIT_YES`, or the menu bar's flag from inside an agent session: an
+    /// `--yes`, `--json` or `SQLN_YES`, or the menu bar's flag from inside an agent session: an
     /// answer, but not necessarily from the person who will read the result.
     Unattended,
 }
 
 /// A public automatic upload is switched on like a private one: by a person, or by `--yes`,
-/// `--json` or `AGIT_YES` from any session, an agent's included. Only a switch-on that nobody
+/// `--json` or `SQLN_YES` from any session, an agent's included. Only a switch-on that nobody
 /// answered is refused. One answered without a person is recorded by `record_unattended`, so the
 /// menu bar tells the person what was switched on and where to turn it off.
 ///
@@ -111,7 +111,7 @@ pub(crate) fn answer_public_switch_on(
     public_consent: Option<&str>,
 ) -> crate::Result<PublicAnswer> {
     let in_agent_session = crate::tui::Signals::from_process().agent_session.is_some();
-    let yes = (std::env::var_os("AGIT_YES").is_some() || crate::commands::json::requested())
+    let yes = (std::env::var_os("SQLN_YES").is_some() || crate::commands::json::requested())
         && std::env::var_os(ASKED_ENV).is_none();
     match answer(
         crate::ui::prompt::can_ask(),
@@ -122,7 +122,7 @@ pub(crate) fn answer_public_switch_on(
         Some(answer) => Ok(answer),
         None => {
             let text = format!(
-                "Turning on automatic upload into the public repository {repository} needs a yes: run `{command}` with --yes, or turn it on from the AgentGit menu bar."
+                "Turning on automatic upload into the public repository {repository} needs a yes: run `{command}` with --yes, or turn it on from the Sqlana menu bar."
             );
             crate::commands::fix::refuse(
                 "public_consent_required",
@@ -164,11 +164,11 @@ pub(crate) struct UnattendedSwitchOn {
 const UNATTENDED_KEPT: usize = 32;
 
 fn unattended_path() -> Result<std::path::PathBuf> {
-    Ok(crate::infra::config::agit_home()?.join("notices/public-switch-on.json"))
+    Ok(crate::infra::config::sqln_home()?.join("notices/public-switch-on.json"))
 }
 
 /// Records that automatic upload into the public `repository` was switched on unattended. The
-/// record holds the repository name and a time, both under the agit home and never sent.
+/// record holds the repository name and a time, both under the sqln home and never sent.
 pub(crate) fn record_unattended(repository: &str) -> Result<()> {
     record_unattended_at(&unattended_path()?, repository)
 }
@@ -233,7 +233,7 @@ pub(crate) fn enroll_public_destination(
     };
     let Ok(consent) = super::publication_consent(repo, repository, &identity) else {
         crate::ui::warning(&format!(
-            "agit couldn't read who can see {repository}; if it is public, automatic uploads into it wait until you switch it on again once agit can read that"
+            "sqln couldn't read who can see {repository}; if it is public, automatic uploads into it wait until you switch it on again once sqln can read that"
         ));
         return Ok(());
     };

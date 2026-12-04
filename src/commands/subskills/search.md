@@ -1,15 +1,15 @@
 ---
-name: agit-search
-description: Search readable AgentGit history with structured results, shared filters, and bounded batches.
+name: sqln-search
+description: Search readable Sqlana history with structured results, shared filters, and bounded batches.
 ---
 
-# agit search
+# sqln search
 
 ```bash
-agit search "rate limit" --repo alice/service --in tool --json
-agit search --query "cache failure" --query "build timeout" --owner alice --json
-agit search --repo alice/service --runtime codex --page 2 --limit 20 --json
-agit search --author alice@example.org --since 2026-09-01 --before 2026-10-01 --json
+sqln search "rate limit" --repo alice/service --in tool --json
+sqln search --query "cache failure" --query "build timeout" --owner alice --json
+sqln search --repo alice/service --runtime codex --page 2 --limit 20 --json
+sqln search --author alice@example.org --since 2026-09-01 --before 2026-10-01 --json
 ```
 
 Use `query` for one search or repeat `-Q, --query` for a batch. A positional query
@@ -62,7 +62,7 @@ a filter. A summary hit is secondhand; an outcome is a heuristic. Open the hit's
 session and relevant event before reusing a solution. Visibility is enforced by
 the Hub before counting; private content you cannot read is excluded.
 
-Search first, then read the relevant saved turn with `agit show <ref>#n`. When a hit
+Search first, then read the relevant saved turn with `sqln show <ref>#n`. When a hit
 only supplies a session or commit and an event line, use the directory at that point
 to find the turn. The hit's line number and the turn ordinal are different coordinates.
 Read the full conversation only when the user explicitly requests it.
@@ -86,8 +86,8 @@ Missing metadata produces `incomplete: true` and never relaxes the filters.
 
 ## Offline saved history
 
-`agit search --local "cache failure" --repo alice/service` searches saved session
-history already present in local AgentGit repositories. Sign-in remains required;
+`sqln search --local "cache failure" --repo alice/service` searches saved session
+history already present in local Sqlana repositories. Sign-in remains required;
 the command checks existing credentials locally and never refreshes or verifies them
 online. It makes no Hub requests, performs no automatic fetch, opens no native
 runtime transcript, and creates no Store, index database or migration state.
@@ -153,10 +153,10 @@ batch. `mine` obtains the current identity once for the batch. Each structured r
 reports its scoped query; saved-author/time filters and pagination remain independent.
 
 ```bash
-agit search "rate limit" --scope mine
-agit search "rate limit" --scope org
-agit search --query "cache" --query "deploy" --scope public
-agit search "rate limit" --scope einsia/payments --author "Alice"
+sqln search "rate limit" --scope mine
+sqln search "rate limit" --scope org
+sqln search --query "cache" --query "deploy" --scope public
+sqln search "rate limit" --scope einsia/payments --author "Alice"
 ```
 
 `--scope org` searches readable repositories owned by organizations you currently
@@ -174,13 +174,13 @@ forwards `scope: "org"` through the same command.
 
 ## Search this code repository
 
-Use `agit search "query" --here` to restrict session results to the current code Git
+Use `sqln search "query" --here` to restrict session results to the current code Git
 repository after `-C`. This requires one explicit `remote.origin.url` from local Git
 configuration, without includes. It then reads Git's effective `remote get-url origin`,
 including user and local URL rewrite rules, to match the origin used when recording
 code provenance. System Git configuration is excluded, as it is when recording.
 Both the configured origin and the effective URL must be safe. It does not use
-`AGIT_SESSION`, an Agent repo binding, another remote, or a local-search fallback.
+`SQLN_SESSION`, an Agent repo binding, another remote, or a local-search fallback.
 
 The Hub compares that exact origin with the original `code` field in each saved
 version's `session/meta.json`, before collapsing sessions, counting or paging.
@@ -201,7 +201,7 @@ whitespace and ambiguous origins are refused without printing or sending the val
 Set a single credential-free origin explicitly and keep any URL rewrites credential-free.
 The CLI uses the effective URL exactly; it does not normalize URLs or guess aliases.
 
-`agit search --here` also supports a filter-only query without text; it still requires
+`sqln search --here` also supports a filter-only query without text; it still requires
 login and a validated code origin. Explicit empty `--query` values are refused.
 
 The origin is resolved once before dispatching a batch. Saved-author and time filters
@@ -209,7 +209,7 @@ intersect it, and every structured result includes the acknowledged `applied_fil
 
 ## From an agent
 
-- Search prior work with `agit search "question" --repo owner/name --json`, or
+- Search prior work with `sqln search "question" --repo owner/name --json`, or
   across the person's organizations with `--scope org` when they ask how the team
   did something. Repeat `--query` to batch related searches with shared filters. Read
   `search.md` for pagination, limits, and uncertainty fields.

@@ -12,7 +12,7 @@ import time
 
 
 def measure(binary, turns, events, payload_bytes, git_bin_dir):
-    with tempfile.TemporaryDirectory(prefix="agit-settlement-bench-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="sqln-settlement-bench-") as temporary:
         root = Path(temporary)
         home, store, work = (root / name for name in ("home", "store", "work"))
         work.mkdir()
@@ -40,8 +40,8 @@ def measure(binary, turns, events, payload_bytes, git_bin_dir):
         path = os.environ.get("PATH", "")
         if git_bin_dir:
             path = str(git_bin_dir) + os.pathsep + path
-        env = {"PATH": path, "HOME": str(home), "AGIT_HOME": str(store), "AGIT_HUB_URL": hub,
-               "AGIT_SECRETS_KEYSTORE": "file", "GIT_CONFIG_NOSYSTEM": "1",
+        env = {"PATH": path, "HOME": str(home), "SQLN_HOME": str(store), "SQLN_HUB_URL": hub,
+               "SQLN_SECRETS_KEYSTORE": "file", "GIT_CONFIG_NOSYSTEM": "1",
                "GIT_CONFIG_GLOBAL": str(home / "empty-gitconfig"), "GIT_TERMINAL_PROMPT": "0",
                "CI": "1", "NO_COLOR": "1"}
         for name in ("SystemRoot", "WINDIR", "TEMP", "TMP", "ComSpec"):

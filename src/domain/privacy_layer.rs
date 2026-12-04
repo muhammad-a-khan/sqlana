@@ -295,7 +295,7 @@ mod tests {
 
     #[test]
     fn private_layer_restores_a_readable_session_with_rebound_workspace() {
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         let log = transcript::wrap_lines(
             "{\"type\":\"message\",\"content\":\"original evidence\"}\n",
             "codex",

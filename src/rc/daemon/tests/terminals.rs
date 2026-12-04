@@ -12,7 +12,7 @@ fn terminal_replays_preserve_one_shell_and_ordered_input() {
 
     let home = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -135,7 +135,7 @@ fn terminal_replays_preserve_one_shell_and_ordered_input() {
 async fn shell_pid(daemon: &Daemon, id: &str, frames: &mut mpsc::Receiver<Frame>) -> u32 {
     daemon.terminals[id]
         .term
-        .write("sh -c 'printf \"\\036AGIT_PID=%s\\037\\n\" \"$PPID\"'\n")
+        .write("sh -c 'printf \"\\036SQLN_PID=%s\\037\\n\" \"$PPID\"'\n")
         .unwrap();
     let mut output = String::new();
     let result = tokio::time::timeout(std::time::Duration::from_secs(5), async {
@@ -147,7 +147,7 @@ async fn shell_pid(daemon: &Daemon, id: &str, frames: &mut mpsc::Receiver<Frame>
                 output.push_str(frame.params.as_ref().unwrap()["data"].as_str().unwrap());
                 if let Some((_, tail)) = output.split_once('\x1e')
                     && let Some((pid, _)) =
-                        tail.strip_prefix("AGIT_PID=").unwrap().split_once('\x1f')
+                        tail.strip_prefix("SQLN_PID=").unwrap().split_once('\x1f')
                 {
                     return pid.parse().unwrap();
                 }

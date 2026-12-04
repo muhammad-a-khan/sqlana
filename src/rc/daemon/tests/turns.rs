@@ -24,7 +24,7 @@ fn an_operator_can_deliver_files_only_to_the_admitted_session() {
     let home = tempfile::tempdir().unwrap();
     // The blocking worker must resolve the same private home as the isolated test process.
     unsafe {
-        std::env::set_var("AGIT_HOME", home.path());
+        std::env::set_var("SQLN_HOME", home.path());
     }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -810,7 +810,7 @@ async fn a_turn_start_answered_at_once_is_logged_with_its_outcome() {
 #[test]
 fn a_taken_turn_with_a_lost_typed_outcome_never_releases_its_gate() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -873,7 +873,7 @@ fn a_taken_turn_with_a_lost_typed_outcome_never_releases_its_gate() {
 #[test]
 fn accepted_turn_mode_waits_for_durable_projection_before_reply() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -970,7 +970,7 @@ fn accepted_turn_mode_waits_for_durable_projection_before_reply() {
 #[test]
 fn successful_mode_change_waits_for_its_exact_durable_projection_before_ack() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -1052,7 +1052,7 @@ fn successful_mode_change_waits_for_its_exact_durable_projection_before_ack() {
 #[test]
 fn an_unknown_mode_change_persists_a_stable_plan_floor_before_reply() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -1258,7 +1258,7 @@ fn an_unknown_mode_change_persists_a_stable_plan_floor_before_reply() {
 #[test]
 fn an_explicit_mode_refusal_rolls_back_only_its_arm_without_plan() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1316,7 +1316,7 @@ fn an_explicit_mode_refusal_rolls_back_only_its_arm_without_plan() {
 #[test]
 fn unknown_mode_keeps_its_floor_through_active_fallback_failures() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -1443,7 +1443,7 @@ fn unknown_mode_keeps_its_floor_through_active_fallback_failures() {
 #[test]
 fn a_late_typed_mode_unknown_never_sends_the_early_generic_reply() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -1540,7 +1540,7 @@ fn a_late_typed_mode_unknown_never_sends_the_early_generic_reply() {
 #[test]
 fn a_taken_mode_command_with_a_lost_typed_outcome_keeps_its_gate() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1640,7 +1640,7 @@ async fn a_stale_mode_unknown_never_projects_into_a_replacement_generation() {
 #[test]
 fn guard_sensitive_unknown_turn_persists_plan_before_returning_error() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -1888,7 +1888,7 @@ async fn late_one_shot_approval_unknown_uses_the_same_generation_retirement() {
 #[test]
 fn successful_session_approval_persists_its_trusted_mode_before_ack() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -1974,7 +1974,7 @@ fn successful_session_approval_persists_its_trusted_mode_before_ack() {
 #[test]
 fn explicit_session_approval_refusal_retains_the_card_and_rolls_back_its_arm() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -2049,7 +2049,7 @@ fn explicit_session_approval_refusal_retains_the_card_and_rolls_back_its_arm() {
 #[test]
 fn unknown_session_approval_waits_for_late_receipt_and_durable_plan() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .start_paused(true)
@@ -2187,7 +2187,7 @@ async fn codex_session_scope_without_an_exact_mode_never_reaches_the_driver() {
 #[test]
 fn an_applied_approval_mode_must_match_the_trusted_suggestion_exactly() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -2691,7 +2691,7 @@ async fn a_colleague_runs_every_runtime_command() {
 fn a_non_owners_words_enter_a_turn_in_every_mode() {
     use crate::protocol::PermissionMode as M;
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -2785,7 +2785,7 @@ fn a_non_owners_words_enter_a_turn_in_every_mode() {
 #[test]
 fn a_colleagues_session_wide_allow_says_it_applied_once() {
     let home = tempfile::tempdir().unwrap();
-    crate::rc::with_agit_home(home.path(), || {
+    crate::rc::with_sqln_home(home.path(), || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

@@ -1,4 +1,4 @@
-//! A device's workspace and its folder projects, as `agit rc start --here` sets them up with the
+//! A device's workspace and its folder projects, as `sqln rc start --here` sets them up with the
 //! person's own sign-in.
 
 use anyhow::Result;
@@ -123,7 +123,7 @@ pub(crate) mod test_hub {
         (base, handle)
     }
 
-    /// `AGIT_HOME` in a temporary folder for one test, so no real sign-in is read.
+    /// `SQLN_HOME` in a temporary folder for one test, so no real sign-in is read.
     pub(crate) struct TestHome {
         _lock: std::sync::MutexGuard<'static, ()>,
         _home: tempfile::TempDir,
@@ -134,8 +134,8 @@ pub(crate) mod test_hub {
         pub(crate) fn new() -> Self {
             let lock = crate::infra::config::env_lock();
             let home = tempfile::tempdir().unwrap();
-            let previous = std::env::var_os("AGIT_HOME");
-            unsafe { std::env::set_var("AGIT_HOME", home.path()) };
+            let previous = std::env::var_os("SQLN_HOME");
+            unsafe { std::env::set_var("SQLN_HOME", home.path()) };
             Self {
                 _lock: lock,
                 _home: home,
@@ -147,8 +147,8 @@ pub(crate) mod test_hub {
     impl Drop for TestHome {
         fn drop(&mut self) {
             match self.previous.take() {
-                Some(previous) => unsafe { std::env::set_var("AGIT_HOME", previous) },
-                None => unsafe { std::env::remove_var("AGIT_HOME") },
+                Some(previous) => unsafe { std::env::set_var("SQLN_HOME", previous) },
+                None => unsafe { std::env::remove_var("SQLN_HOME") },
             }
         }
     }

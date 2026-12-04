@@ -1,7 +1,7 @@
 //! Path allowlist enforcement — the machine-side half of the trust boundary.
 //!
 //! A shared workspace is closer to "here is a shell account" than "here is a
-//! document". The bound project directories *are* the allowlist; `agitd`
+//! document". The bound project directories *are* the allowlist; `sqlnd`
 //! refuses any fs / exec target outside them. This check runs here and not (only)
 //! at the hub because the hub is a relay: if it is ever wrong or compromised,
 //! this is what caps the damage.
@@ -322,10 +322,10 @@ pub fn require_bindable_dir(target: &Path) -> Result<PathBuf, PolicyError> {
     Ok(c)
 }
 
-/// The folder a Hub-named bind creates: `~/AgentGit/<org>/<repo>` under `home`, made if missing.
+/// The folder a Hub-named bind creates: `~/Sqlana/<org>/<repo>` under `home`, made if missing.
 ///
 /// Every component under the home is checked as it is made or found: a real directory, never a
-/// symlink, so nothing resolves outside `~/AgentGit`. The repository folder must be new, empty, or
+/// symlink, so nothing resolves outside `~/Sqlana`. The repository folder must be new, empty, or
 /// `bound`, the folder this project is already bound to. Returns the folder, which still goes
 /// through [`require_bindable_dir`] when it is bound.
 pub fn prepare_hub_named_folder(
@@ -395,7 +395,7 @@ pub fn prepare_hub_named_folder(
 }
 
 /// The folder under the home that Hub-named project folders live in.
-pub const HUB_NAMED_ROOT: &str = "AgentGit";
+pub const HUB_NAMED_ROOT: &str = "Sqlana";
 
 /// Is a path one of the unbindable roots on the list?
 ///
@@ -438,9 +438,9 @@ const SHELL_META: &[char] = &[
 
 /// The control surfaces in a workspace, where writing is the same as executing.
 ///
-/// **Inside the workspace ≠ confined.** `.git/config` is inside the workspace, and agitd
+/// **Inside the workspace ≠ confined.** `.git/config` is inside the workspace, and sqlnd
 /// **itself** runs git in that directory on every settlement (`settle_and_push` starts
-/// `agit commit --from-hook`, and that child process asks `git remote get-url origin` and
+/// `sqln commit --from-hook`, and that child process asks `git remote get-url origin` and
 /// `git status --porcelain`). Every one of those reads `.git/config` and **executes** the
 /// command `core.fsmonitor` names; `core.hooksPath`, `.git/hooks/*`, `filter.*.clean`,
 /// `diff.external` and `core.pager` are the same channel. `.claude/settings.json` is the same
@@ -454,13 +454,13 @@ const CONTROL_SURFACES: &[&str] = &[
     ".git", ".hg", ".svn", ".claude", ".codex", ".cursor", ".vscode", ".idea", ".github",
     ".gitlab", ".envrc", ".direnv", ".husky",
     // A build tool's config **is an execution channel too**, and it is read by exactly the
-    // names `agit rc grant` is most likely to hand out: `.cargo/config.toml` can set
+    // names `sqln rc grant` is most likely to hand out: `.cargo/config.toml` can set
     // `target.*.runner` and `[alias]`, so one granted `cargo test` becomes any command;
     // `.npmrc` with `ignore-scripts=false` plus a preinstall, `.yarnrc.yml` plugins and a
     // gradle init script are the same.
     ".cargo", ".rustup", ".npmrc", ".yarnrc", ".yarnrc.yml", ".yarn",
     ".gradle", ".mvn", ".bundle", ".pre-commit-config.yaml",
-    // Project config of the runtimes agit drives, beside `.claude` and `.codex` above. Each is
+    // Project config of the runtimes sqln drives, beside `.claude` and `.codex` above. Each is
     // loaded as config that runs a program or changes what is allowed: Claude Code starts the
     // `command` of every stdio server in `.mcp.json`; OpenCode reads `opencode.json(c)` (its
     // `permission`, local `mcp` commands, `plugin` packages) and runs the plugins, tools,
@@ -832,14 +832,14 @@ fn folded_is_node_modules(folded: &str) -> bool {
 fn is_control_surface_name(name: &str) -> bool {
     let folded = fold_name(name);
     CONTROL_SURFACES.iter().any(|s| folded == *s)
-        // `.agit` / `.agit.toml` — our own config also takes effect the moment it is
+        // `.sqln` / `.sqln.toml` — our own config also takes effect the moment it is
         // written.
         // **Never slice by byte.** On an ordinary CJK directory name such as `你好` (an
         // AGENTS.md exception (iii) fixture: a CJK name whose UTF-8 boundaries are the
         // point), `name[..5]` cuts in the middle of a character and panics outright — and
         // this test runs inside approval classification, where one panic kills this
         // session's approval task.
-        || folded.starts_with(".agit")
+        || folded.starts_with(".sqln")
 }
 
 /// Does `target` land on `at` — `at` itself, or something under it?
@@ -879,7 +879,7 @@ fn resolves_under(target: &Path, at: &Path) -> bool {
 /// `pip install`, one layer of base64, `$(...)` — every way around it takes a few characters.
 /// The list can never be completed, and what it misses points at allow.
 ///
-/// So the test is inverted: the operator can answer if and only if agitd can **positively
+/// So the test is inverted: the operator can answer if and only if sqlnd can **positively
 /// prove** this call is confined to the workspace — either its effect is described entirely
 /// by structured paths and every one of them is inside the allowlist, or it is a command line
 /// whose command name is on the built-in short list or on the owner's granted list
@@ -957,17 +957,17 @@ pub fn approval_owner_reason(
         // waiting for the owner.
         "ExitPlanMode" | "TodoWrite" => None,
 
-        // ── The read-only verbs of agit's own MCP server ──
+        // ── The read-only verbs of sqln's own MCP server ──
         //
         // Their inputSchema carries neither a path nor a command, so "prove it is confined to
         // the workspace" **never** holds for them — not because they are dangerous, but
         // because the test does not apply. What these verbs do is our own implementation, and
-        // needs no inference. `mcp__agit__commit` is deliberately absent: it writes the repo.
+        // needs no inference. `mcp__sqln__commit` is deliberately absent: it writes the repo.
         // Other MCP servers still go back to the owner, and the way out is the owner's
         // granted list, not another literal here.
         //
         // `search` and `rc_list` are **not** here, read-only as they look: they run under
-        // **the machine owner's identity** (`agit search` goes through `require_login()` and
+        // **the machine owner's identity** (`sqln search` goes through `require_login()` and
         // asks the hub with the owner's token), and their results come from the whole corpus
         // the owner can see — every team, every private project, including workspaces this
         // operator was never admitted to. `rc_list` is the same: it lists every machine the
@@ -977,13 +977,13 @@ pub fn approval_owner_reason(
         //
         // `rc_status` and `status` are both out too — they look like local self-inspection
         // and land squarely on the rule above (a cross-workspace read is not harmless for
-        // being read-only): `agit rc status` lists **every live session** on this machine
-        // (id, runtime, state, seq), and `agit status` lists **every** agent repo in the
+        // being read-only): `sqln rc status` lists **every live session** on this machine
+        // (id, runtime, state, seq), and `sqln status` lists **every** agent repo in the
         // owner's local store (`clone::list_local()`, each with its own ahead/behind). Both
         // include workspaces this operator was never admitted to.
         //
-        // So not one `mcp__agit__*` is hard-allowed. The way out is the owner's granted list,
-        // not another literal here — which is exactly why `agit rc grant` exists.
+        // So not one `mcp__sqln__*` is hard-allowed. The way out is the owner's granted list,
+        // not another literal here — which is exactly why `sqln rc grant` exists.
 
         // ── Tools whose effect is described entirely by structured paths ──
         "Read" => {
@@ -1063,7 +1063,7 @@ pub fn approval_requires_owner(
 /// and both are traps:
 ///
 /// * a relative path resolves against **the session's cwd**. A `file_path` in an approval is
-///   often `src/main.rs`, while agitd is a daemon whose own process cwd has nothing to do
+///   often `src/main.rs`, while sqlnd is a daemon whose own process cwd has nothing to do
 ///   with this session;
 /// * `canonicalize` fails on a file that does not exist yet (`Write` creating one), and after
 ///   the fallback to lexical normalization the `escape` symlink pointing at `/etc` inside
@@ -1424,7 +1424,7 @@ impl AliasBudget {
 ///   session cwd's, each cut off at the allowlist's root ([`ControlSurfaceScope`]).
 /// * each level is `read_dir`-ed once and the entry names go through
 ///   [`is_control_surface_name`] — an order of magnitude fewer syscalls than lstat-ing that
-///   whole table entry by entry, and the `.agit*` prefix rule and case folding both come out
+///   whole table entry by entry, and the `.sqln*` prefix rule and case folding both come out
 ///   right on their own.
 /// * an anchor that matches is then walked into **exhaustively** by [`scan_for_alias`], for
 ///   the sake of **file-level** aliases: `.claude/settings.json -> ../shared/claude.json` is
@@ -1654,7 +1654,7 @@ impl<'a> ControlSurfaceScope<'a> {
 fn anchor_reaches(anchor: &Path, target: &Path, budget: &mut AliasBudget) -> bool {
     // Resolving an anchor to its landing is the same thing at the same price as resolving a
     // link inside [`scan_for_alias`], so it goes on the same budget. The number of anchors is
-    // not "structurally small": the `.agit` prefix rule lets one directory hold arbitrarily
+    // not "structurally small": the `.sqln` prefix rule lets one directory hold arbitrarily
     // many matching names, and with no account the expensive half falls entirely off it.
     if !budget.take_link() {
         return true;
@@ -2227,7 +2227,7 @@ enum ArgShape {
 /// **`git` is absent** — in a repo the agent can already write, `core.pager` /
 /// `diff.external` / `filter.*.clean` / hooks make one `git diff` execute any program;
 /// `find` (-exec), `env`, `xargs`, `sed -i` and every interpreter are the same. To let the
-/// operator answer `git status`, go through the owner's granted list (`agit rc grant`), not
+/// operator answer `git status`, go through the owner's granted list (`sqln rc grant`), not
 /// through another line here.
 struct Inert {
     name: &'static str,
@@ -2736,14 +2736,14 @@ fn resolve_in_path_with(
         // `PATH="$MAYBE_UNSET:$PATH"` is written everywhere — what the daemon and every
         // harness child process it starts inherit is `:/usr/bin:/bin`. `split_paths` hands an
         // empty entry back as `""`, so `d.join("ls")` is the relative path `ls`, and
-        // `is_executable_file` stats it relative to **agitd's own process cwd** — which has
+        // `is_executable_file` stats it relative to **sqlnd's own process cwd** — which has
         // nothing to do with the cwd the shell would use (the session's cwd), and this
         // function does not hold the session cwd at all.
         //
         // Both directions can be wrong, and the allow direction is fatal: the agent writes an
         // executable `ls` into the workspace (a Write the operator alone can allow) and then
         // asks for `ls -la src`. bash resolves that leading empty entry to the session cwd
-        // and executes the agent's `ls`; the test does not find it under agitd's cwd, falls
+        // and executes the agent's `ls`; the test does not find it under sqlnd's cwd, falls
         // all the way through to `/usr/bin/ls`, and says "this is the system's `ls`" about a
         // file that will never be executed. The list recognizes the system's `ls`, and this
         // is exactly the case where it cannot — so stop, and hand it to the owner.
@@ -2769,7 +2769,7 @@ fn resolve_in_path_with(
 /// Not expanding on Windows makes **the whole test fail**: what lies on disk is `git.exe`,
 /// `npm.cmd`, `rg.exe`, joining a bare name matches none of them, `resolve_in_path` returns
 /// `None` uniformly, and every shell command is judged `Unprovable` and handed to the owner —
-/// the INERT list and every `agit rc grant` the owner approved might as well not exist on
+/// the INERT list and every `sqln rc grant` the owner approved might as well not exist on
 /// that machine.
 ///
 /// The other way round, a bare name is **not** a candidate on Windows: cmd and PowerShell
@@ -2854,7 +2854,7 @@ fn is_executable_file(c: &Path) -> bool {
         return false;
     };
     // SAFETY: the pointer comes from the live `CString` above (NUL-terminated), and `X_OK`
-    // is a constant. agitd is not setuid, so `access`'s real uid is the uid of the harness
+    // is a constant. sqlnd is not setuid, so `access`'s real uid is the uid of the harness
     // child process.
     unsafe { libc::access(path.as_ptr(), libc::X_OK) == 0 }
 }
@@ -3319,7 +3319,7 @@ mod tests {
 
     /// "Inside the workspace" does not mean "confined".
     ///
-    /// `.git/config` is inside the workspace, and agitd itself runs git in that directory on
+    /// `.git/config` is inside the workspace, and sqlnd itself runs git in that directory on
     /// every settlement — one line of `core.fsmonitor` makes the daemon execute any command
     /// on your behalf, with no next approval.
     #[test]
@@ -3328,7 +3328,7 @@ mod tests {
             ".git/config",
             ".git/hooks/pre-commit",
             ".claude/settings.json",
-            ".agit.toml",
+            ".sqln.toml",
             ".envrc",
             ".github/workflows/ci.yml",
             "node_modules/.bin/tsc",
@@ -3377,7 +3377,7 @@ mod tests {
         }
     }
 
-    /// Pins the project config of the runtimes agit drives as control surfaces: an operator's
+    /// Pins the project config of the runtimes sqln drives as control surfaces: an operator's
     /// write to Claude Code's `.mcp.json`, OpenCode's `opencode.json` / `opencode.jsonc`, anything
     /// under `.opencode/` or a repository plugin marketplace, or a file a runtime loads into later
     /// sessions without being asked (its instruction files), goes to the owner, in any case. Each
@@ -3436,8 +3436,8 @@ mod tests {
             ".ENVRC",
             ".GITHUB/workflows/ci.yml",
             ".VSCODE/tasks.json",
-            ".AGIT.toml",
-            ".Agit.toml",
+            ".SQLN.toml",
+            ".Sqln.toml",
             "node_modules/.BIN/tsc",
         ] {
             assert_eq!(
@@ -4315,7 +4315,7 @@ mod tests {
     ///
     /// The `location_of` in the anchor loop and the ones inside [`scan_for_alias`] are the
     /// same thing at the same price. Uncharged, the expensive half falls entirely off the
-    /// account: the `.agit` prefix rule lets one directory hold arbitrarily many matching
+    /// account: the `.sqln` prefix rule lets one directory hold arbitrarily many matching
     /// names, so the cheap directory-entry budget is still mostly intact while this approval
     /// is already realpath-ing them one by one.
     #[cfg(unix)]
@@ -4328,7 +4328,7 @@ mod tests {
         // budget.
         let over = AliasBudget::new().links + 1;
         for i in 0..over {
-            std::os::unix::fs::symlink(format!("../notes/{i}.txt"), ws.join(format!(".agit-{i}")))
+            std::os::unix::fs::symlink(format!("../notes/{i}.txt"), ws.join(format!(".sqln-{i}")))
                 .unwrap();
         }
 
@@ -5220,7 +5220,7 @@ mod tests {
     ///
     /// What lies on disk there is `git.exe` / `npm.cmd` / `rg.exe`, and joining a bare name
     /// matches none of them: `resolve_in_path` is `None` uniformly ⇒ every shell command is
-    /// judged `Unprovable` ⇒ the whole INERT list and every `agit rc grant` the owner approved
+    /// judged `Unprovable` ⇒ the whole INERT list and every `sqln rc grant` the owner approved
     /// might as well not exist on that machine, and everything escalates to the owner — which
     /// makes cross-platform support worth nothing.
     ///
@@ -5297,7 +5297,7 @@ mod tests {
     /// first, the resolution lands **outside** the workspace ⇒ the test reads it as an
     /// external tool the owner granted and allows it; while on the shell's side that external
     /// directory holds no `tool.exe` at all, and what really gets executed is the `tool.exe`
-    /// in the workspace that agit can write. So a program the agent wrote itself runs under
+    /// in the workspace that sqln can write. So a program the agent wrote itself runs under
     /// the owner's grant.
     ///
     /// What is pinned here is the **classification**, not which file resolves: the flip shows
@@ -5607,13 +5607,13 @@ mod tests {
     }
 
     /// A **relative** PATH entry (POSIX says an empty entry = the current directory) must
-    /// not be resolved against agitd's own process cwd.
+    /// not be resolved against sqlnd's own process cwd.
     ///
     /// `export PATH="$MAYBE_UNSET:$PATH"` is the classic profile spelling, and what the daemon
     /// and every harness child process it starts inherit is `:/usr/bin:/bin`. bash resolves
     /// that empty entry to **its own** cwd — the session cwd, where the agent just wrote an
     /// executable `ls` — while `resolve_in_path_with` does not hold the session cwd at all,
-    /// `d.join("ls")` is the relative path `ls`, and what it stats is agitd's cwd. The test
+    /// `d.join("ls")` is the relative path `ls`, and what it stats is sqlnd's cwd. The test
     /// then falls all the way through to `/usr/bin/ls` and says "this is the system's `ls`"
     /// about a file that **will never be executed**, letting the operator allow the agent's
     /// own program.
@@ -5720,14 +5720,14 @@ mod tests {
         assert_eq!(bash("grep -r TODO src"), None);
     }
 
-    /// `mcp__agit__search` / `rc_list` run under **the machine owner's identity**.
+    /// `mcp__sqln__search` / `rc_list` run under **the machine owner's identity**.
     ///
     /// They look read-only, but their results come from the whole corpus the owner can see —
     /// every team, every private project, including workspaces this operator was never
     /// admitted to. A cross-workspace read is not harmless for being read-only.
     #[test]
-    fn the_agit_mcp_verbs_that_read_the_owners_whole_corpus_are_not_hard_allowed() {
-        for t in ["mcp__agit__search", "mcp__agit__rc_list"] {
+    fn the_sqln_mcp_verbs_that_read_the_owners_whole_corpus_are_not_hard_allowed() {
+        for t in ["mcp__sqln__search", "mcp__sqln__rc_list"] {
             assert_eq!(
                 reason(t, serde_json::json!({ "query": "AWS_SECRET_ACCESS_KEY" })),
                 Some(OwnerReason::Unprovable),
@@ -5736,9 +5736,9 @@ mod tests {
         }
         // `show` / `view` are not on the allow list either: by id they read any session in
         // the owner's local store, not just this workspace — the same reason as `search`.
-        for t in ["mcp__agit__show", "mcp__agit__view"] {
+        for t in ["mcp__sqln__show", "mcp__sqln__view"] {
             assert_eq!(
-                reason(t, serde_json::json!({ "id": "agit-somebody-elses" })),
+                reason(t, serde_json::json!({ "id": "sqln-somebody-elses" })),
                 Some(OwnerReason::Unprovable),
                 "{t}"
             );
@@ -5748,13 +5748,13 @@ mod tests {
         // admitted to. A cross-workspace read is not harmless for being read-only — that rule
         // holds for it just the same.
         assert_eq!(
-            reason("mcp__agit__rc_status", serde_json::json!({})),
+            reason("mcp__sqln__rc_status", serde_json::json!({})),
             Some(OwnerReason::Unprovable)
         );
         // `status` is the same: it lists **every** agent repo in the owner's local store
         // (`clone::list_local()`), not "the current repo".
         assert_eq!(
-            reason("mcp__agit__status", serde_json::json!({})),
+            reason("mcp__sqln__status", serde_json::json!({})),
             Some(OwnerReason::Unprovable)
         );
     }
@@ -5943,7 +5943,7 @@ mod tests {
     }
 
     /// A build tool's config is an execution channel too, and it is read by exactly the names
-    /// `agit rc grant` is most likely to hand out.
+    /// `sqln rc grant` is most likely to hand out.
     ///
     /// `.cargo/config.toml` can set `target.*.runner` and `[alias]` — one granted
     /// `cargo test` becomes any command.
@@ -6064,12 +6064,12 @@ mod tests {
             "Task",
             "mcp__someone_else__do_it",
             "apply_patch",
-            "mcp__agit__commit",
+            "mcp__sqln__commit",
             // Both of these list things across the whole machine rather than this
             // workspace: `rc_status` every live session, `status` every agent repo in the
             // local store.
-            "mcp__agit__rc_status",
-            "mcp__agit__status",
+            "mcp__sqln__rc_status",
+            "mcp__sqln__status",
         ] {
             assert_eq!(
                 reason(t, serde_json::json!({})),
@@ -6289,30 +6289,30 @@ mod tests {
         }
     }
 
-    /// A Hub-named folder is made under `~/AgentGit` and handed back resolved; a second bind of
+    /// A Hub-named folder is made under `~/Sqlana` and handed back resolved; a second bind of
     /// the same, now non-empty folder for its own project is fine.
     #[test]
     fn a_hub_named_folder_is_made_under_agentgit() {
         let home = tempfile::tempdir().unwrap();
-        let dir = prepare_hub_named_folder(home.path(), "~/AgentGit/acme/app", None).unwrap();
+        let dir = prepare_hub_named_folder(home.path(), "~/Sqlana/acme/app", None).unwrap();
         let expected = std::fs::canonicalize(home.path())
             .unwrap()
-            .join("AgentGit/acme/app");
+            .join("Sqlana/acme/app");
         assert_eq!(dir, expected);
         assert!(dir.is_dir());
         // An existing empty folder of that name is fine too.
         assert_eq!(
-            prepare_hub_named_folder(home.path(), "~/AgentGit/acme/app", None).unwrap(),
+            prepare_hub_named_folder(home.path(), "~/Sqlana/acme/app", None).unwrap(),
             expected
         );
         std::fs::write(dir.join("notes.md"), "kept").unwrap();
         assert_eq!(
-            prepare_hub_named_folder(home.path(), "~/AgentGit/acme/app", Some(&dir)).unwrap(),
+            prepare_hub_named_folder(home.path(), "~/Sqlana/acme/app", Some(&dir)).unwrap(),
             expected
         );
     }
 
-    /// Only `~/AgentGit/<org>/<repo>` itself: no other place, no escape, and no folder that
+    /// Only `~/Sqlana/<org>/<repo>` itself: no other place, no escape, and no folder that
     /// already holds someone's files.
     #[test]
     fn a_hub_named_folder_refuses_any_other_place() {
@@ -6320,15 +6320,15 @@ mod tests {
         for path in [
             "/tmp/acme/app",
             "~/Documents/acme/app",
-            "~/AgentGit/acme",
-            "~/AgentGit/acme/app/extra",
-            "~/AgentGit/../acme/app",
-            "~/AgentGit/acme/..",
-            "~/AgentGit/./app",
-            "~/AgentGit//app",
-            "~/AgentGit/C:/app",
-            "~/AgentGit/acme/C:",
-            "~/AgentGit/acme/C:app",
+            "~/Sqlana/acme",
+            "~/Sqlana/acme/app/extra",
+            "~/Sqlana/../acme/app",
+            "~/Sqlana/acme/..",
+            "~/Sqlana/./app",
+            "~/Sqlana//app",
+            "~/Sqlana/C:/app",
+            "~/Sqlana/acme/C:",
+            "~/Sqlana/acme/C:app",
         ] {
             assert!(
                 prepare_hub_named_folder(home.path(), path, None).is_err(),
@@ -6336,43 +6336,43 @@ mod tests {
             );
         }
         assert!(!home.path().join("acme").exists());
-        // ~/AgentGit is a file, not a folder.
+        // ~/Sqlana is a file, not a folder.
         let file_home = tempfile::tempdir().unwrap();
-        std::fs::write(file_home.path().join("AgentGit"), "not a folder").unwrap();
-        assert!(prepare_hub_named_folder(file_home.path(), "~/AgentGit/acme/app", None).is_err());
+        std::fs::write(file_home.path().join("Sqlana"), "not a folder").unwrap();
+        assert!(prepare_hub_named_folder(file_home.path(), "~/Sqlana/acme/app", None).is_err());
         // A folder of that name that already holds files, bound to nothing here.
-        let taken = home.path().join("AgentGit/acme/taken");
+        let taken = home.path().join("Sqlana/acme/taken");
         std::fs::create_dir_all(&taken).unwrap();
         std::fs::write(taken.join("private.txt"), "theirs").unwrap();
         let refused =
-            prepare_hub_named_folder(home.path(), "~/AgentGit/acme/taken", None).unwrap_err();
+            prepare_hub_named_folder(home.path(), "~/Sqlana/acme/taken", None).unwrap_err();
         assert!(refused.contains("already holds files"), "{refused}");
-        let other = home.path().join("AgentGit/acme/other");
+        let other = home.path().join("Sqlana/acme/other");
         std::fs::create_dir_all(&other).unwrap();
         assert!(
-            prepare_hub_named_folder(home.path(), "~/AgentGit/acme/taken", Some(&other)).is_err()
+            prepare_hub_named_folder(home.path(), "~/Sqlana/acme/taken", Some(&other)).is_err()
         );
     }
 
-    /// A symlink anywhere on the way, pointing out of `~/AgentGit`, is refused, and nothing is made
+    /// A symlink anywhere on the way, pointing out of `~/Sqlana`, is refused, and nothing is made
     /// where it points.
     #[cfg(unix)]
     #[test]
     fn a_hub_named_folder_refuses_a_symlink_on_the_way() {
         let home = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(home.path().join("AgentGit")).unwrap();
-        std::os::unix::fs::symlink(outside.path(), home.path().join("AgentGit/acme")).unwrap();
-        assert!(prepare_hub_named_folder(home.path(), "~/AgentGit/acme/app", None).is_err());
+        std::fs::create_dir_all(home.path().join("Sqlana")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), home.path().join("Sqlana/acme")).unwrap();
+        assert!(prepare_hub_named_folder(home.path(), "~/Sqlana/acme/app", None).is_err());
         assert!(!outside.path().join("app").exists());
         let elsewhere = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(home.path().join("AgentGit/org")).unwrap();
-        std::os::unix::fs::symlink(elsewhere.path(), home.path().join("AgentGit/org/app")).unwrap();
-        assert!(prepare_hub_named_folder(home.path(), "~/AgentGit/org/app", None).is_err());
-        // ~/AgentGit itself a symlink out.
+        std::fs::create_dir_all(home.path().join("Sqlana/org")).unwrap();
+        std::os::unix::fs::symlink(elsewhere.path(), home.path().join("Sqlana/org/app")).unwrap();
+        assert!(prepare_hub_named_folder(home.path(), "~/Sqlana/org/app", None).is_err());
+        // ~/Sqlana itself a symlink out.
         let home2 = tempfile::tempdir().unwrap();
-        std::os::unix::fs::symlink(outside.path(), home2.path().join("AgentGit")).unwrap();
-        assert!(prepare_hub_named_folder(home2.path(), "~/AgentGit/acme/app", None).is_err());
+        std::os::unix::fs::symlink(outside.path(), home2.path().join("Sqlana")).unwrap();
+        assert!(prepare_hub_named_folder(home2.path(), "~/Sqlana/acme/app", None).is_err());
         assert!(!outside.path().join("acme").exists());
     }
 

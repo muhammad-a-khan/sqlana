@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "AgentGitMenuBar",
+    name: "SqlanaMenuBar",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "AgentGitMenuBar",
-            path: "Sources/AgentGitMenuBar"
+            name: "SqlanaMenuBar",
+            path: "Sources/SqlanaMenuBar"
         ),
     ]
 )

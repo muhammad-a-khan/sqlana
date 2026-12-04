@@ -89,14 +89,14 @@ fn project_key(cwd: &Path) -> String {
 
 /// The `projectHash` Gemini records for a session in `cwd`: the SHA-256 of its project root, in
 /// lowercase hex (`getProjectHash`). Gemini's reader takes no session whose header lacks one, so
-/// every header agit writes carries the one Gemini would write there.
+/// every header sqln writes carries the one Gemini would write there.
 fn project_hash(cwd: &Path) -> String {
     use sha2::{Digest, Sha256};
     format!("{:x}", Sha256::digest(project_root(cwd).as_bytes()))
 }
 
 /// `projects.json`, read only: each project root and its short id. A missing or unreadable
-/// registry maps nothing; agit never writes it.
+/// registry maps nothing; sqln never writes it.
 fn projects(home: &Path) -> BTreeMap<String, String> {
     let Ok(text) = std::fs::read_to_string(home.join("projects.json")) else {
         return BTreeMap::new();

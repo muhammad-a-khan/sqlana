@@ -198,15 +198,15 @@ async fn review_claude(
 ) -> Result<Vec<u8>> {
     let mut cancellation = Cancellation::new()?;
     let directory = tempfile::Builder::new()
-        .prefix("agit-sensitive-review-")
+        .prefix("sqln-sensitive-review-")
         .tempdir()
         .map_err(|_| anyhow!("cannot create an isolated review directory"))?;
     let agent_home = directory.path().join("agent-state");
     std::fs::create_dir(&agent_home)
         .map_err(|_| anyhow!("cannot create temporary review state"))?;
     let mut environment = environment.to_vec();
-    environment.retain(|(key, _)| canonical_environment_key(key.clone()) != "AGIT_HOME");
-    environment.push(("AGIT_HOME".into(), agent_home.into_os_string()));
+    environment.retain(|(key, _)| canonical_environment_key(key.clone()) != "SQLN_HOME");
+    environment.push(("SQLN_HOME".into(), agent_home.into_os_string()));
     let help = execute_cancellable(
         program,
         &["--safe-mode".into(), "--help".into()],
@@ -822,7 +822,7 @@ mod tests {
         let fixture = tempfile::tempdir().unwrap();
         let mut probe = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", WINDOWS_JOB_PROBE, "--ignored", "--nocapture"])
-            .env("AGIT_TEST_WINDOWS_REVIEW_JOB_PROBE", fixture.path())
+            .env("SQLN_TEST_WINDOWS_REVIEW_JOB_PROBE", fixture.path())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -860,7 +860,7 @@ mod tests {
         use windows_sys::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
         use windows_sys::Win32::System::Threading::WaitForSingleObject;
 
-        let Some(fixture) = std::env::var_os("AGIT_TEST_WINDOWS_REVIEW_JOB_PROBE") else {
+        let Some(fixture) = std::env::var_os("SQLN_TEST_WINDOWS_REVIEW_JOB_PROBE") else {
             return;
         };
         let fixture = std::path::PathBuf::from(fixture);
@@ -873,7 +873,7 @@ mod tests {
                 let mut command = Command::new(std::env::current_exe().unwrap());
                 command
                     .args(["--exact", WINDOWS_JOB_CHILD, "--ignored", "--nocapture"])
-                    .env("AGIT_TEST_WINDOWS_REVIEW_JOB_READY", &ready)
+                    .env("SQLN_TEST_WINDOWS_REVIEW_JOB_READY", &ready)
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
@@ -947,7 +947,7 @@ mod tests {
     #[test]
     #[ignore = "native child owned by the Windows review cleanup probe"]
     fn windows_review_job_waiting_child() {
-        let Some(ready) = std::env::var_os("AGIT_TEST_WINDOWS_REVIEW_JOB_READY") else {
+        let Some(ready) = std::env::var_os("SQLN_TEST_WINDOWS_REVIEW_JOB_READY") else {
             return;
         };
         std::fs::write(ready, b"running").unwrap();
@@ -1047,9 +1047,9 @@ mod tests {
             ("ANTHROPIC_API_KEY", "private-key"),
             ("ANTHROPIC_BASE_URL", "https://native-provider.invalid"),
             ("CLAUDE_CONFIG_DIR", "/native-config"),
-            ("AGIT_SESSION", "wrong-session"),
-            ("AGIT_RC", "1"),
-            ("AGIT_RC_SUPERVISED_HOOK", "1"),
+            ("SQLN_SESSION", "wrong-session"),
+            ("SQLN_RC", "1"),
+            ("SQLN_RC_SUPERVISED_HOOK", "1"),
             ("CODEX_HOME", "/other-runtime"),
             ("NODE_OPTIONS", "--require=untrusted"),
             ("BASH_ENV", "/untrusted"),
@@ -1268,14 +1268,14 @@ mod tests {
         let program = script(
             &fixtures,
             r#"
-[ -d "$AGIT_HOME" ] || exit 44
-printf '%s\n' "$AGIT_HOME" >> "$CLAUDE_CONFIG_DIR/agent-homes"
+[ -d "$SQLN_HOME" ] || exit 44
+printf '%s\n' "$SQLN_HOME" >> "$CLAUDE_CONFIG_DIR/agent-homes"
 if [ "$2" = "--help" ]; then
   printf '%s\n' '--print --safe-mode --settings --tools --disable-slash-commands --strict-mcp-config --mcp-config --no-chrome --no-session-persistence --permission-mode --permission-prompts --output-format --json-schema'
   exit 0
 fi
 [ -z "${HOME+x}" ] || exit 41
-[ -z "${AGIT_SESSION+x}" ] || exit 42
+[ -z "${SQLN_SESSION+x}" ] || exit 42
 [ -z "${NODE_OPTIONS+x}" ] || exit 43
 printf '%s\n' "$PWD" > "$CLAUDE_CONFIG_DIR/cwd"
 printf '%s\n' "$@" > "$CLAUDE_CONFIG_DIR/args"
@@ -1289,7 +1289,7 @@ printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"structured
                 "CLAUDE_CONFIG_DIR".into(),
                 fixtures.path().as_os_str().to_owned(),
             ),
-            ("AGIT_HOME".into(), original_home.as_os_str().to_owned()),
+            ("SQLN_HOME".into(), original_home.as_os_str().to_owned()),
         ];
         let result = review_claude(
             &program,
@@ -1307,7 +1307,7 @@ printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"structured
         let args = std::fs::read_to_string(fixtures.path().join("args")).unwrap();
         assert!(!args.contains("private-transcript"));
         let cwd = std::fs::read_to_string(fixtures.path().join("cwd")).unwrap();
-        assert!(cwd.contains("agit-sensitive-review-"));
+        assert!(cwd.contains("sqln-sensitive-review-"));
         assert!(!Path::new(cwd.trim()).exists());
         let homes = std::fs::read_to_string(fixtures.path().join("agent-homes")).unwrap();
         let homes: Vec<_> = homes.lines().collect();

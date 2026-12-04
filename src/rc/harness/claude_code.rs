@@ -365,12 +365,12 @@ pub struct ClaudeCodeDriver {
 fn initialize_request() -> Value {
     json!({
         "type": "control_request",
-        "request_id": "agit-init",
+        "request_id": "sqln-init",
         "request": { "subtype": "initialize" }
     })
 }
 
-/// Settings every session agit drives runs with: Claude Code never moves a running call to the
+/// Settings every session sqln drives runs with: Claude Code never moves a running call to the
 /// background (after a timeout, to deliver a queued message, or on its own), so no turn leaves
 /// a command running after it. A session can't switch this per turn, so it holds for the
 /// owner's turns too. They are passed twice: in the process environment, and as `--settings`
@@ -383,9 +383,9 @@ const SESSION_ENV: &[(&str, &str)] = &[
 
 /// The environment `launch` adds for the session, minus the program's own.
 fn session_env(spec: &LaunchSpec) -> Vec<(String, String)> {
-    let mut env = super::lineage_env(spec.agit_session.as_ref());
+    let mut env = super::lineage_env(spec.sqln_session.as_ref());
     // Mark the child so nested tooling can tell it is running under RC.
-    env.push(("AGIT_RC".into(), "1".into()));
+    env.push(("SQLN_RC".into(), "1".into()));
     env.extend(
         SESSION_ENV
             .iter()
@@ -454,12 +454,12 @@ fn session_settings() -> Value {
 /// that no longer continues the archived turns.
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "Claude Code no longer has this conversation's transcript; its archived turns can be continued with `agit resume`"
+    "Claude Code no longer has this conversation's transcript; its archived turns can be continued with `sqln resume`"
 )]
 pub(crate) struct NativeTranscriptMissing;
 
 /// Whether the archive of a conversation already holds a settled transcript.
-fn archived_turns(lineage: &crate::rc::lineage::AgitSession) -> bool {
+fn archived_turns(lineage: &crate::rc::lineage::SqlnSession) -> bool {
     let Some(repo) = lineage
         .repo_dir()
         .ok()
@@ -524,7 +524,7 @@ fn reopen(spec: &LaunchSpec) -> Result<bool, LaunchError> {
     if crate::adapter::claude_code::locate_transcript(id, Some(&spec.cwd)).is_some() {
         return Ok(true);
     }
-    if spec.agit_session.as_ref().is_some_and(archived_turns) {
+    if spec.sqln_session.as_ref().is_some_and(archived_turns) {
         return Err(LaunchError::not_spawned(NativeTranscriptMissing.into()));
     }
     // Nothing was settled, so the conversation continues under its own id.
@@ -1626,16 +1626,16 @@ mod tests {
 
     /// A conversation the daemon starts is told of its team memory on its command line, where a
     /// print-mode Claude Code reads it before its first request; one with nothing placed is told
-    /// nothing there. agit writes no section into the folder's `MEMORY.md`, so this is the only way
+    /// nothing there. sqln writes no section into the folder's `MEMORY.md`, so this is the only way
     /// the conversation learns of the copies.
     #[test]
     fn a_session_is_told_its_team_memory_on_its_command_line() {
         let told =
-            "Team memory of simco/lumen-agents@desktop-a, placed by agit for this conversation.";
+            "Team memory of simco/lumen-agents@desktop-a, placed by sqln for this conversation.";
         let spec = |memory_context: Option<&str>| LaunchSpec {
             cwd: PathBuf::from("/tmp"),
             resume_from: None,
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,
@@ -1669,7 +1669,7 @@ mod tests {
         );
     }
 
-    /// Pins that every session agit drives runs with Claude Code's background tasks switched
+    /// Pins that every session sqln drives runs with Claude Code's background tasks switched
     /// off, so no running call is moved to the background after a timeout, to deliver a queued
     /// message or on its own, and none can outlive its turn: in the environment, and on the
     /// command line, where no user or project settings file can switch them back on.
@@ -1678,7 +1678,7 @@ mod tests {
         let spec = LaunchSpec {
             cwd: PathBuf::from("/tmp"),
             resume_from: None,
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,
@@ -1784,7 +1784,7 @@ mod tests {
     #[test]
     fn a_polluted_legacy_cache_is_filtered_before_registration_and_migrated() {
         let home = tempfile::tempdir().unwrap();
-        crate::rc::with_agit_home(home.path(), || {
+        crate::rc::with_sqln_home(home.path(), || {
             let command = |name: &str, description: &str| crate::protocol::SlashCommand {
                 name: name.into(),
                 description: Some(description.into()),
@@ -1823,7 +1823,7 @@ mod tests {
         let spec = LaunchSpec {
             cwd: PathBuf::from("/tmp"),
             resume_from: None,
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,
@@ -1854,7 +1854,7 @@ mod tests {
         let spec = |resume_from: Option<&str>| LaunchSpec {
             cwd: PathBuf::from("/tmp"),
             resume_from: resume_from.map(Into::into),
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: true,
@@ -1893,7 +1893,7 @@ mod tests {
                 let spec = LaunchSpec {
                     cwd: PathBuf::from("/tmp"),
                     resume_from: resume_from.map(Into::into),
-                    agit_session: None,
+                    sqln_session: None,
                     effort: None,
                     model: None,
                     dangerous: false,
@@ -1960,14 +1960,14 @@ mod tests {
     fn reopening_follows_the_transcript_claude_still_has() {
         let _environment = crate::infra::config::env_lock();
         let root = tempfile::tempdir().unwrap();
-        let saved: Vec<_> = ["CLAUDE_CONFIG_DIR", "AGIT_HOME"]
+        let saved: Vec<_> = ["CLAUDE_CONFIG_DIR", "SQLN_HOME"]
             .into_iter()
             .map(|name| (name, std::env::var_os(name)))
             .collect();
         // SAFETY: this test holds the process-wide configuration lock.
         unsafe {
             std::env::set_var("CLAUDE_CONFIG_DIR", root.path().join("claude"));
-            std::env::set_var("AGIT_HOME", root.path().join("agit"));
+            std::env::set_var("SQLN_HOME", root.path().join("sqln"));
         }
         let cwd = root.path().join("project");
         std::fs::create_dir_all(&cwd).unwrap();
@@ -1975,7 +1975,7 @@ mod tests {
         let mut spec = LaunchSpec {
             cwd: cwd.clone(),
             resume_from: Some(id.into()),
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous: false,
@@ -1994,7 +1994,7 @@ mod tests {
                 .any(|w| w[0] == "--session-id" && w[1] == id)
         );
 
-        let lineage = crate::rc::lineage::AgitSession::new(
+        let lineage = crate::rc::lineage::SqlnSession::new(
             "owner/name",
             "00000000-0000-0000-0000-000000000001",
             "desktop-x",
@@ -2025,10 +2025,10 @@ mod tests {
         std::fs::write(repo.join(crate::domain::meta::LOG_FILE), "{}\n").unwrap();
         git(&["add", crate::domain::meta::LOG_FILE]);
         git(&["commit", "-q", "-m", "turn"]);
-        spec.agit_session = Some(lineage);
+        spec.sqln_session = Some(lineage);
         let refused = reopen(&spec).expect_err("archived turns cannot start over");
         assert!(!refused.reached_spawn());
-        assert!(refused.to_string().contains("agit resume"));
+        assert!(refused.to_string().contains("sqln resume"));
 
         let transcript = crate::adapter::claude_code::projects_dir()
             .unwrap()
@@ -3149,7 +3149,7 @@ for line in sys.stdin:
         let spec = |dangerous, permission_mode| LaunchSpec {
             cwd: PathBuf::from("/tmp"),
             resume_from: None,
-            agit_session: None,
+            sqln_session: None,
             effort: None,
             model: None,
             dangerous,

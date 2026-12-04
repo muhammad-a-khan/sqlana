@@ -1,16 +1,16 @@
 [workspace]
-members = [".", "crates/agit-tunnel", "crates/agit-controller", "crates/agit-peer"]
+members = [".", "crates/sqln-tunnel", "crates/sqln-controller", "crates/sqln-peer"]
 default-members = ["."]
 resolver = "3"
 
 [package]
-name = "agit"
-# This number is at once the version of the npm package @einsia/agent-git, the
+name = "sqln"
+# This number is at once the version of the npm package sqlana, the
 # release tag, and the version segment in artifact filenames. Changing it here
 # means changing package.json in the same commit; scripts/check-version.js holds
 # CI closed until both agree.
 #
-# @einsia/agent-git and @einsia/agentgit are independent package lines. This
+# sqlana and @einsia/agentgit are independent package lines. This
 # version follows this CLI's own lifecycle rather than trying to outrank the
 # other package; that the two are incompatible is said by the package name.
 version = "0.2.74"
@@ -23,12 +23,12 @@ edition = "2024"
 # here makes cargo hold that line itself: an older toolchain gets "requires rustc
 # 1.88" instead of an edition error nobody can read.
 rust-version = "1.88"
-description = "AgentGit CLI: lossless version control for every agent session, publishable and ready to pick up"
+description = "Sqlana CLI: lossless version control for every agent session, publishable and ready to pick up"
 license = "MIT"
-repository = "https://github.com/Einsia/agent-git"
+repository = "https://github.com/muhammad-a-khan/sqlana"
 
 [[bin]]
-name = "agit"
+name = "sqln"
 path = "src/main.rs"
 # The binary needs `cli`: without it there is no clap and no `commands` module.
 # The default features include `cli`, so `cargo build` / `cargo test` are
@@ -57,7 +57,7 @@ name = "privacy-envelope-fixture"
 required-features = ["secret-vault"]
 
 [lib]
-name = "agit"
+name = "sqln"
 path = "src/lib.rs"
 
 [features]
@@ -70,7 +70,7 @@ bundled-git = ["cli", "dep:flate2", "dep:tar"]
 # # Why this switch exists
 #
 # The hub's backend reuses this crate's IR (`adapter`) and turn chain
-# (`domain::turn`) — the web transcript and `agit show` must come from the same
+# (`domain::turn`) — the web transcript and `sqln show` must come from the same
 # source word for word, or the two parsing implementations drift apart silently.
 # But the backend must not link a TUI in to get that: with
 # `default-features = false` it gets `adapter` + `domain` + `infra`, no ratatui,
@@ -97,10 +97,10 @@ cli = [
     "dep:sha1",
 ]
 
-# `agit rc` — the resident daemon (agitd) that supervises harness processes and
+# `sqln rc` — the resident daemon (sqlnd) that supervises harness processes and
 # streams their events to the hub over WebSocket. This is the crate's first async
 # code; it is gated so that the backend's `default-features = false` import stays
-# free of tokio and TLS. `cli` implies `rc` because `agit rc start` is a subcommand.
+# free of tokio and TLS. `cli` implies `rc` because `sqln rc start` is a subcommand.
 # The protocol *types* (`crate::protocol`) are deliberately NOT gated — the hub
 # compiles against them.
 rc = [
@@ -108,9 +108,9 @@ rc = [
     "dep:hyper-util",
     "dep:http-body-util",
     "dep:flate2",
-    "dep:agit-peer",
-    "dep:agit-controller",
-    "dep:agit-tunnel",
+    "dep:sqln-peer",
+    "dep:sqln-controller",
+    "dep:sqln-tunnel",
     "dep:shlex",
     "secret-vault",
     "dep:tokio",
@@ -122,7 +122,7 @@ rc = [
 
 # The device-local vault for low-entropy secrets. A backend reusing domain with
 # default-features=false must not link the OS keyring / AEAD in; only the CLI and
-# agitd need this layer.
+# sqlnd need this layer.
 secret-vault = [
     "dep:aes-gcm",
     "dep:x25519-dalek",
@@ -138,9 +138,9 @@ hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 http-body-util = { version = "0.1", optional = true }
 flate2 = { version = "1", optional = true }
 tar = { version = "0.4", optional = true }
-agit-peer = { path = "crates/agit-peer", optional = true, features = ["cloud-client"] }
-agit-controller = { path = "crates/agit-controller", features = ["cloud"], optional = true }
-agit-tunnel = { path = "crates/agit-tunnel", optional = true, features = ["worker"] }
+sqln-peer = { path = "crates/sqln-peer", optional = true, features = ["cloud-client"] }
+sqln-controller = { path = "crates/sqln-controller", features = ["cloud"], optional = true }
+sqln-tunnel = { path = "crates/sqln-tunnel", optional = true, features = ["worker"] }
 # Object construction is in-process; ref publication remains an expected-old transaction.
 gix = { version = "0.87.1", default-features = false, features = ["sha1", "sha256"], optional = true }
 # ── CLI ─────────────────────────────────────────────────────────────────
@@ -148,7 +148,7 @@ clap = { version = "4", features = ["derive", "env"], optional = true }
 clap_complete = { version = "4", optional = true }
 
 # ── TUI / terminal rendering ────────────────────────────────────────────
-# `agit show` renders a session as a conversation, `agit log` renders the
+# `sqln show` renders a session as a conversation, `sqln log` renders the
 # timeline. `unstable-rendered-line-info` turns on `Paragraph::line_count`: the
 # scroll limit has to be computed from **the line count the renderer itself
 # arrives at**. Dividing out the columns by hand diverges from its wrapping
@@ -208,7 +208,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 
 # ── Filesystem ──────────────────────────────────────────────────────────
 walkdir = "2"
-# Codex stores cold rollouts as zstd frames; agit only needs to decode them.
+# Codex stores cold rollouts as zstd frames; sqln only needs to decode them.
 ruzstd = "0.9"
 same-file = "1"
 tempfile = "3"
@@ -226,7 +226,7 @@ http = "1.4"
 # server verifies who it belongs to.
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 rand = "0.8"
-# End-to-end encryption for `agit share`. AES-GCM because browsers support it
+# End-to-end encryption for `sqln share`. AES-GCM because browsers support it
 # natively through WebCrypto: the viewer decrypts with zero dependencies.
 aes-gcm = { version = "0.10", optional = true }
 x25519-dalek = { version = "2", optional = true }
@@ -259,11 +259,11 @@ aho-corasick = "1"
 # line breaks in transcripts with it.
 memchr = "2"
 uuid = { version = "1", features = ["v4", "v7", "serde"] }
-# git-parity: restores the default SIGPIPE disposition, so `agit log | head`
+# git-parity: restores the default SIGPIPE disposition, so `sqln log | head`
 # exits cleanly.
 libc = "0.2"
 
-# ── rc (agitd) ───────────────────────────────────────────────────────────
+# ── rc (sqlnd) ───────────────────────────────────────────────────────────
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time", "net", "fs", "signal"], optional = true }
 tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"], optional = true }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"], optional = true }
@@ -309,7 +309,7 @@ windows-sys = { version = "0.61", features = [
 sha2 = "0.10"
 
 [dev-dependencies]
-agit-tunnel = { path = "crates/agit-tunnel", features = ["test-support"] }
+sqln-tunnel = { path = "crates/sqln-tunnel", features = ["test-support"] }
 shlex = "2"
 # `test-util` makes `#[tokio::test(start_paused = true)]` usable: the tests for
 # timeout semantics wait on the session timeout, and waiting on it in real time

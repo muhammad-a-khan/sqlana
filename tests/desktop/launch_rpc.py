@@ -16,7 +16,7 @@ import json, os, sys, uuid
 if "app-server" not in sys.argv:
     print("codex-cli 0.0.0-test")
     sys.exit(0)
-with open(os.environ["AGIT_TEST_LAUNCH_LOG"], "a") as log:
+with open(os.environ["SQLN_TEST_LAUNCH_LOG"], "a") as log:
     log.write(json.dumps({"event": "spawn", "pid": os.getpid()}) + "\n")
 for line in sys.stdin:
     request = json.loads(line)
@@ -27,7 +27,7 @@ for line in sys.stdin:
     if method in ("thread/start", "thread/resume"):
         native = request.get("params", {}).get("threadId") or str(uuid.uuid4())
         result = {"thread": {"id": native}}
-        with open(os.environ["AGIT_TEST_LAUNCH_LOG"], "a") as log:
+        with open(os.environ["SQLN_TEST_LAUNCH_LOG"], "a") as log:
             log.write(json.dumps({"event": "thread", "pid": os.getpid(), "id": native, "method": method}) + "\n")
     elif method == "thread/metadata/update":
         result = {"thread": {"id": request["params"]["threadId"]}}
@@ -81,7 +81,7 @@ async def eventually(check, description):
 
 
 async def run(binary):
-    with tempfile.TemporaryDirectory(prefix="agit-launch-", dir="/tmp") as directory:
+    with tempfile.TemporaryDirectory(prefix="sqln-launch-", dir="/tmp") as directory:
         root = Path(directory)
         (root / "bin").mkdir()
         project = root / "project"
@@ -90,9 +90,9 @@ async def run(binary):
         harness.write_text(HARNESS)
         harness.chmod(0o700)
         trace = root / "launches.jsonl"
-        env = dict(os.environ, AGIT_HOME=str(root / "agit"), CODEX_HOME=str(root / "codex"),
-                   AGIT_TEST_LAUNCH_LOG=str(trace), PATH=str(root / "bin") + os.pathsep + os.environ["PATH"])
-        endpoint = root / "agit" / "desktop-rc" / "control.rpc"
+        env = dict(os.environ, SQLN_HOME=str(root / "sqln"), CODEX_HOME=str(root / "codex"),
+                   SQLN_TEST_LAUNCH_LOG=str(trace), PATH=str(root / "bin") + os.pathsep + os.environ["PATH"])
+        endpoint = root / "sqln" / "desktop-rc" / "control.rpc"
         clients = []
         with (root / "daemon.log").open("w") as log:
             daemon = subprocess.Popen([binary, "rc", "local", "start"], env=env, stdout=log, stderr=log)

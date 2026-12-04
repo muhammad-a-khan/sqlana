@@ -127,7 +127,7 @@ struct LocatedLocal {
 /// A keyed `session.start` uses it to tell apart two failures with opposite outcomes. Crossed: a
 /// native process may really be running, that start_id can only stay Pending forever, and a
 /// second launch is a disaster. Not crossed: provably not one process started (typically the
-/// danger bit failing to persist just before launch — ENOSPC, wrong owner on `~/.agit/rc`), and
+/// danger bit failing to persist just before launch — ENOSPC, wrong owner on `~/.sqln/rc`), and
 /// the reservation must be released; leaving it makes every retry take the early-exit branch and
 /// get `pending_start_error` (whose hint still says "do not choose a new start_id"), while that
 /// Pending row on disk outlives a daemon restart — no process exists anywhere, yet this start is
@@ -196,7 +196,7 @@ fn connection_epoch_is_current(
 /// Enter shutdown: take no new work, and start the RPC hard deadline.
 ///
 /// **Settlement authorization is not revoked here.** Revoking it here — `epoch + 1` with both
-/// features cleared — makes every `agit rc stop` exit settlement spin: the first line of
+/// features cleared — makes every `sqln rc stop` exit settlement spin: the first line of
 /// `Session::settle_on_exit` takes the lease, so the trailing turn's commit stays in local git
 /// while the hub looks as if this session never persisted anything.
 ///
@@ -237,7 +237,7 @@ async fn finish_session_rpcs_at_deadline(
 ) {
     while let Some(result) = tasks.try_join_next() {
         if let Err(error) = result {
-            eprintln!("agitd: a session RPC worker failed: {error}");
+            eprintln!("sqlnd: a session RPC worker failed: {error}");
         }
     }
     if tasks.is_empty() {
@@ -268,7 +268,7 @@ async fn finish_session_rpcs_at_deadline(
             Ok(()) => break,
             Err(error) => {
                 eprintln!(
-                    "agitd: could not persist fail-closed state for unfinished session RPCs; retaining their gates and retrying: {error:#}"
+                    "sqlnd: could not persist fail-closed state for unfinished session RPCs; retaining their gates and retrying: {error:#}"
                 );
                 tokio::time::sleep(persist_retry).await;
                 persist_retry = persist_retry
@@ -281,7 +281,7 @@ async fn finish_session_rpcs_at_deadline(
         if let Err(error) = result
             && !error.is_cancelled()
         {
-            eprintln!("agitd: a session RPC worker failed during shutdown: {error}");
+            eprintln!("sqlnd: a session RPC worker failed during shutdown: {error}");
         }
     }
 }
@@ -369,7 +369,7 @@ fn gap_notice(dropped: &Frame, terminal_id: &str) -> Frame {
     notice.method = Some(method::TERMINAL_OUTPUT.to_string());
     notice.params = terminal_output_frame(
         terminal_id.to_string(),
-        "\r\n[agit] the link to the hub stalled; a stretch of terminal output could not be delivered.\r\n"
+        "\r\n[sqln] the link to the hub stalled; a stretch of terminal output could not be delivered.\r\n"
             .into(),
     )
     .params;
@@ -1150,11 +1150,11 @@ const FAIL_CLOSED_PERSIST_RETRY_MAX: std::time::Duration = std::time::Duration::
 /// Who stopped the daemon, which decides what becomes of a turn the stop cuts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum StopCause {
-    /// A person at this computer: Ctrl-C, `agit rc stop`, the menu bar's stop. They may be
+    /// A person at this computer: Ctrl-C, `sqln rc stop`, the menu bar's stop. They may be
     /// reacting to the turn, so it is held like their own interrupt.
     #[default]
     Person,
-    /// Nobody chose to stop the turn: a service manager's SIGTERM. The turn ends where agit
+    /// Nobody chose to stop the turn: a service manager's SIGTERM. The turn ends where sqln
     /// stopped it and is archived like any turn that ended. Only unix delivers the signal.
     #[cfg_attr(not(unix), allow(dead_code))]
     Unattended,
@@ -1290,7 +1290,7 @@ async fn complete_prepared_session_rpc(
             Ok(()) => unreachable!("successful projection returns while releasing its lane"),
             Err(error) => {
                 eprintln!(
-                    "agitd: could not durably project a completed session guard; retaining its RPC gate and retrying: {error:#}"
+                    "sqlnd: could not durably project a completed session guard; retaining its RPC gate and retrying: {error:#}"
                 );
                 // The global daemon mutex is deliberately free during
                 // backoff. Other sessions and the frame/note pumps continue;
@@ -1984,7 +1984,7 @@ async fn reserve_within<'a>(
 ///
 /// The session's instruction loop takes no instructions while it settles a turn:
 /// `settle_transcript` waits at most for `supervisor::SETTLE_MAX_MS`, and `settle_and_push` then
-/// spawns `agit commit` and `agit push` subprocesses — git has no timeout, and a push to an
+/// spawns `sqln commit` and `sqln push` subprocesses — git has no timeout, and a push to an
 /// unreachable remote waits out the TCP timeout, which is **minutes**.
 ///
 /// This wait holds only the target session's serial gate. Later requests on the same session get
@@ -2226,7 +2226,7 @@ pub(crate) fn not_running_to_close() -> RpcError {
 /// The id of a read-only watch stream. **Workspace-qualified**, not just the harness's session
 /// id.
 ///
-/// Keying on `agit-watch-{session_id}` alone says "several people watching one session share one
+/// Keying on `sqln-watch-{session_id}` alone says "several people watching one session share one
 /// tail and one numbering". That holds for several viewers **inside one workspace** and fails
 /// across workspaces: one directory can be bound by two workspaces, so A and B watching the same
 /// local session collide on one key. Three consequences follow — one `session.unwatch` from A
@@ -2240,7 +2240,7 @@ pub(crate) fn not_running_to_close() -> RpcError {
 /// The cost is two tails when two workspaces watch the same transcript at once. A reader breaks
 /// nothing; the cost is one redundant poll, with `WATCH_IDLE_STOP` as the backstop.
 pub(crate) fn watch_stream_id(workspace_id: &str, session_id: &str) -> String {
-    format!("agit-watch-{workspace_id}-{session_id}")
+    format!("sqln-watch-{workspace_id}-{session_id}")
 }
 
 impl Daemon {
@@ -2292,7 +2292,7 @@ enum Need {
 
 /// The hub's `agent` / `branch` → one **validated** lineage.
 ///
-/// Half of it counts as none: half a lineage is worse than none — `agit commit --from-hook`
+/// Half of it counts as none: half a lineage is worse than none — `sqln commit --from-hook`
 /// settles with a string it cannot parse a branch out of, and the error it reports looks nothing
 /// like "never set at all".
 ///
@@ -2300,7 +2300,7 @@ enum Need {
 /// The values on this path come off the wire, and an owner that cannot be turned into a path has
 /// only two sources: a hub bug, or someone probing for path escape. Neither may let the session
 /// run as usual — it would run all the way into the Stop hook and build
-/// `~/.agit/repos/<owner>/<name>` out of that same string, and by then it is another process.
+/// `~/.sqln/repos/<owner>/<name>` out of that same string, and by then it is another process.
 ///
 /// (The path that reads back from the roster does not come through here: that is our own old
 /// ledger, see `resume_session`.)
@@ -2309,7 +2309,7 @@ fn lineage_from_params(
     agent: Option<&str>,
     expected_agent_id: Option<&str>,
     branch: Option<&str>,
-) -> Result<Option<crate::rc::lineage::AgitSession>, RpcError> {
+) -> Result<Option<crate::rc::lineage::SqlnSession>, RpcError> {
     // An old hub may still send slug-only lineage. Without an explicit feature
     // ACK it is display data, never authority to mutate a repository.
     if !agent_identity_acked {
@@ -2332,7 +2332,7 @@ fn lineage_from_params(
         )
         .with_hint("the hub must omit all lineage fields or send all three"));
     }
-    crate::rc::lineage::AgitSession::new(a, id, b)
+    crate::rc::lineage::SqlnSession::new(a, id, b)
         .map(Some)
         .map_err(|e| {
             RpcError::new(ErrorCode::PathNotAllowed, e.to_string())
@@ -2407,7 +2407,7 @@ fn lost_start_history_error() -> RpcError {
             "session.start idempotency history is unavailable on this machine",
         )
         .with_hint(
-            "restore ~/.agit/rc/sessions.json before starting; choosing a new start_id could launch a duplicate agent",
+            "restore ~/.sqln/rc/sessions.json before starting; choosing a new start_id could launch a duplicate agent",
         ),
         false,
         "start_history_lost",
@@ -2417,16 +2417,16 @@ fn lost_start_history_error() -> RpcError {
 fn roster_lineage(
     agent_identity_acked: bool,
     entry: &roster::Entry,
-) -> Option<crate::rc::lineage::AgitSession> {
+) -> Option<crate::rc::lineage::SqlnSession> {
     if !agent_identity_acked {
         return None;
     }
     entry
-        .agit_session
+        .sqln_session
         .as_deref()
         .zip(entry.expected_agent_id.as_deref())
         .and_then(|(lineage, expected_agent_id)| {
-            crate::rc::lineage::AgitSession::parse(lineage, expected_agent_id).ok()
+            crate::rc::lineage::SqlnSession::parse(lineage, expected_agent_id).ok()
         })
 }
 
@@ -2440,8 +2440,8 @@ fn resume_lineage(
     agent: Option<&str>,
     expected_agent_id: Option<&str>,
     branch: Option<&str>,
-) -> Result<Option<crate::rc::lineage::AgitSession>, RpcError> {
-    if entry.agit_session.is_some() || entry.expected_agent_id.is_some() {
+) -> Result<Option<crate::rc::lineage::SqlnSession>, RpcError> {
+    if entry.sqln_session.is_some() || entry.expected_agent_id.is_some() {
         Ok(roster_lineage(agent_identity_acked, entry))
     } else {
         lineage_from_params(agent_identity_acked, agent, expected_agent_id, branch)

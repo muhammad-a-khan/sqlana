@@ -122,8 +122,8 @@ async def main(args):
     os.umask(0o077)
     root = Path(tempfile.mkdtemp(prefix='agd-matrix-', dir='/tmp')).resolve()
     binary = str(Path(args.binary).resolve())
-    agit_home = Path(args.agit_home).expanduser().resolve() if args.agit_home else root / 'agit'
-    endpoint = agit_home / 'desktop-rc/control.rpc'
+    sqln_home = Path(args.sqln_home).expanduser().resolve() if args.sqln_home else root / 'sqln'
+    endpoint = sqln_home / 'desktop-rc/control.rpc'
     if endpoint.exists():
         try:
             _, probe = await asyncio.open_unix_connection(str(endpoint))
@@ -133,7 +133,7 @@ async def main(args):
             probe.close()
             await probe.wait_closed()
             raise RuntimeError('Refusing to replace an existing daemon; choose an isolated home or stop an idle test daemon first')
-    env = dict(os.environ, AGIT_HOME=str(agit_home))
+    env = dict(os.environ, SQLN_HOME=str(sqln_home))
     if args.gateway:
         import sys
         key = sys.stdin.readline().strip()
@@ -147,12 +147,12 @@ async def main(args):
     log = (root / 'daemon.log').open('w')
     daemon = subprocess.Popen([binary, 'rc', 'local', 'start'], env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
     client = Client(binary, env, root)
-    report = dict(root=str(root), agit_home=str(agit_home), daemon_pid=daemon.pid, started_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'), sessions=[], checks=[], failures=[])
+    report = dict(root=str(root), sqln_home=str(sqln_home), daemon_pid=daemon.pid, started_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'), sessions=[], checks=[], failures=[])
     print('Evidence:', root, flush=True)
     def save(): (root / 'report.json').write_text(json.dumps(report, indent=2))
     try:
         for _ in range(600):
-            if (agit_home / 'desktop-rc/control.rpc').exists(): break
+            if (sqln_home / 'desktop-rc/control.rpc').exists(): break
             if daemon.poll() is not None: raise RuntimeError('Daemon exited before readiness')
             await asyncio.sleep(.05)
         await client.connect()
@@ -190,7 +190,7 @@ async def main(args):
                         result = await client.turn(session, prompt, nonce if index == 2 else f'ROUND_{index + 1}_OK', replay=index == 0)
                         value = json.loads((Path(item['path']) / name).read_text())
                         assert value == dict(values=[2, 3, 5] if index == 0 else [2, 3, 5, 7], round=1 if index == 0 else 2), 'Workspace artifact mismatch'
-                        repository = agit_home / 'repos' / s['agent']
+                        repository = sqln_home / 'repos' / s['agent']
                         head = subprocess.check_output(['git', '-C', str(repository), 'rev-parse', 'refs/heads/' + s['branch']], text=True).strip()
                         assert head == result['settled']['commit_sha'], 'Settlement SHA does not match the actual branch'
                         assert not subprocess.check_output(['git', '-C', str(repository), 'remote'], text=True).strip()
@@ -232,7 +232,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary')
     parser.add_argument('--gateway')
-    parser.add_argument('--agit-home', help='Explicit owner state directory for desktop-visible tests')
+    parser.add_argument('--sqln-home', help='Explicit owner state directory for desktop-visible tests')
     parser.add_argument('--keep', action='store_true', help='Leave this test daemon running for desktop verification')
     parser.add_argument('--runtime', choices=['codex', 'claude-code'])
     parser.add_argument('--codex-model', default='gpt-5.3-codex-spark')

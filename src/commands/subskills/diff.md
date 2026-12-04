@@ -1,21 +1,21 @@
 ---
-name: agit-diff
+name: sqln-diff
 description: Compare current state or frozen points in local Agent repositories.
 ---
 
-# agit diff
+# sqln diff
 
 ## Synopsis
 
 ```bash
-agit diff [RANGE] [options]
+sqln diff [RANGE] [options]
 ```
 
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `[RANGE]` | `A`, `A..B`, or `A...B`; omitted compares the working state of the local repository selected through `AGIT_SESSION` |
+| `[RANGE]` | `A`, `A..B`, or `A...B`; omitted compares the working state of the local repository selected through `SQLN_SESSION` |
 | `--turns` | Report settled turns added after the selected base; default mode |
 | `--view` | Compare the VIEW sequence of two refs |
 | `--files` | Compare shared-file text; it is not a file-name-only listing |
@@ -24,16 +24,16 @@ agit diff [RANGE] [options]
 ## Examples
 
 ```bash
-agit diff
-agit diff @#3..@#8 --turns
-agit diff szh/p1@feature-a..szh/p1@main --view
-agit diff szh/p1@feature-a..szh/p1@main --files
-agit diff szh/p1@feature-a...other/p1@topic --turns
+sqln diff
+sqln diff @#3..@#8 --turns
+sqln diff szh/p1@feature-a..szh/p1@main --view
+sqln diff szh/p1@feature-a..szh/p1@main --files
+sqln diff szh/p1@feature-a...other/p1@topic --turns
 ```
 
-Zero-argument diff describes AgentGit state, not `git diff` in the project code repository.
+Zero-argument diff describes Sqlana state, not `git diff` in the project code repository.
 It prints the shared-file working patch and inspects pending native activity for the exact
-branch in `AGIT_SESSION`, even when the repository checkout is on another branch. Inspection
+branch in `SQLN_SESSION`, even when the repository checkout is on another branch. Inspection
 does not settle turns, migrate storage, fetch history, or check for CLI updates.
 
 The pending summary verifies committed native records or the recorded materialization digest

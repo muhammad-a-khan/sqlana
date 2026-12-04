@@ -1,26 +1,26 @@
-//! `agit clone` — bring someone else's memory (or your own, from another machine) back here.
+//! `sqln clone` — bring someone else's memory (or your own, from another machine) back here.
 //!
 //! # This is the product's most central command
 //!
 //! Every other command is about *this* side (sign in, settle, push), while the whole argument is
 //! about **the far side**: my agent, yours to pick up. This command is that.
 //!
-//! Three scenarios (after the fetch, the sentence is spoken by `agit run` / `agit resume`):
+//! Three scenarios (after the fetch, the sentence is spoken by `sqln run` / `sqln resume`):
 //!
-//! - **Team handoff**: a teammate runs `agit clone einsia/payments`, then says "carry on with the
+//! - **Team handoff**: a teammate runs `sqln clone einsia/payments`, then says "carry on with the
 //!   payments module". No re-reading the repo, no scrolling back through chat logs, no stepping
 //!   into the same holes again.
-//! - **Paper reproduction**: `agit clone lab/repro-tab3`, then "check my environment and run
+//! - **Paper reproduction**: `sqln clone lab/repro-tab3`, then "check my environment and run
 //!   table 3". One-way publishing — the author does it once, every reader benefits.
-//! - **Open-source collaboration**: `agit clone org/project-agent`, then "where do I start on this
+//! - **Open-source collaboration**: `sqln clone org/project-agent`, then "where do I start on this
 //!   issue".
 //!
 //! # Preserve the source namespace unless a copy is requested
 //!
 //! ```text
-//! agit clone alice/photo           origin stays with alice; publishing follows Hub permissions
-//! agit clone alice/photo --mine    the hub creates yours; origin is yours, upstream is alice
-//! agit clone me/photo              carry on with your own from another machine
+//! sqln clone alice/photo           origin stays with alice; publishing follows Hub permissions
+//! sqln clone alice/photo --mine    the hub creates yours; origin is yours, upstream is alice
+//! sqln clone me/photo              carry on with your own from another machine
 //! ```
 //!
 //! Folding `use` and `fork` into one `clone` loses the read-only tier, and then "just look" also
@@ -49,18 +49,18 @@
 //! # Where it lands locally is its identity on the hub
 //!
 //! ```text
-//! agit clone alice/photo          → ~/.agit/repos/alice/photo   (a checkout of alice's repo)
-//! agit clone alice/photo --mine   → ~/.agit/repos/<you>/photo   (a checkout of your repo)
+//! sqln clone alice/photo          → ~/.sqln/repos/alice/photo   (a checkout of alice's repo)
+//! sqln clone alice/photo --mine   → ~/.sqln/repos/<you>/photo   (a checkout of your repo)
 //! ```
 //!
 //! So running `--mine` again over an existing read-only checkout is an **in-place promotion**:
 //! create the copy, change `origin`, record `upstream`, move the directory under your namespace.
-//! Nothing already committed locally is lost — which is why `agit push` can offer that promotion
+//! Nothing already committed locally is lost — which is why `sqln push` can offer that promotion
 //! from inside a read-only checkout (see [`super::push`]).
 //!
 //! # Running it again fetches the source's new work
 //!
-//! A read-only checkout's `origin` is the source, so a second `agit clone alice/photo` is fetch +
+//! A read-only checkout's `origin` is the source, so a second `sqln clone alice/photo` is fetch +
 //! fast-forward. That is the route to "pick up the original author's later work": a copy diverges
 //! the moment it is cloned, and without this nothing local records where the source is.
 //!
@@ -78,9 +78,9 @@
 //! # Fetch only, never run
 //!
 //! clone fetches the content, creates the local branches, binds the current directory, and then
-//! **stops**. Installing into a runtime and bringing up the harness belongs to `agit run` (fetch +
+//! **stops**. Installing into a runtime and bringing up the harness belongs to `sqln run` (fetch +
 //! materialize + launch). A clone that also materializes and launches leaves two pairs of session
-//! links under one agent out of nowhere, and `agit commit <agent>` then has to pick among four
+//! links under one agent out of nowhere, and `sqln commit <agent>` then has to pick among four
 //! candidates — a pickup must not create that ambiguity.
 
 use super::{CmdResult, parse_slug};
@@ -101,11 +101,11 @@ use std::path::{Path, PathBuf};
 pub struct Args {
     /// `<owner>/<agent>[@<version-or-branch>]`; omittable inside a code repo — the hub answers by reverse lookup
     ///
-    /// versions look like `agit-5aa76353`; anything else is a branch name.
+    /// versions look like `sqln-5aa76353`; anything else is a branch name.
     #[arg(value_name = "owner/agent[@ref]")]
     pub target: Option<String>,
 
-    /// Make it yours: the hub creates a copy under your namespace you can `agit push` to
+    /// Make it yours: the hub creates a copy under your namespace you can `sqln push` to
     ///
     /// Without it, origin points to the source and publishing follows your Hub permissions.
     /// Local commits are allowed independently of publishing access.
@@ -139,7 +139,7 @@ pub struct Args {
     )]
     pub adopt_legacy_agent_id: Option<String>,
 
-    /// (deprecated) materializing into a runtime moved to `agit run --as <runtime>`
+    /// (deprecated) materializing into a runtime moved to `sqln run --as <runtime>`
     #[arg(long = "as", value_name = "runtime", hide = true)]
     pub as_runtime: Option<String>,
 
@@ -187,7 +187,7 @@ pub(super) fn readonly_clone(owner: &str, name: &str) -> crate::Result<(Repo, St
 
 /// A fresh clone that failed and left no repository behind published nothing locally, so the
 /// recovery evidence written before it is cleared: startup would have nothing to finish, and until
-/// it ran, `agit status` would refuse to read anything.
+/// it ran, `sqln status` would refuse to read anything.
 fn abandon_failed_clone(
     evidence: Option<super::migration::StartupRecoveryEvidence>,
     dest: &Path,
@@ -216,11 +216,11 @@ pub(super) fn readonly_clone_error_code(error: &anyhow::Error) -> ExitCode {
 /// Split the version/branch part out of `owner/agent@ref`.
 ///
 /// `@` is the design's uniform ref separator (`owner/repo@<ref>`, see [`crate::domain::refs`]).
-/// Accepting only the colon makes the `agit clone lab/repro@v1` written in the README parse whole
+/// Accepting only the colon makes the `sqln clone lab/repro@v1` written in the README parse whole
 /// as a repo name and answer "no such agent". The colon form keeps working: it appears in
 /// documentation already published, and breaking it suddenly does the user no good.
 ///
-/// Version and branch are told apart by the `agit-` prefix: what starts with it is a snapshot ID,
+/// Version and branch are told apart by the `sqln-` prefix: what starts with it is a snapshot ID,
 /// anything else is a branch name. That is the second reason the prefix exists (the other is
 /// telling it apart from a git SHA).
 fn split_ref(target: &str) -> (&str, Option<Ref>) {
@@ -325,7 +325,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
         ui::error(
             "`--name` names the copy under your namespace — a read-only checkout creates no copy.",
         );
-        ui::hint("want your own: agit clone <owner>/<agent> --mine --name <name>");
+        ui::hint("want your own: sqln clone <owner>/<agent> --mine --name <name>");
         return Ok(ExitCode::Usage);
     }
     // `--mine` **creates an agent under your namespace on the hub**, so signing in is a hard
@@ -344,7 +344,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
                 super::login::complete_hint(client.base())
             ));
         } else {
-            ui::hint("`--mine` creates a copy under your name — sign in first with `agit login`");
+            ui::hint("`--mine` creates a copy under your name — sign in first with `sqln login`");
         }
         return Ok(ExitCode::Auth);
     }
@@ -384,7 +384,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
 
     // The in-place promotion is already done by this point: that checkout's session is installed
     // and you may be working in it right now. Running "install into a runtime" again adds a second
-    // pair of session links under the same agent, and `agit commit photo` then has to pick among
+    // pair of session links under the same agent, and `sqln commit photo` then has to pick among
     // four candidates — an ambiguity created out of nowhere.
     if plan.promoted_in_place {
         let preference = match args.auto_push {
@@ -398,7 +398,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
         progress.line(format_args!(
             "{}",
             ui::dim(&format!(
-                "  keep working: agit commit {name}, then agit push {name}"
+                "  keep working: sqln commit {name}, then sqln push {name}"
             ))
         ));
         return Ok(ExitCode::Ok);
@@ -571,7 +571,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
             let auth = crate::hub::git::looks_like_auth_failure(&outcome.stderr);
             ui::error("clone failed.");
             ui::hint(if auth {
-                "private agents need the owner’s grant — check the account used with `agit login`"
+                "private agents need the owner’s grant — check the account used with `sqln login`"
             } else {
                 "the transfer did not complete — retry; if it fails the same way again, report it with the output above"
             });
@@ -600,7 +600,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
             super::push::enroll_public_destination(
                 &store,
                 &format!("{owner}/{name}"),
-                &format!("agit config --repo {owner}/{name} push.auto true"),
+                &format!("sqln config --repo {owner}/{name} push.auto true"),
                 None,
             )?;
         }
@@ -629,7 +629,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
         && super::init::lay_down_form_only_file_line(&store)?
     {
         progress.notice(format_args!(
-            "  {} {slug} is empty on the hub — main is its file line; commit files with `agit commit {slug}@main -m <message> -- <paths>`",
+            "  {} {slug} is empty on the hub — main is its file line; commit files with `sqln commit {slug}@main -m <message> -- <paths>`",
             ui::ok(s.check)
         ));
     }
@@ -646,7 +646,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
                 Ok(commit) => commit,
                 Err(error) if crate::domain::refs::is_not_found(&error) => {
                     ui::error(&format!("{slug} has no version {v}."));
-                    ui::hint(&format!("see available versions with `agit log {slug}`"));
+                    ui::hint(&format!("see available versions with `sqln log {slug}`"));
                     return Ok(ExitCode::Ref);
                 }
                 Err(error) => return Err(error),
@@ -731,7 +731,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
             // The remote has branches and not one came down locally: the fetch itself went
             // wrong, and it must not read as "this agent is empty".
             ui::warning("no branches came down — nothing to continue from.");
-            ui::hint(&format!("check what the hub has: `agit log {slug}`"));
+            ui::hint(&format!("check what the hub has: `sqln log {slug}`"));
         }
         return Ok(ExitCode::Ok);
     }
@@ -753,11 +753,11 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
 
     // ── 7. Fetch only, never run ──
     //
-    // Materializing into a runtime and bringing up the harness belongs to `agit run`. This only
+    // Materializing into a runtime and bringing up the harness belongs to `sqln run`. This only
     // spells out the next command: which kind of line HEAD sits on, and whether this one can be
     // pushed back.
     if args.as_runtime.is_some() {
-        ui::hint("`--as` moved to `agit run --as <runtime>` — clone only fetches");
+        ui::hint("`--as` moved to `sqln run --as <runtime>` — clone only fetches");
     }
     progress.line(format_args!(""));
     let head = match &want {
@@ -782,7 +782,7 @@ fn run_with_progress(args: Args, progress: ProgressOutput) -> CmdResult {
             format!(
                 "  fetched only; publishing requires write access. To work in your own copy:
   \
-                 agit clone {src_owner}/{src_name} --mine"
+                 sqln clone {src_owner}/{src_name} --mine"
             )
         })
     ));
@@ -819,21 +819,21 @@ fn continuation_command(
     use crate::ui::session::shell_arg as quote_arg;
     if meta::is_file_line_at(store, head.unwrap_or("HEAD")) {
         return Ok(if writable {
-            format!("agit new {} -b <name>", quote_arg(slug))
+            format!("sqln new {} -b <name>", quote_arg(slug))
         } else {
-            format!("agit branch --repo {}", quote_arg(slug))
+            format!("sqln branch --repo {}", quote_arg(slug))
         });
     }
     Ok(match (head, writable) {
-        (Some(branch), true) => format!("agit resume {}", quote_arg(&format!("{slug}@{branch}"))),
+        (Some(branch), true) => format!("sqln resume {}", quote_arg(&format!("{slug}@{branch}"))),
         (Some(branch), false) => format!(
-            "agit run {} -b <name>",
+            "sqln run {} -b <name>",
             quote_arg(&format!("{slug}@{branch}"))
         ),
         (None, _) => {
             let sha = store.git(&["rev-parse", "--verify", "HEAD"])?;
             format!(
-                "agit run {} -b <name>",
+                "sqln run {} -b <name>",
                 quote_arg(&format!("{slug}@{}", sha.trim()))
             )
         }
@@ -935,7 +935,7 @@ fn default_checkout(repo: &Repo) -> Option<String> {
 }
 
 /// Local branches, most recently committed first.
-/// The command that picks up the latest session of the repository `agit clone` bound `dir` to,
+/// The command that picks up the latest session of the repository `sqln clone` bound `dir` to,
 /// as it runs when copied: `None` when `dir` is not bound or the repository has no session
 /// branch here.
 pub(crate) fn pick_up_command(dir: &Path) -> Option<String> {
@@ -951,7 +951,7 @@ pub(crate) fn pick_up_command(dir: &Path) -> Option<String> {
         .into_iter()
         .find(|branch| !meta::is_file_line_at(&store, &format!("refs/heads/{branch}")))?;
     Some(format!(
-        "agit run {}",
+        "sqln run {}",
         quote_arg(&format!("{slug}@{branch}"))
     ))
 }
@@ -979,7 +979,7 @@ pub struct Plan {
     /// Where it lands locally, which is also its identity on the hub.
     pub owner: String,
     pub name: String,
-    /// `origin`: where pushes go, and where a second `agit clone` fetches from.
+    /// `origin`: where pushes go, and where a second `sqln clone` fetches from.
     pub origin: String,
     /// The immutable remote identity of `origin`.
     pub identity: RemoteIdentity,
@@ -1128,7 +1128,7 @@ fn plan(
         if args.mine {
             ui::error(&format!("{src_owner}/{src_name} is already yours."));
             ui::hint(&format!(
-                "fetch it directly: agit clone {src_owner}/{src_name}"
+                "fetch it directly: sqln clone {src_owner}/{src_name}"
             ));
             return Ok(None);
         }
@@ -1205,7 +1205,7 @@ fn plan(
     progress.line(format_args!(
         "{}",
         ui::dim(&format!(
-            "  your own copy now — visibility inherited ({}); publish independently with agit push.",
+            "  your own copy now — visibility inherited ({}); publish independently with sqln push.",
             visibility_of(&source)
         ))
     ));
@@ -1268,7 +1268,7 @@ fn validate_copy_response(
 /// Remote copy creation precedes local changes. Source policy is detached before the checkout
 /// adopts the copy's identity, and remotes change before the directory moves.
 ///
-/// The directory has to move: `~/.agit/repos/<owner>/<name>` records which repo on the hub this is
+/// The directory has to move: `~/.sqln/repos/<owner>/<name>` records which repo on the hub this is
 /// a checkout of, and after the promotion that agent is yours, so the path following along is what
 /// is true — leaving it where it was is a lie.
 ///
@@ -1387,7 +1387,7 @@ pub(crate) fn relocate_promoted_checkout(
         anyhow::bail!(
             "a checkout of {}/{} already exists locally ({}) — can’t move this one there.
   \
-             name the copy differently: agit clone {} --mine --name <other-name>",
+             name the copy differently: sqln clone {} --mine --name <other-name>",
             owner,
             name,
             ui::tilde(&dest),
@@ -1537,7 +1537,7 @@ enum Selection {
 fn resolve_from_repo(client: &crate::hub::Client) -> crate::Result<Selection> {
     let Some(origin) = config::repo_origin() else {
         ui::error("not inside a code repository, or this repo has no origin.");
-        ui::hint("name what to copy: agit clone <owner>/<agent>");
+        ui::hint("name what to copy: sqln clone <owner>/<agent>");
         return Ok(Selection::Refused(ExitCode::Usage));
     };
 
@@ -1555,7 +1555,7 @@ fn resolve_from_repo(client: &crate::hub::Client) -> crate::Result<Selection> {
     match candidates.len() {
         0 => {
             println!("no agent has worked on this repo (or none are visible to you).");
-            ui::hint("list what you can see: agit clone <owner>/<agent>");
+            ui::hint("list what you can see: sqln clone <owner>/<agent>");
             Ok(Selection::Refused(ExitCode::Usage))
         }
         1 => {
@@ -1578,7 +1578,7 @@ fn pick(candidates: &[RemoteAgent]) -> crate::Result<Selection> {
         for a in candidates {
             eprintln!("  {}", a.slug());
         }
-        ui::hint("be explicit: agit clone <owner>/<agent>");
+        ui::hint("be explicit: sqln clone <owner>/<agent>");
         return Ok(Selection::Refused(ExitCode::Interactive));
     }
 
@@ -1611,7 +1611,7 @@ fn pick(candidates: &[RemoteAgent]) -> crate::Result<Selection> {
 /// raw lines.
 ///
 /// Why the VIEW and not the transcript itself: `session/log.jsonl` is the full history (the one for
-/// people, the one `agit show` reads), while `session/VIEW` is the resume view — the slice from the
+/// people, the one `sqln show` reads), while `session/VIEW` is the resume view — the slice from the
 /// last compact boundary (inclusive) to the end, rewritten whole at every commit (see
 /// [`crate::domain::transcript`]). So on a settled session line it is necessarily present and
 /// unwrappable; missing, or unwrapping to nothing, is an incomplete checkout (deleted by hand, a
@@ -1627,7 +1627,7 @@ pub fn view_text_for_install(repo_root: &Path) -> crate::Result<String> {
             anyhow::anyhow!(
                 "couldn’t read {} ({e}).
   \
-             this checkout is incomplete — re-run `agit clone` (or `agit fetch`) to bring {} back",
+             this checkout is incomplete — re-run `sqln clone` (or `sqln fetch`) to bring {} back",
                 p.display(),
                 meta::VIEW_FILE
             )
@@ -1637,7 +1637,7 @@ pub fn view_text_for_install(repo_root: &Path) -> crate::Result<String> {
         anyhow::bail!(
             "no raw lines could be recovered from {}.
   \
-             this checkout is incomplete — re-run `agit clone` (or `agit fetch`) to bring {} back",
+             this checkout is incomplete — re-run `sqln clone` (or `sqln fetch`) to bring {} back",
             p.display(),
             meta::VIEW_FILE
         );
@@ -1665,7 +1665,7 @@ pub fn view_text_for_install(repo_root: &Path) -> crate::Result<String> {
     Ok(hydrated.content)
 }
 
-/// The path of an agent on this machine (reused by `agit log --agent` and friends).
+/// The path of an agent on this machine (reused by `sqln log --agent` and friends).
 pub fn local_path(owner: &str, name: &str) -> crate::Result<PathBuf> {
     config::repo_dir(owner, name)
 }
@@ -1777,7 +1777,7 @@ pub fn unique_checkout(name: &str) -> crate::Result<Option<Checkout>> {
 ///   author's name) takes this route too: committing into a clone you cannot push to is ordinary
 ///   git, while opening a fresh empty repo under your name drops the original author's entire
 ///   history and nothing fast-forwards afterwards.
-/// * None → the path under your name, where `agit commit` creates it.
+/// * None → the path under your name, where `sqln commit` creates it.
 /// * Both → **error out**. "photo" then means either your own or the one just fetched; the two
 ///   readings point at different lineages, and picking one for the user is the worst thing to do.
 pub fn checkout_for_recording(me: &str, name: &str) -> crate::Result<PathBuf> {
@@ -1800,7 +1800,7 @@ fn choose_for_recording(name: &str, found: &[Checkout]) -> crate::Result<Option<
                 .collect();
             anyhow::bail!(
                 "this machine has {} agents named `{name}` — can’t tell which repo to settle into:\n{}\n  \
-                 rename the checkout: agit clone <owner>/{name} --mine --name <other>",
+                 rename the checkout: sqln clone <owner>/{name} --mine --name <other>",
                 many.len(),
                 list.join("\n")
             )
@@ -1814,7 +1814,7 @@ mod tests {
     /// unpublished local descendants as evidence for a source reuse notification.
     #[test]
     fn copied_history_retains_source_reuse_evidence() {
-        const CHILD: &str = "AGIT_COPY_EVIDENCE_FIXTURE";
+        const CHILD: &str = "SQLN_COPY_EVIDENCE_FIXTURE";
         let Some(root) = std::env::var_os(CHILD) else {
             let root = tempfile::tempdir().unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -1824,7 +1824,7 @@ mod tests {
                     "--nocapture",
                 ])
                 .env(CHILD, root.path())
-                .env("AGIT_HOME", root.path().join("agit"))
+                .env("SQLN_HOME", root.path().join("sqln"))
                 .env("GIT_CONFIG_NOSYSTEM", "1")
                 .env("GIT_CONFIG_GLOBAL", root.path().join("empty-config"))
                 .env("GIT_AUTHOR_NAME", "Copy evidence fixture")
@@ -1840,7 +1840,7 @@ mod tests {
         let seed = crate::domain::repo::Repo::init(&root.join("seed")).unwrap();
         seed.git(&["config", "commit.gpgsign", "false"]).unwrap();
         seed.git(&["checkout", "-b", "work"]).unwrap();
-        let session = format!("agit-{}", "a".repeat(40));
+        let session = format!("sqln-{}", "a".repeat(40));
         crate::domain::meta::write(
             seed.root(),
             &crate::domain::meta::Meta::new(session.clone(), "claude-code".into(), String::new()),
@@ -1858,7 +1858,7 @@ mod tests {
         .unwrap();
         let copy = crate::domain::repo::Repo::at(copy_path);
         copy.git(&["config", "commit.gpgsign", "false"]).unwrap();
-        let copy_session = format!("agit-{}", "b".repeat(40));
+        let copy_session = format!("sqln-{}", "b".repeat(40));
         crate::domain::meta::write(
             copy.root(),
             &crate::domain::meta::Meta::new(copy_session, "claude-code".into(), String::new()),
@@ -2073,9 +2073,9 @@ mod tests {
 
     /// clone fetches and stops there, and binds the current directory by default.
     ///
-    /// The whole "fetch + install + launch" chain belongs to `agit run`; when clone materializes
+    /// The whole "fetch + install + launch" chain belongs to `sqln run`; when clone materializes
     /// as well, two pairs of session links appear under one agent out of nowhere and
-    /// `agit commit <agent>` has to pick among four candidates. The binding is the **only** pair
+    /// `sqln commit <agent>` has to pick among four candidates. The binding is the **only** pair
     /// of directory declarations the design gives to clone and init — without it, no zero-argument
     /// command knows which repo it is in after a fetch.
     #[test]
@@ -2137,13 +2137,13 @@ mod tests {
         assert!(W::parse_from(["x", "alice/photo", "--mine"]).a.mine);
     }
 
-    /// The `agit-` prefix is the only test separating a version from a branch name.
+    /// The `sqln-` prefix is the only test separating a version from a branch name.
     ///
-    /// That is also why a branch name and an agent name may not start with `agit-` (see
+    /// That is also why a branch name and an agent name may not start with `sqln-` (see
     /// [`crate::domain::repo::valid_name`]) — otherwise there is nothing here to disambiguate on.
     #[test]
     fn version_ids_are_told_apart_from_branch_names() {
-        let id = "agit-21fc4fdc111ed596a78771f54f45f7a6004d9d5d";
+        let id = "sqln-21fc4fdc111ed596a78771f54f45f7a6004d9d5d";
         assert_eq!(
             split_ref(&format!("alice/photo:{id}")),
             ("alice/photo", Some(Ref::Version(id.to_string())))
@@ -2158,11 +2158,11 @@ mod tests {
     }
 
     /// The separator in the design is `@` (`owner/repo@<ref>`). Accepting only the colon makes
-    /// the `agit clone lab/repro@v1` written in the README parse whole as a repo name and answer
+    /// the `sqln clone lab/repro@v1` written in the README parse whole as a repo name and answer
     /// "no such agent".
     #[test]
     fn the_designed_at_syntax_is_what_users_actually_type() {
-        let id = "agit-21fc4fdc111ed596a78771f54f45f7a6004d9d5d";
+        let id = "sqln-21fc4fdc111ed596a78771f54f45f7a6004d9d5d";
         assert_eq!(
             split_ref("lab/repro@v1"),
             ("lab/repro", Some(Ref::Branch("v1".into())))
@@ -2220,15 +2220,15 @@ mod tests {
             .unwrap();
         assert_eq!(
             super::continuation_command(&repo, "me/qa", Some("topic"), true).unwrap(),
-            "agit resume me/qa@topic"
+            "sqln resume me/qa@topic"
         );
         assert_eq!(
             super::continuation_command(&repo, "me/qa", None, true).unwrap(),
-            "agit new me/qa -b <name>"
+            "sqln new me/qa -b <name>"
         );
         assert_eq!(
             super::continuation_command(&repo, "me/qa", None, false).unwrap(),
-            "agit branch --repo me/qa"
+            "sqln branch --repo me/qa"
         );
     }
 
@@ -2567,7 +2567,7 @@ mod tests {
         repo.git(&["branch", &version, "refs/heads/newest"])
             .unwrap();
         let target =
-            crate::domain::refs::resolve_version(&repo, &format!("agit-{version}")).unwrap();
+            crate::domain::refs::resolve_version(&repo, &format!("sqln-{version}")).unwrap();
         checkout_target(&repo, &format!("{target}^{{commit}}"), None).unwrap();
         assert_eq!(repo.git(&["rev-parse", "HEAD"]).unwrap(), version);
         assert!(repo.current_branch().is_none());

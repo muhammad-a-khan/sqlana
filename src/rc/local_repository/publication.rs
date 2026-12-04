@@ -8,7 +8,7 @@ use crate::{
 use anyhow::{Context, ensure};
 use serde::{Deserialize, Serialize};
 
-const CONFIG: &str = "agit.desktopPublication";
+const CONFIG: &str = "sqln.desktopPublication";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -20,7 +20,7 @@ pub(crate) struct Destination {
 }
 
 fn local_id(repo: &Repo) -> crate::Result<Option<String>> {
-    let Some(id) = repo.git_opt(&["config", "--local", "--get", "agit.desktopIdentity"]) else {
+    let Some(id) = repo.git_opt(&["config", "--local", "--get", "sqln.desktopIdentity"]) else {
         return Ok(None);
     };
     let id = id.trim().to_owned();
@@ -43,7 +43,7 @@ fn slug(value: &str) -> crate::Result<(String, String)> {
         format!("{owner}/{name}") == value,
         "destination requires explicit owner/repository"
     );
-    crate::rc::lineage::AgitSession::new(value, "00000000-0000-0000-0000-000000000001", "main")?;
+    crate::rc::lineage::SqlnSession::new(value, "00000000-0000-0000-0000-000000000001", "main")?;
     Ok((owner, name))
 }
 
@@ -348,7 +348,7 @@ pub(crate) fn keep_destination(
     super::pin_session_destination(repo, branch, &pin_value(destination, Some(&account)))
 }
 
-/// For a one-off `agit push --to` that gave device-local `repo` its first destination: makes it
+/// For a one-off `sqln push --to` that gave device-local `repo` its first destination: makes it
 /// the folder's too, when the folder has none yet, and returns the line that says so.
 pub(crate) fn first_choice(
     repo: &Repo,

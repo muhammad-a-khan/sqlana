@@ -404,7 +404,7 @@ fn launch_bridge() -> Result<String> {
     use sha2::Digest;
     let (root, node) = installation().context("cannot locate the OpenClaw installation")?;
     let code = include_str!("openclaw/launch.mjs");
-    let directory = crate::infra::config::agit_home()?.join("cache/native-launch");
+    let directory = crate::infra::config::sqln_home()?.join("cache/native-launch");
     std::fs::create_dir_all(&directory)?;
     let path = directory.canonicalize()?.join(format!(
         "openclaw-{:x}.mjs",
@@ -421,7 +421,7 @@ fn launch_bridge() -> Result<String> {
     }
     ensure!(
         path.symlink_metadata()?.is_file() && std::fs::read(&path)? == code.as_bytes(),
-        "OpenClaw launch helper does not match this AgentGit build"
+        "OpenClaw launch helper does not match this Sqlana build"
     );
     Ok(format!(
         "{} {} --root {}",
@@ -451,7 +451,7 @@ fn prompt_command(
         return format!("{command} --message {}", super::shell_arg(prompt));
     }
     format!(
-        "while printf 'You: ' && IFS= read -r agit_openclaw_prompt; do [ -z \"$agit_openclaw_prompt\" ] || {command} --message \"$agit_openclaw_prompt\" || exit $?; done"
+        "while printf 'You: ' && IFS= read -r sqln_openclaw_prompt; do [ -z \"$sqln_openclaw_prompt\" ] || {command} --message \"$sqln_openclaw_prompt\" || exit $?; done"
     )
 }
 

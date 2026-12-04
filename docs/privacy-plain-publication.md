@@ -84,7 +84,7 @@ findings and partial results. Findings carry a confidence tier.
 
 | Tier | Sources | Default |
 | --- | --- | --- |
-| High | Provider rules (vendored gitleaks and AgentGit rules), PEM private-key regions, credential-field assignments (`password = …`, `"api_key": "…"`), user and repository explicit blocks | Replaced |
+| High | Provider rules (vendored gitleaks and Sqlana rules), PEM private-key regions, credential-field assignments (`password = …`, `"api_key": "…"`), user and repository explicit blocks | Replaced |
 | Heuristic | Bare high-entropy tokens and gitleaks' `generic-api-key` | Reported by explicit diagnostics; replaced only when the user opts in |
 
 `generic-api-key` is a heuristic and not a provider rule: it accepts any opaque value after a name
@@ -115,7 +115,7 @@ New replacements use `‹CLASS:KIND:ID›`, for example `‹secret:github-pat:k3
   account dictionary. It is not derived from the value, so equal tokens in two sessions reveal
   only that one account replaced the same value, never the value itself.
 
-`{{AGIT_SECRET_V1:…}}` and `{{AGIT_SECRET_V2:…}}` tokens stay valid, opaque and restorable.
+`{{SQLN_SECRET_V1:…}}` and `{{SQLN_SECRET_V2:…}}` tokens stay valid, opaque and restorable.
 Nothing rewrites history to the new spelling. A value first replaced under a legacy token gets a
 new-format alias on its next replacement.
 
@@ -135,7 +135,7 @@ the operation waits.
 Push verifies object integrity, registers new sessions as plain and transports objects. Before
 it does, every record and commit message it adds passes the privacy facade again, and one that
 protection changes goes out in its protected form; a line the Hub already holds is not checked
-again. A push whose protection does not complete sends nothing, and `agit status` shows why.
+again. A push whose protection does not complete sends nothing, and `sqln status` shows why.
 Dictionary synchronization is scheduled independently, as before.
 
 A session registered as `session_owner_v2` by an older client continues as plain. A registered
@@ -150,7 +150,7 @@ the mode of a session it does not own; its client reports that and publishes the
 The Hub does not scan published records. Protection is the client's: capture protects what it
 records, and a push protects what it adds under the rules of that day. A line the Hub already
 holds stays as it was published, so a value no rule knew then stays in that line and in older
-commits, and `agit scan` shows it to anyone who asks.
+commits, and `sqln scan` shows it to anyone who asks.
 
 ## 8 Restore and reveal
 
@@ -217,6 +217,6 @@ snapshot the server accepted is always readable by the browser.
 After the steps above land: the encrypted publication producer (`privacy_publication`,
 `privacy_layer`, envelope sealing, receipt outbox for encrypted snapshots, original-access
 grants and `privacy unlock`), the repository-password remnants, the fail-closed scanner in
-`domain::secrets` once `agit scan` runs on the privacy detector, and the browser's decryption
+`domain::secrets` once `sqln scan` runs on the privacy detector, and the browser's decryption
 renderer for new sessions. Reading stored encrypted sessions keeps the envelope parser and the
 original-key path until stored encrypted sessions are migrated or retired.

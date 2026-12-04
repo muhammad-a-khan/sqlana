@@ -36,7 +36,7 @@ class RuntimeArchiveTests(unittest.TestCase):
         environment = patch.dict(runtime.os.environ)
         environment.start()
         self.addCleanup(environment.stop)
-        for key in ("CI_API_V4_URL", "CI_PROJECT_ID", "CI_JOB_TOKEN", "AGIT_RUNTIME_INPUTS_BASE"):
+        for key in ("CI_API_V4_URL", "CI_PROJECT_ID", "CI_JOB_TOKEN", "SQLN_RUNTIME_INPUTS_BASE"):
             runtime.os.environ.pop(key, None)
 
     def test_linux_certificate_store_is_pinned_and_available_without_network(self):
@@ -229,7 +229,7 @@ class RuntimeArchiveTests(unittest.TestCase):
                 requested.append(url)
                 return copy_reply() if url == copy else io.BytesIO(body)
 
-            with self.subTest(case), tempfile.TemporaryDirectory() as temporary, patch.dict(runtime.os.environ, {"AGIT_RUNTIME_INPUTS_BASE": base}):
+            with self.subTest(case), tempfile.TemporaryDirectory() as temporary, patch.dict(runtime.os.environ, {"SQLN_RUNTIME_INPUTS_BASE": base}):
                 with patch.object(runtime.urllib.request, "urlopen", side_effect=urlopen):
                     self.assertEqual(runtime.download(pin, Path(temporary)), body)
                 self.assertEqual(requested[0], copy)
@@ -408,7 +408,7 @@ class RuntimeSourceTests(unittest.TestCase):
                 raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
 
             with self.subTest(case), tempfile.TemporaryDirectory() as temporary, \
-                    patch.dict(runtime.os.environ, {"AGIT_RUNTIME_INPUTS_BASE": base}), \
+                    patch.dict(runtime.os.environ, {"SQLN_RUNTIME_INPUTS_BASE": base}), \
                     patch.object(runtime.urllib.request, "urlopen", side_effect=urlopen), \
                     patch.object(sources.urllib.request, "urlopen", side_effect=urlopen):
                 sources.UNREACHABLE.clear()

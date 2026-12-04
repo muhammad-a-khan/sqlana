@@ -19,7 +19,7 @@ impl Daemon {
                 Some(image)
             }
             Err(error) => {
-                eprintln!("agitd: subprocesses start from the installed path: {error:#}");
+                eprintln!("sqlnd: subprocesses start from the installed path: {error:#}");
                 None
             }
         };
@@ -97,7 +97,7 @@ impl Daemon {
 
         tokio::spawn(activity::run(d.clone()));
 
-        // Control socket on a blocking thread: `agit rc status` must work even
+        // Control socket on a blocking thread: `sqln rc status` must work even
         // if the async side is wedged talking to an unreachable hub.
         let ctl = control::listen()?;
         #[cfg(unix)]
@@ -106,16 +106,16 @@ impl Daemon {
         if crate::rc::harness::claude_code::program::resolve().is_some()
             && let Err(error) = crate::rc::native_claude::install_plugin()
         {
-            eprintln!("agitd: native Claude integration is unavailable: {error:#}");
+            eprintln!("sqlnd: native Claude integration is unavailable: {error:#}");
         }
         #[cfg(unix)]
         if let Err(error) = crate::rc::lifecycle::watch_installation(identity.executable.clone()) {
-            eprintln!("agitd: installed build replacement is not watched: {error}");
+            eprintln!("sqlnd: installed build replacement is not watched: {error}");
         }
         if let Err(error) = crate::rc::runtime_sources::Registry::open()
             .and_then(|registry| registry.enroll_default())
         {
-            eprintln!("agitd: default runtime source is unavailable: {error}");
+            eprintln!("sqlnd: default runtime source is unavailable: {error}");
         }
         let (catalog_tx, mut catalog_rx) = mpsc::unbounded_channel();
         let _catalog_worker = crate::rc::runtime_catalog::Worker::start(Some(catalog_tx));
@@ -138,7 +138,7 @@ impl Daemon {
                     let _ = control::serve_one(&mut stream, move |req| match req {
                         control::Request::Status => {
                             // The control socket lives on a blocking thread on
-                            // purpose: `agit rc status` must answer even when
+                            // purpose: `sqln rc status` must answer even when
                             // the async side is stuck dialling an unreachable
                             // hub. So take the lock without an executor, and
                             // rather than block forever, give up with a usable
@@ -152,7 +152,7 @@ impl Daemon {
                                 }
                                 if std::time::Instant::now() > deadline {
                                     break control::Reply::Error {
-                                        message: "the daemon is busy and did not answer within 2s; retry, or `agit rc stop` if it stays wedged".into(),
+                                        message: "the daemon is busy and did not answer within 2s; retry, or `sqln rc stop` if it stays wedged".into(),
                                     };
                                 }
                                 std::thread::sleep(std::time::Duration::from_millis(20));
@@ -325,7 +325,7 @@ impl Daemon {
             }
             // Said where the daemon's log is read: a stop by SIGTERM is then the crash it looks like.
             Err(error) => eprintln!(
-                "agitd: SIGTERM cannot be handled, so it ends the daemon without a clean stop: {error}"
+                "sqlnd: SIGTERM cannot be handled, so it ends the daemon without a clean stop: {error}"
             ),
         }
 
@@ -348,7 +348,7 @@ impl Daemon {
                 )
                 .await
                 {
-                    eprintln!("agitd: local transport stopped: {error:#}");
+                    eprintln!("sqlnd: local transport stopped: {error:#}");
                 }
             })
         };
@@ -423,7 +423,7 @@ impl Daemon {
                     // stops **every other branch of the select goes dead**: link events are not
                     // received (so the reconnect handshake's `Connected` is never handled, a
                     // self-inflicted deadlock), notes are not received, the watermark is not
-                    // persisted, and `agit rc stop` and Ctrl-C stop answering.
+                    // persisted, and `sqln rc stop` and Ctrl-C stop answering.
                     //
                     // So enqueueing never waits: the reply lane is unbounded (a loss there cannot
                     // be recovered), the event lane is bounded and drops when full (those frames
@@ -446,7 +446,7 @@ impl Daemon {
                             if !ordered_terminal_exit && !outbound_full {
                                 outbound_full = true;
                                 eprintln!(
-                                    "agitd: the hub link is backed up; dropping live frames until it drains (session transcripts are unaffected — viewers resubscribe to catch up)"
+                                    "sqlnd: the hub link is backed up; dropping live frames until it drains (session transcripts are unaffected — viewers resubscribe to catch up)"
                                 );
                             }
                             // **A loss of terminal bytes has to be said out loud.**
@@ -504,7 +504,7 @@ impl Daemon {
                                 // drop "the terminal has exited", so shut the daemon down
                                 // and let the supervisor restart it explicitly.
                                     eprintln!(
-                                        "agitd: the outbound terminal tail stopped before accepting a frame for {stream}"
+                                        "sqlnd: the outbound terminal tail stopped before accepting a frame for {stream}"
                                     );
                                     begin_daemon_stop(
                                         &mut stopping,
@@ -911,7 +911,7 @@ impl Daemon {
                 }
                 Some(result) = session_rpc_tasks.join_next(), if !session_rpc_tasks.is_empty() => {
                     if let Err(error) = result {
-                        eprintln!("agitd: a session RPC worker failed: {error}");
+                        eprintln!("sqlnd: a session RPC worker failed: {error}");
                     }
                 }
                 _ = flush.tick() => {
@@ -934,7 +934,7 @@ impl Daemon {
                     g.reconcile_finished_sessions(&frames_tx);
                     g.enforce_lease_deadlines();
                     g.journal.flush();
-                    // Grants are changed by **a person on this machine** with `agit rc grant`,
+                    // Grants are changed by **a person on this machine** with `sqln rc grant`,
                     // editing that file on disk; the daemon gets no notification. So reread it on
                     // every heartbeat — the file is small, and without this step "a grant takes
                     // effect immediately" is an empty phrase: the in-memory copy is frozen at the
@@ -1055,7 +1055,7 @@ impl Daemon {
             hub: self.opts.hub.clone(),
             online: self.online,
             uptime_secs: self.started_at.elapsed().as_secs(),
-            agit_version: env!("CARGO_PKG_VERSION").to_string(),
+            sqln_version: env!("CARGO_PKG_VERSION").to_string(),
             sessions: self
                 .sessions
                 .values()
@@ -1169,7 +1169,7 @@ impl Daemon {
             }
         }
         if recorded && let Err(error) = self.roster.save() {
-            eprintln!("agitd: the interrupted turns could not be recorded: {error:#}");
+            eprintln!("sqlnd: the interrupted turns could not be recorded: {error:#}");
         }
     }
 
@@ -1262,7 +1262,7 @@ impl Daemon {
     /// **A stopping daemon revokes it only after its fleet has exited and its archive work has
     /// finished or run out of its grace.** Revoked before the sessions receive `Shutdown` (in
     /// `begin_daemon_stop`, say), the first line of `settle_on_exit` → `settle_and_push` fails to
-    /// take the lease and returns: every `agit rc stop` exit settlement does nothing. Revoked
+    /// take the lease and returns: every `sqln rc stop` exit settlement does nothing. Revoked
     /// before the archive work finishes, it ends the archive commit in flight, which can stop that
     /// commit's checkout after its branch moved and before the checkout caught up. Placed after
     /// both, "no longer authorized to settle" coincides in time with "nothing is settling any
@@ -1273,13 +1273,13 @@ impl Daemon {
     }
 }
 
-/// In a debug build whose `AGIT_TEST_DAEMON_ARCHIVE_WAIT` names a FIFO, a stopping daemon opens it
+/// In a debug build whose `SQLN_TEST_DAEMON_ARCHIVE_WAIT` names a FIFO, a stopping daemon opens it
 /// for writing as it starts waiting for its archive work, from a thread of its own, so a test that
 /// holds that work learns the stop has reached it while the daemon never waits on the test. A
 /// release build ignores the variable.
 fn announce_archive_wait() {
     #[cfg(all(unix, debug_assertions))]
-    if let Some(fifo) = std::env::var_os("AGIT_TEST_DAEMON_ARCHIVE_WAIT") {
+    if let Some(fifo) = std::env::var_os("SQLN_TEST_DAEMON_ARCHIVE_WAIT") {
         std::thread::spawn(move || {
             let _ = std::fs::OpenOptions::new().write(true).open(fifo);
         });

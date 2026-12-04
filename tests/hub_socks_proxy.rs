@@ -7,12 +7,12 @@ use std::time::{Duration, Instant};
 
 #[test]
 fn hub_health_child() {
-    if std::env::var_os("AGIT_TEST_SOCKS_CHILD").is_none() {
+    if std::env::var_os("SQLN_TEST_SOCKS_CHILD").is_none() {
         return;
     }
-    if std::env::var("AGIT_TEST_SOCKS_CHILD").as_deref() == Ok("timeout") {
+    if std::env::var("SQLN_TEST_SOCKS_CHILD").as_deref() == Ok("timeout") {
         // The budget must allow the resolver worker to run before the handshake stalls.
-        let client = agit::hub::Client::from_env_with_timeout(Duration::from_secs(2));
+        let client = sqln::hub::Client::from_env_with_timeout(Duration::from_secs(2));
         let start = Instant::now();
         let error = client.health().expect_err("A stalled proxy must time out");
         eprintln!("Hub request failed after {:?}: {error:#}", start.elapsed());
@@ -22,7 +22,7 @@ fn hub_health_child() {
             "{error:#}"
         );
     } else {
-        agit::hub::Client::from_env_with_timeout(Duration::from_secs(5))
+        sqln::hub::Client::from_env_with_timeout(Duration::from_secs(5))
             .health()
             .expect("Hub health must reach the SOCKS tunnel");
     }
@@ -108,11 +108,11 @@ fn run_request(proxy: &str, target: &str, no_proxy: &str, timeout: bool) -> std:
     let mut child = command
         .args(["--exact", "hub_health_child", "--nocapture"])
         .env(
-            "AGIT_TEST_SOCKS_CHILD",
+            "SQLN_TEST_SOCKS_CHILD",
             if timeout { "timeout" } else { "success" },
         )
-        .env("AGIT_HOME", home.path())
-        .env("AGIT_HUB_URL", target)
+        .env("SQLN_HOME", home.path())
+        .env("SQLN_HUB_URL", target)
         .env("ALL_PROXY", proxy)
         .env("NO_PROXY", no_proxy)
         .stdout(Stdio::piped())

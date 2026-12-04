@@ -1,18 +1,18 @@
 # Project onboarding for managers and developers
 
-This workflow requires a build containing `agit project`. Check `agit project --help`;
+This workflow requires a build containing `sqln project`. Check `sqln project --help`;
 the feature branch is not a published CLI release. Use a device terminal, not an RC
 supervised session. Keep the binary at a stable path after installing its hooks.
 
 ## Manager: prepare the shared destination
 
-Sign in as yourself. Create one private AgentGit repository per project, or use an
+Sign in as yourself. Create one private Sqlana repository per project, or use an
 existing repository. This is a conversation repository, not your source-code Git repo.
 
 ```sh
-agit login
-agit repo create project-name --private
-agit repo collab add MANAGER/project-name DEVELOPER --role write
+sqln login
+sqln repo create project-name --private
+sqln repo collab add MANAGER/project-name DEVELOPER --role write
 ```
 
 Replace the uppercase names with actual account names. Repeat the grant for each developer.
@@ -20,23 +20,23 @@ The current `repo create` creates under the signed-in account; select an existin
 repository through the website instead of passing an organization-qualified creation name.
 
 Developers publish using their own accounts. New sessions default to plain publication. To encrypt a session,
-select `agit privacy mode MANAGER/project-name@SESSION_BRANCH encrypted` before first registration.
+select `sqln privacy mode MANAGER/project-name@SESSION_BRANCH encrypted` before first registration.
 Repository membership permits published-content access; encrypted originals also require eligible
 default or explicit access. Encrypted sessions use session-level grants: the
 session owner can authorize current members
-access with `agit privacy access grant MANAGER/project-name@SESSION_BRANCH` after reviewing the
+access with `sqln privacy access grant MANAGER/project-name@SESSION_BRANCH` after reviewing the
 session scope and frozen member list. This covers existing and future commits until
-`agit privacy access disable-session` switches future explicit grants to individual commits.
+`sqln privacy access disable-session` switches future explicit grants to individual commits.
 
 ## Developer: enroll an existing project
 
 Run on the machine where your native sessions are stored, using your own account:
 
 ```sh
-agit login
-agit project bind /work/project --repo MANAGER/project-name --history all --auto-upload --dry-run
-agit project bind /work/project --repo MANAGER/project-name --history all --auto-upload
-agit project status /work/project
+sqln login
+sqln project bind /work/project --repo MANAGER/project-name --history all --auto-upload --dry-run
+sqln project bind /work/project --repo MANAGER/project-name --history all --auto-upload
+sqln project status /work/project
 ```
 
 Review the directory and candidate list first. Binding includes subdirectories except
@@ -62,7 +62,7 @@ Do not use `--yes` before reviewing these choices; it explicitly accepts the con
 Use the same command with `--history none`:
 
 ```sh
-agit project bind /work/new-project --repo MANAGER/project-name --history none --auto-upload
+sqln project bind /work/new-project --repo MANAGER/project-name --history none --auto-upload
 ```
 
 Existing sessions are excluded unless this repository already claims them. Newly created
@@ -72,11 +72,11 @@ conversation that started inside the folder is adopted: one started elsewhere th
 into it is offered, never adopted or uploaded. Keep using
 Claude Code or Codex normally. Rebind with `--history all` if you later want the old sessions.
 
-Every time a conversation in the folder starts or is resumed, it opens with one line from agit,
-shown to you and not to the agent; agit tells the agent nothing:
+Every time a conversation in the folder starts or is resumed, it opens with one line from sqln,
+shown to you and not to the agent; sqln tells the agent nothing:
 
 ```text
-agit: this conversation is uploaded to team/app (private to team: every member of team can read it) at the end of each turn. Not this one? Run `agit project drop` (or ask your agent to run it) to stop recording it; `agit project undrop OWNER/REPO@BRANCH` brings it back, and a later `agit save` of the conversation saves it into a new branch instead.
+sqln: this conversation is uploaded to team/app (private to team: every member of team can read it) at the end of each turn. Not this one? Run `sqln project drop` (or ask your agent to run it) to stop recording it; `sqln project undrop OWNER/REPO@BRANCH` brings it back, and a later `sqln save` of the conversation saves it into a new branch instead.
 ```
 
 The line says who can read the repository: anyone for a public one; for a private one, every
@@ -85,12 +85,12 @@ owners and the people granted access when an owner has turned that off, or only 
 when it is in your own namespace. The visibility is the Hub's answer when the conversation starts, or its last
 recorded answer when the Hub cannot be reached in time; when neither exists the line says so.
 
-A conversation from before the folder was on, or from before agit covered the git worktree it
+A conversation from before the folder was on, or from before sqln covered the git worktree it
 started in, is not uploaded by itself. When you resume one, its line says so instead, and how to
 upload that one conversation:
 
 ```text
-agit: this conversation is from before ~/app was on, so it is not uploaded. To upload it to team/app (private to team: every member of team can read it): ask your agent to run `agit save`, or run `agit save 3f2a9c1d` in ~/app.
+sqln: this conversation is from before ~/app was on, so it is not uploaded. To upload it to team/app (private to team: every member of team can read it): ask your agent to run `sqln save`, or run `sqln save 3f2a9c1d` in ~/app.
 ```
 
 Here who can read it is the Hub's last recorded answer, since the line asks nothing of the Hub;
@@ -104,15 +104,15 @@ binding with `--auto-upload` fails only when no runtime can provide hooks.
 ## Verify, retry and pause
 
 ```sh
-agit project list
-agit project status /work/project
-agit project sync /work/project --dry-run
-agit project sync /work/project
-agit project unbind /work/project
-agit project drop [MANAGER/project-name@BRANCH]
+sqln project list
+sqln project status /work/project
+sqln project sync /work/project --dry-run
+sqln project sync /work/project
+sqln project unbind /work/project
+sqln project drop [MANAGER/project-name@BRANCH]
 ```
 
-`agit project list` shows every enrolled or bound folder on this machine with its state, its
+`sqln project list` shows every enrolled or bound folder on this machine with its state, its
 last upload result and its newest conversations; `--json` gives the same for tools such as the
 macOS menu bar app.
 
@@ -124,19 +124,19 @@ Uploads preserve identity and authorization checks. Dictionary synchronization i
 publication still validates source integrity and the snapshot privacy contract. A failed upload
 retains the local imported history. There is no resident retry service in this minimal
 version: fix access or connectivity and rerun sync. The Stop hook starts the upload in a
-background process and returns at once; `agit project status` shows its last result.
+background process and returns at once; `sqln project status` shows its last result.
 Automatic uploads recheck account, immutable destination, write access and registered session
 settings. Changing the project's selected account or destination requires renewed binding.
 
 Every push, automatic or manual, checks the project's capture rule again. A project branch whose
 conversation started outside the folder, or whose session is excluded, is never pushed, whatever
-its claim says. agit drops such conversations on its own and says once which ones it dropped. To
-stop uploading a conversation yourself, run `agit project drop OWNER/REPO@BRANCH`, or
-`agit project drop` inside the conversation: it stops recording into that branch and the project
+its claim says. sqln drops such conversations on its own and says once which ones it dropped. To
+stop uploading a conversation yourself, run `sqln project drop OWNER/REPO@BRANCH`, or
+`sqln project drop` inside the conversation: it stops recording into that branch and the project
 no longer captures it; its local history stays, and the branch is never uploaded from this
-computer again. `agit project undrop OWNER/REPO@BRANCH` undoes it: the conversation records into
+computer again. `sqln project undrop OWNER/REPO@BRANCH` undoes it: the conversation records into
 that branch again and the exclusions the drop added are lifted, unless something took the
-branch's place since (then it changes nothing and says what). A later `agit save` of a dropped
+branch's place since (then it changes nothing and says what). A later `sqln save` of a dropped
 conversation saves it into a new branch instead, and the dropped branch stays as it was. A copy
 already on the Hub stays there until you remove it on the Hub.
 

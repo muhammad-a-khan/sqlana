@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// Select an existing branch explicitly; otherwise use AGIT_SESSION.
+    /// Select an existing branch explicitly; otherwise use SQLN_SESSION.
     #[arg(long, global = true, value_name = "owner/repo@branch")]
     pub into: Option<String>,
     #[command(subcommand)]
@@ -298,7 +298,7 @@ fn add(
         }
     }
     ui::success(&format!(
-        "staged {} file(s); run `agit file commit -m <message>` to record them",
+        "staged {} file(s); run `sqln file commit -m <message>` to record them",
         stage.len()
     ));
     Ok(())
@@ -556,7 +556,7 @@ pub fn run(args: Args) -> CmdResult {
         Cmd::Link { path, git_ref } => {
             let commit = file_commit_ref(repo, git_ref.as_deref(), &path)?;
             let metadata = meta::read_at_ref_result(repo, &commit)?
-                .context("the version has no AgentGit metadata")?;
+                .context("the version has no Sqlana metadata")?;
             let (owner, name) = super::parse_slug(&target.slug)?;
             let path = path.split('/').map(encoded).collect::<Vec<_>>().join("/");
             let hub = permalink_hub(repo, &owner, &name)?;

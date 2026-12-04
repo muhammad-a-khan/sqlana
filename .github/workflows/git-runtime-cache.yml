@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^agit-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^sqln-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 
       - uses: actions/checkout@v4
         with:

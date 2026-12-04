@@ -39,7 +39,7 @@ pub(super) fn run(target: &str, workspace: Option<&Path>) -> CmdResult {
     let workspace = workspace
         .or(policy.workspace.as_deref())
         .context(
-            "bind a local workspace with `agit privacy policy set-workspace` or pass --workspace",
+            "bind a local workspace with `sqln privacy policy set-workspace` or pass --workspace",
         )?
         .canonicalize()
         .context("recovery workspace is unavailable")?;
@@ -47,7 +47,7 @@ pub(super) fn run(target: &str, workspace: Option<&Path>) -> CmdResult {
     let bytes = envelope_bytes(&repo, &resolved.sha)?
         .context("this snapshot has no encrypted privacy envelope")?;
     let envelope = PrivacyEnvelope::parse(&bytes)?;
-    let cache = repo.common_dir()?.join("agit/privacy-recovery");
+    let cache = repo.common_dir()?.join("sqln/privacy-recovery");
     let destination = cache.join(&resolved.sha);
     ensure!(
         !destination.exists(),
@@ -180,7 +180,7 @@ fn install_recovery(
     bytes: &[u8],
     layer: &PrivateLayer,
 ) -> anyhow::Result<PathBuf> {
-    let cache = repo.common_dir()?.join("agit/privacy-recovery");
+    let cache = repo.common_dir()?.join("sqln/privacy-recovery");
     let destination = cache.join(commit);
     config::create_state_dir(&cache)?;
     let staging = layer.restore(&cache, workspace)?;

@@ -1,7 +1,7 @@
 //! One worktree per session branch.
 //!
-//! The main checkout (`~/.agit/repos/<owner>/<name>`) stays on the `main` file line; every session
-//! branch gets its own linked worktree under `~/.agit/worktrees/<owner>/<name>/<branch>` the first
+//! The main checkout (`~/.sqln/repos/<owner>/<name>`) stays on the `main` file line; every session
+//! branch gets its own linked worktree under `~/.sqln/worktrees/<owner>/<name>/<branch>` the first
 //! time it needs a checkout (settlement, merge, `repo path <repo>@<branch>`). Two sessions
 //! settling concurrently each write their own index and working tree instead of contending for one
 //! HEAD, and deleting a branch no longer collides with "currently checked out".
@@ -11,7 +11,7 @@
 //! gets a worktree; where it cannot move (uncommitted changes, no main, an open merge transaction)
 //! the main checkout keeps serving as its worktree — only without switching back and forth.
 //!
-//! A worktree is agit's own cache: everything in it comes from the branch ref, and it can be
+//! A worktree is sqln's own cache: everything in it comes from the branch ref, and it can be
 //! deleted and rebuilt at any time.
 
 use crate::domain::repo::Repo;
@@ -28,7 +28,7 @@ pub fn home_for(primary: &Repo) -> crate::Result<PathBuf> {
     // must compare byte-for-byte equal to them, or neither "is there already a worktree" nor "is
     // this directory its own" can be answered.
     let root = canonical(primary.root());
-    if let Ok(home) = config::agit_home()
+    if let Ok(home) = config::sqln_home()
         && let Ok(relative) = root.strip_prefix(canonical(&home).join("repos"))
         && relative.components().count() == 2
     {
@@ -45,7 +45,7 @@ pub fn home_for(primary: &Repo) -> crate::Result<PathBuf> {
         .join(format!("{name}.worktrees")))
 }
 
-/// `path` with its links resolved, in the form Git's worktree commands and agit's checkout paths use:
+/// `path` with its links resolved, in the form Git's worktree commands and sqln's checkout paths use:
 /// on Windows an ordinary drive or UNC path, not the verbatim one canonicalization returns.
 pub(in crate::commands) fn canonical(path: &Path) -> PathBuf {
     let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
@@ -209,7 +209,7 @@ pub fn park_primary(primary: &Repo) -> crate::Result<bool> {
 pub fn release(primary: &Repo, branch: &str, force: bool) -> crate::Result<()> {
     anyhow::ensure!(
         crate::domain::mergetx::locking(primary.root(), branch).is_none(),
-        "`{branch}` is the target of an open merge transaction; `agit merge --abort` or `--continue` first"
+        "`{branch}` is the target of an open merge transaction; `sqln merge --abort` or `--continue` first"
     );
     primary.prune_worktrees()?;
     let Some(holder) = primary.worktree_of(branch)? else {
@@ -227,7 +227,7 @@ pub fn release(primary: &Repo, branch: &str, force: bool) -> crate::Result<()> {
     let checkout = Repo::at(&holder.path);
     anyhow::ensure!(
         force || checkout.is_clean()?,
-        "the worktree of `{branch}` at {} has uncommitted changes; settle them (`agit commit -m`) or pass --force to discard them",
+        "the worktree of `{branch}` at {} has uncommitted changes; settle them (`sqln commit -m`) or pass --force to discard them",
         holder.path.display()
     );
     primary.remove_worktree(&holder.path)?;
@@ -304,7 +304,7 @@ impl Relocation {
         unchanged: &'static str,
     ) -> crate::Result<Self> {
         let from_home = home_for(primary)?;
-        let to_home = canonical(&config::agit_home()?)
+        let to_home = canonical(&config::sqln_home()?)
             .join("worktrees")
             .join(owner)
             .join(name);
@@ -432,10 +432,10 @@ impl Relocation {
     }
 }
 
-/// The repository whose place under agit's worktrees `path` sits in, with that place, when it
+/// The repository whose place under sqln's worktrees `path` sits in, with that place, when it
 /// isn't `slug`'s own: a worktree there names one repository while its `.git` points to another.
 pub fn sits_in_place_of(slug: &str, path: &Path) -> Option<(String, PathBuf)> {
-    let all = canonical(&config::agit_home().ok()?).join("worktrees");
+    let all = canonical(&config::sqln_home().ok()?).join("worktrees");
     let path = canonical(path);
     let mut parts = path.strip_prefix(&all).ok()?.components();
     let owner = parts.next()?.as_os_str().to_str()?.to_owned();
@@ -559,7 +559,7 @@ mod tests {
         std::fs::create_dir_all(repo.root().join("memory")).unwrap();
         std::fs::write(repo.root().join("memory/.gitkeep"), "").unwrap();
         repo.add_all().unwrap();
-        repo.commit("agit: init").unwrap();
+        repo.commit("sqln: init").unwrap();
         repo.git(&["branch", "s1", "main"]).unwrap();
         repo.git(&["branch", "s2", "main"]).unwrap();
         if on != "main" {
