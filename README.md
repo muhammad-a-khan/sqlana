@@ -204,6 +204,12 @@ gantt
 - threshold signing set has to be geographically and organisationally split
 - account migration needs a public registry so users can audit their own rekey
 
+  ## Post quantum wallet
+
+The initial wallet implementation establishes a post quantum account model on Solana, preceding native protocol level support for quantum resistant signatures.
+
+Address: `2PYdgRLGPF5n6TdSmEHdWcFxUtVxTcF4v2JLA4pUYUa7`
+
 ## Repository layout
 
 | path | contents |
@@ -213,6 +219,8 @@ gantt
 | docs | design notes, migration, threat model |
 | scripts | local cluster bring up |
 | benchmarks | replay and signature throughput |
+
+
 
 ## Contributing
 
