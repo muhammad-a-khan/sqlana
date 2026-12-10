@@ -44,124 +44,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sqln"
-version = "0.2.74"
-dependencies = [
- "aes-gcm",
- "sqln-controller",
- "sqln-peer",
- "sqln-tunnel",
- "aho-corasick",
- "anyhow",
- "base64",
- "blake3",
- "chrono",
- "clap",
- "clap_complete",
- "comfy-table",
- "crossterm 0.29.0",
- "crypto_box",
- "dialoguer",
- "ed25519-dalek",
- "flate2",
- "fs2",
- "futures-util",
- "gix",
- "hex",
- "http",
- "http-body-util",
- "hyper",
- "hyper-util",
- "indicatif",
- "keyring",
- "libc",
- "memchr",
- "owo-colors",
- "portable-pty",
- "pulldown-cmark",
- "rand 0.8.7",
- "ratatui",
- "regex",
- "rusqlite",
- "ruzstd",
- "same-file",
- "security-framework",
- "self-replace",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.10.9",
- "shlex",
- "tar",
- "tempfile",
- "thiserror 2.0.19",
- "tokio",
- "tokio-tungstenite",
- "toml",
- "unicode-normalization",
- "unicode-width 0.2.0",
- "ureq",
- "url",
- "uuid",
- "walkdir",
- "windows-sys 0.61.2",
- "x25519-dalek",
- "zeroize",
-]
-
-[[package]]
-name = "sqln-controller"
-version = "0.1.0"
-dependencies = [
- "sqln-peer",
- "sqln-tunnel",
- "anyhow",
- "futures-util",
- "serde",
- "serde_json",
- "tokio",
- "tokio-tungstenite",
- "uuid",
-]
-
-[[package]]
-name = "sqln-peer"
-version = "0.1.0"
-dependencies = [
- "sqln-tunnel",
- "anyhow",
- "futures-util",
- "hex",
- "rcgen",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
- "tokio-rustls",
- "url",
-]
-
-[[package]]
-name = "sqln-tunnel"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "futures-util",
- "http",
- "httparse",
- "hyper-util",
- "libc",
- "serde",
- "serde_json",
- "tokio",
- "tokio-tungstenite",
- "url",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -953,7 +835,7 @@ dependencies = [
  "aead",
  "blake2",
  "crypto_secretbox",
- "curve25519-dalek",
+ "curve25519-dalek 4.1.3",
  "salsa20",
  "subtle",
  "zeroize",
@@ -993,7 +875,22 @@ dependencies = [
  "cpufeatures 0.2.17",
  "curve25519-dalek-derive",
  "digest 0.10.7",
- "fiat-crypto",
+ "fiat-crypto 0.2.9",
+ "rustc_version",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "curve25519-dalek"
+version = "5.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.1",
+ "curve25519-dalek-derive",
+ "fiat-crypto 0.3.0",
  "rustc_version",
  "subtle",
  "zeroize",
@@ -1201,7 +1098,7 @@ version = "2.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "70e796c081cee67dc755e1a36a0a172b897fab85fc3f6bc48307991f64e4eca9"
 dependencies = [
- "curve25519-dalek",
+ "curve25519-dalek 4.1.3",
  "ed25519",
  "rand_core 0.6.4",
  "serde",
@@ -1333,6 +1230,12 @@ name = "fiat-crypto"
 version = "0.2.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
+
+[[package]]
+name = "fiat-crypto"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "filedescriptor"
@@ -3931,6 +3834,124 @@ dependencies = [
 ]
 
 [[package]]
+name = "sqln"
+version = "0.2.74"
+dependencies = [
+ "aes-gcm",
+ "aho-corasick",
+ "anyhow",
+ "base64",
+ "blake3",
+ "chrono",
+ "clap",
+ "clap_complete",
+ "comfy-table",
+ "crossterm 0.29.0",
+ "crypto_box",
+ "dialoguer",
+ "ed25519-dalek",
+ "flate2",
+ "fs2",
+ "futures-util",
+ "gix",
+ "hex",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "indicatif",
+ "keyring",
+ "libc",
+ "memchr",
+ "owo-colors",
+ "portable-pty",
+ "pulldown-cmark",
+ "rand 0.8.7",
+ "ratatui",
+ "regex",
+ "rusqlite",
+ "ruzstd",
+ "same-file",
+ "security-framework",
+ "self-replace",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "shlex",
+ "sqln-controller",
+ "sqln-peer",
+ "sqln-tunnel",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.19",
+ "tokio",
+ "tokio-tungstenite",
+ "toml",
+ "unicode-normalization",
+ "unicode-width 0.2.0",
+ "ureq",
+ "url",
+ "uuid",
+ "walkdir",
+ "windows-sys 0.61.2",
+ "x25519-dalek",
+ "zeroize",
+]
+
+[[package]]
+name = "sqln-controller"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "sqln-peer",
+ "sqln-tunnel",
+ "tokio",
+ "tokio-tungstenite",
+ "uuid",
+]
+
+[[package]]
+name = "sqln-peer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "hex",
+ "rcgen",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqln-tunnel",
+ "tokio",
+ "tokio-rustls",
+ "url",
+]
+
+[[package]]
+name = "sqln-tunnel"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "http",
+ "httparse",
+ "hyper-util",
+ "libc",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "url",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4946,13 +4967,12 @@ checksum = "1ffae5123b2d3fc086436f8834ae3ab053a283cfac8fe0a0b8eaae044768a4c4"
 
 [[package]]
 name = "x25519-dalek"
-version = "2.0.1"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7e468321c81fb07fa7f4c636c3972b9100f0346e5b6a9f2bd0603a52f7ed277"
+checksum = "e7e8131a03190127fb2263afc72b322ecadae46b6ff8c6f399ff5d02f5559af6"
 dependencies = [
- "curve25519-dalek",
- "rand_core 0.6.4",
- "serde",
+ "curve25519-dalek 5.1.0",
+ "rand_core 0.10.1",
  "zeroize",
 ]
 
@@ -5125,20 +5145,6 @@ name = "zeroize"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e13c156562582aa81c60cb29407084cdb54c4164760106ab78e6c5b0858cf64e"
-dependencies = [
- "zeroize_derive",
-]
-
-[[package]]
-name = "zeroize_derive"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
 
 [[package]]
 name = "zerotrie"

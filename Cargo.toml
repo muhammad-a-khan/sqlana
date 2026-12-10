@@ -229,7 +229,7 @@ rand = "0.8"
 # End-to-end encryption for `sqln share`. AES-GCM because browsers support it
 # natively through WebCrypto: the viewer decrypts with zero dependencies.
 aes-gcm = { version = "0.10", optional = true }
-x25519-dalek = { version = "2", optional = true }
+x25519-dalek = { version = "3", optional = true }
 crypto_box = { version = "0.9.1", default-features = false, features = ["seal", "salsa20", "std", "rand_core"], optional = true }
 base64 = "0.22"
 # native store: macOS Keychain / Windows Credential Manager / Unix Secret Service.
