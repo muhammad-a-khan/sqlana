@@ -224,7 +224,7 @@ hex = "0.4"
 http = "1.4"
 # provenance: one ed25519 key per machine, a session carries a signature, and the
 # server verifies who it belongs to.
-ed25519-dalek = { version = "2", features = ["rand_core"] }
+ed25519-dalek = { version = "3", features = ["rand_core"] }
 rand = "0.8"
 # End-to-end encryption for `sqln share`. AES-GCM because browsers support it
 # natively through WebCrypto: the viewer decrypts with zero dependencies.
